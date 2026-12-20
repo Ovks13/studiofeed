@@ -18,6 +18,10 @@ import {
   Direction8,
   EXTRA_ROOM_SLOT_COST,
   FACE_STYLES,
+  FACIAL_HAIR_STYLES,
+  JEWELRY_CATALOG,
+  GLASSES_CATALOG,
+  HAT_CATALOG,
   FURNITURE_CATALOG,
   FurnitureCategory,
   FurnitureStyle,
@@ -2283,7 +2287,7 @@ function AvatarCustomizer({
   onPickClothing: (id: string) => void;
 }) {
   const [facingIdx, setFacingIdx] = useState(0);
-  const [tab, setTab] = useState<"outfit" | "appearance" | "presets">("outfit");
+  const [tab, setTab] = useState<"outfit" | "accessories" | "appearance" | "presets">("outfit");
   const facings: Direction8[] = ["S", "SW", "W", "NW", "N", "NE", "E", "SE"];
   const facing = facings[facingIdx];
   const resolved = resolveAvatarOutfit(avatar);
@@ -2310,6 +2314,9 @@ function AvatarCustomizer({
         <div className="cust-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "outfit"} className={"cust-tab" + (tab === "outfit" ? " active" : "")} onClick={() => setTab("outfit")}>
             Outfit &amp; Colors
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "accessories"} className={"cust-tab" + (tab === "accessories" ? " active" : "")} onClick={() => setTab("accessories")}>
+            Accessories
           </button>
           <button type="button" role="tab" aria-selected={tab === "appearance"} className={"cust-tab" + (tab === "appearance" ? " active" : "")} onClick={() => setTab("appearance")}>
             Hair &amp; Body
@@ -2401,6 +2408,67 @@ function AvatarCustomizer({
           </div>
         )}
 
+        {tab === "accessories" && (
+          <div className="stack">
+            <div className="cust-section">
+              <div className="row-between">
+                <label className="field-label">Jewelry</label>
+                <span className="muted small">{JEWELRY_CATALOG.find((j) => j.id === (avatar.jewelry ?? "none"))?.label}</span>
+              </div>
+              <div className="chip-row">
+                {JEWELRY_CATALOG.map((j) => (
+                  <button
+                    key={j.id}
+                    type="button"
+                    className={"chip" + ((avatar.jewelry ?? "none") === j.id ? " active" : "")}
+                    onClick={() => onChange({ jewelry: j.id })}
+                  >
+                    {j.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="cust-section">
+              <div className="row-between">
+                <label className="field-label">Glasses</label>
+                <span className="muted small">{GLASSES_CATALOG.find((g) => g.id === (avatar.glasses ?? "none"))?.label}</span>
+              </div>
+              <div className="chip-row">
+                {GLASSES_CATALOG.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={"chip" + ((avatar.glasses ?? "none") === g.id ? " active" : "")}
+                    onClick={() => onChange({ glasses: g.id })}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="cust-section">
+              <div className="row-between">
+                <label className="field-label">Hats &amp; Headwear</label>
+                <span className="muted small">{HAT_CATALOG.find((h) => h.id === (avatar.hat ?? "none"))?.label}</span>
+              </div>
+              <div className="chip-row">
+                {HAT_CATALOG.map((h) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    className={"chip" + ((avatar.hat ?? "none") === h.id ? " active" : "")}
+                    onClick={() => onChange({ hat: h.id })}
+                  >
+                    {h.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {tab === "appearance" && (
           <div className="stack">
             <label className="field-label">Display name</label>
@@ -2438,6 +2506,13 @@ function AvatarCustomizer({
             <div className="chip-row">
               {FACE_STYLES.map((f) => (
                 <button key={f.id} type="button" className={"chip" + (avatar.faceStyle === f.id ? " active" : "")} onClick={() => onChange({ faceStyle: f.id })}>{f.label}</button>
+              ))}
+            </div>
+
+            <label className="field-label">Facial hair</label>
+            <div className="chip-row">
+              {FACIAL_HAIR_STYLES.map((fh) => (
+                <button key={fh.id} type="button" className={"chip" + ((avatar.facialHair ?? "none") === fh.id ? " active" : "")} onClick={() => onChange({ facialHair: fh.id })}>{fh.label}</button>
               ))}
             </div>
 

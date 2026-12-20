@@ -267,8 +267,10 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
           hairStyle: "wavy",
           hairColor: "#18181b",
           bodySize: "slim",
-          faceStyle: "cool",
-          skinTone: "#fde2cf"
+          faceStyle: "classic",
+          skinTone: "#fde2cf",
+          glasses: "round-wire",
+          jewelry: "silver-chain"
         },
         replies: [
           "Shibuya synth set is about to peak — jump on the dancefloor!",
@@ -291,7 +293,9 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
           hairColor: "#2d343d",
           bodySize: "slim",
           faceStyle: "expressive",
-          skinTone: "#fde2cf"
+          skinTone: "#fde2cf",
+          hat: "headphones",
+          jewelry: "hoop-earrings"
         },
         replies: [
           "Love the neon cyan glow in Tokyo Electric Lounge!",
@@ -336,7 +340,9 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
           hairColor: "#b8b4ae",
           bodySize: "athletic",
           faceStyle: "classic",
-          skinTone: "#f3c6a5"
+          skinTone: "#f3c6a5",
+          facialHair: "stubble",
+          hat: "beanie"
         },
         replies: [
           "That elevated balcony DJ booth sounds unreal.",
@@ -363,7 +369,9 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
           hairColor: "#18181b",
           bodySize: "athletic",
           faceStyle: "friendly",
-          skinTone: "#fde2cf"
+          skinTone: "#fde2cf",
+          glasses: "rimless",
+          jewelry: "chain-watch"
         },
         replies: [
           "Welcome to Korea Sound Loft in Hongdae! Love these sunlit arches.",
@@ -385,7 +393,9 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
           hairColor: "#452414",
           bodySize: "slim",
           faceStyle: "dreamy",
-          skinTone: "#fde2cf"
+          skinTone: "#fde2cf",
+          hat: "bucket-hat",
+          jewelry: "pearl-necklace"
         },
         replies: [
           "The golden hour light shafts across the loft floor are so cozy.",
@@ -412,8 +422,10 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
           hairStyle: "slick",
           hairColor: "#18181b",
           bodySize: "broad",
-          faceStyle: "cool",
-          skinTone: "#f3c6a5"
+          faceStyle: "classic",
+          skinTone: "#f3c6a5",
+          facialHair: "goatee",
+          glasses: "aviators"
         },
         replies: [
           "Pull up to the marble listening bar or grab a velvet booth!",
@@ -473,7 +485,9 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
         hairColor: "#3e2723",
         bodySize: "slim",
         faceStyle: "expressive",
-        skinTone: "#d89b6a"
+        skinTone: "#d89b6a",
+        glasses: "cat-eye",
+        jewelry: "hoop-earrings"
       },
       replies: [
         "Love the vibe here! Step within 2 tiles so we can hear each other.",
@@ -501,8 +515,11 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
         hairStyle: "fade",
         hairColor: "#18181b",
         bodySize: "athletic",
-        faceStyle: "cool",
-        skinTone: "#864e2c"
+        faceStyle: "classic",
+        skinTone: "#864e2c",
+        facialHair: "full-beard",
+        hat: "snapback",
+        jewelry: "gold-chain"
       },
       replies: [
         "Just made a sick 808 loop on my Studio PC. Ready for the stage!",
@@ -531,7 +548,9 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
         hairColor: "#c8a265",
         bodySize: "curvy",
         faceStyle: "friendly",
-        skinTone: "#fde2cf"
+        skinTone: "#fde2cf",
+        hat: "fedora",
+        jewelry: "gold-studs"
       },
       replies: [
         "I just furnished my Large V-Shape penthouse with the Turntable Rack and Cube Lamps!",
@@ -560,7 +579,9 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
         hairColor: "#29323c",
         bodySize: "broad",
         faceStyle: "classic",
-        skinTone: "#b57445"
+        skinTone: "#b57445",
+        facialHair: "mustache",
+        hat: "headphones"
       },
       replies: [
         venueId === "germany-underground"

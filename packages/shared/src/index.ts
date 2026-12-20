@@ -319,6 +319,39 @@ export type ShoeStyle =
   | 'runners'
   | 'slides';
 
+export type FacialHairId =
+  | 'none'
+  | 'stubble'
+  | 'goatee'
+  | 'full-beard'
+  | 'mustache'
+  | 'van-dyke';
+
+export type JewelryId =
+  | 'none'
+  | 'gold-chain'
+  | 'silver-chain'
+  | 'pearl-necklace'
+  | 'hoop-earrings'
+  | 'gold-studs'
+  | 'chain-watch';
+
+export type GlassesId =
+  | 'none'
+  | 'aviators'
+  | 'wayfarers'
+  | 'round-wire'
+  | 'cat-eye'
+  | 'rimless';
+
+export type HatId =
+  | 'none'
+  | 'snapback'
+  | 'beanie'
+  | 'bucket-hat'
+  | 'fedora'
+  | 'headphones';
+
 export interface ClothingPieceOption<T extends string = string> {
   id: T;
   name: string;
@@ -356,6 +389,10 @@ export interface AvatarConfig {
   bodySize: BodySize;
   faceStyle: FaceStyle;
   skinTone: string;
+  facialHair?: FacialHairId;
+  jewelry?: JewelryId;
+  glasses?: GlassesId;
+  hat?: HatId;
 }
 
 export const SKIN_TONES = [
@@ -420,6 +457,43 @@ export const FACE_STYLES: { id: FaceStyle; label: string }[] = [
   { id: 'classic', label: 'Classic' },
   { id: 'fierce', label: 'Fierce' },
   { id: 'dreamy', label: 'Dreamy' }
+];
+
+export const FACIAL_HAIR_STYLES: { id: FacialHairId; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'stubble', label: 'Stubble' },
+  { id: 'mustache', label: 'Mustache' },
+  { id: 'goatee', label: 'Goatee' },
+  { id: 'van-dyke', label: 'Van Dyke' },
+  { id: 'full-beard', label: 'Full Beard' }
+];
+
+export const JEWELRY_CATALOG: { id: JewelryId; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'gold-chain', label: 'Gold Chain' },
+  { id: 'silver-chain', label: 'Silver Chain' },
+  { id: 'pearl-necklace', label: 'Pearl Necklace' },
+  { id: 'hoop-earrings', label: 'Hoop Earrings' },
+  { id: 'gold-studs', label: 'Gold Studs' },
+  { id: 'chain-watch', label: 'Chain & Watch' }
+];
+
+export const GLASSES_CATALOG: { id: GlassesId; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'aviators', label: 'Aviators' },
+  { id: 'wayfarers', label: 'Wayfarers' },
+  { id: 'round-wire', label: 'Round Wire' },
+  { id: 'cat-eye', label: 'Cat-Eye' },
+  { id: 'rimless', label: 'Rimless' }
+];
+
+export const HAT_CATALOG: { id: HatId; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'snapback', label: 'Snapback Cap' },
+  { id: 'beanie', label: 'Knit Beanie' },
+  { id: 'bucket-hat', label: 'Bucket Hat' },
+  { id: 'fedora', label: 'Fedora' },
+  { id: 'headphones', label: 'Studio Headphones' }
 ];
 
 export const TOP_CATALOG: ClothingPieceOption<TopStyle>[] = [
