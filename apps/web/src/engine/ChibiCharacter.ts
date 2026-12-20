@@ -1656,47 +1656,179 @@ function drawHat(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, f
     ctx.quadraticCurveTo(hx, hy - 8.8 * k, hx + 15.8 * k, hy - 10.6 * k);
     ctx.stroke();
   } else if (style === "headphones") {
-    const bandCol = "#1e2430";
-    const metal = "#94a3b8";
-    const accent = "#38bdf8";
-
-    // Over-head padded arch
-    ctx.strokeStyle = "#0b0f18";
-    ctx.lineWidth = 5.4 * k;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(hx, hy + 0.5 * k, R * 1.15, Math.PI * 1.06, Math.PI * 1.94);
-    ctx.stroke();
-
-    ctx.strokeStyle = bandCol;
-    ctx.lineWidth = 3.6 * k;
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(255,255,255,0.2)";
-    ctx.lineWidth = 1.1 * k;
-    ctx.beginPath();
-    ctx.arc(hx, hy + 0.5 * k, R * 1.17, Math.PI * 1.25, Math.PI * 1.75);
-    ctx.stroke();
-
-    // Ear cups
-    const cups: [number, number][] = profile
-      ? [[hx - fx * R * 0.34, hy + 2.3 * k]]
-      : [[hx - R * 1.08, hy + 2.2 * k], [hx + R * 1.08, hy + 2.2 * k]];
-
-    for (const [cx, cy] of cups) {
-      // Metallic slider stem
-      strokeLine(ctx, metal, 1.8 * k, [[cx, cy - 6.5 * k], [cx, cy - 2.5 * k]]);
-      const cupPath = () => ell(ctx, cx, cy, (profile ? 4.8 : 3.6) * k, 5.8 * k);
-      cupPath();
-      cel(ctx, cupPath, bandCol, undefined, 1.7, -0.22);
-      // Glowing studio ring accent
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.05 * k;
-      ell(ctx, cx, cy, (profile ? 2.6 : 1.7) * k, 3.2 * k);
-      ctx.stroke();
-    }
+    drawHeadphones(ctx, hx, hy, R, fx, back, profile);
   }
   ctx.restore();
+}
+
+// ---------- headwear helpers ----------
+function isCoveringHat(hat?: HatId): boolean {
+  return hat === "snapback" || hat === "beanie" || hat === "bucket-hat" || hat === "fedora";
+}
+
+/**
+ * Clip region keeping only hair at/below the hat band line. The band follows the head's curve
+ * (lower at the sides) so side hair never pokes past the hat crown edge, while sideburns, bangs
+ * and lower long/bob/ponytail hair below the band stay intact. Caller must ctx.restore().
+ */
+function beginHatHairClip(ctx: Ctx, hx: number, hy: number, R: number) {
+  const k = R / HR;
+  const yMid = hy - R * 0.3; // band line at the centre of the face
+  const ySide = hy - R * 0.12; // band dips lower toward the temples / sides
+  const W = 140;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(hx - W, ySide + 2 * k);
+  ctx.lineTo(hx - W, 220);
+  ctx.lineTo(hx + W, 220);
+  ctx.lineTo(hx + W, ySide + 2 * k);
+  ctx.quadraticCurveTo(hx + R * 1.05, ySide, hx + R * 0.72, yMid + R * 0.05);
+  ctx.quadraticCurveTo(hx, yMid - R * 0.06, hx - R * 0.72, yMid + R * 0.05);
+  ctx.quadraticCurveTo(hx - R * 1.05, ySide, hx - W, ySide + 2 * k);
+  ctx.closePath();
+  ctx.clip();
+}
+
+/** Soft contact shadow cast by the hat brim/band onto the forehead and lower hair beneath it. */
+function drawHatContactShadow(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, fx: number, back: boolean, profile: boolean) {
+  const k = R / HR;
+  const hat = a.hat ?? "none";
+  const bandY = hat === "bucket-hat" ? hy - 1.2 * k : hat === "fedora" ? hy - 4.2 * k : hy - 5.0 * k;
+  const halfW = hat === "bucket-hat" ? 21 * k : hat === "fedora" ? 19 * k : 17.5 * k;
+  ctx.save();
+  // keep the shadow on the head/hair only (not floating beside the head)
+  ctx.beginPath();
+  ctx.ellipse(hx, hy + 0.5 * k, R * (profile ? 1.25 : 1.3), R * 1.35, 0, 0, Math.PI * 2);
+  ctx.clip();
+  const g = ctx.createLinearGradient(0, bandY - 1 * k, 0, bandY + 6.5 * k);
+  g.addColorStop(0, back ? "rgba(4,6,12,0.42)" : "rgba(20,10,8,0.40)");
+  g.addColorStop(1, "rgba(4,6,12,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(hx - halfW, bandY - 1.5 * k);
+  ctx.quadraticCurveTo(hx + fx * 1.5 * k, bandY + 1.6 * k, hx + halfW, bandY - 1.5 * k);
+  ctx.lineTo(hx + halfW, bandY + 6.5 * k);
+  ctx.lineTo(hx - halfW, bandY + 6.5 * k);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Perspective-aware over-ear studio headphones for all 8 facings. */
+function drawHeadphones(ctx: Ctx, hx: number, hy: number, R: number, fx: number, back: boolean, profile: boolean) {
+  const k = R / HR;
+  const shell = "#1e2430";
+  const shellDark = "#0b0f18";
+  const metal = "#94a3b8";
+  const accent = "#38bdf8";
+  const threeQ = !profile && Math.abs(fx) > 0.3;
+
+  const band = (pts: Pt[], width = 3.6) => {
+    ctx.lineCap = "round";
+    const trace = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.bezierCurveTo(pts[1][0], pts[1][1], pts[2][0], pts[2][1], pts[3][0], pts[3][1]);
+    };
+    ctx.strokeStyle = shellDark;
+    ctx.lineWidth = (width + 1.8) * k;
+    trace();
+    ctx.stroke();
+    ctx.strokeStyle = shell;
+    ctx.lineWidth = width * k;
+    trace();
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.2)";
+    ctx.lineWidth = 1.0 * k;
+    ctx.beginPath();
+    ctx.moveTo(pts[1][0] * 0.6 + pts[0][0] * 0.4, pts[1][1] - 1.2 * k);
+    ctx.quadraticCurveTo((pts[1][0] + pts[2][0]) / 2, Math.min(pts[1][1], pts[2][1]) - 1.6 * k, pts[2][0] * 0.6 + pts[3][0] * 0.4, pts[2][1] - 1.2 * k);
+    ctx.stroke();
+  };
+
+  const cup = (cx: number, cy: number, rx: number, ry: number, view: "outer" | "back" | "edge", stemTop: number) => {
+    if (stemTop < cy - ry * 0.4) {
+      strokeLine(ctx, shellDark, 3.0 * k, [[cx, stemTop], [cx, cy - ry * 0.55]]);
+      strokeLine(ctx, metal, 1.6 * k, [[cx, stemTop], [cx, cy - ry * 0.55]]);
+    }
+    const cupPath = () => ell(ctx, cx, cy, rx, ry);
+    cupPath();
+    cel(ctx, cupPath, view === "back" ? shade(shell, -0.12) : shell, () => {
+      ctx.beginPath();
+      ctx.ellipse(cx + rx * 0.5, cy + ry * 0.35, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2);
+    }, 1.7, -0.22);
+    if (view === "edge") {
+      strokeLine(ctx, "rgba(148,163,184,0.55)", 0.9 * k, [[cx, cy - ry * 0.7], [cx, cy + ry * 0.7]]);
+      return;
+    }
+    ctx.strokeStyle = "rgba(148,163,184,0.45)";
+    ctx.lineWidth = 0.8 * k;
+    ell(ctx, cx, cy, rx * 0.78, ry * 0.8);
+    ctx.stroke();
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = view === "back" ? 0.7 : 1;
+    ctx.lineWidth = 1.1 * k;
+    ell(ctx, cx, cy, rx * 0.5, ry * 0.55);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = view === "back" ? shade(shell, 0.12) : "#0f172a";
+    ell(ctx, cx, cy, rx * 0.24, ry * 0.26);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ell(ctx, cx - rx * 0.35, cy - ry * 0.45, rx * 0.2, ry * 0.12, -0.5);
+    ctx.fill();
+  };
+
+  const topY = hy - R * 1.36;
+  if (profile) {
+    // Side profile: band curves over the crown and down the centre-side into ONE near earcup over the ear
+    const ex = hx - fx * R * 0.2;
+    const ey = hy + 2.4 * k;
+    band([
+      [hx + fx * R * 0.62, hy - R * 0.78],
+      [hx + fx * R * 0.55, topY - 1 * k],
+      [ex - fx * R * 0.35, topY - 1.5 * k],
+      [ex, ey - 7.2 * k]
+    ]);
+    cup(ex, ey, 5.3 * k, 6.4 * k, "outer", ey - 7.2 * k);
+    ctx.strokeStyle = metal;
+    ctx.lineWidth = 1.2 * k;
+    ctx.beginPath();
+    ctx.arc(ex, ey - 1.2 * k, 5.6 * k, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+  } else if (threeQ) {
+    // 3/4 views: headband foreshortened toward the near ear, big near cup, recessed far cup at far edge
+    const near = fx > 0 ? 1 : -1;
+    const farX = hx - near * R * 1.02;
+    const nearX = hx + near * R * 0.86;
+    const cupY = hy + 2.3 * k;
+    cup(farX, cupY - 0.6 * k, 2.3 * k, 5.0 * k, "edge", topY + 6 * k);
+    band([
+      [farX, topY + 6.5 * k],
+      [farX + near * R * 0.25, topY - 2.2 * k],
+      [hx + near * R * 0.75, topY - 2.4 * k],
+      [nearX, cupY - 7.4 * k]
+    ], 3.4);
+    cup(nearX, cupY, 4.6 * k, 6.1 * k, back ? "back" : "outer", cupY - 7.2 * k);
+  } else {
+    // Front (S) / Back (N): symmetric arch with both cups hugging the sides
+    band([
+      [hx - R * 1.1, hy - 3.6 * k],
+      [hx - R * 1.12, topY - 2.5 * k],
+      [hx + R * 1.12, topY - 2.5 * k],
+      [hx + R * 1.1, hy - 3.6 * k]
+    ], back ? 3.9 : 3.6);
+    if (back) {
+      ctx.strokeStyle = "rgba(148,163,184,0.28)";
+      ctx.lineWidth = 0.8 * k;
+      ctx.beginPath();
+      ctx.arc(hx, hy + 0.5 * k, R * 1.2, Math.PI * 1.2, Math.PI * 1.8);
+      ctx.stroke();
+    }
+    for (const s of [-1, 1]) {
+      cup(hx + s * R * 1.1, hy + 2.2 * k, 3.8 * k, 5.9 * k, back ? "back" : "outer", hy - 3.8 * k);
+    }
+  }
 }
 
 // ---------- articulated stylized hand ----------
@@ -1909,6 +2041,209 @@ function drawShoe(
   }
 }
 
+/**
+ * Seated legs with real bent knees. Hips rest on the cushion; thighs angle forward along the
+ * facing vector (foreshortened toward/away from the viewer), knees bend, shins drop vertically
+ * to shoes planted near the floor.
+ */
+function drawSeatedLegs(
+  ctx: Ctx,
+  o: {
+    fx: number;
+    fy: number;
+    profile: boolean;
+    back: boolean;
+    legSpread: number;
+    baseLegW: number;
+    legColor: string;
+    legSeam: string;
+    skin: string;
+    shoeCol: string;
+    shoeStyle: ShoeStyle;
+    bottomStyle: BottomStyle;
+    isSkirt: boolean;
+    isShorts: boolean;
+  }
+) {
+  const { fx, fy, profile, legSpread, baseLegW, legColor, legSeam, skin, shoeCol, shoeStyle, bottomStyle, isSkirt, isShorts } = o;
+  const hipY = -21.5;
+  // Forward direction projected onto the screen: horizontal component from fx, vertical from fy (iso-compressed)
+  const gx = fx;
+  const gy = fy * 0.5;
+  const front = fy > 0.3;
+  const away = fy < -0.3;
+  const thighLen = profile ? 12.5 : front ? 12.5 : away ? 8.5 : 10.5;
+  const shoeY = -6.6;
+  const hipDrawY = front && !profile ? hipY + 3.2 : hipY;
+  const thighW = isSkirt ? 5.0 : baseLegW + 0.4;
+  const shinW = isSkirt || isShorts ? 4.6 : baseLegW * 0.92;
+
+  const limb = (x1: number, y1: number, x2: number, y2: number, w: number, col: string, shadeSide = 1) => {
+    const path = () => {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = (-dy / len) * (w / 2);
+      const ny = (dx / len) * (w / 2);
+      ctx.beginPath();
+      ctx.moveTo(x1 + nx, y1 + ny);
+      ctx.lineTo(x2 + nx, y2 + ny);
+      ctx.arc(x2, y2, w / 2, Math.atan2(ny, nx), Math.atan2(-ny, -nx));
+      ctx.lineTo(x1 - nx, y1 - ny);
+      ctx.arc(x1, y1, w / 2, Math.atan2(-ny, -nx), Math.atan2(ny, nx));
+      ctx.closePath();
+    };
+    path();
+    cel(ctx, path, col, () => {
+      ctx.beginPath();
+      ctx.rect(Math.min(x1, x2) + (shadeSide > 0 ? w * 0.15 : -w * 2), Math.min(y1, y2) - w, w * 2.2, Math.abs(y2 - y1) + w * 2.4);
+    }, 1.7, -0.16);
+  };
+
+  const sides: (-1 | 1)[] = profile ? [fx > 0 ? -1 : 1, fx > 0 ? 1 : -1] : [-1, 1];
+  for (const side of sides) {
+    const spread = side * legSpread * (front ? 1.12 : 1.0);
+    const hipX = spread;
+    // knees: forward along facing, slightly splayed
+    let kneeX = hipX + gx * thighLen + side * (profile ? 0 : 1.4);
+    let kneeY = hipY + gy * thighLen + (front ? 1.2 : 0);
+    if (front && !profile) {
+      // Front / 3-4 front: thighs angle forward toward the viewer and splay outward so the
+      // bent knees read clearly below the hem, with shins dropping straight to the shoes.
+      kneeX = side * (legSpread + 4.4) + gx * 3.2;
+      kneeY = -12.8 + gy * 1.5;
+    }
+    // keep knees from dropping below the seat front unnaturally
+    kneeY = Math.min(kneeY, -12.2);
+    // shins drop straight down from the knee, feet slightly forward
+    const footX = kneeX + gx * (profile ? 2.2 : front ? 0.6 : 1.0);
+    const ankleY = shoeY - 0.6;
+
+    // far leg in profile is slightly darker
+    const far = profile && side !== (fx > 0 ? 1 : -1);
+    const legCol = far ? shade(legColor, -0.14) : legColor;
+    const skinCol = far ? shade(skin, -0.12) : skin;
+
+    // shin
+    if (isSkirt || isShorts) {
+      limb(kneeX, kneeY + 1.5, footX, ankleY, shinW, skinCol);
+    } else {
+      limb(kneeX, kneeY, footX, ankleY + 0.8, shinW, legCol);
+      if (bottomStyle === "joggers") {
+        ctx.fillStyle = shade(legCol, -0.2);
+        rrect(ctx, footX - shinW / 2 + 0.3, ankleY - 1.6, shinW - 0.6, 2.2, 1.0);
+        ctx.fill();
+      }
+    }
+    // thigh (drawn over shin top so the knee bend reads clearly)
+    const thighCol = isSkirt ? skinCol : legCol;
+    limb(hipX, hipDrawY, kneeX, kneeY, thighW, thighCol);
+    if (isShorts) {
+      // denim short covering the upper thigh
+      limb(hipX, hipDrawY, hipX + (kneeX - hipX) * 0.62, hipDrawY + (kneeY - hipDrawY) * 0.62, thighW + 0.8, legCol);
+    }
+    // knee seam highlight
+    if (!isSkirt && !away) {
+      ctx.strokeStyle = legSeam;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(kneeX, kneeY, thighW * 0.28, 0, Math.PI);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // shoe planted flat on the floor, toe pointing along facing
+    const toe = profile ? fx * 2.2 : fx * 1.0 + (front ? 0 : 0);
+    drawShoe(ctx, shoeStyle, footX + (profile ? fx * 0.8 : 0), shoeY, baseLegW, away ? -toe * 0.4 : toe, far ? shade(shoeCol, -0.12) : shoeCol, skin);
+  }
+
+  // seated pelvis resting on the cushion, uniting the thighs at the hips
+  if (!isSkirt) {
+    const pelvis = () => rrect(ctx, -legSpread - baseLegW * 0.62, hipY - 4.2, (legSpread + baseLegW * 0.62) * 2, 7.4, 3.0);
+    pelvis();
+    cel(ctx, pelvis, legColor, () => {
+      ctx.beginPath();
+      ctx.rect(1.5, hipY - 5, 20, 10);
+    }, 1.7);
+  }
+}
+
+/** Seated arm: upper arm drops from the shoulder, elbow bends, forearm rests forward on the lap / armrest. */
+function drawSeatedArm(
+  ctx: Ctx,
+  side: -1 | 1,
+  armW: number,
+  sleeveLen: number,
+  sleeveShort: boolean,
+  top: string,
+  topSeam: string,
+  topStyle: TopStyle,
+  skin: string,
+  hasWatch: boolean,
+  fx: number,
+  fy: number,
+  profile: boolean
+) {
+  const front = fy > 0.3;
+  const elbowX = side * 1.2;
+  const elbowY = 11.2;
+  const inward = profile ? fx * 7.6 : front ? -side * 3.6 + fx * 2.5 : -side * 2.6 + fx * 3.0;
+  const wristX = elbowX + inward;
+  const wristY = elbowY + (front ? 5.2 : profile ? 5.6 : 4.0);
+
+  const seg = (x1: number, y1: number, x2: number, y2: number, w: number, col: string) => {
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+    };
+    ctx.lineCap = "round";
+    ctx.strokeStyle = shade(col, -0.38);
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = w + 1.2;
+    path();
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    path();
+    ctx.stroke();
+    ctx.strokeStyle = shade(col, -0.2);
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = w * 0.32;
+    ctx.beginPath();
+    ctx.moveTo(x1 + w * 0.3, y1);
+    ctx.lineTo(x2 + w * 0.3, y2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  };
+
+  // forearm from elbow to wrist (skin for short sleeves, otherwise sleeve fabric)
+  seg(elbowX, elbowY, wristX, wristY, armW * 0.86, sleeveShort ? skin : shade(top, -0.04));
+  // upper arm (always sleeved at the shoulder)
+  seg(0, 0.5, elbowX, elbowY, armW, top);
+  if (sleeveShort && sleeveLen < elbowY) {
+    // short sleeve ends mid upper-arm: repaint lower upper arm as skin
+    const t = sleeveLen / elbowY;
+    seg(elbowX * t, elbowY * t, elbowX, elbowY, armW * 0.9, skin);
+  }
+  if (!sleeveShort && (topStyle === "bomber" || topStyle === "moto" || topStyle === "hoodie" || topStyle === "sweater")) {
+    ctx.strokeStyle = shade(top, -0.26);
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(wristX - (wristX - elbowX) * 0.14, wristY - (wristY - elbowY) * 0.14);
+    ctx.lineTo(wristX, wristY);
+    ctx.stroke();
+  } else if (sleeveShort) {
+    ctx.strokeStyle = topSeam;
+  }
+  ctx.save();
+  ctx.translate(wristX, wristY);
+  ctx.rotate(Math.atan2(wristY - elbowY, wristX - elbowX) - Math.PI / 2);
+  drawHand(ctx, side, 1.6, skin, false, hasWatch);
+  ctx.restore();
+}
+
 // ---------- main ----------
 export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const a = ch.avatar;
@@ -1946,7 +2281,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const danceBounce = isDancing ? Math.abs(Math.sin(dancePhase)) * 3.8 + beat * 4.5 : 0;
   const hopWave = isHopping ? Math.abs(Math.sin(actT * 6.2)) : 0;
   const hopLift = isHopping ? Math.pow(hopWave, 0.72) * 19 : 0;
-  const sitDrop = isSitting ? 8.5 : 0;
+  const sitDrop = isSitting ? 0 : 0;
 
   const bob = ch.moving
     ? bounce * 3.2
@@ -2026,7 +2361,11 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const hair: HairCtx = { hx, hy, R, color: a.hairColor, back, profile, fx, sway };
 
   // ---- back hair (behind body for front/side views) ----
+  // Head-covering hats hide the crown: clip hair above the hat band so nothing pokes through the crown.
+  const coveringHat = isCoveringHat(a.hat);
+  if (coveringHat) beginHatHairClip(ctx, hx, hy, R);
   drawHairBack(ctx, hair, a.hairStyle);
+  if (coveringHat) ctx.restore();
 
   // hood resting behind neck for hoodies
   if (topStyle === "hoodie") {
@@ -2051,7 +2390,13 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const isSkirt = bottomStyle === "skirt";
   const isShorts = bottomStyle === "shorts";
 
+  if (isSitting) {
+    drawSeatedLegs(ctx, {
+      fx, fy, profile, back, legSpread, baseLegW, legColor, legSeam, skin, shoeCol, shoeStyle, bottomStyle, isSkirt, isShorts
+    });
+  }
   for (const side of [-1, 1] as const) {
+    if (isSitting) break;
     const fwd = side * swing;
     const lift = ch.moving ? Math.max(0, fwd) * 3.2 : isDancing ? Math.max(0, fwd) * 2.4 : isSitting ? 4.5 : 0;
     const lx = side * (isSitting ? legSpread * 1.18 : legSpread) + (profile ? fx * fwd * 3.2 : fwd * 0.8) + (isSitting ? fx * 3.2 : 0);
@@ -2450,11 +2795,18 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
       // Both arms raised joyfully high in the air in an energetic overhead V-shape celebration pose!
       tilt = -side * (2.38 + hopWave * 0.4);
     } else if (isSitting) {
-      tilt = side * 0.12;
+      // relaxed: elbows tucked, forearms angled forward/inward resting on the lap / armrests
+      tilt = -side * 0.34;
     }
     ctx.save();
     ctx.translate(ax, ay);
     ctx.rotate(tilt);
+
+    if (isSitting && !(isWaving && side === 1)) {
+      drawSeatedArm(ctx, side, armW, sleeveLen, sleeveShort, top, topSeam, topStyle, skin, hasWatch, fx, fy, profile);
+      ctx.restore();
+      return;
+    }
 
     if (sleeveShort) {
       // Bare forearm beneath short sleeve
@@ -2537,6 +2889,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   if (!back) drawFace(ctx, a, hx, hy, R, fx, profile, skin);
 
   // ---- top & back-of-head hair ----
+  if (coveringHat) beginHatHairClip(ctx, hx, hy, R);
   drawHairTop(ctx, hair, a.hairStyle);
   if (a.hairStyle === "buns" && !back) {
     const b1 = () => puff(ctx, hx - R * 0.9, hy - R * 0.92, R * 0.48, R * 0.46, 8);
@@ -2546,10 +2899,12 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     b2();
     cel(ctx, b2, a.hairColor, undefined, 2.0);
   }
+  if (coveringHat) ctx.restore();
 
   // ---- eyewear & headwear accessories ----
   drawGlasses(ctx, a, hx, hy, R, fx, back, profile);
   drawHat(ctx, a, hx, hy, R, fx, back, profile);
+  if (coveringHat) drawHatContactShadow(ctx, a, hx, hy, R, fx, back, profile);
 
   // near arm for profile
   if (profile) {

@@ -1777,6 +1777,26 @@ function drawVenueSpeaker(ctx: CanvasRenderingContext2D, p: VenueProp, opts: Ren
   }
 }
 
+function drawLoungeBackrestOnly(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions, cx: number, cy: number) {
+  const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
+  const style = p.seat ?? "booth";
+  const beach = venue?.id === "miami-beach" || venue?.id === "monaco-beach";
+  const pal: SeatPalette = style === "lounger"
+    ? { base: "#6e4c2e", cushion: "#e8e0d2", back: "#ddd3c2", accent: "#c7a368" }
+    : beach
+    ? venue?.id === "monaco-beach"
+      ? { base: "#785738", cushion: "#ece5d8", back: "#dfd5c3", accent: "#c9a861" }
+      : { base: "#6b4a2f", cushion: "#366c7c", back: "#2c5b69", accent: "#d4b483" }
+    : venue?.id === "germany-underground"
+    ? { base: "#282c38", cushion: "#69557d", back: "#58466b", accent: "#b096c7" }
+    : venue?.id === "seattle-underground"
+    ? { base: "#3d2b1f", cushion: "#8c5734", back: "#754729", accent: "#d1a777" }
+    : venue?.id === "la-rooftop"
+    ? { base: "#5e412b", cushion: "#c47d58", back: "#ad6b48", accent: "#e3c5a8" }
+    : { base: "#59412e", cushion: "#4f6a87", back: "#415973", accent: "#cbb38a" };
+  drawOrientedSeat(ctx, cx, cy, faceFromDirection(p.facing), style, pal, "backrest");
+}
+
 function drawLounge(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions) {
   const c = gridToWorld(p.x, p.y);
   const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
@@ -1795,7 +1815,7 @@ function drawLounge(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOpt
     : venue?.id === "la-rooftop"
     ? { base: "#5e412b", cushion: "#c47d58", back: "#ad6b48", accent: "#e3c5a8" }
     : { base: "#59412e", cushion: "#4f6a87", back: "#415973", accent: "#cbb38a" };
-  drawOrientedSeat(ctx, c.x, c.y, faceFromDirection(p.facing), style, pal);
+  drawOrientedSeat(ctx, c.x, c.y, faceFromDirection(p.facing), style, pal, seatPartFor(p.x, p.y, opts));
 }
 
 function drawBar(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions) {
@@ -2114,6 +2134,28 @@ function drawDeskPc(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOpt
 }
 
 // ---------- tactile 3D isometric furniture ----------
+/** Which part of a seat to draw for the current furniture drawable (depth-split around seated characters). */
+let seatPartOverride: "all" | "base" | "backrest" | null = null;
+
+/**
+ * When a seated character faces away from the viewer, the seat's backrest is on the near side and
+ * must be drawn AFTER the character (it covers their back). Returns the part for the base pass.
+ */
+function seatPartFor(x: number, y: number, opts: RenderOptions): "all" | "base" {
+  return seatNeedsFrontBackrest(x, y, opts) ? "base" : "all";
+}
+
+function seatNeedsFrontBackrest(x: number, y: number, opts: RenderOptions): boolean {
+  return opts.characters.some(
+    (ch) =>
+      !ch.moving &&
+      ch.action === "sit" &&
+      Math.round(ch.x) === Math.round(x) &&
+      Math.round(ch.y) === Math.round(y) &&
+      (ch.facing === "N" || ch.facing === "NE" || ch.facing === "NW")
+  );
+}
+
 function drawFurnitureCore(
   ctx: CanvasRenderingContext2D,
   item: FurnitureItem,
@@ -2166,12 +2208,20 @@ function drawFurnitureCore(
     case "chair":
     case "couch": {
       const style = item.category === "chair" ? "chair" : item.id === "couch-booth" ? "booth" : "couch";
-      drawOrientedSeat(ctx, cx, cy, faceFromRotation(rotation), style, {
-        base: shade(P, -0.3),
-        cushion: P,
-        back: shade(P, 0.08),
-        accent: A
-      });
+      drawOrientedSeat(
+        ctx,
+        cx,
+        cy,
+        faceFromRotation(rotation),
+        style,
+        {
+          base: shade(P, -0.3),
+          cushion: P,
+          back: shade(P, 0.08),
+          accent: A
+        },
+        seatPartOverride ?? "all"
+      );
       break;
     }
 
@@ -2641,6 +2691,15 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
   const drawables: Drawable[] = [];
 
   for (const p of layout.props) {
+    if (p.kind === "lounge" && seatNeedsFrontBackrest(p.x, p.y, opts)) {
+      drawables.push({
+        depth: p.x + p.y + 0.36,
+        draw: () => {
+          const c = gridToWorld(p.x, p.y);
+          drawLoungeBackrestOnly(ctx, p, opts, c.x, c.y);
+        }
+      });
+    }
     drawables.push({
       depth: p.x + p.y + (p.kind === "stage" ? 0.4 : 0.1),
       draw: () => {
@@ -2663,10 +2722,26 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
   for (const f of opts.furniture) {
     const item = FURNITURE_BY_ID.get(f.itemId);
     if (item?.isFloorDecal) continue;
+    const isSeatFurn = item?.category === "chair" || item?.category === "couch";
+    const splitSeat = isSeatFurn && seatNeedsFrontBackrest(f.x, f.y, opts);
     drawables.push({
       depth: f.x + f.y + 0.12,
-      draw: () => drawFurniture(ctx, f, opts)
+      draw: () => {
+        seatPartOverride = splitSeat ? "base" : null;
+        drawFurniture(ctx, f, opts);
+        seatPartOverride = null;
+      }
     });
+    if (splitSeat) {
+      drawables.push({
+        depth: f.x + f.y + 0.36,
+        draw: () => {
+          seatPartOverride = "backrest";
+          drawFurniture(ctx, f, opts);
+          seatPartOverride = null;
+        }
+      });
+    }
   }
 
   if (opts.placementGhost) {
@@ -2956,7 +3031,8 @@ function drawOrientedSeat(
   cy: number,
   face: IsoFace,
   style: "chair" | "couch" | "booth" | "lounger",
-  pal: SeatPalette
+  pal: SeatPalette,
+  part: "all" | "base" | "backrest" = "all"
 ) {
   const back = faceVec(((face + 2) % 4) as IsoFace, 1);
   const side = faceVec(((face + 1) % 4) as IsoFace, 1);
@@ -3199,6 +3275,14 @@ function drawOrientedSeat(
     }
   };
 
+  if (part === "base") {
+    drawFrameAndSeat();
+    return;
+  }
+  if (part === "backrest") {
+    drawBackrest();
+    return;
+  }
   if (facesViewer(face)) {
     drawBackrest();
     drawFrameAndSeat();
