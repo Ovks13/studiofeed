@@ -60,12 +60,19 @@ import {
   TILE_H
 } from "./engine/IsoRenderer";
 import { musicEngine } from "./audio/MusicEngine";
+import { GlobalWorldMap } from "./components/GlobalWorldMap";
+import { BackpackModal } from "./components/BackpackModal";
+import { PhoneFrameModal, PhoneStyle } from "./components/PhoneFrameModal";
 import {
   Backpack,
+  Ban,
   Globe2,
   HelpCircle,
   Heart,
   Map as MapIcon,
+  MapPin,
+  ShieldCheck,
+  UserX,
   MessageCircle,
   Music,
   Phone,
@@ -120,7 +127,9 @@ interface SaveData {
   rooms: PrivateRoom[];
   roomSlots: number;
   tracks: StudioTrack[];
-  settings: { controlMode: ControlMode; showProximity: boolean; muted: boolean };
+  settings: { controlMode: ControlMode; showProximity: boolean; muted: boolean; phoneStyle?: PhoneStyle };
+  friends: Friend[];
+  blockedIds: string[];
   reports: Report[];
 }
 
@@ -149,7 +158,16 @@ const DEFAULT_SAVE: SaveData = {
   rooms: [],
   roomSlots: DEFAULT_ROOM_LIMIT,
   tracks: [],
-  settings: { controlMode: "tap", showProximity: true, muted: false },
+  settings: { controlMode: "tap", showProximity: true, muted: false, phoneStyle: "iphone" },
+  friends: [
+    { id: "maya", name: "Maya", online: true, where: "New York Rooftop" },
+    { id: "devon", name: "Devon", online: true, where: "Germany Underground Venue" },
+    { id: "sora", name: "Sora", online: true, where: "Tokyo Electric Lounge" },
+    { id: "leo", name: "Leo", online: false, where: "Offline" },
+    { id: "priya", name: "Priya", online: true, where: "Korea Sound Loft" },
+    { id: "kai", name: "Kai", online: false, where: "Offline" }
+  ],
+  blockedIds: [],
   reports: []
 };
 
@@ -170,6 +188,8 @@ function loadSave(): SaveData {
         return merged;
       })(),
       settings: { ...DEFAULT_SAVE.settings, ...(parsed.settings ?? {}) },
+      friends: Array.isArray(parsed.friends) ? parsed.friends : DEFAULT_SAVE.friends,
+      blockedIds: Array.isArray(parsed.blockedIds) ? parsed.blockedIds : DEFAULT_SAVE.blockedIds,
       backpack: parsed.backpack ?? DEFAULT_SAVE.backpack,
       rooms: (parsed.rooms ?? []).map((r) => ({
         ...r,
@@ -244,10 +264,10 @@ function AvatarPreview({ avatar, facing = "S", className }: { avatar: AvatarConf
   return <canvas ref={ref} className={className ?? "avatar-preview"} />;
 }
 
-function Modal({ title, icon, onClose, children, tabs, phone }: { title: React.ReactNode; icon?: React.ReactNode; onClose: () => void; children: React.ReactNode; tabs?: React.ReactNode; phone?: boolean }) {
+function Modal({ title, icon, onClose, children, tabs, phone, wide }: { title: React.ReactNode; icon?: React.ReactNode; onClose: () => void; children: React.ReactNode; tabs?: React.ReactNode; phone?: boolean; wide?: boolean }) {
   return (
     <div className="modal-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={"modal-card" + (phone ? " phone-frame" : "")} role="dialog" aria-modal="true">
+      <div className={"modal-card" + (phone ? " phone-frame" : "") + (wide ? " modal-wide" : "")} role="dialog" aria-modal="true">
         <div className="modal-header">
           <div className="modal-title">{icon}{title}</div>
           <button className="modal-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
@@ -983,6 +1003,8 @@ export default function App() {
     listeners.forEach((n, i) => {
       window.setTimeout(() => {
         if (!npcs.current.includes(n)) return;
+        const blocked = saveRef.current.blockedIds ?? [];
+        if (blocked.includes(n.id) || blocked.includes(n.avatar.displayName.toLowerCase())) return;
         if (!isWithinProximity(player.current.x, player.current.y, n.x, n.y)) return;
         const reply = n.replies[Math.floor(Math.random() * n.replies.length)];
         n.bubbleText = reply;
@@ -1668,7 +1690,14 @@ export default function App() {
             <button onClick={() => setChatOpen(false)} aria-label="Hide chat"><X size={14} /></button>
           </div>
           <div className="chat-drawer-messages">
-            {chatLog.slice(-12).map((m) => (
+            {chatLog
+              .filter((m) => {
+                if (m.isSystem || m.senderId === "me") return true;
+                const blocked = save.blockedIds ?? [];
+                return !blocked.includes(m.senderId) && !blocked.includes(m.senderName.toLowerCase());
+              })
+              .slice(-12)
+              .map((m) => (
               <div key={m.id} className={"chat-line" + (m.isSystem ? " system" : "")}>
                 {!m.isSystem && <b style={{ color: m.senderId === "me" ? "#7dd3fc" : "#fcd34d" }}>{m.senderName}: </b>}
                 {m.text}
@@ -1730,15 +1759,15 @@ export default function App() {
             <button type="submit" className="chat-send-btn" aria-label="Send"><Send size={16} /></button>
           </form>
           <div className="nav-actions">
-            <button className={"nav-btn" + (modal === "backpack" ? " active" : "")} onClick={() => setModal(modal === "backpack" ? null : "backpack")}>
-              <Backpack size={18} /> Backpack
-              {backpackCount > 0 && <span className="nav-badge">{backpackCount}</span>}
+            <button className={"nav-btn" + (modal === "world" ? " active" : "")} onClick={() => setModal(modal === "world" ? null : "world")}>
+              <MapPin size={18} /> Map
             </button>
             <button className={"nav-btn" + (modal === "phone" ? " active" : "")} onClick={() => setModal(modal === "phone" ? null : "phone")}>
               <Smartphone size={18} /> Phone
             </button>
-            <button className={"nav-btn" + (modal === "world" ? " active" : "")} onClick={() => setModal(modal === "world" ? null : "world")}>
-              <Globe2 size={18} /> World
+            <button className={"nav-btn" + (modal === "backpack" ? " active" : "")} onClick={() => setModal(modal === "backpack" ? null : "backpack")}>
+              <Backpack size={18} /> Backpack
+              {backpackCount > 0 && <span className="nav-badge">{backpackCount}</span>}
             </button>
             <button className={"nav-btn" + (modal === "help" ? " active" : "")} onClick={() => setModal(modal === "help" ? null : "help")}>
               <HelpCircle size={18} /> Help
@@ -1750,92 +1779,131 @@ export default function App() {
 
       {/* ---------------- Backpack ---------------- */}
       {modal === "backpack" && (
-        <Modal title="Backpack" icon={<Backpack size={18} />} onClose={() => setModal(null)}>
-          {location.kind !== "private" && (
-            <div className="info-box">You're in a public venue. Travel to one of your Private Rooms (World → Private Rooms) to place furniture.</div>
-          )}
-          {backpackCount === 0 ? (
-            <p className="muted">Your Backpack is empty. Buy furniture in Phone → Shop.</p>
-          ) : (
-            <div className="grid-3">
-              {Object.entries(save.backpack).map(([id, count]) => {
-                const item = FURN_BY_ID.get(id);
-                if (!item || count <= 0) return null;
-                return (
-                  <div key={id} className="card-box">
-                    <FurnitureSwatch item={item} />
-                    <div className="card-title">{item.name}</div>
-                    <div className="muted small">{STYLE_LABELS[item.style]} · {CATEGORY_LABELS[item.category]} · ×{count}</div>
-                    <button
-                      className="btn-primary"
-                      disabled={location.kind !== "private"}
-                      onClick={() => {
-                        setPlacingItem(id);
-                        setSelectedFurn(null);
-                        setGhostRot(0);
-                        ghost.current = { x: Math.round(player.current.x) + 1, y: Math.round(player.current.y) };
-                        setModal(null);
-                      }}
-                    >
-                      Place
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {currentRoom && currentRoom.furniture.length > 0 && (
-            <>
-              <h4 className="section-title">Placed in {currentRoom.name}</h4>
-              <div className="list">
-                {currentRoom.furniture.map((f) => (
-                  <div key={f.instanceId} className="list-row">
-                    <span>{FURN_BY_ID.get(f.itemId)?.name} <span className="muted small">({f.x},{f.y})</span></span>
-                    <button className="btn-secondary" onClick={() => { setSelectedFurn(f.instanceId); setModal(null); }}>Select</button>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-          <button className="btn-secondary" style={{ marginTop: 12 }} onClick={() => { setModal("phone"); setPhoneTab("shop"); setShopTab("furniture"); }}>
-            <ShoppingBag size={14} /> Buy more furniture
-          </button>
-        </Modal>
+        <BackpackModal
+          backpack={save.backpack}
+          likes={likes}
+          inPrivateRoom={location.kind === "private"}
+          currentRoomName={currentRoom?.name ?? null}
+          placedFurniture={currentRoom?.furniture ?? []}
+          onPlaceItem={(id) => {
+            setPlacingItem(id);
+            setSelectedFurn(null);
+            setGhostRot(0);
+            ghost.current = { x: Math.round(player.current.x) + 1, y: Math.round(player.current.y) };
+            setModal(null);
+          }}
+          onSelectPlaced={(instanceId) => {
+            setSelectedFurn(instanceId);
+            setModal(null);
+          }}
+          onBuyFurniture={buyFurniture}
+          onClose={() => setModal(null)}
+        />
       )}
 
       {/* ---------------- Phone ---------------- */}
       {modal === "phone" && (
-        <Modal
-          phone
-          title={<span>StudioFeed Phone <span className="likes-inline"><Heart size={13} fill="#f43f5e" color="#f43f5e" /> {likes}</span></span>}
-          icon={<Phone size={18} />}
-          onClose={() => setModal(null)}
-          tabs={
-            <div className="tabs-row">
-              {([["friends", "Friends", <Users size={14} key="u" />], ["music", "Music", <Music size={14} key="m" />], ["shop", "Shop", <ShoppingBag size={14} key="s" />], ["avatar", "Avatar", <Settings size={14} key="a" />]] as const).map(([id, label, ic]) => (
-                <button key={id} className={"tab-btn" + (phoneTab === id ? " active" : "")} onClick={() => setPhoneTab(id)}>{ic} {label}</button>
-              ))}
-            </div>
+        <PhoneFrameModal
+          phoneStyle={save.settings.phoneStyle ?? "iphone"}
+          onChangeStyle={(phoneStyle) =>
+            setSave((s) => ({ ...s, settings: { ...s.settings, phoneStyle } }))
           }
+          phoneTab={phoneTab}
+          onChangeTab={setPhoneTab}
+          likes={likes}
+          onClose={() => setModal(null)}
         >
           {phoneTab === "friends" && (
-            <div className="list">
-              {FRIENDS.map((f) => (
-                <div key={f.id} className="list-row">
-                  <span><span className={"status-dot" + (f.online ? " on" : "")} /> <b>{f.name}</b> <span className="muted small">· {f.where}</span></span>
-                  {f.online && (
-                    <button
-                      className="btn-secondary"
-                      onClick={() => {
-                        const v = VENUES.find((vv) => vv.name === f.where);
-                        if (v) travel({ kind: "venue", venueId: v.id });
-                      }}
-                    >
-                      Join
-                    </button>
-                  )}
+            <div className="friends-list-wrap">
+              <div className="friends-list-header">
+                <span className="muted small">
+                  {save.friends.filter((f) => f.online && !save.blockedIds.includes(f.id)).length} online · {save.friends.length} friends
+                </span>
+                {save.blockedIds.length > 0 && (
+                  <span className="blocked-count-pill">{save.blockedIds.length} blocked</span>
+                )}
+              </div>
+              {save.friends.length === 0 ? (
+                <div className="card-box" style={{ textAlign: "center", padding: 18 }}>
+                  <p className="muted small">No friends in your list right now.</p>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                      setSave((s) => ({ ...s, friends: FRIENDS, blockedIds: [] }));
+                      showToast("Restored friends list");
+                    }}
+                  >
+                    Restore Friends
+                  </button>
                 </div>
-              ))}
+              ) : (
+                <div className="list">
+                  {save.friends.map((f) => {
+                    const isBlocked = save.blockedIds.includes(f.id);
+                    return (
+                      <div key={f.id} className={"friend-row" + (isBlocked ? " blocked" : "")}>
+                        <div className="friend-meta">
+                          <div className="friend-name-line">
+                            <span className={"status-dot" + (f.online && !isBlocked ? " on" : "")} />
+                            <b>{f.name}</b>
+                            {isBlocked && <span className="friend-blocked-tag">Blocked</span>}
+                          </div>
+                          <div className="muted small friend-where">
+                            {isBlocked ? "Chat & invites muted" : f.where}
+                          </div>
+                        </div>
+                        <div className="friend-actions">
+                          {f.online && !isBlocked && (
+                            <button
+                              type="button"
+                              className="friend-act-btn join"
+                              onClick={() => {
+                                const v = VENUES.find((vv) => vv.name === f.where);
+                                if (v) travel({ kind: "venue", venueId: v.id });
+                              }}
+                            >
+                              Join
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className={"friend-act-btn " + (isBlocked ? "unblock" : "block")}
+                            title={isBlocked ? "Unblock " + f.name : "Block " + f.name}
+                            onClick={() => {
+                              setSave((s) => {
+                                const nextBlocked = isBlocked
+                                  ? s.blockedIds.filter((id) => id !== f.id && id !== f.name.toLowerCase())
+                                  : Array.from(new Set([...s.blockedIds, f.id, f.name.toLowerCase()]));
+                                return { ...s, blockedIds: nextBlocked };
+                              });
+                              showToast(isBlocked ? "Unblocked " + f.name : "Blocked " + f.name);
+                            }}
+                          >
+                            {isBlocked ? <><ShieldCheck size={12} /> Unblock</> : <><Ban size={12} /> Block</>}
+                          </button>
+                          <button
+                            type="button"
+                            className="friend-act-btn delete"
+                            aria-label={"Delete " + f.name}
+                            title={"Remove " + f.name + " from friends"}
+                            onClick={() => {
+                              setSave((s) => ({
+                                ...s,
+                                friends: s.friends.filter((x) => x.id !== f.id),
+                                blockedIds: s.blockedIds.filter((id) => id !== f.id && id !== f.name.toLowerCase())
+                              }));
+                              showToast("Removed " + f.name + " from friends");
+                            }}
+                          >
+                            <UserX size={12} /> Delete
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
@@ -1920,37 +1988,28 @@ export default function App() {
               onPickClothing={buyClothing}
             />
           )}
-        </Modal>
+        </PhoneFrameModal>
       )}
 
       {/* ---------------- World ---------------- */}
       {modal === "world" && (
         <Modal
-          title="World Map & Private Rooms"
+          wide
+          title="Global Map & Private Rooms"
           icon={<MapIcon size={18} />}
           onClose={() => setModal(null)}
           tabs={
             <div className="tabs-row">
-              <button className={"tab-btn" + (worldTab === "venues" ? " active" : "")} onClick={() => setWorldTab("venues")}><Globe2 size={14} /> Global Venues</button>
+              <button className={"tab-btn" + (worldTab === "venues" ? " active" : "")} onClick={() => setWorldTab("venues")}><Globe2 size={14} /> Public Venues</button>
               <button className={"tab-btn" + (worldTab === "rooms" ? " active" : "")} onClick={() => setWorldTab("rooms")}><DoorOpen size={14} /> Private Rooms ({save.rooms.length}/{save.roomSlots})</button>
             </div>
           }
         >
           {worldTab === "venues" && (
-            <div className="grid-2">
-              {VENUES.map((v) => {
-                const here = location.kind === "venue" && location.venueId === v.id;
-                return (
-                  <div key={v.id} className={"card-box venue-card" + (here ? " selected" : "")} style={{ background: "linear-gradient(135deg," + v.skyTop + "," + shade(v.skyBottom, -0.2) + ")" }}>
-                    <div className="venue-art" style={{ background: "linear-gradient(120deg," + v.accentColor + "," + v.secondaryColor + ")" }} />
-                    <div className="card-title">{v.name}</div>
-                    <div className="muted small">{v.city} · ~{v.baseCrowd} people</div>
-                    <p className="small">{v.tagline}</p>
-                    <button className="btn-primary" disabled={here} onClick={() => travel({ kind: "venue", venueId: v.id })}>{here ? "You are here" : "Travel"}</button>
-                  </div>
-                );
-              })}
-            </div>
+            <GlobalWorldMap
+              currentVenueId={location.kind === "venue" ? location.venueId : null}
+              onTravel={(venueId) => travel({ kind: "venue", venueId })}
+            />
           )}
 
           {worldTab === "rooms" && (

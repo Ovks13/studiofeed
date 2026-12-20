@@ -220,3 +220,982 @@ input[type=range] { accent-color: #38bdf8; }
 }
 
 .tabs-row { flex-shrink: 0; }
+
+/* ==========================================================================
+   Stage 2: Global World Map, Switchable iPhone/Android Phone, 5x10 Backpack
+   ========================================================================== */
+
+.modal-card.modal-wide {
+  max-width: 920px;
+}
+
+/* ---------- Global World Map & Venue Live Preview ---------- */
+.world-map-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.world-map-stage {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: #060e1f;
+  box-shadow: inset 0 0 36px rgba(56, 189, 248, 0.08), 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.world-map-hud-bar {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.world-map-hud-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 14, 31, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  backdrop-filter: blur(8px);
+}
+
+.world-map-hud-hint {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 14, 31, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.world-map-svg {
+  display: block;
+  width: 100%;
+  max-height: 276px;
+  height: auto;
+  aspect-ratio: 1000 / 450;
+  user-select: none;
+}
+
+.map-pin-group {
+  cursor: pointer;
+  outline: none;
+}
+
+.map-pin-group:hover .map-pin-label {
+  fill: #ffffff;
+}
+
+.map-pin-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  fill: #dbeafe;
+  paint-order: stroke;
+  stroke: rgba(5, 11, 24, 0.92);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  transition: fill 0.15s ease;
+}
+
+.map-pin-label.active {
+  fill: #ffffff;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+@keyframes sfPinPulse {
+  0%, 100% { transform: scale(1); opacity: 0.32; }
+  50% { transform: scale(1.38); opacity: 0.12; }
+}
+
+.map-pin-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sfPinPulse 2s ease-in-out infinite;
+}
+
+.world-venue-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.world-venue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.world-venue-pill:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #fff;
+}
+
+.world-venue-pill.active {
+  background: rgba(15, 23, 42, 0.92);
+  color: #ffffff;
+}
+
+.world-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.world-pill-here {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+.venue-preview-panel {
+  display: grid;
+  grid-template-columns: minmax(260px, 1.15fr) minmax(240px, 1fr);
+  gap: 14px;
+  padding: 12px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  align-items: center;
+}
+
+.venue-preview-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9.2;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #060b16;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.venue-preview-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.venue-preview-live-pill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(5, 10, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  backdrop-filter: blur(6px);
+}
+
+.venue-preview-live-pill .live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+}
+
+.venue-preview-details {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.venue-preview-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.venue-vibe-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid;
+}
+
+.venue-crowd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.venue-preview-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
+.venue-preview-city {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #93c5fd;
+}
+
+.venue-preview-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.venue-preview-actions {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.venue-travel-btn {
+  padding: 9px 18px;
+  font-size: 13px;
+}
+
+.venue-here-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #86efac;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .venue-preview-panel {
+    grid-template-columns: 1fr;
+  }
+  .world-map-hud-hint {
+    display: none;
+  }
+}
+
+/* ---------- Switchable iPhone / Android Realistic Smartphone ---------- */
+.phone-chassis {
+  position: relative;
+  width: min(410px, 95vw);
+  height: min(760px, 88vh);
+  display: flex;
+  padding: 10px;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.78),
+    inset 0 1px 2px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55);
+  transition: border-radius 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.phone-chassis.ios {
+  border-radius: 48px;
+  background: linear-gradient(155deg, #525966 0%, #262a33 38%, #15181e 72%, #3d4350 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+}
+
+.phone-chassis.android {
+  border-radius: 30px;
+  background: linear-gradient(155deg, #2e3d3a 0%, #171e1e 42%, #111516 76%, #2b3f39 100%);
+  border: 1.5px solid rgba(52, 211, 153, 0.32);
+}
+
+/* Side hardware buttons */
+.phone-hw-btn {
+  position: absolute;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #6b7280, #1f2937);
+  pointer-events: none;
+}
+
+.phone-hw-btn.vol-up { left: -4px; top: 122px; height: 42px; }
+.phone-hw-btn.vol-down { left: -4px; top: 174px; height: 42px; }
+.phone-hw-btn.power { right: -4px; top: 148px; height: 62px; }
+
+.phone-screen {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.phone-chassis.ios .phone-screen {
+  border-radius: 39px;
+  background: linear-gradient(180deg, #0d1323 0%, #090d18 100%);
+}
+
+.phone-chassis.android .phone-screen {
+  border-radius: 22px;
+  background: linear-gradient(180deg, #0b1615 0%, #080f11 100%);
+}
+
+.phone-status-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 22px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.phone-clock {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.phone-dynamic-island {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  width: 96px;
+  height: 24px;
+  border-radius: 999px;
+  background: #020305;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 9px;
+  gap: 8px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.phone-island-sensor {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #0e1726;
+}
+
+.phone-island-lens {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #3b82f6 0%, #1e3a8a 45%, #020617 75%);
+  box-shadow: 0 0 0 1.5px #111827;
+}
+
+.phone-punch-hole {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #020406;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phone-punch-lens {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #34d399, #064e3b 65%, #020617);
+}
+
+.phone-status-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #e2e8f0;
+}
+
+.phone-battery {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 21px;
+  height: 10.5px;
+  padding: 1.5px;
+  border: 1.4px solid rgba(248, 250, 252, 0.85);
+  border-radius: 3px;
+}
+
+.phone-battery::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 2.5px;
+  width: 2px;
+  height: 4px;
+  border-radius: 0 1px 1px 0;
+  background: rgba(248, 250, 252, 0.85);
+}
+
+.phone-battery-fill {
+  width: 82%;
+  height: 100%;
+  border-radius: 1.5px;
+  background: #4ade80;
+}
+
+.phone-app-header {
+  padding: 6px 14px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.phone-chassis.ios .phone-app-header {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(16px);
+}
+
+.phone-chassis.android .phone-app-header {
+  background: rgba(16, 185, 129, 0.07);
+}
+
+.phone-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.phone-brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.phone-header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phone-style-switcher {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.phone-style-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.phone-style-btn.active {
+  color: #ffffff;
+}
+
+.phone-chassis.ios .phone-style-btn.active {
+  background: #0284c7;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.45);
+}
+
+.phone-chassis.android .phone-style-btn.active {
+  background: #059669;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.45);
+}
+
+.phone-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  border: none;
+  cursor: pointer;
+}
+
+.phone-close-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.phone-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.phone-tabs.ios {
+  padding: 3px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.phone-tabs.android {
+  gap: 6px;
+}
+
+.phone-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.phone-tabs.ios .phone-tab-btn {
+  border-radius: 11px;
+}
+
+.phone-tabs.ios .phone-tab-btn.active {
+  background: rgba(56, 189, 248, 0.25);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+.phone-tabs.android .phone-tab-btn {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.phone-tabs.android .phone-tab-btn.active {
+  background: rgba(16, 185, 129, 0.28);
+  color: #d1fae5;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.55);
+}
+
+.phone-screen-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 12px 14px;
+}
+
+/* Keep grids inside phone screen crisp with zero horizontal clipping */
+.phone-screen-body .grid-3 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.phone-screen-body .avatar-layout {
+  grid-template-columns: 1fr;
+}
+
+.phone-screen-body .avatar-preview-wrap {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.phone-screen-body .avatar-preview-actions {
+  flex-direction: column;
+  flex: 1;
+}
+
+.phone-ios-home-area {
+  flex-shrink: 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.phone-ios-home-pill {
+  width: 118px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.65);
+}
+
+.phone-android-nav {
+  flex-shrink: 0;
+  height: 38px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  background: rgba(2, 10, 9, 0.85);
+  border-top: 1px solid rgba(52, 211, 153, 0.14);
+}
+
+.android-nav-btn {
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #a7f3d0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+
+.android-nav-btn:hover {
+  opacity: 1;
+  background: rgba(52, 211, 153, 0.1);
+}
+
+/* ---------- Friends List Block & Delete ---------- */
+.friends-list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.friends-list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.blocked-count-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.18);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+
+.friend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.phone-chassis.android .friend-row {
+  background: rgba(16, 185, 129, 0.07);
+  border-color: rgba(52, 211, 153, 0.14);
+}
+
+.friend-row.blocked {
+  opacity: 0.62;
+  background: rgba(148, 163, 184, 0.06);
+  border-style: dashed;
+}
+
+.friend-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.friend-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.friend-where {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.friend-blocked-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+}
+
+.friend-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.friend-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.13s ease;
+}
+
+.friend-act-btn.join {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+}
+
+.friend-act-btn.block {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+}
+
+.friend-act-btn.unblock {
+  background: rgba(34, 197, 94, 0.18);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: #bbf7d0;
+}
+
+.friend-act-btn.delete {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.35);
+  color: #fecdd3;
+}
+
+.friend-act-btn:hover {
+  filter: brightness(1.16);
+}
+
+/* ---------- Backpack-Shaped 5x10 Inventory Modal ---------- */
+.backpack-shell {
+  position: relative;
+  width: min(620px, 95vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 26px;
+}
+
+/* Curved padded top carry handle */
+.backpack-handle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 148px;
+  height: 44px;
+  border-radius: 74px 74px 12px 12px;
+  background: linear-gradient(180deg, #4b5563 0%, #2b323f 100%);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  z-index: 0;
+}
+
+.backpack-handle-inner {
+  width: 96px;
+  height: 22px;
+  border-radius: 48px 48px 4px 4px;
+  background: rgba(4, 7, 15, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Subtle side pockets / strap silhouette accents */
+.backpack-side-pocket {
+  position: absolute;
+  bottom: 34px;
+  width: 24px;
+  height: 170px;
+  background: linear-gradient(180deg, #333c4e 0%, #1e2533 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  z-index: 0;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.backpack-side-pocket.left {
+  left: -14px;
+  border-radius: 18px 0 0 24px;
+  border-right: none;
+}
+
+.backpack-side-pocket.right {
+  right: -14px;
+  border-radius: 0 18px 24px 0;
+  border-left: none;
+}
+
+.backpack-body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-height: calc(88vh - 26px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 72px 72px 32px 32px;
+  background: linear-gradient(180deg, #252c3b 0%, #171c28 32%, #111622 100%);
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  box-shadow:
+    0 28px 72px rgba(0, 0, 0, 0.72),
+    inset 0 2px 0 rgba(255, 255, 255, 0.16);
+}
+
+.backpack-flap {
+  position: relative;
+  padding: 20px 24px 16px;
+  background: linear-gradient(180deg, #333d52 0%, #242b3c 100%);
+  border-radius: 70px 70px 28px 28px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.32);
+  flex-shrink: 0;
+}
+
+.backpack-flap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.backpack-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.backpack-icon-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.4);
+}
+
+.backpack-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.15;
+}
+
+.backpack-subtitle {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.backpack-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.backpack-flap-tabs {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 13px;
+  background: rgba(9, 13, 24, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.bp-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.bp-tab-btn.active {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.3), rgba(234, 88, 12, 0.3));
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55);
+}
+
+/* Stitched seam & metallic zipper pull */
+.backpack-zipper-seam {
+  position: relative;
+  margin-top: 12px;
