@@ -10,7 +10,11 @@ import {
   StudioTrack,
   createStarterRoomFurniture,
   resolveAvatarOutfit,
-  sanitizeWearableHat
+  sanitizeWearableHat,
+  SocialLink,
+  SocialShareAudience,
+  sanitizeSocialAudience,
+  sanitizeSocialLinks
 } from "@studiofeed/shared";
 import type { PhoneStyle } from "../components/PhoneFrameModal";
 
@@ -45,6 +49,10 @@ export interface SaveData {
   friends: Friend[];
   blockedIds: string[];
   reports: Report[];
+  /** Linked social media accounts (TikTok, Instagram, Facebook, SoundCloud, Pinterest, Snapchat). */
+  socialLinks?: SocialLink[];
+  /** Who can see & add/follow this account's socials. Default "friends". */
+  socialShareAudience?: SocialShareAudience;
 }
 
 export interface AccountRecord {
@@ -280,7 +288,9 @@ export function hydrateSave(parsed: Partial<SaveData> | undefined, ownerEmail: s
     blockedIds: Array.isArray(parsed.blockedIds) ? parsed.blockedIds : [],
     backpack: parsed.backpack ?? {},
     tracks: Array.isArray(parsed.tracks) ? parsed.tracks : base.tracks,
-    rooms: loadedRooms
+    rooms: loadedRooms,
+    socialLinks: sanitizeSocialLinks(parsed.socialLinks),
+    socialShareAudience: sanitizeSocialAudience(parsed.socialShareAudience)
   };
 }
 
@@ -611,4 +621,49 @@ export async function verifyFounderAccess(input: {
   writeFounderBinding({ email, token });
   setCurrentSessionEmail(email);
   return { ok: true, account: { ...rec, save: hydrateSave(rec.save, rec.email, rec.displayName, true) } };
+}
+
+// ---------- Social links persistence (per account) ----------
+export const SOCIAL_FOLLOWS_KEY = "studiofeed.socialFollows.v1";
+
+/** Saves this account's linked socials + privacy audience. Returns the sanitized settings. */
+export function persistAccountSocials(
+  email: string,
+  settings: { socialLinks: SocialLink[]; socialShareAudience: SocialShareAudience }
+): { socialLinks: SocialLink[]; socialShareAudience: SocialShareAudience } {
+  const clean = {
+    socialLinks: sanitizeSocialLinks(settings.socialLinks),
+    socialShareAudience: sanitizeSocialAudience(settings.socialShareAudience)
+  };
+  const norm = normalizeEmail(email);
+  const all = loadAllAccounts();
+  const existing = all[norm];
+  if (existing) {
+    all[norm] = { ...existing, save: { ...(existing.save ?? {}), ...clean } as SaveData };
+    writeAllAccounts(all);
+  }
+  return clean;
+}
+
+/** "Added ✓ / Following ✓" memory: key `${targetKey}:${platform}` -> timestamp, stored per account. */
+export function loadSocialFollows(email: string): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(SOCIAL_FOLLOWS_KEY);
+    const all = raw ? (JSON.parse(raw) as Record<string, Record<string, number>>) : {};
+    const mine = all[normalizeEmail(email)];
+    return mine && typeof mine === "object" ? mine : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveSocialFollows(email: string, follows: Record<string, number>) {
+  try {
+    const raw = localStorage.getItem(SOCIAL_FOLLOWS_KEY);
+    const all = raw ? (JSON.parse(raw) as Record<string, Record<string, number>>) : {};
+    all[normalizeEmail(email)] = follows;
+    localStorage.setItem(SOCIAL_FOLLOWS_KEY, JSON.stringify(all));
+  } catch {
+    // ignore
+  }
 }

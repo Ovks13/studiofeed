@@ -151,7 +151,7 @@ export function FurnitureCatalogue({
                 </div>
               </>
             ) : (
-              <div className="fc-preview-empty">Click an item on the left.</div>
+              <div className="fc-preview-empty">Tap an item to preview it here.</div>
             )}
           </div>
         </div>

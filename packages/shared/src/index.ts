@@ -1029,3 +1029,5 @@ export function vectorToDirection8(dx: number, dy: number): Direction8 {
   if (angle >= -112.5 && angle < -67.5) return 'N';
   return 'NE';
 }
+
+export * from './socials';

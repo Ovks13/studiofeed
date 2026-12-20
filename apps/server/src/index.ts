@@ -4,7 +4,7 @@ import cors from "cors";
 import { Server } from "colyseus";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import { createHash, timingSafeEqual } from "crypto";
-import { VENUES, ROOM_SHAPES, PROXIMITY_MAX_UNITS, DOWNVOTE_CUTOFF } from "@studiofeed/shared";
+import { VENUES, ROOM_SHAPES, PROXIMITY_MAX_UNITS, DOWNVOTE_CUTOFF, SocialLink, SocialShareAudience, isSocialPlatform, isSocialShareAudience, parseSocialInput, sanitizeSocialAudience, sanitizeSocialLinks, socialPlatformMeta } from "@studiofeed/shared";
 import { StudioRoom } from "./rooms/StudioRoom.js";
 
 const PORT = Number(process.env.PORT) || 2567;
@@ -151,6 +151,94 @@ app.get("/api/auth/oauth/google", (_req, res) => {
 
 app.post("/api/auth/oauth/google/callback", (req, res) => {
   res.json({ ok: true, provider: "gmail", received: Boolean(req.body?.code) });
+});
+
+
+// ---------- Social media account linking & optional privacy ----------
+interface ServerSocialSettings {
+  socialShareAudience: SocialShareAudience;
+  socialLinks: SocialLink[];
+  updatedAt: number;
+}
+const socialSettingsByEmail = new Map<string, ServerSocialSettings>();
+const socialFollowLog: { from: string; target: string; platform: string; at: number }[] = [];
+
+/** Platforms that currently expose an OAuth-authorized follow API usable by third parties (none today for follows). */
+const OAUTH_FOLLOW_SUPPORT: Record<string, boolean> = {
+  tiktok: false, instagram: false, facebook: false, soundcloud: false, pinterest: false, snapchat: false
+};
+
+app.put("/api/auth/social-links", (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ ok: false, error: "Please provide a valid account email." });
+    return;
+  }
+  if (req.body?.socialShareAudience !== undefined && !isSocialShareAudience(req.body.socialShareAudience)) {
+    res.status(400).json({ ok: false, error: "socialShareAudience must be 'private', 'friends', or 'everyone'." });
+    return;
+  }
+  const rawLinks = Array.isArray(req.body?.socialLinks) ? (req.body.socialLinks as unknown[]) : [];
+  const errors: { platform: unknown; error: string }[] = [];
+  const accepted: SocialLink[] = [];
+  for (const item of rawLinks) {
+    const rec = (item ?? {}) as { platform?: unknown; handle?: unknown; input?: unknown; shareable?: unknown };
+    if (!isSocialPlatform(rec.platform)) {
+      errors.push({ platform: rec.platform, error: "Unknown social platform." });
+      continue;
+    }
+    const parsed = parseSocialInput(rec.platform, typeof rec.input === "string" ? rec.input : rec.handle, rec.shareable !== false);
+    if (!parsed.ok) errors.push({ platform: rec.platform, error: parsed.error });
+    else accepted.push(parsed.link);
+  }
+  if (errors.length > 0) {
+    res.status(400).json({ ok: false, error: "Some social links were invalid.", errors });
+    return;
+  }
+  const prev = socialSettingsByEmail.get(email);
+  const settings: ServerSocialSettings = {
+    socialShareAudience: sanitizeSocialAudience(req.body?.socialShareAudience ?? prev?.socialShareAudience),
+    socialLinks: sanitizeSocialLinks(accepted),
+    updatedAt: Date.now()
+  };
+  socialSettingsByEmail.set(email, settings);
+  res.json({ ok: true, email, registered: accountsByEmail.has(email), ...settings });
+});
+
+app.get("/api/auth/social-links", (req, res) => {
+  const email = normalizeEmail(req.query?.email);
+  const settings = socialSettingsByEmail.get(email);
+  res.json({ ok: true, email, socialShareAudience: settings?.socialShareAudience ?? "friends", socialLinks: settings?.socialLinks ?? [] });
+});
+
+app.post("/api/auth/social-follow", (req, res) => {
+  const platform = req.body?.platform;
+  if (!isSocialPlatform(platform)) {
+    res.status(400).json({ ok: false, error: "Unknown social platform." });
+    return;
+  }
+  const parsed = parseSocialInput(platform, typeof req.body?.url === "string" && req.body.url ? req.body.url : req.body?.handle);
+  if (!parsed.ok) {
+    res.status(400).json({ ok: false, error: parsed.error });
+    return;
+  }
+  const from = normalizeEmail(req.body?.fromEmail);
+  const target = typeof req.body?.targetId === "string" ? req.body.targetId.slice(0, 64) : "";
+  socialFollowLog.push({ from, target, platform, at: Date.now() });
+  if (socialFollowLog.length > 5000) socialFollowLog.splice(0, socialFollowLog.length - 5000);
+  const meta = socialPlatformMeta(platform);
+  const oauthReady = OAUTH_FOLLOW_SUPPORT[platform] && Boolean(process.env[`${platform.toUpperCase()}_CLIENT_ID`]);
+  res.json({
+    ok: true,
+    status: "handoff",
+    mode: oauthReady ? "oauth_api" : "direct_link",
+    platform,
+    handle: parsed.link.handle,
+    followUrl: parsed.link.url,
+    action: meta.verb,
+    oauthFollowSupported: Boolean(oauthReady),
+    message: `${meta.verb} @${parsed.link.handle} on ${meta.name} via the platform's own page.`
+  });
 });
 
 const httpServer = http.createServer(app);

@@ -57,7 +57,13 @@ import {
   resolveVenueId,
   gridDistance,
   isWithinProximity,
-  vectorToDirection8
+  vectorToDirection8,
+  SocialLink,
+  SocialPlatform,
+  SocialSettings,
+  sanitizeSocialAudience,
+  sanitizeSocialLinks,
+  socialPlatformMeta
 } from "@studiofeed/shared";
 import { buildPrivateRoomLayout, buildVenueLayout, SceneLayout, VenueProp, WorldNpc } from "./data/WorldLayouts";
 import {
@@ -70,8 +76,13 @@ import {
   loadVenueOverrides,
   persistAccountSave,
   saveVenueOverrides,
-  setCurrentSessionEmail
+  setCurrentSessionEmail,
+  loadSocialFollows,
+  saveSocialFollows
 } from "./auth/accountStore";
+import { SocialLinksApp } from "./components/SocialLinksApp";
+import { SocialFollowList } from "./components/SocialFollowList";
+import { notifySocialFollow, openSocialUrl, socialFollowKey, syncSocialLinksToServer } from "./utils/socials";
 import { LoginGate } from "./components/LoginGate";
 import { PlayerProfileModal } from "./components/PlayerProfileModal";
 import {
@@ -317,6 +328,8 @@ function StudioFeedWorld({
   const [modal, setModal] = useState<null | "backpack" | "phone" | "world" | "help" | "studio" | "settings" | "plaques">(null);
   const [paintPanelOpen, setPaintPanelOpen] = useState(false);
   const [phoneApp, setPhoneApp] = useState<PhoneAppId>("home");
+  const [socialFocus, setSocialFocus] = useState<SocialPlatform | null>(null);
+  const [socialFollows, setSocialFollows] = useState<Record<string, number>>({});
   const [shirtTab, setShirtTab] = useState<"avatar" | "clothes" | "rooms">("avatar");
   const [dmState, setDmState] = useState<{ threads: DmThreads; unread: Record<string, number> }>(() => {
     const loaded = loadThreads(save.friends);
@@ -523,6 +536,10 @@ function StudioFeedWorld({
   useEffect(() => {
     persistAccountSave(account.email, save, { needsCharacterSetup: characterSetupOpen });
   }, [account.email, save, characterSetupOpen]);
+
+  useEffect(() => {
+    setSocialFollows(loadSocialFollows(account.email));
+  }, [account.email]);
 
   useEffect(() => {
     saveVenueOverrides(venueOverrides);
@@ -2101,6 +2118,58 @@ function StudioFeedWorld({
     showToast("Thanks! Your report was submitted.");
   };
 
+  const mySocialSettings: SocialSettings = {
+    socialLinks: sanitizeSocialLinks(save.socialLinks),
+    socialShareAudience: sanitizeSocialAudience(save.socialShareAudience)
+  };
+
+  const saveSocialSettings = (next: SocialSettings) => {
+    const clean: SocialSettings = {
+      socialLinks: sanitizeSocialLinks(next.socialLinks),
+      socialShareAudience: sanitizeSocialAudience(next.socialShareAudience)
+    };
+    setSave((s) => ({ ...s, ...clean }));
+    syncSocialLinksToServer(account.email, clean);
+  };
+
+  const openSocialManager = (platform: SocialPlatform | null) => {
+    setSocialFocus(platform);
+    setActiveDmFriendId(null);
+    setPhoneApp("socials");
+    setModal("phone");
+  };
+
+  /** Phone home screen social app icon: linked -> launch straight to my profile; otherwise open the link/open screen. */
+  const handlePhoneSocialApp = (platform: SocialPlatform) => {
+    const meta = socialPlatformMeta(platform);
+    const link = mySocialSettings.socialLinks.find((l) => l.platform === platform);
+    if (link) {
+      openSocialUrl(link.url);
+      showToast("Opening your " + meta.name + "...");
+    } else {
+      setSocialFocus(platform);
+      setPhoneApp("socials");
+    }
+  };
+
+  /** One-tap Add/Follow on another Aura's socials (or open my own). Marks Added/Following and hands off to the platform. */
+  const handleSocialFollow = (profile: PublicPlayerProfile, link: SocialLink) => {
+    const meta = socialPlatformMeta(link.platform);
+    openSocialUrl(link.url);
+    if (profile.isSelf) {
+      showToast("Opening your " + meta.name + "...");
+      return;
+    }
+    const key = socialFollowKey(profile.displayName, link.platform);
+    setSocialFollows((prev) => {
+      const next = { ...prev, [key]: Date.now() };
+      saveSocialFollows(account.email, next);
+      return next;
+    });
+    notifySocialFollow({ fromEmail: account.email, targetId: profile.id, link });
+    showToast(`${meta.verb === "Add" ? "Adding" : "Following"} @${link.handle} on ${meta.name}...`);
+  };
+
   const likes = save.likes;
 
   // Online Auras directory for the StudioFeed Navigation card (Auras tab)
@@ -2705,6 +2774,12 @@ function StudioFeedWorld({
           unreadDms={unreadDmCount}
           onlineFriendsCount={onlineFriendsCount}
           onClose={() => setModal(null)}
+          socialLinks={mySocialSettings.socialLinks}
+          onSocialApp={handlePhoneSocialApp}
+          onManageSocials={() => {
+            setSocialFocus(null);
+            setPhoneApp("socials");
+          }}
         >
           {phoneApp === "contacts" && (
             <div className="friends-list-wrap">
@@ -2839,6 +2914,14 @@ function StudioFeedWorld({
                             <UserX size={12} /> Delete
                           </button>
                         </div>
+                        {!isBlocked && (
+                          <SocialFollowList
+                            compact
+                            profile={buildFriendProfile(f, true)}
+                            follows={socialFollows}
+                            onFollow={handleSocialFollow}
+                          />
+                        )}
                       </div>
                     );
                   })}
@@ -2923,6 +3006,15 @@ function StudioFeedWorld({
                 </div>
               )}
             </div>
+          )}
+
+          {phoneApp === "socials" && (
+            <SocialLinksApp
+              settings={mySocialSettings}
+              focusPlatform={socialFocus}
+              onSave={saveSocialSettings}
+              onToast={showToast}
+            />
           )}
 
           {phoneApp === "music" && (
@@ -3220,6 +3312,16 @@ function StudioFeedWorld({
       {profileModal && (
         <PlayerProfileModal
           profile={profileModal}
+          socialFollows={socialFollows}
+          onSocialFollow={handleSocialFollow}
+          onManageSocials={
+            profileModal.isSelf
+              ? () => {
+                  setProfileModal(null);
+                  openSocialManager(null);
+                }
+              : undefined
+          }
           onClose={() => setProfileModal(null)}
           onEditAvatar={
             profileModal.isSelf

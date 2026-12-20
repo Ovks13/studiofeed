@@ -3300,8 +3300,10 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     ctx.beginPath();
     ctx.moveTo(st[0], st[1]);
     // rounded cranium over the crown to the forehead
-    C(-0.98, -0.95, -0.5, -1.36, 0.08, -1.32);
-    C(0.52, -1.28, 0.8, -0.98, 0.8, -0.6);
+    // Crown height matches the normal (front) head top (~1.0 R above centre) so the skull never pokes
+    // out above side-profile hair or hat crowns.
+    C(-0.98, -0.92, -0.5, -1.06, 0.08, -1.02);
+    C(0.52, -0.99, 0.8, -0.9, 0.8, -0.6);
     // subtle forehead slope down to the brow ridge
     Q(0.8, -0.4, 0.78, -0.26);
     // brow ridge, nose bridge sloping out to the protruding nose tip

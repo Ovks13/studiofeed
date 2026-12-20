@@ -2851,9 +2851,103 @@ function oriFrontLine(
   ctx.stroke();
 }
 
+/** Soft rounded, pillowed upholstered cushion drawn in the furniture's oriented axes (plush sofas). */
+function oriRoundedCushion(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  ax: OriAxes,
+  sC: number,
+  dC: number,
+  halfSide: number,
+  halfDepth: number,
+  zBot: number,
+  zTop: number,
+  col: string,
+  opts?: { dome?: number; corner?: number; piping?: boolean }
+) {
+  const dome = opts?.dome ?? 2.2;
+  const corner = opts?.corner ?? 0.34;
+  const piping = opts?.piping ?? true;
+  const pt = (s: number, d: number, z: number) => oriPt(cx, cy, ax, sC + s, dC + d, z);
+  const trace = (z: number, lift = 0) => {
+    const cs = halfSide * corner;
+    const cd = halfDepth * corner;
+    const c0 = pt(-halfSide, -halfDepth, z);
+    const c1 = pt(halfSide, -halfDepth, z);
+    const c2 = pt(halfSide, halfDepth, z);
+    const c3 = pt(-halfSide, halfDepth, z);
+    const e0a = pt(-halfSide + cs, -halfDepth, z);
+    const e0b = pt(halfSide - cs, -halfDepth, z);
+    const e1a = pt(halfSide, -halfDepth + cd, z);
+    const e1b = pt(halfSide, halfDepth - cd, z);
+    const e2a = pt(halfSide - cs, halfDepth, z);
+    const e2b = pt(-halfSide + cs, halfDepth, z);
+    const e3a = pt(-halfSide, halfDepth - cd, z);
+    const e3b = pt(-halfSide, -halfDepth + cd, z);
+    const m0 = pt(0, -halfDepth, z + lift);
+    const m1 = pt(halfSide, 0, z + lift * 0.7);
+    const m2 = pt(0, halfDepth, z + lift);
+    const m3 = pt(-halfSide, 0, z + lift * 0.7);
+    ctx.beginPath();
+    ctx.moveTo(e0a.x, e0a.y);
+    ctx.quadraticCurveTo(m0.x, m0.y, e0b.x, e0b.y);
+    ctx.quadraticCurveTo(c1.x, c1.y, e1a.x, e1a.y);
+    ctx.quadraticCurveTo(m1.x, m1.y, e1b.x, e1b.y);
+    ctx.quadraticCurveTo(c2.x, c2.y, e2a.x, e2a.y);
+    ctx.quadraticCurveTo(m2.x, m2.y, e2b.x, e2b.y);
+    ctx.quadraticCurveTo(c3.x, c3.y, e3a.x, e3a.y);
+    ctx.quadraticCurveTo(m3.x, m3.y, e3b.x, e3b.y);
+    ctx.quadraticCurveTo(c0.x, c0.y, e0a.x, e0a.y);
+    ctx.closePath();
+  };
+  const b0 = pt(-halfSide, -halfDepth, zBot);
+  const b1 = pt(halfSide, -halfDepth, zBot);
+  const b2 = pt(halfSide, halfDepth, zBot);
+  const b3 = pt(-halfSide, halfDepth, zBot);
+  const t0 = pt(-halfSide, -halfDepth, zTop);
+  const t1 = pt(halfSide, -halfDepth, zTop);
+  const t2 = pt(halfSide, halfDepth, zTop);
+  const t3 = pt(-halfSide, halfDepth, zTop);
+  const edges: [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }, { x: number; y: number }, number][] = [
+    [b0, b1, t1, t0, (b0.y + b1.y) / 2],
+    [b1, b2, t2, t1, (b1.y + b2.y) / 2],
+    [b2, b3, t3, t2, (b2.y + b3.y) / 2],
+    [b3, b0, t0, t3, (b3.y + b0.y) / 2]
+  ];
+  edges.sort((a, b) => a[4] - b[4]);
+  edges.slice(2).forEach(([p0, p1, p2, p3], idx) => {
+    const mxTop = (p2.x + p3.x) / 2;
+    const myTop = (p2.y + p3.y) / 2 - dome * 0.6;
+    const mxBot = (p0.x + p1.x) / 2;
+    const myBot = (p0.y + p1.y) / 2 + 1.2;
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.quadraticCurveTo(mxBot, myBot, p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.quadraticCurveTo(mxTop, myTop, p3.x, p3.y);
+    ctx.closePath();
+    ctx.fillStyle = shade(col, idx === 0 ? -0.06 : -0.2);
+    ctx.fill();
+  });
+  const g = ctx.createLinearGradient(t0.x, t0.y, t2.x, t2.y);
+  g.addColorStop(0, shade(col, 0.22));
+  g.addColorStop(0.5, shade(col, 0.08));
+  g.addColorStop(1, shade(col, -0.08));
+  trace(zTop, dome);
+  ctx.fillStyle = g;
+  ctx.fill();
+  if (piping) {
+    trace(zTop, dome);
+    ctx.strokeStyle = shade(col, 0.24);
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+  }
+}
+
 /**
  * Distinct multi-seat SOFAS per theme (separate silhouettes from the plush couches):
- *  - couch-retro  : Groove Corduroy Sofa — boxy channel-corduroy bench sofa on a walnut sled
+ *  - couch-retro  : Groove Corduroy Sofa — plush rounded corduroy cushions, sculpted back & rolled arms on a walnut sled
  *  - couch-booth  : Mid-Century Walnut Frame Sofa — exposed walnut frame, slim cushions
  *  - sofa-modern  : Modern Low-Profile Sectional Sofa — low slab cushions on a chrome sled base
  */
@@ -2874,18 +2968,30 @@ function drawThemedSofa(
 
   const base = () => {
     if (kind === "couch-retro") {
-      // Walnut sled base + boxy corduroy body
-      oriBox(ctx, cx, cy, ax, -hs * 0.96, hs * 0.96, -hd * 0.96, hd * 0.96, 0, 4.5, "#6b3e1e");
-      oriBox(ctx, cx, cy, ax, -hs, hs, -hd, hd, 4.5, 14.5, shade(P, -0.12));
-      // seat cushion
-      oriBox(ctx, cx, cy, ax, -hs * 0.78, hs * 0.78, -hd * 0.72, hd * 0.92, 14.5, 18.5, P);
-      // corduroy channel ribs on the front face
-      for (let i = -6; i <= 6; i++) {
-        oriFrontLine(ctx, cx, cy, ax, (i / 7) * hs * 0.72, hd * 0.925, 15.2, 17.8, "rgba(0,0,0,0.16)", 0.8);
+      // Walnut sled base + softly rounded corduroy plinth
+      oriBox(ctx, cx, cy, ax, -hs * 0.92, hs * 0.92, -hd * 0.92, hd * 0.92, 0, 4.2, "#6b3e1e");
+      oriRoundedCushion(ctx, cx, cy, ax, 0, 0, hs, hd, 4.2, 13.5, shade(P, -0.12), { dome: 0.8, corner: 0.3, piping: false });
+      // three plump rounded corduroy seat cushions
+      const inner = hs * 0.76;
+      for (let i = 0; i < 3; i++) {
+        const c = -inner + ((i + 0.5) * (2 * inner)) / 3;
+        const w = inner / 3 - 0.012;
+        oriRoundedCushion(ctx, cx, cy, ax, c, hd * 0.08, w, hd * 0.82, 13.2, 19.2, i === 1 ? shade(P, 0.04) : P, { dome: 2.6, corner: 0.42 });
+        // fine corduroy wales across each cushion top
+        for (let r = -2; r <= 2; r++) {
+          const a = oriPt(cx, cy, ax, c + r * w * 0.3, -hd * 0.55, 20.4);
+          const b = oriPt(cx, cy, ax, c + r * w * 0.3, hd * 0.75, 20.4);
+          ctx.strokeStyle = "rgba(0,0,0,0.13)";
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
       }
-      // square boxy arms
-      for (const s of [-1, 1]) {
-        oriBox(ctx, cx, cy, ax, s * hs * 0.78, s * hs, -hd, hd, 14.5, 23, shade(P, -0.04));
+      // corduroy channel ribs on the rounded front skirt
+      for (let i = -7; i <= 7; i++) {
+        oriFrontLine(ctx, cx, cy, ax, (i / 8) * hs * 0.86, hd * 0.99, 6, 12.2, "rgba(0,0,0,0.14)", 0.8);
       }
     } else if (kind === "couch-booth") {
       // Exposed walnut frame: legs + wooden side panels & rails
@@ -2937,14 +3043,24 @@ function drawThemedSofa(
 
   const backrest = () => {
     if (kind === "couch-retro") {
-      oriBox(ctx, cx, cy, ax, -hs, hs, -hd, -hd * 0.25, 14.5, 31, shade(P, 0.02));
-      // corduroy channels on backrest front
-      for (let i = -6; i <= 6; i++) {
-        oriFrontLine(ctx, cx, cy, ax, (i / 7) * hs * 0.92, -hd * 0.25, 17, 29.5, "rgba(0,0,0,0.15)", 0.8);
+      // sculpted rounded back shell
+      oriRoundedCushion(ctx, cx, cy, ax, 0, -hd * 0.62, hs, hd * 0.38, 12.5, 30.5, shade(P, -0.02), { dome: 2.4, corner: 0.36 });
+      // three plump corduroy back cushions
+      const bin = hs * 0.95;
+      for (let i = 0; i < 3; i++) {
+        const c = -bin + ((i + 0.5) * (2 * bin)) / 3;
+        oriRoundedCushion(ctx, cx, cy, ax, c, -hd * 0.42, bin / 3 - 0.012, hd * 0.2, 17.5, 28.8, shade(P, 0.08), { dome: 2.2, corner: 0.45 });
+        for (let r = -1; r <= 1; r++) {
+          oriFrontLine(ctx, cx, cy, ax, c + r * (bin / 3) * 0.28, -hd * 0.22, 19.5, 27.2, "rgba(0,0,0,0.13)", 0.7);
+        }
       }
-      // accent piping on top rail
-      const a = oriPt(cx, cy, ax, -hs * 0.96, -hd * 0.25, 30.2);
-      const b = oriPt(cx, cy, ax, hs * 0.96, -hd * 0.25, 30.2);
+      // rolled, rounded armrests with soft domed tops
+      for (const sd of [-1, 1]) {
+        oriRoundedCushion(ctx, cx, cy, ax, sd * hs * 0.88, 0, hs * 0.13, hd * 0.96, 13, 23.5, shade(P, -0.03), { dome: 3.0, corner: 0.6 });
+      }
+      // accent piping along the back crest
+      const a = oriPt(cx, cy, ax, -hs * 0.9, -hd * 0.62, 32.4);
+      const b = oriPt(cx, cy, ax, hs * 0.9, -hd * 0.62, 32.4);
       ctx.strokeStyle = A;
       ctx.lineWidth = 1.2;
       ctx.beginPath();

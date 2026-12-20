@@ -1,7 +1,13 @@
 import {
   AvatarConfig,
   PlaqueMilestone,
-  getUnlockedPlaques
+  getUnlockedPlaques,
+  SocialLink,
+  SocialPlatform,
+  SocialShareAudience,
+  parseSocialInput,
+  sanitizeSocialAudience,
+  sanitizeSocialLinks
 } from "@studiofeed/shared";
 import type { AccountRecord, Friend, SaveData } from "../auth/accountStore";
 import type { WorldNpc } from "./WorldLayouts";
@@ -26,6 +32,48 @@ export interface PublicPlayerProfile {
   totalTrackLikes: number;
   tracks: PublicTrackSummary[];
   unlockedPlaques: PlaqueMilestone[];
+  socialLinks?: SocialLink[];
+  socialShareAudience?: SocialShareAudience;
+}
+
+function mkSocials(entries: [SocialPlatform, string, boolean?][]): SocialLink[] {
+  const out: SocialLink[] = [];
+  for (const [platform, handle, shareable] of entries) {
+    const r = parseSocialInput(platform, handle, shareable !== false);
+    if (r.ok) out.push(r.link);
+  }
+  return out;
+}
+
+/** Sample Auras across venues: a realistic mix of linked socials and all 3 privacy settings. */
+const PRESET_SOCIALS: Record<string, { audience: SocialShareAudience; links: SocialLink[] }> = {
+  maya: { audience: "everyone", links: mkSocials([["tiktok", "maya.beats"], ["instagram", "mayamakesmusic"], ["soundcloud", "mayasounds"], ["snapchat", "maya_snaps", false]]) },
+  devon: { audience: "friends", links: mkSocials([["soundcloud", "devonconcrete"], ["tiktok", "devon.dj"], ["facebook", "devon.berlin.dj"]]) },
+  sora: { audience: "private", links: mkSocials([["instagram", "sora.sunset"], ["pinterest", "sorasunset"]]) },
+  leo: { audience: "friends", links: mkSocials([["instagram", "leo.vinyl"], ["snapchat", "leo_brooklyn"], ["soundcloud", "leogroove", false]]) },
+  priya: { audience: "everyone", links: mkSocials([["pinterest", "priyastudio"], ["facebook", "priya.budapest"], ["instagram", "priya.thermal"]]) },
+  kai: { audience: "private", links: mkSocials([["tiktok", "kai.lofi"]]) },
+  nia: { audience: "everyone", links: mkSocials([["tiktok", "nia.waves"], ["snapchat", "niawaves"]]) },
+  marco: { audience: "friends", links: mkSocials([["soundcloud", "marco.rio"], ["instagram", "marco.rio"]]) },
+  amara: { audience: "everyone", links: mkSocials([["instagram", "amara.lagos"], ["pinterest", "amaralagos"], ["tiktok", "amara.afro"]]) }
+};
+
+function socialsForName(name: string, seedKey: string): { socialLinks: SocialLink[]; socialShareAudience: SocialShareAudience } {
+  const preset = PRESET_SOCIALS[name.toLowerCase()] ?? PRESET_SOCIALS[seedKey.toLowerCase()];
+  if (preset) return { socialLinks: preset.links, socialShareAudience: preset.audience };
+  const h = hashString(name + ":socials:" + seedKey);
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 14) || "aura";
+  const audiences: SocialShareAudience[] = ["everyone", "friends", "everyone", "private", "friends"];
+  const audience = audiences[h % audiences.length];
+  const pool: SocialPlatform[] = ["tiktok", "instagram", "soundcloud", "snapchat", "facebook", "pinterest"];
+  const count = 1 + (h % 3);
+  const entries: [SocialPlatform, string, boolean?][] = [];
+  for (let i = 0; i < count; i++) {
+    const platform = pool[(h >> (i * 3 + 2)) % pool.length];
+    if (entries.some(([p]) => p === platform)) continue;
+    entries.push([platform, slug + (platform === "soundcloud" ? "" : ".music"), (h >> (i + 9)) % 4 !== 0]);
+  }
+  return { socialLinks: mkSocials(entries), socialShareAudience: audience };
 }
 
 interface PresetProfileSeed {
@@ -203,7 +251,8 @@ export function buildFriendProfile(friend: Friend, isFriend = true): PublicPlaye
       friendsCount: preset.friendsCount,
       totalTrackLikes,
       tracks: preset.tracks,
-      unlockedPlaques: getUnlockedPlaques(totalTrackLikes, preset.friendsCount, false)
+      unlockedPlaques: getUnlockedPlaques(totalTrackLikes, preset.friendsCount, false),
+      ...socialsForName(friend.name, friend.id)
     };
   }
   return buildNpcProfileFromSeed(friend.id, friend.name, friend.where, PRESET_PROFILES.maya.avatar, isFriend);
@@ -223,7 +272,8 @@ export function buildNpcProfile(npc: WorldNpc, where: string, isFriend: boolean)
       friendsCount: preset.friendsCount,
       totalTrackLikes,
       tracks: preset.tracks,
-      unlockedPlaques: getUnlockedPlaques(totalTrackLikes, preset.friendsCount, false)
+      unlockedPlaques: getUnlockedPlaques(totalTrackLikes, preset.friendsCount, false),
+      ...socialsForName(npc.avatar.displayName, npc.id)
     };
   }
   return buildNpcProfileFromSeed(npc.id, npc.avatar.displayName, where, npc.avatar, isFriend);
@@ -265,7 +315,8 @@ function buildNpcProfileFromSeed(
     friendsCount,
     totalTrackLikes,
     tracks,
-    unlockedPlaques: getUnlockedPlaques(totalTrackLikes, friendsCount, false)
+    unlockedPlaques: getUnlockedPlaques(totalTrackLikes, friendsCount, false),
+    ...socialsForName(displayName, id)
   };
 }
 
@@ -300,6 +351,8 @@ export function buildSelfProfile(
     friendsCount: activeFriends,
     totalTrackLikes,
     tracks,
-    unlockedPlaques: getUnlockedPlaques(save.earnedLikes, activeFriends, save.founderAllPlaques)
+    unlockedPlaques: getUnlockedPlaques(save.earnedLikes, activeFriends, save.founderAllPlaques),
+    socialLinks: sanitizeSocialLinks(save.socialLinks),
+    socialShareAudience: sanitizeSocialAudience(save.socialShareAudience)
   };
 }

@@ -5,14 +5,17 @@ import {
   Heart,
   MessageCircle,
   Music,
+  Settings2,
   Shirt,
   UserRound,
   Wifi,
   X
 } from "lucide-react";
+import { SOCIAL_PLATFORMS, SocialLink, SocialPlatform } from "@studiofeed/shared";
+import { SOCIAL_ICON_BG, SocialGlyph } from "./SocialIcons";
 
 export type PhoneStyle = "iphone" | "android";
-export type PhoneAppId = "home" | "contacts" | "text" | "chair" | "shirt" | "music";
+export type PhoneAppId = "home" | "contacts" | "text" | "chair" | "shirt" | "music" | "socials";
 
 function formatLocalTime(): string {
   const now = new Date();
@@ -78,7 +81,8 @@ const APP_TITLES: Record<Exclude<PhoneAppId, "home">, string> = {
   text: "Messenger",
   chair: "Furniture",
   shirt: "Clothes",
-  music: "Music"
+  music: "Music",
+  socials: "Social Links & Privacy"
 };
 
 export function PhoneFrameModal({
@@ -90,6 +94,9 @@ export function PhoneFrameModal({
   unreadDms,
   onlineFriendsCount,
   onClose,
+  socialLinks,
+  onSocialApp,
+  onManageSocials,
   children
 }: {
   phoneStyle: PhoneStyle;
@@ -100,6 +107,10 @@ export function PhoneFrameModal({
   unreadDms: number;
   onlineFriendsCount: number;
   onClose: () => void;
+  socialLinks: SocialLink[];
+  /** Tapping a social app icon on the home screen (direct launch if linked, otherwise link/open screen). */
+  onSocialApp: (platform: SocialPlatform) => void;
+  onManageSocials: () => void;
   children: React.ReactNode;
 }) {
   const [clock, setClock] = useState(formatLocalTime);
@@ -133,7 +144,7 @@ export function PhoneFrameModal({
   };
 
   const handleAndroidRecents = () => {
-    const order: PhoneAppId[] = ["home", "contacts", "text", "chair", "shirt", "music"];
+    const order: PhoneAppId[] = ["home", "contacts", "text", "chair", "shirt", "music", "socials"];
     const next = order[(order.indexOf(phoneApp) + 1) % order.length];
     onChangeApp(next);
   };
@@ -285,6 +296,38 @@ export function PhoneFrameModal({
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Socials section: direct-launch social media apps + privacy manager */}
+              <div className="phone-socials-section" aria-label="Socials">
+                <div className="phone-socials-head">
+                  <span className="phone-socials-title">Socials</span>
+                  <button type="button" className="phone-socials-manage" onClick={onManageSocials} aria-label="Manage Socials and Privacy">
+                    <Settings2 size={13} /> Manage Socials
+                  </button>
+                </div>
+                <div className="phone-socials-grid">
+                  {SOCIAL_PLATFORMS.map((meta) => {
+                    const linked = socialLinks.some((l) => l.platform === meta.id);
+                    return (
+                      <button
+                        key={meta.id}
+                        type="button"
+                        className={"phone-app-tile phone-social-tile" + (linked ? " linked" : "")}
+                        onClick={() => onSocialApp(meta.id)}
+                        aria-label={linked ? `Open your ${meta.name} profile` : `${meta.name} — link your account or open ${meta.name}`}
+                        title={linked ? `Open your ${meta.name}` : `Link ${meta.name}`}
+                        data-social-app={meta.id}
+                      >
+                        <span className={"phone-app-icon phone-social-icon " + meta.id + (isIos ? " ios" : " android")} style={{ background: SOCIAL_ICON_BG[meta.id] }}>
+                          <SocialGlyph platform={meta.id} size={24} />
+                          {linked && <span className="phone-social-linked-dot" aria-hidden="true" />}
+                        </span>
+                        <span className="phone-app-label">{meta.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Page Dots */}

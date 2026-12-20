@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from "react";
 import { Award, Crown, Heart, MapPin, MessageCircle, Music, ThumbsDown, UserPlus, Users, X } from "lucide-react";
 import { drawAvatarPreview } from "../engine/IsoRenderer";
 import type { PublicPlayerProfile } from "../data/PlayerProfiles";
+import type { SocialLink } from "@studiofeed/shared";
+import { SocialFollowList } from "./SocialFollowList";
 
 interface PlayerProfileModalProps {
   profile: PublicPlayerProfile;
@@ -9,6 +11,9 @@ interface PlayerProfileModalProps {
   onMessage?: () => void;
   onAddFriend?: () => void;
   onEditAvatar?: () => void;
+  socialFollows?: Record<string, number>;
+  onSocialFollow?: (profile: PublicPlayerProfile, link: SocialLink) => void;
+  onManageSocials?: () => void;
 }
 
 function MiniAvatar({ profile }: { profile: PublicPlayerProfile }) {
@@ -24,7 +29,10 @@ export function PlayerProfileModal({
   onClose,
   onMessage,
   onAddFriend,
-  onEditAvatar
+  onEditAvatar,
+  socialFollows,
+  onSocialFollow,
+  onManageSocials
 }: PlayerProfileModalProps) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -97,6 +105,15 @@ export function PlayerProfileModal({
               </div>
             </div>
           </div>
+
+          {onSocialFollow && (
+            <SocialFollowList
+              profile={profile}
+              follows={socialFollows ?? {}}
+              onFollow={onSocialFollow}
+              onManage={onManageSocials}
+            />
+          )}
 
           <div className="profile-section">
             <div className="profile-section-head">
