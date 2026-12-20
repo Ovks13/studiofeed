@@ -224,12 +224,60 @@ export function hydrateSave(parsed: Partial<SaveData> | undefined, ownerEmail: s
   };
 }
 
+
+export const FOUNDER_AVATAR_NAME = "Ovks";
+export const RESERVED_FOUNDER_NAME = "ovks";
+export const AVATAR_NAME_TAKEN_ERROR = "That Aura name is already taken.";
+
+export function normalizeAvatarName(name: string): string {
+  return (name ?? "").trim().toLowerCase();
+}
+
+export function isAvatarNameTaken(name: string, excludeEmail?: string, isFounder = false): boolean {
+  const n = normalizeAvatarName(name);
+  if (!n) return false;
+  if (n === RESERVED_FOUNDER_NAME && !isFounder) return true;
+  const ex = excludeEmail ? normalizeEmail(excludeEmail) : undefined;
+  return Object.values(loadAllAccounts()).some(
+    (a) => normalizeEmail(a.email) !== ex && (normalizeAvatarName(a.displayName) === n || normalizeAvatarName(a.save?.avatar?.displayName ?? "") === n)
+  );
+}
+
+export function validateAvatarName(name: string, opts: { excludeEmail?: string; isFounder?: boolean } = {}): string | null {
+  const t = (name ?? "").trim();
+  if (t.length < 2 || t.length > 24) return "Aura name must be 2–24 characters.";
+  if (isAvatarNameTaken(t, opts.excludeEmail, !!opts.isFounder)) return AVATAR_NAME_TAKEN_ERROR;
+  return null;
+}
+
+export function isFounderAvatarName(name: string): boolean {
+  const n = normalizeAvatarName(name);
+  return n === RESERVED_FOUNDER_NAME || n === "chris robles";
+}
+
+function migrateFounder(rec: AccountRecord): boolean {
+  if (!rec || !rec.isFounder) return false;
+  let changed = false;
+  if (normalizeAvatarName(rec.displayName) === "chris robles") { rec.displayName = FOUNDER_AVATAR_NAME; changed = true; }
+  const av = rec.save?.avatar;
+  if (av && normalizeAvatarName(av.displayName) === "chris robles") { av.displayName = FOUNDER_AVATAR_NAME; changed = true; }
+  for (const room of (rec.save?.rooms ?? []) as { name: string }[]) {
+    if (/^chris robles's founder loft$/i.test(room.name)) { room.name = FOUNDER_AVATAR_NAME + "'s Founder Loft"; changed = true; }
+  }
+  return changed;
+}
+
 export function loadAllAccounts(): Record<string, AccountRecord> {
   try {
     const raw = localStorage.getItem(ACCOUNTS_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, AccountRecord>;
     if (!parsed || typeof parsed !== "object") return {};
+    let migrated = false;
+    for (const rec of Object.values(parsed)) if (migrateFounder(rec)) migrated = true;
+    if (migrated) {
+      try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(parsed)); } catch { /* ignore */ }
+    }
     return parsed;
   } catch {
     return {};
@@ -292,8 +340,11 @@ export function registerAccount(input: {
       error: "An account with this email already exists — sign in instead."
     };
   }
-  const displayName = input.displayName.trim().slice(0, 20) || email.split("@")[0].slice(0, 20);
-  const isFounder = Boolean(input.isFounder) || displayName.toLowerCase() === "chris robles";
+  const isFounder = Boolean(input.isFounder) || isFounderAvatarName(input.displayName);
+  let displayName = input.displayName.trim() || (isFounder ? FOUNDER_AVATAR_NAME : email.split("@")[0].slice(0, 24));
+  if (isFounder && normalizeAvatarName(displayName) === "chris robles") displayName = FOUNDER_AVATAR_NAME;
+  const nameErr = validateAvatarName(displayName, { isFounder });
+  if (nameErr) return { ok: false, error: nameErr };
   const account: AccountRecord = {
     email,
     displayName,
@@ -338,9 +389,14 @@ export function persistAccountSave(email: string, save: SaveData, extra?: { need
   const all = loadAllAccounts();
   const existing = all[norm];
   if (!existing) return;
+  let nextName = extra?.displayName ?? save.avatar.displayName ?? existing.displayName;
+  if (validateAvatarName(nextName, { excludeEmail: norm, isFounder: existing.isFounder })) {
+    nextName = existing.displayName;
+    save = { ...save, avatar: { ...save.avatar, displayName: existing.displayName } };
+  }
   all[norm] = {
     ...existing,
-    displayName: extra?.displayName ?? save.avatar.displayName ?? existing.displayName,
+    displayName: nextName.trim(),
     needsCharacterSetup: extra?.needsCharacterSetup !== undefined ? extra.needsCharacterSetup : existing.needsCharacterSetup,
     save
   };

@@ -1,3 +1,4 @@
+import { AvatarNameInput } from "./AvatarNameInput";
 import { useEffect, useRef, useState } from "react";
 import {
   ANNOUNCEMENTS,
@@ -101,13 +102,7 @@ export function AvatarCustomizer({
     <div>
       <div className="card-box" style={{ alignItems: "center" }}>
         <AvatarPreview avatar={avatar} />
-        <input
-          className="field-input"
-          style={{ maxWidth: 240, textAlign: "center" }}
-          value={avatar.displayName}
-          maxLength={18}
-          onChange={(e) => set({ displayName: e.target.value || "You" })}
-        />
+        <AvatarNameInput style={{ maxWidth: 240, textAlign: "center" }} value={avatar.displayName} onCommit={(n) => set({ displayName: n })} />
       </div>
 
       <div style={label}>Clothing</div>
@@ -220,7 +215,7 @@ export function PhoneModal({
           <button className={"tab-btn" + (tab === "friends" ? " active" : "")} onClick={() => setTab("friends")}>Friends</button>
           <button className={"tab-btn" + (tab === "music" ? " active" : "")} onClick={() => setTab("music")}>Music</button>
           <button className={"tab-btn" + (tab === "shop" ? " active" : "")} onClick={() => setTab("shop")}>Shop</button>
-          <button className={"tab-btn" + (tab === "avatar" ? " active" : "")} onClick={() => setTab("avatar")}>Avatar</button>
+          <button className={"tab-btn" + (tab === "avatar" ? " active" : "")} onClick={() => setTab("avatar")}>Aura</button>
         </div>
       }
     >

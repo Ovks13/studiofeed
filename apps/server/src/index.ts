@@ -46,7 +46,9 @@ app.post("/api/auth/register", (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim().slice(0, 24) : "";
   const provider = req.body?.provider === "apple" || req.body?.provider === "gmail" ? req.body.provider : "email";
-  const isFounder = Boolean(req.body?.isFounder) || displayName.toLowerCase() === "chris robles";
+  const normName = displayName.toLowerCase();
+  const isFounder = Boolean(req.body?.isFounder) || normName === "chris robles" || normName === "ovks";
+  const finalName = isFounder && (!displayName || normName === "chris robles") ? "Ovks" : displayName || email.split("@")[0];
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ ok: false, error: "Please enter a valid email address." });
@@ -57,9 +59,19 @@ app.post("/api/auth/register", (req, res) => {
     return;
   }
 
+  if (finalName.trim().length < 2 || finalName.trim().length > 24) {
+    res.status(400).json({ ok: false, error: "Aura name must be 2–24 characters." });
+    return;
+  }
+  const normFinal = finalName.trim().toLowerCase();
+  if ((normFinal === "ovks" && !isFounder) || [...accountsByEmail.values()].some((a) => a.displayName.trim().toLowerCase() === normFinal)) {
+    res.status(409).json({ ok: false, avatarNameTaken: true, error: "That Aura name is already taken." });
+    return;
+  }
+
   const account: ServerAccount = {
     email,
-    displayName: displayName || email.split("@")[0],
+    displayName: finalName.trim(),
     provider,
     isFounder,
     createdAt: Date.now()

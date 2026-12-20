@@ -1,3 +1,4 @@
+import { AvatarNameInput } from "./components/AvatarNameInput";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ANNOUNCEMENTS,
@@ -2818,7 +2819,7 @@ function StudioFeedWorld({
           {phoneApp === "shirt" && (
             <div>
               <div className="tabs-row inner">
-                {([["avatar", "Wardrobe & Avatar"], ["clothes", "Clothes Shop"], ["rooms", "Room Slots"]] as const).map(([id, label]) => (
+                {([["avatar", "Wardrobe & Aura"], ["clothes", "Clothes Shop"], ["rooms", "Room Slots"]] as const).map(([id, label]) => (
                   <button key={id} type="button" className={"tab-btn" + (shirtTab === id ? " active" : "")} onClick={() => setShirtTab(id)}>{label}</button>
                 ))}
               </div>
@@ -3123,11 +3124,11 @@ function StudioFeedWorld({
       {/* ---------------- First-Time Character Creator ---------------- */}
       {characterSetupOpen && (
         <div className="modal-backdrop">
-          <div className="modal wide character-setup-modal" role="dialog" aria-modal="true" aria-label="Create Your Character">
+          <div className="modal wide character-setup-modal" role="dialog" aria-modal="true" aria-label="Create Your Aura">
             <div className="modal-head">
               <div className="modal-title">
                 {isFounder ? <Crown size={18} color="#fbbf24" /> : <User size={18} color="#38bdf8" />}
-                <span>{isFounder ? "Welcome Founder — Design Your Character" : "Create Your Character"}</span>
+                <span>{isFounder ? "Welcome Founder — Create Your Aura" : "Create Your Aura"}</span>
               </div>
               <button
                 className="btn-primary"
@@ -3136,7 +3137,7 @@ function StudioFeedWorld({
                   showToast(isFounder ? "Founder perks active: 1,000,000 Likes & all 12 plaques unlocked!" : "Welcome to StudioFeed, " + save.avatar.displayName + "!");
                 }}
               >
-                Finish &amp; Enter StudioFeed
+                Enter StudioFeed
               </button>
             </div>
             <div className="modal-body">
@@ -3508,8 +3509,8 @@ function AvatarCustomizer({
 
         {tab === "appearance" && (
           <div className="stack">
-            <label className="field-label">Display name</label>
-            <input className="field-input" value={avatar.displayName} maxLength={16} onChange={(e) => onChange({ displayName: e.target.value })} />
+            <label className="field-label">Aura Name</label>
+            <AvatarNameInput value={avatar.displayName} onCommit={(n) => onChange({ displayName: n })} />
 
             <label className="field-label">Presentation</label>
             <div className="chip-row">

@@ -5,6 +5,8 @@ import {
   AuthProvider,
   listSavedAccounts,
   registerAccount,
+  validateAvatarName,
+  isFounderAvatarName,
   signInAccount
 } from "../auth/accountStore";
 
@@ -24,7 +26,8 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
 
   const savedAccounts = listSavedAccounts();
 
-  const effectiveFounder = isFounder || displayName.trim().toLowerCase() === "chris robles";
+  const effectiveFounder = isFounder || isFounderAvatarName(displayName);
+  const nameError = displayName.trim() ? validateAvatarName(displayName, { isFounder: effectiveFounder }) : null;
 
   const resetFeedback = () => {
     setError(null);
@@ -42,6 +45,10 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
     }
 
     if (mode === "signup") {
+      if (nameError) {
+        setError(nameError);
+        return;
+      }
       const res = registerAccount({
         email,
         displayName,
@@ -125,8 +132,8 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
           <div className="login-provider-stack">
             <p className="login-intro">
               {mode === "signup"
-                ? "Create your StudioFeed account and design your character. Strictly 1 account per email address."
-                : "Sign back in to load your character, private studios, tracks, friends, and plaques."}
+                ? "Create your StudioFeed account and design your Aura. Strictly 1 account per email address."
+                : "Sign back in to load your Aura, private studios, tracks, friends, and plaques."}
             </p>
 
             <button
@@ -229,30 +236,41 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
             {mode === "signup" && (
               <>
                 <label className="field-label">
-                  Character / Artist Name
+                  Unique Aura Name
                   <input
                     type="text"
                     required
-                    maxLength={20}
+                    maxLength={24}
+                    minLength={2}
                     className="field-input"
-                    placeholder="e.g. Chris Robles"
+                    placeholder="e.g. Ovks"
                     value={displayName}
                     onChange={(e) => {
                       setDisplayName(e.target.value);
                       resetFeedback();
                     }}
                   />
+                  {displayName.trim() && (
+                    <span className="avatar-name-status" data-testid="avatar-name-status" style={{ fontSize: 12, fontWeight: 700, color: nameError ? "#f87171" : "#4ade80" }}>
+                      {nameError === "That Aura name is already taken." ? "That Aura name is already taken." : nameError ?? "Aura name available"}
+                    </span>
+                  )}
                 </label>
 
                 <label className={"founder-toggle-card" + (effectiveFounder ? " active" : "")}>
                   <input
                     type="checkbox"
                     checked={effectiveFounder}
-                    onChange={(e) => setIsFounder(e.target.checked)}
+                    onChange={(e) => {
+                      setIsFounder(e.target.checked);
+                      if (e.target.checked && (!displayName.trim() || displayName.trim().toLowerCase() === "chris robles")) setDisplayName("Ovks");
+                      if (!e.target.checked && isFounderAvatarName(displayName)) setDisplayName("");
+                      resetFeedback();
+                    }}
                   />
                   <div className="founder-toggle-copy">
                     <div className="founder-toggle-title">
-                      <Crown size={14} color="#fbbf24" /> Founder / Creator Account (Chris Robles)
+                      <Crown size={14} color="#fbbf24" /> Founder / Creator Account (Ovks)
                     </div>
                     <div className="founder-toggle-sub">
                       Unlocks all 12 wall plaques, 1,000,000 Likes &amp; exclusive public-venue furniture editing.
@@ -295,7 +313,7 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
             <button type="submit" className="btn-primary login-submit-btn">
               {mode === "signup" ? (
                 <>
-                  <Sparkles size={15} /> Create Account &amp; Design Character
+                  <Sparkles size={15} /> Create Account &amp; Design Aura
                 </>
               ) : (
                 <>
