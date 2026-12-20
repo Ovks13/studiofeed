@@ -3,7 +3,12 @@ import {
   ANNOUNCEMENTS,
   AvatarConfig,
   BODY_SIZES,
+  BOTTOM_CATALOG,
   CLOTHING_CATALOG,
+  CLOTHING_COLOR_SWATCHES,
+  SHOE_CATALOG,
+  TOP_CATALOG,
+  resolveAvatarOutfit,
   CharacterAction,
   EmoteId,
   VoteBadge,
@@ -122,6 +127,12 @@ const DEFAULT_SAVE: SaveData = {
     displayName: "You",
     gender: "female",
     clothingId: "f-cropped-neon",
+    topStyle: "cropped",
+    topColor: "#9e475c",
+    bottomStyle: "joggers",
+    bottomColor: "#252c38",
+    shoeStyle: "runners",
+    shoeColor: "#ece9e2",
     hairStyle: "ponytail",
     hairColor: "#452414",
     bodySize: "athletic",
@@ -146,7 +157,14 @@ function loadSave(): SaveData {
     return {
       ...DEFAULT_SAVE,
       ...parsed,
-      avatar: { ...DEFAULT_SAVE.avatar, ...(parsed.avatar ?? {}) },
+      avatar: (() => {
+        const merged = { ...DEFAULT_SAVE.avatar, ...(parsed.avatar ?? {}) };
+        if (parsed.avatar && !parsed.avatar.topStyle) {
+          const r = resolveAvatarOutfit({ ...merged, topStyle: undefined, topColor: undefined, bottomStyle: undefined, bottomColor: undefined, shoeStyle: undefined, shoeColor: undefined });
+          return { ...merged, topStyle: r.topStyle, topColor: r.topColor, bottomStyle: r.bottomStyle, bottomColor: r.bottomColor, shoeStyle: r.shoeStyle, shoeColor: r.shoeColor };
+        }
+        return merged;
+      })(),
       settings: { ...DEFAULT_SAVE.settings, ...(parsed.settings ?? {}) },
       backpack: parsed.backpack ?? DEFAULT_SAVE.backpack,
       rooms: (parsed.rooms ?? []).map((r) => ({
@@ -1289,14 +1307,24 @@ export default function App() {
   const buyClothing = (id: string) => {
     const item = CLOTHING_CATALOG.find((c) => c.id === id);
     if (!item) return;
+    const outfitPatch: Partial<AvatarConfig> = {
+      clothingId: id,
+      gender: item.gender,
+      topStyle: item.topStyle ?? "hoodie",
+      topColor: item.topColor,
+      bottomStyle: item.bottomStyle ?? "joggers",
+      bottomColor: item.bottomColor,
+      shoeStyle: item.shoeStyle ?? "sneakers",
+      shoeColor: item.shoeColor ?? "#ece9e2"
+    };
     setSave((s) => {
-      if (s.ownedClothing.includes(id)) return { ...s, avatar: { ...s.avatar, clothingId: id, gender: item.gender } };
+      if (s.ownedClothing.includes(id)) return { ...s, avatar: { ...s.avatar, ...outfitPatch } };
       if (s.likes < item.priceLikes) {
         showToast("Need " + (item.priceLikes - s.likes) + " more Likes.");
         return s;
       }
       showToast("Unlocked " + item.name + "!");
-      return { ...s, likes: s.likes - item.priceLikes, ownedClothing: [...s.ownedClothing, id], avatar: { ...s.avatar, clothingId: id, gender: item.gender } };
+      return { ...s, likes: s.likes - item.priceLikes, ownedClothing: [...s.ownedClothing, id], avatar: { ...s.avatar, ...outfitPatch } };
     });
   };
 
@@ -2205,69 +2233,242 @@ function FurnitureShop({ onBuy, likes }: { onBuy: (id: string) => void; likes: n
   );
 }
 
-function AvatarCustomizer({ avatar, owned, onChange, onPickClothing }: { avatar: AvatarConfig; owned: string[]; onChange: (p: Partial<AvatarConfig>) => void; onPickClothing: (id: string) => void }) {
+function ColorPickerRow({
+  label,
+  value,
+  swatches,
+  onChange
+}: {
+  label: string;
+  value: string;
+  swatches: { id: string; label: string; hex: string }[];
+  onChange: (hex: string) => void;
+}) {
+  const norm = (value || "#334e68").toLowerCase();
+  return (
+    <div className="color-row">
+      {swatches.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          aria-label={label + " " + s.label}
+          title={s.label}
+          className={"color-dot" + (norm === s.hex.toLowerCase() ? " active" : "")}
+          style={{ background: s.hex }}
+          onClick={() => onChange(s.hex)}
+        />
+      ))}
+      <label className="color-picker-wrap" title={"Custom " + label.toLowerCase()}>
+        <input
+          type="color"
+          aria-label={"Custom " + label.toLowerCase()}
+          value={norm.startsWith("#") && norm.length === 7 ? norm : "#334e68"}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <span className="color-picker-swatch" style={{ background: value }}>+</span>
+      </label>
+    </div>
+  );
+}
+
+function AvatarCustomizer({
+  avatar,
+  owned,
+  onChange,
+  onPickClothing
+}: {
+  avatar: AvatarConfig;
+  owned: string[];
+  onChange: (p: Partial<AvatarConfig>) => void;
+  onPickClothing: (id: string) => void;
+}) {
   const [facingIdx, setFacingIdx] = useState(0);
+  const [tab, setTab] = useState<"outfit" | "appearance" | "presets">("outfit");
   const facings: Direction8[] = ["S", "SW", "W", "NW", "N", "NE", "E", "SE"];
+  const facing = facings[facingIdx];
+  const resolved = resolveAvatarOutfit(avatar);
+
   return (
     <div className="avatar-customizer">
       <div className="avatar-preview-wrap">
-        <AvatarPreview avatar={avatar} facing={facings[facingIdx]} />
-        <button className="btn-secondary" onClick={() => setFacingIdx((i) => (i + 1) % 8)}><RotateCw size={14} /> Turn</button>
+        <AvatarPreview avatar={avatar} facing={facing} />
+        <div className="avatar-preview-actions">
+          <button type="button" className="btn-secondary" onClick={() => setFacingIdx((i) => (i + 1) % 8)}>
+            <RotateCw size={14} /> Turn
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setFacingIdx((i) => (i === 4 ? 0 : 4))}
+          >
+            {facingIdx === 4 ? "Front" : "Back"}
+          </button>
+        </div>
       </div>
+
       <div className="stack">
-        <label className="field-label">Display name</label>
-        <input className="field-input" value={avatar.displayName} maxLength={16} onChange={(e) => onChange({ displayName: e.target.value })} />
-
-        <label className="field-label">Clothing style</label>
-        <div className="chip-row">
-          <button className={"chip" + (avatar.gender === "male" ? " active" : "")} onClick={() => onChange({ gender: "male" })}>Male</button>
-          <button className={"chip" + (avatar.gender === "female" ? " active" : "")} onClick={() => onChange({ gender: "female" })}>Female</button>
-        </div>
-        <div className="chip-row">
-          {CLOTHING_CATALOG.filter((c) => c.gender === avatar.gender).map((c) => {
-            const isOwned = owned.includes(c.id);
-            return (
-              <button key={c.id} className={"chip" + (avatar.clothingId === c.id ? " active" : "")} onClick={() => (isOwned ? onChange({ clothingId: c.id }) : onPickClothing(c.id))}>
-                <span className="dot" style={{ background: c.topColor }} /> {c.name} {!isOwned && <span className="muted">· ♥{c.priceLikes}</span>}
-              </button>
-            );
-          })}
+        <div className="cust-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "outfit"} className={"cust-tab" + (tab === "outfit" ? " active" : "")} onClick={() => setTab("outfit")}>
+            Outfit &amp; Colors
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "appearance"} className={"cust-tab" + (tab === "appearance" ? " active" : "")} onClick={() => setTab("appearance")}>
+            Hair &amp; Body
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "presets"} className={"cust-tab" + (tab === "presets" ? " active" : "")} onClick={() => setTab("presets")}>
+            Presets
+          </button>
         </div>
 
-        <label className="field-label">Body size</label>
-        <div className="chip-row">
-          {BODY_SIZES.map((b) => (
-            <button key={b.id} className={"chip" + (avatar.bodySize === b.id ? " active" : "")} onClick={() => onChange({ bodySize: b.id })}>{b.label}</button>
-          ))}
-        </div>
+        {tab === "outfit" && (
+          <div className="stack">
+            <div className="cust-section">
+              <div className="row-between">
+                <label className="field-label">Top</label>
+                <span className="muted small">{TOP_CATALOG.find((t) => t.id === resolved.topStyle)?.name}</span>
+              </div>
+              <div className="chip-row">
+                {TOP_CATALOG.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={"chip" + (resolved.topStyle === t.id ? " active" : "")}
+                    onClick={() => onChange({ topStyle: t.id, topColor: avatar.topColor ?? resolved.topColor })}
+                  >
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+              <label className="field-label">Top Color</label>
+              <ColorPickerRow
+                label="Top color"
+                value={resolved.topColor}
+                swatches={CLOTHING_COLOR_SWATCHES}
+                onChange={(hex) => onChange({ topColor: hex })}
+              />
+            </div>
 
-        <label className="field-label">Hair style</label>
-        <div className="chip-row">
-          {HAIR_STYLES.map((h) => (
-            <button key={h.id} className={"chip" + (avatar.hairStyle === h.id ? " active" : "")} onClick={() => onChange({ hairStyle: h.id })}>{h.label}</button>
-          ))}
-        </div>
+            <div className="cust-section">
+              <div className="row-between">
+                <label className="field-label">Bottoms</label>
+                <span className="muted small">{BOTTOM_CATALOG.find((b) => b.id === resolved.bottomStyle)?.name}</span>
+              </div>
+              <div className="chip-row">
+                {BOTTOM_CATALOG.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className={"chip" + (resolved.bottomStyle === b.id ? " active" : "")}
+                    onClick={() => onChange({ bottomStyle: b.id, bottomColor: avatar.bottomColor ?? resolved.bottomColor })}
+                  >
+                    {b.name}
+                  </button>
+                ))}
+              </div>
+              <label className="field-label">Bottoms Color</label>
+              <ColorPickerRow
+                label="Bottoms color"
+                value={resolved.bottomColor}
+                swatches={CLOTHING_COLOR_SWATCHES}
+                onChange={(hex) => onChange({ bottomColor: hex })}
+              />
+            </div>
 
-        <label className="field-label">Hair color</label>
-        <div className="chip-row">
-          {HAIR_COLORS.map((h) => (
-            <button key={h.id} aria-label={h.label} title={h.label} className={"color-dot" + (avatar.hairColor === h.hex ? " active" : "")} style={{ background: h.hex }} onClick={() => onChange({ hairColor: h.hex })} />
-          ))}
-        </div>
+            <div className="cust-section">
+              <div className="row-between">
+                <label className="field-label">Shoes</label>
+                <span className="muted small">{SHOE_CATALOG.find((s) => s.id === resolved.shoeStyle)?.name}</span>
+              </div>
+              <div className="chip-row">
+                {SHOE_CATALOG.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={"chip" + (resolved.shoeStyle === s.id ? " active" : "")}
+                    onClick={() => onChange({ shoeStyle: s.id, shoeColor: avatar.shoeColor ?? resolved.shoeColor })}
+                  >
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+              <label className="field-label">Shoes Color</label>
+              <ColorPickerRow
+                label="Shoes color"
+                value={resolved.shoeColor}
+                swatches={CLOTHING_COLOR_SWATCHES}
+                onChange={(hex) => onChange({ shoeColor: hex })}
+              />
+            </div>
+          </div>
+        )}
 
-        <label className="field-label">Face style</label>
-        <div className="chip-row">
-          {FACE_STYLES.map((f) => (
-            <button key={f.id} className={"chip" + (avatar.faceStyle === f.id ? " active" : "")} onClick={() => onChange({ faceStyle: f.id })}>{f.label}</button>
-          ))}
-        </div>
+        {tab === "appearance" && (
+          <div className="stack">
+            <label className="field-label">Display name</label>
+            <input className="field-input" value={avatar.displayName} maxLength={16} onChange={(e) => onChange({ displayName: e.target.value })} />
 
-        <label className="field-label">Skin tone</label>
-        <div className="chip-row">
-          {SKIN_TONES.map((s) => (
-            <button key={s.id} aria-label={s.label} title={s.label} className={"color-dot" + (avatar.skinTone === s.hex ? " active" : "")} style={{ background: s.hex }} onClick={() => onChange({ skinTone: s.hex })} />
-          ))}
-        </div>
+            <label className="field-label">Presentation</label>
+            <div className="chip-row">
+              <button type="button" className={"chip" + (avatar.gender === "male" ? " active" : "")} onClick={() => onChange({ gender: "male" })}>Male</button>
+              <button type="button" className={"chip" + (avatar.gender === "female" ? " active" : "")} onClick={() => onChange({ gender: "female" })}>Female</button>
+            </div>
+
+            <label className="field-label">Body size</label>
+            <div className="chip-row">
+              {BODY_SIZES.map((b) => (
+                <button key={b.id} type="button" className={"chip" + (avatar.bodySize === b.id ? " active" : "")} onClick={() => onChange({ bodySize: b.id })}>{b.label}</button>
+              ))}
+            </div>
+
+            <label className="field-label">Hair style</label>
+            <div className="chip-row">
+              {HAIR_STYLES.map((h) => (
+                <button key={h.id} type="button" className={"chip" + (avatar.hairStyle === h.id ? " active" : "")} onClick={() => onChange({ hairStyle: h.id })}>{h.label}</button>
+              ))}
+            </div>
+
+            <label className="field-label">Hair color</label>
+            <ColorPickerRow
+              label="Hair color"
+              value={avatar.hairColor}
+              swatches={HAIR_COLORS}
+              onChange={(hex) => onChange({ hairColor: hex })}
+            />
+
+            <label className="field-label">Face style</label>
+            <div className="chip-row">
+              {FACE_STYLES.map((f) => (
+                <button key={f.id} type="button" className={"chip" + (avatar.faceStyle === f.id ? " active" : "")} onClick={() => onChange({ faceStyle: f.id })}>{f.label}</button>
+              ))}
+            </div>
+
+            <label className="field-label">Skin tone</label>
+            <div className="chip-row">
+              {SKIN_TONES.map((s) => (
+                <button key={s.id} type="button" aria-label={s.label} title={s.label} className={"color-dot" + (avatar.skinTone === s.hex ? " active" : "")} style={{ background: s.hex }} onClick={() => onChange({ skinTone: s.hex })} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === "presets" && (
+          <div className="stack">
+            <label className="field-label">Quick full-outfit presets</label>
+            <div className="chip-row">
+              <button type="button" className={"chip" + (avatar.gender === "male" ? " active" : "")} onClick={() => onChange({ gender: "male" })}>Male</button>
+              <button type="button" className={"chip" + (avatar.gender === "female" ? " active" : "")} onClick={() => onChange({ gender: "female" })}>Female</button>
+            </div>
+            <div className="chip-row">
+              {CLOTHING_CATALOG.filter((c) => c.gender === avatar.gender).map((c) => {
+                const isOwned = owned.includes(c.id);
+                return (
+                  <button key={c.id} type="button" className={"chip" + (avatar.clothingId === c.id ? " active" : "")} onClick={() => onPickClothing(c.id)}>
+                    <span className="dot" style={{ background: c.topColor }} /> {c.name} {!isOwned && <span className="muted">· ♥{c.priceLikes}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

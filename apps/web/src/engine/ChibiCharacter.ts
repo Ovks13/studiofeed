@@ -1,10 +1,32 @@
 import type { EmoteId, VoteBadge } from "@studiofeed/shared";
 // Bold-outlined, cel-shaded chibi characters shared by the in-game renderer and avatar previews.
-import { AvatarConfig, ClothingOption, CLOTHING_CATALOG, Direction8 } from "@studiofeed/shared";
+import { AvatarConfig, BottomStyle, Direction8, resolveAvatarOutfit, ShoeStyle, TopStyle } from "@studiofeed/shared";
 import type { RenderCharacter } from "./IsoRenderer";
 import { gridToWorld, shade } from "./IsoRenderer";
 
-const CLOTHING_BY_ID = new Map<string, ClothingOption>(CLOTHING_CATALOG.map((c) => [c.id, c]));
+function hexLum(hex: string): number {
+  const c = (hex || "#808080").replace("#", "");
+  const full = c.length === 3 ? c.split("").map((x) => x + x).join("") : c;
+  const n = parseInt(full, 16);
+  if (Number.isNaN(n)) return 0.5;
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Subtle seam/detail color that stays readable on both very dark and very light user-chosen hexes. */
+function seamColor(hex: string, strength = 0.28): string {
+  return hexLum(hex) < 0.16 ? shade(hex, strength + 0.12) : shade(hex, -strength);
+}
+
+/** Derived contrasting trim/hardware/sole accent from a base hex. */
+function trimColor(hex: string): string {
+  const l = hexLum(hex);
+  if (l < 0.18) return shade(hex, 0.36);
+  if (l > 0.78) return shade(hex, -0.34);
+  return shade(hex, 0.28);
+}
 
 export const INK = "#261714";
 
@@ -193,87 +215,102 @@ function hairShine(ctx: Ctx, h: HairCtx, x: number, y: number, len: number, rot:
   ctx.restore();
 }
 
-/** Hair drawn behind the head/body. */
+/** Hair drawn behind the head/body (visible from front/3/4/side views; back views render full sculpted hair in drawHairTop). */
 function drawHairBack(ctx: Ctx, h: HairCtx, style: string) {
   const { hx, hy, R } = h;
   const k = R / HR;
   const sw = h.sway * k;
-  const base = shade(h.color, -0.12);
+  const base = shade(h.color, -0.14);
+  if (h.back) {
+    // For back-facing views (N, NE, NW), drawHairTop paints full continuous back-of-head hair over the skull.
+    // Only afro needs a soft halo base behind the shoulders/neck, and long hair needs the lower drape behind shoulders if desired.
+    if (style === "afro") {
+      const sp = () => puff(ctx, hx, hy - 3 * k, R * 1.48, R * 1.4, 12);
+      sp();
+      cel(ctx, sp, base, () => {
+        ctx.beginPath();
+        ctx.ellipse(hx + R * 0.85, hy + R * 0.55, R * 1.3, R * 1.2, 0, 0, Math.PI * 2);
+      }, 2.4);
+    }
+    return;
+  }
+
   switch (style) {
     case "long": {
-      // flowing layered hair falling past the shoulders
+      const shift = h.profile ? -h.fx * 3.2 : 0;
       const shapePath1 = () => {
-        hairSmooth(ctx, h, [
-          [-20, -12], [-23, 2], [-22 + sw, 18], [-18 + sw, 27], [-13 + sw, 22], [-8 + sw, 28],
-          [0 + sw, 23], [8 + sw, 28], [13 + sw, 22], [18 + sw, 27], [22 + sw, 18], [23, 2], [20, -12], [0, -22]
+        hairSmooth(ctx, { ...h, hx: hx + shift * k }, [
+          [-20, -12], [-23, 2], [-22 + sw, 18], [-17 + sw, 28], [-11 + sw, 24], [-6 + sw, 29],
+          [0 + sw, 25], [6 + sw, 29], [11 + sw, 24], [17 + sw, 28], [22 + sw, 18], [23, 2], [20, -12], [0, -22]
         ]);
       };
       shapePath1();
       cel(ctx, shapePath1, base, () => {
         ctx.beginPath();
         ctx.rect(hx + R * 0.35, hy - R * 1.5, R * 1.5, R * 3.5);
-      }, 2.6);
+      }, 2.4);
       break;
     }
     case "bob": {
+      const shift = h.profile ? -h.fx * 2.6 : 0;
       const shapePath2 = () => {
-        hairSmooth(ctx, h, [
-          [-20, -12], [-22, 0], [-21, 12], [-17, 17], [-8, 18], [0, 17], [8, 18], [17, 17], [21, 12], [22, 0], [20, -12], [0, -22]
+        hairSmooth(ctx, { ...h, hx: hx + shift * k }, [
+          [-20, -12], [-22, 0], [-21, 13], [-16, 18], [-8, 19], [0, 18], [8, 19], [16, 18], [21, 13], [22, 0], [20, -12], [0, -22]
         ]);
       };
       shapePath2();
       cel(ctx, shapePath2, base, () => {
         ctx.beginPath();
         ctx.rect(hx + R * 0.4, hy - R * 1.5, R * 1.5, R * 3);
-      }, 2.6);
+      }, 2.4);
       break;
     }
     case "ponytail": {
-      const side = h.back ? 0.55 : h.profile ? -h.fx : 1;
-      const px = hx + side * R * (h.back ? 0.2 : 0.95);
+      const side = h.profile ? -h.fx : 1;
+      const px = hx + side * R * (h.profile ? 0.92 : 0.96);
       const shapePath3 = () => {
         ctx.beginPath();
-        ctx.moveTo(px - 4 * k, hy - 12 * k);
-        ctx.bezierCurveTo(px + side * 16 * k, hy - 18 * k, px + side * 20 * k + sw, hy + 4 * k, px + side * 11 * k + sw * 1.5, hy + 24 * k);
-        ctx.quadraticCurveTo(px + side * 8 * k + sw, hy + 14 * k, px + side * 2 * k, hy + 12 * k);
-        ctx.bezierCurveTo(px + side * 9 * k, hy + 2 * k, px + side * 6 * k, hy - 8 * k, px - 4 * k, hy - 12 * k);
+        ctx.moveTo(px - side * 3 * k, hy - 11 * k);
+        ctx.bezierCurveTo(px + side * 16 * k, hy - 17 * k, px + side * 20 * k + sw, hy + 4 * k, px + side * 10 * k + sw * 1.4, hy + 24 * k);
+        ctx.quadraticCurveTo(px + side * 7 * k + sw, hy + 14 * k, px + side * 2 * k, hy + 12 * k);
+        ctx.bezierCurveTo(px + side * 9 * k, hy + 2 * k, px + side * 6 * k, hy - 7 * k, px - side * 3 * k, hy - 11 * k);
         ctx.closePath();
       };
       shapePath3();
       cel(ctx, shapePath3, base, () => {
         ctx.beginPath();
         ctx.rect(px + (side >= 0 ? 4 : -30) * k, hy - R, R * 1.5, R * 3);
-      }, 2.6);
-      // tie
+      }, 2.4);
+      // subtle hair tie
       const shapePath4 = () => {
-        ell(ctx, px + side * 1 * k, hy - 10 * k, 3.4 * k, 3 * k);
+        ell(ctx, px + side * 1 * k, hy - 9.5 * k, 3.2 * k, 2.8 * k);
       };
       shapePath4();
-      cel(ctx, shapePath4, "#f43f5e", undefined, 1.8);
+      cel(ctx, shapePath4, "#334155", undefined, 1.4);
       break;
     }
     case "afro": {
       const shapePath5 = () => {
-        puff(ctx, hx, hy - 4 * k, R * 1.5, R * 1.42, 11);
+        puff(ctx, hx, hy - 4 * k, R * 1.5, R * 1.42, 12);
       };
       shapePath5();
       cel(ctx, shapePath5, base, () => {
         ctx.beginPath();
         ctx.ellipse(hx + R * 0.9, hy + R * 0.6, R * 1.3, R * 1.2, 0, 0, Math.PI * 2);
-      }, 2.8);
+      }, 2.4);
       break;
     }
     case "buns": {
       const shapePath6 = () => {
-        puff(ctx, hx - R * 0.92, hy - R * 0.95, R * 0.5, R * 0.48, 7);
+        puff(ctx, hx - R * 0.9, hy - R * 0.92, R * 0.48, R * 0.46, 8);
       };
       shapePath6();
-      cel(ctx, shapePath6, base, undefined, 2.4);
+      cel(ctx, shapePath6, base, undefined, 2.2);
       const shapePath7 = () => {
-        puff(ctx, hx + R * 0.92, hy - R * 0.95, R * 0.5, R * 0.48, 7);
+        puff(ctx, hx + R * 0.9, hy - R * 0.92, R * 0.48, R * 0.46, 8);
       };
       shapePath7();
-      cel(ctx, shapePath7, base, undefined, 2.4);
+      cel(ctx, shapePath7, base, undefined, 2.2);
       break;
     }
     default:
@@ -291,130 +328,370 @@ function puff(ctx: Ctx, x: number, y: number, rx: number, ry: number, bumps: num
   smoothClosed(ctx, pts);
 }
 
-/** Hair drawn on top of the head. */
+/** Hair drawn on top of the head (includes full, sculpted back-of-head coverage for every hairstyle). */
 function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
   const { hx, hy, R, back, profile, fx } = h;
   const k = R / HR;
   const col = h.color;
+  const sw = h.sway * k;
   const shadowBand = () => {
     ctx.beginPath();
     ctx.rect(hx - R * 2, hy + R * 0.05, R * 4, R * 2);
   };
 
   if (back) {
-    // back of the head: full hair coverage with layered tufts
+    // Three-quarter rear shift for NE/NW so hair details follow head angle naturally
+    const rearShift = fx * 2.4 * k;
+    const hb: HairCtx = { ...h, hx: hx + rearShift * 0.25 };
+    const strandCol = hexLum(col) < 0.12 ? shade(col, 0.22) : shade(col, -0.32);
+
     switch (style) {
-      case "afro":
-        puff(ctx, hx, hy - 4 * k, R * 1.5, R * 1.42, 11);
-        break;
-      case "fade":
-        hairSmooth(ctx, h, [[-19, 4], [-20, -6], [-16, -16], [-8, -21], [0, -22.5], [8, -21], [16, -16], [20, -6], [19, 4], [16, 16], [7, 21], [0, 20], [-7, 21], [-16, 16]]);
-        break;
-      default:
-        const backHairPath = () => {
-        hairPath(ctx, h, [
-            [-20, 6], [-21, -6], [-17, -16], [-12, -19], [-13, -25], [-6, -21], [-2, -27], [3, -21], [9, -26], [11, -19], [17, -17], [21, -6], [20, 6],
-            [15, 19], [9, 22], [3, 20], [-4, 22], [-10, 20], [-15, 21]
+      case "afro": {
+        const afroPath = () => puff(ctx, hx, hy - 3.5 * k, R * 1.48, R * 1.42, 12);
+        afroPath();
+        cel(ctx, afroPath, col, () => {
+          ctx.beginPath();
+          ctx.ellipse(hx + R * 0.85, hy + R * 0.45, R * 1.35, R * 1.25, 0, 0, Math.PI * 2);
+        }, 2.4, -0.22);
+        // Sculpted curl cluster texture on back of head
+        ctx.save();
+        ctx.strokeStyle = strandCol;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 1.25 * k;
+        for (const [cx, cy, r] of [[-9, -10, 4.2], [5, -13, 4.5], [-11, 2, 4.0], [9, 0, 4.3], [-2, -2, 4.6], [2, 10, 3.8], [-8, 12, 3.5]]) {
+          ctx.beginPath();
+          ctx.arc(hx + cx * k, hy + cy * k, r * k, 0.3, Math.PI * 1.45);
+          ctx.stroke();
+        }
+        ctx.restore();
+        hairShine(ctx, h, -7, -15, 13, -0.45, 3.2);
+        hairShine(ctx, h, 5, -18, 7, -0.1, 2.4);
+        return;
+      }
+
+      case "fade": {
+        // Tapered lower nape fade base covering the lower occipital skull cleanly (never bald)
+        const napePath = () => {
+          hairSmooth(ctx, hb, [
+            [-18.8, -4], [-18.8, 7], [-15.2, 15.8], [-8.5, 19.6], [0, 20.2], [8.5, 19.6], [15.2, 15.8], [18.8, 7], [18.8, -4], [0, -18]
           ]);
         };
-        backHairPath();
-    cel(ctx, backHairPath, col, () => {
-      ctx.beginPath();
-      ctx.rect(hx - R * 2, hy + R * 0.1, R * 4, R * 2);
-    }, 2.8, -0.18);
-    // strand lines
-    ctx.save();
-    ctx.strokeStyle = shade(col, -0.35);
-    ctx.lineWidth = 1.6 * k;
-    ctx.lineCap = "round";
-    for (const sx of [-9, 0, 9]) {
-      ctx.beginPath();
-      ctx.moveTo(hx + sx * k, hy - 12 * k);
-      ctx.quadraticCurveTo(hx + sx * 1.2 * k, hy - 2 * k, hx + sx * 1.3 * k, hy + 7 * k);
-      ctx.stroke();
+        napePath();
+        // Smooth barber-taper gradient from full hair color at mid-back down to lighter fade at nape
+        ctx.save();
+        const fg = ctx.createLinearGradient(hx, hy - 2 * k, hx, hy + 20 * k);
+        fg.addColorStop(0, col);
+        fg.addColorStop(0.58, shade(col, -0.06));
+        fg.addColorStop(0.86, shade(col, 0.14));
+        fg.addColorStop(1, shade(col, 0.24));
+        ctx.fillStyle = fg;
+        ctx.fill();
+        ctx.restore();
+
+        // Full textured upper crown & mid-back mass
+        const crownPath = () => {
+          hairSmooth(ctx, hb, [
+            [-19.2, 3], [-20.2, -7], [-16.8, -16.5], [-9, -21.8], [0, -23.2], [9, -21.8], [16.8, -16.5], [20.2, -7], [19.2, 3],
+            [15.5, 9.5], [8, 12.2], [0, 12.8], [-8, 12.2], [-15.5, 9.5]
+          ]);
+        };
+        crownPath();
+        cel(ctx, crownPath, col, () => {
+          ctx.beginPath();
+          ctx.rect(hx + R * 0.2, hy - R * 1.4, R * 1.5, R * 2.8);
+        }, 2.2, -0.2);
+
+        // Subtle texture lines at crown
+        ctx.save();
+        ctx.strokeStyle = strandCol;
+        ctx.globalAlpha = 0.34;
+        ctx.lineWidth = 1.2 * k;
+        ctx.lineCap = "round";
+        for (const sx of [-9, -3, 3, 9]) {
+          ctx.beginPath();
+          ctx.moveTo(hx + sx * k, hy - 14 * k);
+          ctx.quadraticCurveTo(hx + sx * 1.08 * k, hy - 4 * k, hx + sx * 0.95 * k, hy + 4 * k);
+          ctx.stroke();
+        }
+        ctx.restore();
+        hairShine(ctx, hb, -5, -16, 12, -0.3, 3.0);
+        return;
+      }
+
+      case "slick": {
+        const slickPath = () => {
+          hairSmooth(ctx, hb, [
+            [-19.4, 5], [-20.5, -6], [-17, -16.5], [-9, -21.8], [0, -23], [9, -21.8], [17, -16.5], [20.5, -6], [19.4, 5],
+            [15.8, 15.8], [9, 19.6], [0, 20.5], [-9, 19.6], [-15.8, 15.8]
+          ]);
+        };
+        slickPath();
+        cel(ctx, slickPath, col, () => {
+          ctx.beginPath();
+          ctx.rect(hx + R * 0.25, hy - R * 1.4, R * 1.5, R * 3.0);
+        }, 2.4, -0.2);
+        // Combed-back directional sheen lines
+        ctx.save();
+        ctx.strokeStyle = strandCol;
+        ctx.globalAlpha = 0.38;
+        ctx.lineWidth = 1.25 * k;
+        ctx.lineCap = "round";
+        for (const sx of [-11, -5.5, 0, 5.5, 11]) {
+          ctx.beginPath();
+          ctx.moveTo(hx + sx * 0.85 * k, hy - 17 * k);
+          ctx.quadraticCurveTo(hx + sx * 1.05 * k, hy - 2 * k, hx + sx * 0.72 * k, hy + 15 * k);
+          ctx.stroke();
+        }
+        ctx.restore();
+        hairShine(ctx, hb, -4, -15, 15, -0.18, 3.1);
+        hairShine(ctx, hb, 5, -9, 9, 0.22, 2.2);
+        return;
+      }
+
+      case "wavy": {
+        const wavyPath = () => {
+          hairSmooth(ctx, hb, [
+            [-20.8, 8], [-22, -3], [-19.5, -13], [-15.5, -19], [-8, -23], [0, -24.2], [8, -23], [15.5, -19], [19.5, -13], [22, -3], [20.8, 8],
+            [17.5, 17.5], [11, 21.2], [4, 19.8], [-3, 21.5], [-10.5, 20.5], [-17.5, 17.5]
+          ]);
+        };
+        wavyPath();
+        cel(ctx, wavyPath, col, () => {
+          ctx.beginPath();
+          ctx.rect(hx - R * 2, hy + R * 0.12, R * 4, R * 2);
+        }, 2.4, -0.2);
+        // Flowing S-wave strand lines across the back
+        ctx.save();
+        ctx.strokeStyle = strandCol;
+        ctx.globalAlpha = 0.4;
+        ctx.lineWidth = 1.35 * k;
+        ctx.lineCap = "round";
+        for (const sx of [-11, -4, 3, 10]) {
+          ctx.beginPath();
+          ctx.moveTo(hx + sx * k, hy - 15 * k);
+          ctx.bezierCurveTo(hx + (sx - 2.5) * k, hy - 5 * k, hx + (sx + 2.8) * k, hy + 4 * k, hx + (sx - 1) * k, hy + 15 * k);
+          ctx.stroke();
+        }
+        ctx.restore();
+        hairShine(ctx, hb, -6, -15, 13, -0.35, 3.2);
+        hairShine(ctx, hb, 6, -12, 8, 0.25, 2.3);
+        return;
+      }
+
+      case "bob": {
+        const bobPath = () => {
+          hairSmooth(ctx, hb, [
+            [-20.5, 4], [-21.5, -7], [-17.5, -17], [-9.5, -22], [0, -23.5], [9.5, -22], [17.5, -17], [21.5, -7], [20.5, 4],
+            [20.2, 15], [14.5, 20.5], [6, 21.2], [0, 20.8], [-6, 21.2], [-14.5, 20.5], [-20.2, 15]
+          ]);
+        };
+        bobPath();
+        cel(ctx, bobPath, col, () => {
+          ctx.beginPath();
+          ctx.rect(hx - R * 2, hy + R * 0.25, R * 4, R * 2);
+        }, 2.4, -0.2);
+        // Subtle crown part & silky vertical fall
+        ctx.save();
+        ctx.strokeStyle = strandCol;
+        ctx.globalAlpha = 0.36;
+        ctx.lineWidth = 1.25 * k;
+        ctx.lineCap = "round";
+        for (const sx of [-10, -3.5, 3.5, 10]) {
+          ctx.beginPath();
+          ctx.moveTo(hx + sx * 0.75 * k, hy - 14 * k);
+          ctx.quadraticCurveTo(hx + sx * 1.1 * k, hy + 2 * k, hx + sx * 0.92 * k, hy + 16 * k);
+          ctx.stroke();
+        }
+        ctx.restore();
+        hairShine(ctx, hb, -5, -13, 15, -0.2, 3.2);
+        hairShine(ctx, hb, 7, -11, 8, 0.2, 2.3);
+        return;
+      }
+
+      case "long": {
+        const longPath = () => {
+          hairSmooth(ctx, hb, [
+            [-20.8, 4], [-21.8, -7], [-17.5, -17], [-9.5, -22.2], [0, -23.5], [9.5, -22.2], [17.5, -17], [21.8, -7], [20.8, 4],
+            [21.5 + sw * 0.5, 18], [18.5 + sw, 29], [11.5 + sw, 32], [4 + sw, 30], [0 + sw, 32.5], [-4 + sw, 30], [-11.5 + sw, 32], [-18.5 + sw, 29], [-21.5 + sw * 0.5, 18]
+          ]);
+        };
+        longPath();
+        cel(ctx, longPath, col, () => {
+          ctx.beginPath();
+          ctx.rect(hx + R * 0.3, hy - R * 1.5, R * 1.5, R * 3.6);
+        }, 2.4, -0.2);
+        // Subtle crown part + flowing back strand lines
+        ctx.save();
+        ctx.strokeStyle = strandCol;
+        ctx.globalAlpha = 0.36;
+        ctx.lineWidth = 1.25 * k;
+        ctx.lineCap = "round";
+        for (const sx of [-11, -5, 0, 5, 11]) {
+          ctx.beginPath();
+          ctx.moveTo(hx + sx * 0.7 * k, hy - 15 * k);
+          ctx.quadraticCurveTo(hx + sx * 1.05 * k + sw * 0.3, hy + 4 * k, hx + sx * 0.9 * k + sw * 0.85, hy + 25 * k);
+          ctx.stroke();
+        }
+        ctx.restore();
+        hairShine(ctx, hb, -5, -13, 16, -0.18, 3.2);
+        hairShine(ctx, hb, 6, 4, 12, 0.08, 2.5);
+        return;
+      }
+
+      case "ponytail": {
+        // 1. Full pulled-back hair covering the entire back of the skull & nape
+        const capPath = () => {
+          hairSmooth(ctx, hb, [
+            [-19.5, 5], [-20.5, -6], [-17, -16.8], [-9, -22], [0, -23.2], [9, -22], [17, -16.8], [20.5, -6], [19.5, 5],
+            [15.8, 16.5], [9, 20.2], [0, 21], [-9, 20.2], [-15.8, 16.5]
+          ]);
+        };
+        capPath();
+        cel(ctx, capPath, col, () => {
+          ctx.beginPath();
+          ctx.rect(hx - R * 2, hy + R * 0.15, R * 4, R * 2);
+        }, 2.4, -0.2);
+
+        const tieX = hx + rearShift * 0.75;
+        const tieY = hy - 7.5 * k;
+
+        // Pulled-up converging hair strands toward the ponytail tie
+        ctx.save();
+        ctx.strokeStyle = strandCol;
+        ctx.globalAlpha = 0.36;
+        ctx.lineWidth = 1.15 * k;
+        ctx.lineCap = "round";
+        for (const [sx, sy] of [[-12, 14], [-6, 17], [0, 18], [6, 17], [12, 14], [-13, -12], [13, -12]]) {
+          ctx.beginPath();
+          ctx.moveTo(hx + sx * k, hy + sy * k);
+          ctx.quadraticCurveTo(hx + sx * 0.45 * k, hy + (sy * 0.25) * k, tieX, tieY);
+          ctx.stroke();
+        }
+        ctx.restore();
+        hairShine(ctx, hb, -5, -16, 11, -0.35, 2.8);
+
+        // 2. Sculpted flowing ponytail tail draping down the back from the tie
+        const tailPath = () => {
+          ctx.beginPath();
+          ctx.moveTo(tieX - 3.6 * k, tieY - 1 * k);
+          ctx.bezierCurveTo(tieX - 11.5 * k, tieY + 7 * k, tieX - 10 * k + sw, tieY + 24 * k, tieX - 4 * k + sw * 1.4, tieY + 35 * k);
+          ctx.quadraticCurveTo(tieX + sw * 1.2, tieY + 30 * k, tieX + 4.5 * k + sw * 1.4, tieY + 35 * k);
+          ctx.bezierCurveTo(tieX + 10.5 * k + sw, tieY + 24 * k, tieX + 11.5 * k, tieY + 7 * k, tieX + 3.6 * k, tieY - 1 * k);
+          ctx.closePath();
+        };
+        tailPath();
+        cel(ctx, tailPath, shade(col, -0.04), () => {
+          ctx.beginPath();
+          ctx.rect(tieX + 1.5 * k, tieY - 4 * k, 16 * k, 42 * k);
+        }, 2.3, -0.2);
+
+        // Hair tie band around the base of the ponytail
+        const bandPath = () => rrect(ctx, tieX - 4.2 * k, tieY - 2.3 * k, 8.4 * k, 4.4 * k, 2.2 * k);
+        bandPath();
+        cel(ctx, bandPath, "#334155", undefined, 1.3);
+        hairShine(ctx, { ...h, hx: tieX, hy: tieY + 12 * k }, -2, 0, 8, -0.15, 2.4);
+        return;
+      }
+
+      case "buns": {
+        // Full pulled-up back hair with center part + two sculpted twin buns on top
+        const capPath = () => {
+          hairSmooth(ctx, hb, [
+            [-19.5, 5], [-20.5, -6], [-17, -16.8], [-9, -22], [0, -23.2], [9, -22], [17, -16.8], [20.5, -6], [19.5, 5],
+            [15.8, 16.5], [9, 20.2], [0, 21], [-9, 20.2], [-15.8, 16.5]
+          ]);
+        };
+        capPath();
+        cel(ctx, capPath, col, () => {
+          ctx.beginPath();
+          ctx.rect(hx - R * 2, hy + R * 0.15, R * 4, R * 2);
+        }, 2.4, -0.2);
+
+        // Subtle center part & upward swept lines
+        ctx.save();
+        ctx.strokeStyle = strandCol;
+        ctx.globalAlpha = 0.42;
+        ctx.lineWidth = 1.2 * k;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(hx + rearShift * 0.35, hy - 20 * k);
+        ctx.lineTo(hx + rearShift * 0.25, hy + 18 * k);
+        ctx.stroke();
+        ctx.restore();
+
+        hairShine(ctx, hb, -6, -14, 10, -0.35, 2.8);
+
+        for (const s of [-1, 1]) {
+          const bx = hx + s * R * 0.88 + rearShift * 0.35;
+          const by = hy - R * 0.92;
+          const bunPath = () => puff(ctx, bx, by, R * 0.5, R * 0.48, 8);
+          bunPath();
+          cel(ctx, bunPath, col, () => {
+            ctx.beginPath();
+            ctx.ellipse(bx + R * 0.25, by + R * 0.25, R * 0.45, R * 0.45, 0, 0, Math.PI * 2);
+          }, 2.2, -0.2);
+          const tiePath = () => ell(ctx, bx - s * R * 0.18, by + R * 0.32, 3.0 * k, 1.8 * k, s * 0.5);
+          tiePath();
+          cel(ctx, tiePath, "#334155", undefined, 1.2);
+        }
+        return;
+      }
+
+      default: {
+        const fallbackPath = () => {
+          hairSmooth(ctx, hb, [
+            [-19.5, 5], [-20.5, -6], [-17, -16.8], [-9, -22], [0, -23.2], [9, -22], [17, -16.8], [20.5, -6], [19.5, 5],
+            [15.8, 16.5], [9, 20.2], [0, 21], [-9, 20.2], [-15.8, 16.5]
+          ]);
+        };
+        fallbackPath();
+        cel(ctx, fallbackPath, col, shadowBand, 2.4, -0.2);
+        hairShine(ctx, hb, -6, -15, 12, -0.35, 3.0);
+        return;
+      }
     }
-    ctx.restore();
-    hairShine(ctx, h, -6, -15, 12, -0.35);
-    if (style === "buns") {
-      const shapePath8 = () => {
-        puff(ctx, hx - R * 0.92, hy - R * 0.95, R * 0.5, R * 0.48, 7);
-      };
-      shapePath8();
-      cel(ctx, shapePath8, col, undefined, 2.4);
-      const shapePath9 = () => {
-        puff(ctx, hx + R * 0.92, hy - R * 0.95, R * 0.5, R * 0.48, 7);
-      };
-      shapePath9();
-      cel(ctx, shapePath9, col, undefined, 2.4);
-    }
-    if (style === "fade") {
-      // faded sides
-      ctx.save();
-      ell(ctx, hx, hy - 2 * k, R * 1.02, R * 1.02);
-      ctx.clip();
-      ctx.fillStyle = shade(col, 0.18);
-      ctx.globalAlpha = 0.55;
-      ctx.fillRect(hx - R * 1.2, hy + 1 * k, R * 2.4, R);
-      ctx.restore();
-    }
-    }
-    return;
   }
 
-  // side profile: shift the hair mass opposite to the facing direction
-  const shift = profile ? -fx * 2.5 : fx * 1.2;
+  // Front, three-quarter front (SE/SW), and side profile (E/W) views
+  const shift = profile ? -fx * 2.2 : fx * 1.2;
   const hh: HairCtx = { ...h, hx: hx + shift * k };
   const mirror = fx < -0.1; // author shapes facing right; mirror for left-facing
 
-  switch (style) {
-    case "fade":
-      hairPath(ctx, hh, [[-20, 2], [-20, -8], [-16, -16], [-10, -19], [-8, -24], [-3, -20], [2, -26], [6, -20], [12, -23], [13, -17], [19, -13], [20, -4], [19, 1], [14, -4], [8, -7], [0, -6], [-9, -5], [-15, -2]], mirror);
-      break;
-    case "slick":
-      hairSmooth(ctx, hh, [[-20, 3], [-21, -7], [-17, -16], [-9, -21], [1, -22], [11, -19], [18, -13], [21, -5], [19, 0], [15, -6], [8, -9], [-2, -9], [-12, -6], [-17, -1]], mirror);
-      break;
-    case "wavy":
-      hairSmooth(ctx, hh, [[-20, 4], [-22, -5], [-19, -13], [-21, -18], [-13, -19], [-10, -24], [-3, -21], [3, -25], [8, -20], [15, -21], [16, -15], [22, -11], [19, -5], [21, 2], [16, 6], [13, -2], [8, -6], [3, -1], [-2, -6], [-9, -3], [-13, 3], [-16, 8]]);
-      break;
-    case "afro":
-      puff(ctx, hh.hx, hy - 7 * k, R * 1.48, R * 1.32, 11);
-      break;
-    case "buns":
-      hairPath(ctx, hh, [[-20, 3], [-20, -8], [-15, -17], [-7, -21], [0, -22], [7, -21], [15, -17], [20, -8], [20, 3], [15, -3], [10, -7], [4, -3], [-2, -8], [-8, -4], [-14, -6]], mirror);
-      break;
-    case "long":
-    case "bob":
-    case "ponytail":
-    default:
-      // chunky layered fringe with side locks framing the face
-      hairPath(
-        ctx,
-        hh,
-        [
-          [-20, 14], [-22, 0], [-20, -10], [-15, -18], [-7, -22], [2, -23], [11, -20], [18, -15], [21, -6], [21, 12], [17, 15], [16, 2],
-          [12, -4], [9, 3], [5, -6], [0, 1], [-5, -7], [-10, -2], [-14, -6], [-16, 3], [-16, 14]
-        ],
-        mirror
-      );
-      break;
-  }
   const frontHairPath = () => {
     if (profile && style !== "afro") {
-      // side view: hair mass sits over the back of the skull, face stays open toward the facing side
-      const hp: HairCtx = { ...hh, hx: hx - fx * 1.5 * k };
+      // Side profile: full back-of-skull hair coverage down to the nape on the rear side (-x when facing right)
+      const hp: HairCtx = { ...hh, hx: hx - fx * 1.2 * k };
       const pm = fx < 0;
-      if (style === "fade" || style === "slick") {
-        hairPath(ctx, hp, [[-20, 3], [-21, -7], [-16, -16], [-8, -21], [1, -22], [9, -19], [15, -14], [17, -9], [11, -11], [4, -9], [-4, -9], [-11, -6], [-16, -1]], pm);
+      if (style === "fade") {
+        hairSmooth(ctx, hp, [
+          [-19.5, 14], [-21, 3], [-21, -7], [-16.5, -16.5], [-8, -21.5], [1, -22.5], [10, -19.5], [16, -14], [17.5, -8.5],
+          [11, -10.5], [4, -8.5], [-3, -8.5], [-8.5, -4], [-10.5, 5], [-13, 13.5], [-16.5, 16.5]
+        ], pm);
+      } else if (style === "slick") {
+        hairSmooth(ctx, hp, [
+          [-19.5, 15.5], [-21.5, 4], [-21, -7], [-16.5, -16.5], [-8, -21.8], [1, -22.5], [10, -19.5], [16.5, -14], [18, -8.5],
+          [11.5, -10.5], [4, -8.8], [-3.5, -8.5], [-9.5, -3.5], [-11, 6], [-13.5, 15], [-16.8, 18]
+        ], pm);
       } else if (style === "wavy") {
-        hairSmooth(ctx, hp, [[-21, 6], [-23, -4], [-19, -13], [-21, -18], [-12, -19], [-8, -24], [-1, -21], [6, -24], [11, -19], [17, -16], [18, -10], [12, -11], [6, -8], [-1, -9], [-8, -5], [-13, 1], [-16, 9]], pm);
-      } else if (style === "buns") {
-        hairPath(ctx, hp, [[-21, 6], [-21, -7], [-15, -17], [-6, -21], [3, -21], [11, -17], [16, -11], [17, -7], [10, -9], [3, -6], [-4, -9], [-10, -5], [-15, 0], [-17, 8]], pm);
+        hairSmooth(ctx, hp, [
+          [-20.5, 16.5], [-23, 5], [-22.5, -5], [-19, -14], [-13, -20], [-6, -23.5], [2, -22.5], [10, -20.5], [17, -15.5], [18.5, -9.5],
+          [12, -10.5], [5.5, -7.8], [-1.5, -8.8], [-8, -4.5], [-11.5, 4], [-13.5, 14], [-16.8, 19]
+        ], pm);
+      } else if (style === "buns" || style === "ponytail") {
+        hairSmooth(ctx, hp, [
+          [-19.5, 16], [-21.5, 4], [-21, -7], [-15.5, -17], [-6.5, -21.5], [3, -21.5], [11.5, -17.5], [16.8, -11.5], [17.8, -7],
+          [10.5, -9], [3, -6.5], [-4, -8.5], [-9.5, -3.5], [-11.5, 5], [-13.5, 14.5], [-16.5, 18]
+        ], pm);
       } else {
-        // long / bob / ponytail: swept-back crown with a fringe sweeping toward the face and a side lock behind the cheek
-        hairPath(ctx, hp, [[-21, 15], [-23, 2], [-21, -9], [-15, -18], [-6, -22], [3, -23], [11, -20], [17, -15], [19, -9], [13, -11], [8, -6], [3, -10], [-2, -5], [-8, -8], [-12, -2], [-14, 6], [-15, 16]], pm);
+        // long / bob: full back-of-head & side lock framing the face
+        hairSmooth(ctx, hp, [
+          [-21, 18], [-23, 4], [-21.5, -8], [-15.5, -18], [-6, -22], [3, -23], [11.5, -20], [17.5, -15], [19, -9],
+          [13, -10.5], [8, -6], [3, -9.5], [-2.5, -5], [-8.5, -7.5], [-11.5, 0], [-13, 10], [-15.5, 19]
+        ], pm);
       }
       return;
     }
+
     switch (style) {
       case "fade":
         hairPath(ctx, hh, [[-20, 2], [-20, -8], [-16, -16], [-10, -19], [-8, -24], [-3, -20], [2, -26], [6, -20], [12, -23], [13, -17], [19, -13], [20, -4], [19, 1], [14, -4], [8, -7], [0, -6], [-9, -5], [-15, -2]], mirror);
@@ -426,7 +703,7 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
         hairSmooth(ctx, hh, [[-20, 4], [-22, -5], [-19, -13], [-21, -18], [-13, -19], [-10, -24], [-3, -21], [3, -25], [8, -20], [15, -21], [16, -15], [22, -11], [19, -5], [21, 2], [16, 6], [13, -2], [8, -6], [3, -1], [-2, -6], [-9, -3], [-13, 3], [-16, 8]]);
         break;
       case "afro":
-        puff(ctx, hh.hx, hy - 7 * k, R * 1.48, R * 1.32, 11);
+        puff(ctx, hh.hx, hy - 7 * k, R * 1.48, R * 1.32, 12);
         break;
       case "buns":
         hairPath(ctx, hh, [[-20, 3], [-20, -8], [-15, -17], [-7, -21], [0, -22], [7, -21], [15, -17], [20, -8], [20, 3], [15, -3], [10, -7], [4, -3], [-2, -8], [-8, -4], [-14, -6]], mirror);
@@ -443,12 +720,14 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
         );
     }
   };
+
+  frontHairPath();
   cel(ctx, frontHairPath, col, style === "afro" ? () => {
     ctx.beginPath();
     ctx.ellipse(hh.hx + R * 0.9, hy + R * 0.2, R * 1.3, R * 1.2, 0, 0, Math.PI * 2);
-  } : shadowBand, 2.8, -0.2);
+  } : shadowBand, 2.4, -0.2);
 
-  // cel-shaded shine arcs
+  // Subtle sheen highlights
   const dir = mirror ? -1 : 1;
   if (style === "slick") {
     hairShine(ctx, hh, -4 * dir, -16, 16, -0.15 * dir, 3);
@@ -457,14 +736,14 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
     hairShine(ctx, hh, -8, -17, 12, -0.5, 3.4);
     hairShine(ctx, hh, 4, -20, 7, -0.1, 2.6);
   } else {
-    hairShine(ctx, hh, -7 * dir, -15, 13, -0.4 * dir, 3.4);
-    hairShine(ctx, hh, 5 * dir, -17, 6, -0.1 * dir, 2.4);
+    hairShine(ctx, hh, -7 * dir, -15, 13, -0.4 * dir, 3.2);
+    hairShine(ctx, hh, 5 * dir, -17, 6, -0.1 * dir, 2.3);
   }
 
   if (style === "fade") {
     ctx.save();
     ctx.fillStyle = shade(col, 0.2);
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.45;
     ell(ctx, hx - dir * R * 0.92 + shift * k, hy - 1 * k, R * 0.16, R * 0.3);
     ctx.fill();
     ctx.restore();
@@ -634,30 +913,126 @@ function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, 
   }
 }
 
-type Outfit =
-  | "hoodie"
-  | "bomber"
-  | "linen"
-  | "tech"
-  | "blazer"
-  | "cropped"
-  | "dress"
-  | "satin"
-  | "moto"
-  | "glam";
+// ---------- modular shoe renderer ----------
+function drawShoe(
+  ctx: Ctx,
+  style: ShoeStyle,
+  lx: number,
+  sy: number,
+  legW: number,
+  toe: number,
+  shoeCol: string,
+  skin: string
+) {
+  const soleCol = hexLum(shoeCol) > 0.65 ? "#cbd5e1" : "#f1f5f9";
+  const darkSole = "#161922";
+  const lineCol = seamColor(shoeCol, 0.3);
 
-function outfitOf(id: string): Outfit {
-  if (id.includes("hoodie")) return "hoodie";
-  if (id.includes("bomber")) return "bomber";
-  if (id.includes("linen")) return "linen";
-  if (id.includes("tech")) return "tech";
-  if (id.includes("blazer")) return "blazer";
-  if (id.includes("cropped")) return "cropped";
-  if (id.includes("sunset-dress")) return "dress";
-  if (id.includes("riviera")) return "satin";
-  if (id.includes("leather")) return "moto";
-  if (id.includes("cyber")) return "glam";
-  return "hoodie";
+  if (style === "slides") {
+    // Contoured sandal footbed + toes + wide strap
+    const footPath = () => {
+      rrect(ctx, lx - legW / 2 - 0.8 + Math.min(0, toe), sy + 3.2, legW + 1.8 + Math.abs(toe) * 0.9, 3.3, 1.5);
+    };
+    footPath();
+    cel(ctx, footPath, shade(shoeCol, -0.22), undefined, 1.4);
+    // bare foot / toes peeking
+    const toesPath = () => {
+      ell(ctx, lx + toe * 0.55, sy + 2.5, legW * 0.52, 2.2);
+    };
+    toesPath();
+    cel(ctx, toesPath, skin, undefined, 1.1, -0.1);
+    // wide padded slide strap
+    const strapPath = () => {
+      rrect(ctx, lx - legW / 2 - 0.2 + toe * 0.1, sy + 0.6, legW + 0.5, 3.2, 1.4);
+    };
+    strapPath();
+    cel(ctx, strapPath, shoeCol, undefined, 1.4, -0.18);
+    return;
+  }
+
+  const isBoot = style === "chelsea" || style === "platform";
+  const isHigh = style === "hightops" || isBoot;
+  const isPlatform = style === "platform";
+  const isRunner = style === "runners";
+  const topY = isHigh ? sy - 3.6 : sy - 0.8;
+  const botY = isPlatform ? sy + 7.4 : isRunner ? sy + 6.9 : sy + 6.4;
+
+  const upperPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(lx - legW / 2 - 0.5 + Math.min(0, toe), topY + 1.2);
+    ctx.lineTo(lx - legW / 2 - 0.8 + Math.min(0, toe) * 1.15, botY - 1.4);
+    ctx.quadraticCurveTo(lx + toe * 0.45, botY + 0.4, lx + legW / 2 + 1.1 + Math.max(0, toe) * 1.15, botY - 1.2);
+    ctx.lineTo(lx + legW / 2 + 0.5 + Math.max(0, toe), topY + 1.4);
+    ctx.quadraticCurveTo(lx + legW / 2, topY, lx, topY);
+    ctx.quadraticCurveTo(lx - legW / 2, topY, lx - legW / 2 - 0.5 + Math.min(0, toe), topY + 1.2);
+    ctx.closePath();
+  };
+  upperPath();
+  cel(ctx, upperPath, shoeCol, () => {
+    ctx.beginPath();
+    ctx.rect(lx - 12, botY - 1.6, 24, 5);
+  }, 1.8, -0.18);
+
+  if (style === "sneakers" || style === "hightops" || style === "runners") {
+    // Crisp contrast midsole
+    ctx.save();
+    upperPath();
+    ctx.clip();
+    ctx.fillStyle = soleCol;
+    ctx.fillRect(lx - 12, botY - (isRunner ? 2.5 : 1.9), 24, isRunner ? 2.8 : 2.1);
+    if (style === "hightops") {
+      // Ankle collar stripe
+      ctx.fillStyle = trimColor(shoeCol);
+      ctx.fillRect(lx - 10, topY + 0.8, 20, 1.5);
+    }
+    if (isRunner) {
+      // Sculpted heel pod accent
+      ctx.fillStyle = trimColor(shoeCol);
+      ell(ctx, lx - toe * 0.5, botY - 2.6, 2.2, 1.3);
+      ctx.fill();
+    }
+    ctx.restore();
+    // Subtle lace detail
+    strokeLine(ctx, lineCol, 1.0, [
+      [lx - 1.3 + toe * 0.3, sy + 1.2],
+      [lx + 1.3 + toe * 0.3, sy + 1.2]
+    ]);
+  } else if (style === "platform") {
+    // Bold lugged platform sole
+    ctx.save();
+    upperPath();
+    ctx.clip();
+    ctx.fillStyle = darkSole;
+    ctx.fillRect(lx - 12, botY - 3.0, 24, 3.4);
+    ctx.restore();
+    strokeLine(ctx, shade(darkSole, 0.25), 0.9, [
+      [lx - legW / 2, botY - 2.8],
+      [lx + legW / 2 + toe * 0.6, botY - 2.8]
+    ]);
+  } else if (style === "chelsea") {
+    // Elastic side gore panel & sleek dark heel
+    ctx.save();
+    upperPath();
+    ctx.clip();
+    ctx.fillStyle = darkSole;
+    ctx.fillRect(lx - 12, botY - 1.5, 24, 1.8);
+    ctx.fillStyle = seamColor(shoeCol, 0.22);
+    rrect(ctx, lx - 1.4, topY + 1.2, 2.8, 3.6, 1);
+    ctx.fill();
+    ctx.restore();
+  } else if (style === "loafers") {
+    // Refined vamp strap & slim dark sole
+    ctx.save();
+    upperPath();
+    ctx.clip();
+    ctx.fillStyle = darkSole;
+    ctx.fillRect(lx - 12, botY - 1.2, 24, 1.6);
+    ctx.restore();
+    strokeLine(ctx, lineCol, 1.3, [
+      [lx - 2.0 + toe * 0.25, sy + 1.5],
+      [lx + 2.0 + toe * 0.25, sy + 1.5]
+    ]);
+  }
 }
 
 // ---------- main ----------
@@ -668,8 +1043,16 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const back = fy < -0.3;
   const profile = Math.abs(fx) > 0.9;
   const body = BODY[a.bodySize] ?? BODY.athletic;
-  const cloth = CLOTHING_BY_ID.get(a.clothingId) ?? CLOTHING_CATALOG[0];
-  const outfit = outfitOf(a.clothingId);
+  const resolved = resolveAvatarOutfit(a);
+  const topStyle: TopStyle = resolved.topStyle;
+  const bottomStyle: BottomStyle = resolved.bottomStyle;
+  const shoeStyle: ShoeStyle = resolved.shoeStyle;
+  const top = resolved.topColor;
+  const legColor = resolved.bottomColor;
+  const shoeCol = resolved.shoeColor;
+  const accent = trimColor(top);
+  const topSeam = seamColor(top, 0.28);
+  const legSeam = seamColor(legColor, 0.26);
   const skin = a.skinTone || "#f3c6a5";
   const t = ch.walkPhase;
 
@@ -752,7 +1135,6 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
 
   ctx.translate(isDancing ? Math.sin(dancePhase) * 2.8 : 0, -bob + sitDrop);
   ctx.scale(squashX, squashY);
-  // lean into movement, groove when dancing, gentle tilt when waving
   if (ch.moving) ctx.rotate(fx * 0.035);
   else if (isDancing) ctx.rotate(Math.sin(dancePhase) * 0.09);
   else if (isWaving) ctx.rotate(-0.04 + Math.sin(actT * 4.5) * 0.025);
@@ -762,346 +1144,358 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const hipHalf = 10.0 * body.hip;
   const shoulderY = -42;
   const hemY = -23;
-  const legColor = cloth.bottomColor;
-  const top = cloth.topColor;
-  const accent = cloth.accentColor;
-  const isDress = outfit === "dress" || outfit === "satin";
-  const longCoat = outfit === "tech";
+  const longCoat = topStyle === "tech";
 
   const R = 13.5;
   const hx = fx * (profile ? 1.8 : 0.85);
   const hy = -57;
   const hair: HairCtx = { hx, hy, R, color: a.hairColor, back, profile, fx, sway };
 
-  // ---- back hair ----
-  if (!(back && (a.hairStyle === "ponytail"))) drawHairBack(ctx, hair, a.hairStyle);
-  if (back && a.hairStyle === "ponytail") {
-    // ponytail hangs down the back
-    const sw = sway;
-    const shapePath12 = () => {
-      ctx.beginPath();
-      ctx.moveTo(hx - 5, hy - 14);
-      ctx.bezierCurveTo(hx - 12, hy - 4, hx - 9 + sw, hy + 18, hx - 3 + sw * 1.5, hy + 30);
-      ctx.quadraticCurveTo(hx + sw, hy + 24, hx + 4 + sw * 1.5, hy + 30);
-      ctx.bezierCurveTo(hx + 9 + sw, hy + 16, hx + 12, hy - 4, hx + 5, hy - 14);
-      ctx.closePath();
-    };
-    shapePath12();
-    cel(ctx, shapePath12, shade(a.hairColor, -0.1), () => {
-      ctx.beginPath();
-      ctx.rect(hx + 2, hy - 20, 20, 60);
-    }, 2.6);
-  }
+  // ---- back hair (behind body for front/side views) ----
+  drawHairBack(ctx, hair, a.hairStyle);
 
-  // hood behind head for hoodies
-  if (outfit === "hoodie") {
-    const shapePath13 = () => {
-      ell(ctx, fx * 0.5 - (back ? 0 : fx * 1.5), shoulderY - 1, torsoHalf * 0.95, 7.5);
+  // hood resting behind neck for hoodies
+  if (topStyle === "hoodie") {
+    const hoodPath = () => {
+      ell(ctx, fx * 0.5 - (back ? 0 : fx * 1.5), shoulderY - 1, torsoHalf * 0.94, 7.2);
     };
-    shapePath13();
-    cel(ctx, shapePath13, shade(top, -0.18), undefined, 2.4);
+    hoodPath();
+    cel(ctx, hoodPath, shade(top, -0.16), undefined, 2.0);
   }
-  // coat collar behind
+  // structured high collar behind neck for tech pullover
   if (longCoat) {
-    const shapePath14 = () => {
-      poly(ctx, [[-torsoHalf - 1, shoulderY - 4], [torsoHalf + 1, shoulderY - 4], [torsoHalf + 3, shoulderY + 4], [-torsoHalf - 3, shoulderY + 4]]);
+    const collarPath = () => {
+      poly(ctx, [[-torsoHalf * 0.72, shoulderY - 4.5], [torsoHalf * 0.72, shoulderY - 4.5], [torsoHalf * 0.85, shoulderY + 3.5], [-torsoHalf * 0.85, shoulderY + 3.5]]);
     };
-    shapePath14();
-    cel(ctx, shapePath14, shade(top, 0.12), undefined, 2.4);
+    collarPath();
+    cel(ctx, collarPath, shade(top, 0.1), undefined, 1.8);
   }
 
-  // ---- legs & shoes ----
+  // ---- legs, bottoms & shoes ----
   const legSpread = 4.5 * body.hip;
-  const legW = 5.5;
-  const shoeCol = outfit === "blazer" || outfit === "satin" ? "#3b2418" : outfit === "dress" ? accent : "#f8f4ea";
+  const baseLegW = bottomStyle === "wideleg" ? 6.8 : bottomStyle === "cargo" ? 6.1 : bottomStyle === "jeans" ? 5.1 : 5.5;
+  const isSkirt = bottomStyle === "skirt";
+  const isShorts = bottomStyle === "shorts";
+
   for (const side of [-1, 1] as const) {
-    const fwd = side * swing; // -1..1
+    const fwd = side * swing;
     const lift = ch.moving ? Math.max(0, fwd) * 3.2 : isDancing ? Math.max(0, fwd) * 2.4 : isSitting ? 4.5 : 0;
     const lx = side * (isSitting ? legSpread * 1.18 : legSpread) + (profile ? fx * fwd * 3.2 : fwd * 0.8) + (isSitting ? fx * 3.2 : 0);
     const legTop = hemY - 2;
     const legBot = (isSitting ? -11.5 : -5.5) - lift;
-    if (isDress) {
-      // bare legs
-      const shapePath15 = () => {
-        rrect(ctx, lx - legW / 2 + 0.6, legTop, legW - 1.2, legBot - legTop + 2, 3);
-      };
-      shapePath15();
-      cel(ctx, shapePath15, skin, () => {
-        ctx.beginPath();
-        ctx.rect(lx + 1, legTop - 2, legW, 30);
-      }, 2.3, -0.14);
-    } else {
-      const shapePath16 = () => {
-        rrect(ctx, lx - legW / 2, legTop, legW, legBot - legTop + 2, 3);
-      };
-      shapePath16();
-      cel(ctx, shapePath16, legColor, () => {
-        ctx.beginPath();
-        ctx.rect(lx + 1, legTop - 2, legW, 30);
-      }, 2.3);
-    }
-    // chunky shoe
     const toe = profile ? fx * 2.2 : fx * 1.0;
     const sy = (isSitting ? -11.5 : -6.2) - lift;
-    const shapePath17 = () => {
-      ctx.beginPath();
-      ctx.moveTo(lx - legW / 2 - 0.6 + Math.min(0, toe), sy + 1.2);
-      ctx.quadraticCurveTo(lx - legW / 2 - 0.9 + Math.min(0, toe) * 1.2, sy + 6.2, lx + toe * 0.45, sy + 6.6);
-      ctx.quadraticCurveTo(lx + legW / 2 + 1.1 + Math.max(0, toe) * 1.2, sy + 6.4, lx + legW / 2 + 0.6 + Math.max(0, toe), sy + 1.5);
-      ctx.quadraticCurveTo(lx + legW / 2, sy - 0.8, lx, sy - 0.8);
-      ctx.quadraticCurveTo(lx - legW / 2, sy - 0.8, lx - legW / 2 - 0.6 + Math.min(0, toe), sy + 1.2);
-      ctx.closePath();
-    };
-    shapePath17();
-    cel(ctx, shapePath17, shoeCol, () => {
-      ctx.beginPath();
-      ctx.rect(lx - 12, sy + 5.4, 24, 5);
-    }, 2.3, -0.16);
-    // sole line
-    if (outfit !== "blazer" && outfit !== "satin") {
-      strokeLine(ctx, accent === shoeCol ? INK : shade(accent, -0.1), 1.4, [[lx - legW / 2 + 0.5, sy + 2.2], [lx + legW / 2 + 0.2, sy + 2.2]]);
-    }
-  }
 
-  // ---- dress skirt / torso ----
-  if (isDress) {
-    const flare = outfit === "dress" ? 7 : 4;
-    const shapePath18 = () => {
-      ctx.beginPath();
-      ctx.moveTo(-torsoHalf * 0.8, shoulderY + 1);
-      ctx.lineTo(torsoHalf * 0.8, shoulderY + 1);
-      ctx.lineTo(hipHalf + flare * 0.7, -14);
-      ctx.quadraticCurveTo(hipHalf * 0.5, -12, 0, -13);
-      ctx.quadraticCurveTo(-hipHalf * 0.5, -12, -hipHalf - flare * 0.7, -14);
-      ctx.closePath();
-    };
-    shapePath18();
-    cel(ctx, shapePath18, top, () => {
-      ctx.beginPath();
-      ctx.moveTo(torsoHalf * 0.35, shoulderY - 2);
-      ctx.lineTo(hipHalf + flare + 2, shoulderY - 2);
-      ctx.lineTo(hipHalf + flare + 2, -4);
-      ctx.lineTo(torsoHalf * 0.1, -4);
-      ctx.quadraticCurveTo(torsoHalf * 0.55, -18, torsoHalf * 0.35, shoulderY - 2);
-      ctx.closePath();
-    }, 2.6);
-    // waist sash
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(-torsoHalf * 0.8, shoulderY + 1);
-    ctx.lineTo(torsoHalf * 0.8, shoulderY + 1);
-    ctx.lineTo(hipHalf + flare * 0.7, -14);
-    ctx.quadraticCurveTo(0, -11.5, -hipHalf - flare * 0.7, -14);
-    ctx.closePath();
-    ctx.clip();
-    ctx.fillStyle = accent;
-    ctx.fillRect(-30, -29, 60, 2.8);
-    if (outfit === "satin") {
-      ctx.fillStyle = shade(top, 0.35);
-      ctx.fillRect(-30, shoulderY + 3, 60, 2);
-    }
-    ctx.restore();
-    strokeLine(ctx, shade(accent, -0.25), 0.9, [[-torsoHalf * 0.92, -29], [torsoHalf * 0.92, -29]]);
-  } else {
-    const bottom = longCoat ? -16 : outfit === "cropped" ? -29 : hemY;
-    const flareB = longCoat ? 2.5 : 0;
-    const shapePath19 = () => {
-      ctx.beginPath();
-      ctx.moveTo(-torsoHalf + 1.5, shoulderY);
-      ctx.quadraticCurveTo(0, shoulderY - 2.5, torsoHalf - 1.5, shoulderY);
-      ctx.lineTo(torsoHalf + 0.5 + flareB, bottom - 3);
-      ctx.quadraticCurveTo(torsoHalf + 0.5 + flareB, bottom, torsoHalf - 3 + flareB, bottom);
-      ctx.lineTo(-torsoHalf + 3 - flareB, bottom);
-      ctx.quadraticCurveTo(-torsoHalf - 0.5 - flareB, bottom, -torsoHalf - 0.5 - flareB, bottom - 3);
-      ctx.closePath();
-    };
-    shapePath19();
-    cel(ctx, shapePath19, top, () => {
-      ctx.beginPath();
-      ctx.moveTo(torsoHalf * 0.45, shoulderY - 4);
-      ctx.lineTo(torsoHalf + 6, shoulderY - 4);
-      ctx.lineTo(torsoHalf + 6, bottom + 4);
-      ctx.lineTo(torsoHalf * 0.2, bottom + 4);
-      ctx.quadraticCurveTo(torsoHalf * 0.7, (shoulderY + bottom) / 2, torsoHalf * 0.45, shoulderY - 4);
-      ctx.closePath();
-    }, 2.6);
-
-    if (outfit === "cropped") {
-      // bare midriff + joggers waist
-      ctx.fillStyle = skin;
-      ctx.fillRect(-torsoHalf * 0.82, bottom - 0.5, torsoHalf * 1.64, 3.5);
-      const shapePath20 = () => {
-        rrect(ctx, -hipHalf, bottom + 2.5, hipHalf * 2, hemY - bottom - 1, 2.5);
+    if (isSkirt) {
+      // Bare legs beneath pleated skirt
+      const legPath = () => {
+        rrect(ctx, lx - 2.3, legTop, 4.6, legBot - legTop + 2, 2.3);
       };
-      shapePath20();
-      cel(ctx, shapePath20, legColor, () => {
+      legPath();
+      cel(ctx, legPath, skin, () => {
         ctx.beginPath();
-        ctx.rect(hipHalf * 0.35, bottom, hipHalf * 2, 20);
-      }, 2.3);
-      strokeLine(ctx, accent, 1.6, [[-1.5 + fx, bottom + 3.5], [-2.5 + fx, bottom + 7]]);
-      strokeLine(ctx, accent, 1.6, [[1.5 + fx, bottom + 3.5], [2.5 + fx, bottom + 7]]);
+        ctx.rect(lx + 0.8, legTop - 2, 5, 30);
+      }, 1.8, -0.14);
+    } else if (isShorts) {
+      // Bare lower leg + denim short leg upper
+      const barePath = () => {
+        rrect(ctx, lx - 2.3, legTop + 5, 4.6, Math.max(4, legBot - legTop - 3), 2.3);
+      };
+      barePath();
+      cel(ctx, barePath, skin, () => {
+        ctx.beginPath();
+        ctx.rect(lx + 0.8, legTop, 5, 30);
+      }, 1.8, -0.14);
+      const shortPath = () => {
+        rrect(ctx, lx - 3.0, legTop - 1, 6.0, 9.2, 2.0);
+      };
+      shortPath();
+      cel(ctx, shortPath, legColor, () => {
+        ctx.beginPath();
+        ctx.rect(lx + 1, legTop - 2, 6, 12);
+      }, 1.8);
+      // Hem cuff stitch
+      strokeLine(ctx, legSeam, 1.0, [[lx - 2.6, legTop + 7.2], [lx + 2.6, legTop + 7.2]]);
+    } else if (bottomStyle === "wideleg") {
+      // Wide-leg flared trouser silhouette
+      const widePath = () => {
+        ctx.beginPath();
+        ctx.moveTo(lx - baseLegW * 0.42, legTop);
+        ctx.lineTo(lx + baseLegW * 0.42, legTop);
+        ctx.lineTo(lx + baseLegW * 0.56, legBot + 2);
+        ctx.lineTo(lx - baseLegW * 0.56, legBot + 2);
+        ctx.closePath();
+      };
+      widePath();
+      cel(ctx, widePath, legColor, () => {
+        ctx.beginPath();
+        ctx.rect(lx + 1.2, legTop - 2, baseLegW, 30);
+      }, 1.8);
+    } else {
+      // jeans, cargo, joggers, trousers
+      const legPath = () => {
+        rrect(ctx, lx - baseLegW / 2, legTop, baseLegW, legBot - legTop + 2, bottomStyle === "joggers" ? 3.2 : 2.2);
+      };
+      legPath();
+      cel(ctx, legPath, legColor, () => {
+        ctx.beginPath();
+        ctx.rect(lx + 1, legTop - 2, baseLegW, 30);
+      }, 1.8);
+
+      if (bottomStyle === "cargo") {
+        // Sculpted outer cargo pocket on each leg
+        const px = lx + side * (baseLegW * 0.36);
+        const pocketPath = () => rrect(ctx, px - 1.5, legTop + 4.8, 3.0, 4.8, 1.0);
+        pocketPath();
+        cel(ctx, pocketPath, shade(legColor, 0.08), undefined, 1.1);
+        strokeLine(ctx, legSeam, 0.9, [[px - 1.2, legTop + 6.0], [px + 1.2, legTop + 6.0]]);
+      } else if (bottomStyle === "joggers") {
+        // Elastic ankle cuff
+        ctx.fillStyle = shade(legColor, -0.2);
+        rrect(ctx, lx - baseLegW / 2 + 0.3, legBot - 1.2, baseLegW - 0.6, 2.4, 1.0);
+        ctx.fill();
+      } else if (bottomStyle === "trousers" && !back) {
+        // Tailored center crease
+        strokeLine(ctx, legSeam, 0.9, [[lx + fx * 0.4, legTop + 2.5], [lx + fx * 0.4, legBot - 1.2]]);
+      } else if (bottomStyle === "jeans") {
+        // Subtle denim hem cuff
+        strokeLine(ctx, legSeam, 1.0, [[lx - baseLegW / 2 + 0.6, legBot - 0.6], [lx + baseLegW / 2 - 0.6, legBot - 0.6]]);
+      }
     }
 
-    if (!back) {
-      const f = fx * 1.2;
-      switch (outfit) {
-        case "hoodie": {
-          // kangaroo pocket
-          ctx.beginPath();
-          ctx.moveTo(-torsoHalf * 0.55, hemY - 8);
-          ctx.lineTo(torsoHalf * 0.55, hemY - 8);
-          ctx.lineTo(torsoHalf * 0.45, hemY - 1.5);
-          ctx.lineTo(-torsoHalf * 0.45, hemY - 1.5);
-          ctx.closePath();
-          ctx.fillStyle = shade(top, -0.14);
-          ctx.fill();
-          strokeLine(ctx, INK, 1.6, [[-torsoHalf * 0.55, hemY - 8], [-torsoHalf * 0.45, hemY - 1.5]]);
-          strokeLine(ctx, INK, 1.6, [[torsoHalf * 0.55, hemY - 8], [torsoHalf * 0.45, hemY - 1.5]]);
-          // drawstrings
-          strokeLine(ctx, accent, 1.8, [[-2.2 + f, shoulderY + 3], [-2.8 + f, shoulderY + 10]]);
-          strokeLine(ctx, accent, 1.8, [[2.2 + f, shoulderY + 3], [1.8 + f, shoulderY + 10]]);
-          break;
-        }
-        case "bomber": {
-          strokeLine(ctx, shade(accent, -0.05), 2, [[f, shoulderY + 1], [f, hemY - 1]]);
-          ctx.fillStyle = accent;
-          ctx.fillRect(f - 1.2, shoulderY + 3, 2.4, 2.4);
-          // ribbed hem & gold stripe
-          ctx.save();
-          ctx.fillStyle = shade(top, -0.3);
-          ctx.fillRect(-torsoHalf - 1, hemY - 3.5, torsoHalf * 2 + 2, 3.5);
-          ctx.fillStyle = accent;
-          ctx.fillRect(-torsoHalf - 1, hemY - 5.5, torsoHalf * 2 + 2, 1.8);
-          ctx.restore();
-          strokeLine(ctx, INK, 1.6, [[-torsoHalf, hemY - 3.5], [torsoHalf, hemY - 3.5]]);
-          // chest patch
-          rrect(ctx, -torsoHalf * 0.75 + f, shoulderY + 4, 5, 3.6, 1);
-          ctx.fillStyle = accent;
-          ctx.fill();
-          break;
-        }
-        case "linen": {
-          // open collar with undershirt
-          const shapePath21 = () => {
-            poly(ctx, [[-4.5 + f, shoulderY - 0.5], [4.5 + f, shoulderY - 0.5], [f, shoulderY + 7]]);
-          };
-          shapePath21();
-          cel(ctx, shapePath21, skin, undefined, 1.8);
-          strokeLine(ctx, shade(top, -0.3), 1.6, [[f, shoulderY + 7], [f, hemY - 1]]);
-          for (const by of [shoulderY + 10, shoulderY + 14]) {
-            ell(ctx, f + 2.2, by, 1.1, 1.1);
-            ctx.fillStyle = accent;
-            ctx.fill();
-          }
-          // floral accent
-          ctx.fillStyle = accent;
-          ell(ctx, torsoHalf * 0.55, shoulderY + 6, 2.2, 2.2);
-          ctx.fill();
-          break;
-        }
-        case "tech": {
-          strokeLine(ctx, accent, 1.8, [[f + 2, shoulderY + 1], [f - 1, bottom - 1]]);
-          strokeLine(ctx, shade(top, 0.25), 1.4, [[-torsoHalf + 3, shoulderY + 8], [-torsoHalf + 3, bottom - 4]]);
-          rrect(ctx, torsoHalf * 0.25 + f, -28, 5.5, 4, 1);
-          ctx.fillStyle = shade(top, 0.18);
-          ctx.fill();
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-          break;
-        }
-        case "blazer": {
-          // shirt
-          poly(ctx, [[-4.5 + f, shoulderY - 0.5], [4.5 + f, shoulderY - 0.5], [1.5 + f, shoulderY + 12], [-1.5 + f, shoulderY + 12]]);
-          ctx.fillStyle = "#1e3a5f";
-          ctx.fill();
-          // lapels
-          const shapePath22 = () => {
-            poly(ctx, [[-6 + f, shoulderY - 0.5], [-1 + f, shoulderY + 1], [-2.5 + f, shoulderY + 12], [-7.5 + f, shoulderY + 6]]);
-          };
-          shapePath22();
-          cel(ctx, shapePath22, shade(top, -0.1), undefined, 1.8);
-          const shapePath23 = () => {
-            poly(ctx, [[6 + f, shoulderY - 0.5], [1 + f, shoulderY + 1], [2.5 + f, shoulderY + 12], [7.5 + f, shoulderY + 6]]);
-          };
-          shapePath23();
-          cel(ctx, shapePath23, shade(top, -0.1), undefined, 1.8);
-          // tie / pocket square
-          const shapePath24 = () => {
-            poly(ctx, [[-1.4 + f, shoulderY + 1], [1.4 + f, shoulderY + 1], [2 + f, shoulderY + 8], [f, shoulderY + 10], [-2 + f, shoulderY + 8]]);
-          };
-          shapePath24();
-          cel(ctx, shapePath24, accent, undefined, 1.4);
-          for (const by of [shoulderY + 14, hemY - 4]) {
-            ell(ctx, f, by, 1.2, 1.2);
-            ctx.fillStyle = INK;
-            ctx.fill();
-          }
-          break;
-        }
-        case "moto": {
-          // asymmetric zip
-          strokeLine(ctx, shade(accent, -0.1), 2, [[-torsoHalf * 0.4 + f, shoulderY + 1], [torsoHalf * 0.25 + f, hemY - 1]]);
-          const shapePath25 = () => {
-            poly(ctx, [[-torsoHalf + 0.5, shoulderY], [-2 + f, shoulderY + 1], [-torsoHalf * 0.45 + f, shoulderY + 7], [-torsoHalf + 0.5, shoulderY + 5]]);
-          };
-          shapePath25();
-          cel(ctx, shapePath25, shade(top, 0.15), undefined, 1.6);
-          strokeLine(ctx, accent, 1.6, [[torsoHalf - 3, hemY - 5], [torsoHalf - 3, hemY - 1]]);
-          break;
-        }
-        case "glam": {
-          // stage fit: accent diagonal sash + glowing trim
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(-torsoHalf - 2, shoulderY - 2, torsoHalf * 2 + 4, hemY - shoulderY + 3);
-          ctx.clip();
-          ctx.fillStyle = accent;
-          ctx.beginPath();
-          ctx.moveTo(-torsoHalf - 2, shoulderY + 3);
-          ctx.lineTo(torsoHalf + 2, hemY - 6);
-          ctx.lineTo(torsoHalf + 2, hemY - 2.5);
-          ctx.lineTo(-torsoHalf - 2, shoulderY + 6.5);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-          strokeLine(ctx, shade(top, 0.3), 1.5, [[-torsoHalf + 2, hemY - 3], [torsoHalf - 2, hemY - 3]]);
-          break;
-        }
-        default:
-          break;
-      }
-    } else {
-      // back details
-      if (outfit === "hoodie") {
-        strokeLine(ctx, shade(top, -0.25), 1.6, [[-torsoHalf * 0.6, shoulderY + 5], [torsoHalf * 0.6, shoulderY + 5]]);
-      } else if (outfit === "tech") {
-        strokeLine(ctx, accent, 1.8, [[0, shoulderY + 2], [0, bottom - 2]]);
-      } else if (outfit === "bomber" || outfit === "moto") {
-        strokeLine(ctx, shade(top, -0.3), 1.5, [[-torsoHalf + 2, hemY - 4], [torsoHalf - 2, hemY - 4]]);
-      }
-    }
-    if (isDress) void 0;
+    drawShoe(ctx, shoeStyle, lx, sy, baseLegW, toe, shoeCol, skin);
   }
 
-  // ---- arms (stubby) ----
-  const sleeveShort = outfit === "linen" || outfit === "cropped" || isDress;
+  // ---- waistband / pelvis / pleated skirt ----
+  if (isSkirt) {
+    const skirtTop = hemY - 4.5;
+    const skirtBot = isSitting ? -15 : -13.5;
+    const skirtPath = () => {
+      ctx.beginPath();
+      ctx.moveTo(-hipHalf * 0.92, skirtTop);
+      ctx.lineTo(hipHalf * 0.92, skirtTop);
+      ctx.lineTo(hipHalf + 3.6, skirtBot);
+      ctx.quadraticCurveTo(0, skirtBot + 1.6, -hipHalf - 3.6, skirtBot);
+      ctx.closePath();
+    };
+    skirtPath();
+    cel(ctx, skirtPath, legColor, () => {
+      ctx.beginPath();
+      ctx.rect(hipHalf * 0.2, skirtTop - 2, hipHalf + 6, 20);
+    }, 2.0);
+    // Clean vertical pleat lines
+    for (const p of [-0.62, -0.24, 0.24, 0.62]) {
+      strokeLine(ctx, legSeam, 1.0, [
+        [p * hipHalf * 0.85, skirtTop + 2],
+        [p * (hipHalf + 2.6), skirtBot + 0.2]
+      ]);
+    }
+  } else {
+    // Clean waist/hip block uniting the legs (especially visible with cropped tops)
+    const waistTop = topStyle === "cropped" ? -26.5 : hemY - 3.5;
+    const waistPath = () => {
+      rrect(ctx, -hipHalf * 0.95, waistTop, hipHalf * 1.9, hemY - waistTop + 3.2, 2.5);
+    };
+    waistPath();
+    cel(ctx, waistPath, legColor, () => {
+      ctx.beginPath();
+      ctx.rect(hipHalf * 0.3, waistTop - 1, hipHalf * 1.5, 14);
+    }, 1.8);
+    if (bottomStyle === "joggers" && !back && topStyle === "cropped") {
+      strokeLine(ctx, trimColor(legColor), 1.3, [[-1.5 + fx, waistTop + 1.5], [-2.3 + fx, waistTop + 4.8]]);
+      strokeLine(ctx, trimColor(legColor), 1.3, [[1.5 + fx, waistTop + 1.5], [2.3 + fx, waistTop + 4.8]]);
+    }
+  }
+
+  // ---- bare midriff when wearing cropped top ----
+  if (topStyle === "cropped") {
+    ctx.fillStyle = skin;
+    ctx.fillRect(-torsoHalf * 0.78, -29.5, torsoHalf * 1.56, 3.6);
+  }
+
+  // ---- torso / top ----
+  const bottom = longCoat ? -16.5 : topStyle === "cropped" ? -29 : hemY;
+  const flareB = longCoat ? 2.2 : topStyle === "hoodie" || topStyle === "sweater" ? 0.6 : 0;
+  const torsoPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(-torsoHalf + 1.5, shoulderY);
+    ctx.quadraticCurveTo(0, shoulderY - 2.4, torsoHalf - 1.5, shoulderY);
+    ctx.lineTo(torsoHalf + 0.4 + flareB, bottom - 3);
+    ctx.quadraticCurveTo(torsoHalf + 0.4 + flareB, bottom, torsoHalf - 3 + flareB, bottom);
+    ctx.lineTo(-torsoHalf + 3 - flareB, bottom);
+    ctx.quadraticCurveTo(-torsoHalf - 0.4 - flareB, bottom, -torsoHalf - 0.4 - flareB, bottom - 3);
+    ctx.closePath();
+  };
+  torsoPath();
+  cel(ctx, torsoPath, top, () => {
+    ctx.beginPath();
+    ctx.moveTo(torsoHalf * 0.45, shoulderY - 4);
+    ctx.lineTo(torsoHalf + 6, shoulderY - 4);
+    ctx.lineTo(torsoHalf + 6, bottom + 4);
+    ctx.lineTo(torsoHalf * 0.2, bottom + 4);
+    ctx.quadraticCurveTo(torsoHalf * 0.7, (shoulderY + bottom) / 2, torsoHalf * 0.45, shoulderY - 4);
+    ctx.closePath();
+  }, 2.2);
+
+  if (!back) {
+    const f = fx * 1.2;
+    switch (topStyle) {
+      case "tee": {
+        // Clean crew-neck collar rib
+        ctx.save();
+        ctx.strokeStyle = topSeam;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(f, shoulderY - 0.5, 4.3, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+        ctx.restore();
+        break;
+      }
+      case "hoodie": {
+        // Kangaroo pocket
+        ctx.beginPath();
+        ctx.moveTo(-torsoHalf * 0.54, hemY - 7.8);
+        ctx.lineTo(torsoHalf * 0.54, hemY - 7.8);
+        ctx.lineTo(torsoHalf * 0.44, hemY - 1.5);
+        ctx.lineTo(-torsoHalf * 0.44, hemY - 1.5);
+        ctx.closePath();
+        ctx.fillStyle = shade(top, -0.14);
+        ctx.fill();
+        strokeLine(ctx, topSeam, 1.2, [[-torsoHalf * 0.54, hemY - 7.8], [-torsoHalf * 0.44, hemY - 1.5]]);
+        strokeLine(ctx, topSeam, 1.2, [[torsoHalf * 0.54, hemY - 7.8], [torsoHalf * 0.44, hemY - 1.5]]);
+        // Drawstrings
+        strokeLine(ctx, accent, 1.5, [[-2.2 + f, shoulderY + 3], [-2.7 + f, shoulderY + 9.5]]);
+        strokeLine(ctx, accent, 1.5, [[2.2 + f, shoulderY + 3], [1.8 + f, shoulderY + 9.5]]);
+        break;
+      }
+      case "bomber": {
+        // Front zip & ribbed hem
+        strokeLine(ctx, accent, 1.7, [[f, shoulderY + 1], [f, hemY - 1]]);
+        ctx.fillStyle = shade(top, -0.26);
+        ctx.fillRect(-torsoHalf - 0.2, hemY - 3.4, torsoHalf * 2 + 0.4, 3.2);
+        strokeLine(ctx, accent, 1.3, [[-torsoHalf + 1, hemY - 4.2], [torsoHalf - 1, hemY - 4.2]]);
+        rrect(ctx, -torsoHalf * 0.7 + f, shoulderY + 4.2, 4.4, 3.2, 0.9);
+        ctx.fillStyle = accent;
+        ctx.fill();
+        break;
+      }
+      case "linen": {
+        // Open resort collar with V-neck + subtle buttons
+        const vPath = () => poly(ctx, [[-4.2 + f, shoulderY - 0.5], [4.2 + f, shoulderY - 0.5], [f, shoulderY + 6.5]]);
+        vPath();
+        cel(ctx, vPath, skin, undefined, 1.2);
+        strokeLine(ctx, topSeam, 1.3, [[f, shoulderY + 6.5], [f, hemY - 1.5]]);
+        for (const by of [shoulderY + 9.5, shoulderY + 13.8]) {
+          ell(ctx, f + 1.9, by, 0.95, 0.95);
+          ctx.fillStyle = accent;
+          ctx.fill();
+        }
+        break;
+      }
+      case "sweater": {
+        // Soft ribbed crew neck, horizontal knit texture lines & ribbed hem
+        ctx.save();
+        ctx.strokeStyle = topSeam;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(f, shoulderY - 0.5, 4.6, 0.12, Math.PI - 0.12);
+        ctx.stroke();
+        ctx.globalAlpha = 0.28;
+        ctx.lineWidth = 1.0;
+        for (const ky of [shoulderY + 6.5, shoulderY + 11.5]) {
+          ctx.beginPath();
+          ctx.moveTo(-torsoHalf + 2.2, ky);
+          ctx.lineTo(torsoHalf - 2.2, ky);
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.fillStyle = shade(top, -0.2);
+        ctx.fillRect(-torsoHalf + 0.5, hemY - 2.8, torsoHalf * 2 - 1, 2.6);
+        break;
+      }
+      case "moto": {
+        // Asymmetric zip & notched lapel
+        strokeLine(ctx, accent, 1.8, [[-torsoHalf * 0.36 + f, shoulderY + 1], [torsoHalf * 0.26 + f, hemY - 1]]);
+        const lapelPath = () => poly(ctx, [[-torsoHalf + 0.8, shoulderY], [-1.8 + f, shoulderY + 1], [-torsoHalf * 0.42 + f, shoulderY + 7.2], [-torsoHalf + 0.8, shoulderY + 5.2]]);
+        lapelPath();
+        cel(ctx, lapelPath, shade(top, 0.14), undefined, 1.2);
+        strokeLine(ctx, accent, 1.3, [[torsoHalf - 3.2, hemY - 5.2], [torsoHalf - 3.2, hemY - 1.4]]);
+        break;
+      }
+      case "cropped": {
+        // Clean scoop neckline & subtle fitted hem stitch
+        ctx.save();
+        ctx.strokeStyle = topSeam;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(f, shoulderY - 0.8, 4.6, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+        ctx.restore();
+        strokeLine(ctx, topSeam, 1.1, [[-torsoHalf + 2, bottom - 1.5], [torsoHalf - 2, bottom - 1.5]]);
+        break;
+      }
+      case "blazer": {
+        // Clean inner shirt + sculpted lapels + subtle buttons
+        const shirtCol = hexLum(top) > 0.55 ? "#1e293b" : "#ebe6dc";
+        poly(ctx, [[-4.2 + f, shoulderY - 0.5], [4.2 + f, shoulderY - 0.5], [1.4 + f, shoulderY + 11.5], [-1.4 + f, shoulderY + 11.5]]);
+        ctx.fillStyle = shirtCol;
+        ctx.fill();
+        const lPath = () => poly(ctx, [[-5.8 + f, shoulderY - 0.5], [-1.2 + f, shoulderY + 1], [-2.3 + f, shoulderY + 11.5], [-7.2 + f, shoulderY + 6]]);
+        lPath();
+        cel(ctx, lPath, shade(top, -0.1), undefined, 1.2);
+        const rPath = () => poly(ctx, [[5.8 + f, shoulderY - 0.5], [1.2 + f, shoulderY + 1], [2.3 + f, shoulderY + 11.5], [7.2 + f, shoulderY + 6]]);
+        rPath();
+        cel(ctx, rPath, shade(top, -0.1), undefined, 1.2);
+        for (const by of [shoulderY + 13.5, hemY - 3.6]) {
+          ell(ctx, f, by, 1.05, 1.05);
+          ctx.fillStyle = topSeam;
+          ctx.fill();
+        }
+        break;
+      }
+      case "tech": {
+        // Technical diagonal zip & seam panel
+        strokeLine(ctx, accent, 1.6, [[f + 2, shoulderY + 1], [f - 1, bottom - 1.2]]);
+        strokeLine(ctx, topSeam, 1.2, [[-torsoHalf + 3, shoulderY + 7.5], [-torsoHalf + 3, bottom - 3.5]]);
+        rrect(ctx, torsoHalf * 0.22 + f, -28.5, 5.2, 3.8, 1);
+        ctx.fillStyle = shade(top, 0.14);
+        ctx.fill();
+        strokeLine(ctx, topSeam, 1.0, [[torsoHalf * 0.22 + f, -28.5], [torsoHalf * 0.22 + f + 5.2, -28.5]]);
+        break;
+      }
+    }
+  } else {
+    // Clean back-of-top details
+    if (topStyle === "hoodie") {
+      strokeLine(ctx, topSeam, 1.4, [[-torsoHalf * 0.58, shoulderY + 4.8], [torsoHalf * 0.58, shoulderY + 4.8]]);
+    } else if (topStyle === "tech") {
+      strokeLine(ctx, accent, 1.5, [[0, shoulderY + 2], [0, bottom - 2]]);
+    } else if (topStyle === "bomber" || topStyle === "moto") {
+      strokeLine(ctx, topSeam, 1.3, [[-torsoHalf + 1.8, hemY - 3.8], [torsoHalf - 1.8, hemY - 3.8]]);
+    } else if (topStyle === "blazer") {
+      strokeLine(ctx, topSeam, 1.1, [[0, shoulderY + 5], [0, hemY - 1.5]]);
+    } else if (topStyle === "sweater") {
+      ctx.fillStyle = shade(top, -0.2);
+      ctx.fillRect(-torsoHalf + 0.5, hemY - 2.8, torsoHalf * 2 - 1, 2.6);
+    }
+  }
+
+  // ---- arms ----
+  const sleeveShort = topStyle === "tee" || topStyle === "linen" || topStyle === "cropped";
   const armSwing = swing * 3.2;
   const armW = 4.6;
-  const armLen = sleeveShort ? 9.5 : 15.5;
+  const fullArmLen = 15.2;
+  const sleeveLen = sleeveShort ? 6.8 : fullArmLen;
   const drawArm = (side: -1 | 1) => {
     const ax = side * (torsoHalf + armW * 0.42);
     const ay = shoulderY + 1.5 + side * armSwing * 0.5;
     let tilt = side * 0.18 + side * armSwing * 0.03;
     if (isWaving && side === 1) {
-      // Friendly raised waving arm!
       tilt = -2.45 + Math.sin(actT * 10.5) * 0.42;
     } else if (isDancing) {
-      // Alternating rhythmic party groove arms
       const groove = Math.sin(dancePhase + (side > 0 ? 0 : Math.PI));
       tilt = side * (0.45 - groove * 1.55);
     } else if (isHopping) {
-      // Joyful lifted arms on hop
       tilt = side * (0.25 + hopWave * 1.35);
     } else if (isSitting) {
       tilt = side * 0.12;
@@ -1109,34 +1503,42 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     ctx.save();
     ctx.translate(ax, ay);
     ctx.rotate(tilt);
-    const shapePath26 = () => {
-      rrect(ctx, -armW / 2, 0, armW, armLen, armW / 2);
-    };
-    shapePath26();
-    cel(ctx, shapePath26, isDress ? top : top, () => {
-      ctx.beginPath();
-      ctx.rect(side > 0 ? 0.6 : -armW, -2, armW, armLen + 4);
-    }, 2.3);
-    if (outfit === "bomber" || outfit === "moto") {
-      ctx.fillStyle = shade(top, -0.3);
-      ctx.fillRect(-armW / 2 + 0.8, armLen - 3, armW - 1.6, 2);
+
+    if (sleeveShort) {
+      // Bare forearm beneath short sleeve
+      const forearmPath = () => rrect(ctx, -armW * 0.42, sleeveLen - 1.5, armW * 0.84, fullArmLen - sleeveLen + 2.2, armW * 0.4);
+      forearmPath();
+      cel(ctx, forearmPath, skin, () => {
+        ctx.beginPath();
+        ctx.rect(side > 0 ? 0.5 : -armW, sleeveLen - 2, armW, fullArmLen);
+      }, 1.6, -0.14);
     }
+
+    const sleevePath = () => rrect(ctx, -armW / 2, 0, armW, sleeveLen, armW / 2);
+    sleevePath();
+    cel(ctx, sleevePath, top, () => {
+      ctx.beginPath();
+      ctx.rect(side > 0 ? 0.6 : -armW, -2, armW, sleeveLen + 4);
+    }, 1.9);
+
+    if (topStyle === "bomber" || topStyle === "moto" || topStyle === "hoodie" || topStyle === "sweater") {
+      ctx.fillStyle = shade(top, -0.26);
+      ctx.fillRect(-armW / 2 + 0.6, sleeveLen - 2.6, armW - 1.2, 2.0);
+    }
+
     // hand
-    const handY = armLen + (sleeveShort ? 3.2 : 2.4);
-    const shapePath27 = () => {
-      ell(ctx, 0, handY, 2.6, 2.7);
-    };
-    shapePath27();
-    cel(ctx, shapePath27, skin, () => {
+    const handY = fullArmLen + 2.1;
+    const handPath = () => ell(ctx, 0, handY, 2.5, 2.6);
+    handPath();
+    cel(ctx, handPath, skin, () => {
       ctx.beginPath();
       ctx.rect(0.8, handY - 5, 5, 10);
-    }, 2.1, -0.14);
+    }, 1.6, -0.14);
     ctx.restore();
   };
+
   if (profile) {
-    // far arm first
     ctx.save();
-    ctx.globalAlpha = 1;
     ctx.translate(-fx * 2, 0);
     drawArm(fx > 0 ? -1 : 1);
     ctx.restore();
@@ -1144,10 +1546,6 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     drawArm(-1);
     drawArm(1);
   }
-
-  // ---- scarf (cozy reference detail) on jackets / glam ----
-  const scarf = outfit === "bomber" || outfit === "moto" || outfit === "glam" || outfit === "tech";
-  const scarfCol = accent;
 
   // ---- neck & head ----
   rrect(ctx, -3.0, shoulderY - 6.5, 6, 8.5, 2.2);
@@ -1157,24 +1555,20 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   // ears
   if (!profile) {
     for (const s of [-1, 1]) {
-      const shapePath28 = () => {
-        ell(ctx, hx + s * R * 0.92, hy + 2.5, 2.2, 3.0);
-      };
-      shapePath28();
-      cel(ctx, shapePath28, skin, undefined, 2.2, -0.1);
+      const earPath = () => ell(ctx, hx + s * R * 0.92, hy + 2.5, 2.2, 3.0);
+      earPath();
+      cel(ctx, earPath, skin, undefined, 1.8, -0.1);
     }
   } else {
-    const shapePath29 = () => {
-      ell(ctx, hx - fx * R * 0.25, hy + 2.5, 2.2, 3.0);
-    };
-    shapePath29();
-    cel(ctx, shapePath29, shade(skin, -0.06), undefined, 2.2);
+    const earPath = () => ell(ctx, hx - fx * R * 0.25, hy + 2.5, 2.2, 3.0);
+    earPath();
+    cel(ctx, earPath, shade(skin, -0.06), undefined, 1.8);
   }
 
-  // head: big rounded chibi skull, slightly wider than tall, soft cheeks
+  // sculpted head
   const hrx = R * (profile ? 0.9 : 0.94);
   const hry = R * 1.05;
-  const shapePath30 = () => {
+  const headPath = () => {
     ctx.beginPath();
     ctx.moveTo(hx - hrx, hy - 1);
     ctx.bezierCurveTo(hx - hrx, hy - hry * 1.25, hx + hrx, hy - hry * 1.25, hx + hrx, hy - 1);
@@ -1182,67 +1576,31 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     ctx.bezierCurveTo(hx - hrx * 0.6, hy + hry * 1.05, hx - hrx * 1.0, hy + hry * 0.75, hx - hrx, hy - 1);
     ctx.closePath();
   };
-  shapePath30();
-  cel(ctx, shapePath30, skin, () => {
+  headPath();
+  cel(ctx, headPath, skin, () => {
     ctx.beginPath();
     ctx.ellipse(hx + hrx * 0.85, hy + hry * 0.75, hrx * 0.8, hry * 0.85, 0, 0, Math.PI * 2);
-  }, 2.8, -0.13);
+  }, 2.2, -0.13);
 
   if (!back) drawFace(ctx, a, hx, hy, R, fx, profile, skin);
 
-  // ---- top hair ----
+  // ---- top & back-of-head hair ----
   drawHairTop(ctx, hair, a.hairStyle);
   if (a.hairStyle === "buns" && !back) {
-    const shapePath31 = () => {
-      puff(ctx, hx - R * 0.92, hy - R * 0.95, R * 0.5, R * 0.48, 7);
-    };
-    shapePath31();
-    cel(ctx, shapePath31, a.hairColor, undefined, 2.4);
-    const shapePath32 = () => {
-      puff(ctx, hx + R * 0.92, hy - R * 0.95, R * 0.5, R * 0.48, 7);
-    };
-    shapePath32();
-    cel(ctx, shapePath32, a.hairColor, undefined, 2.4);
+    const b1 = () => puff(ctx, hx - R * 0.9, hy - R * 0.92, R * 0.48, R * 0.46, 8);
+    b1();
+    cel(ctx, b1, a.hairColor, undefined, 2.0);
+    const b2 = () => puff(ctx, hx + R * 0.9, hy - R * 0.92, R * 0.48, R * 0.46, 8);
+    b2();
+    cel(ctx, b2, a.hairColor, undefined, 2.0);
   }
 
-  // near arm for profile overlaps body; redraw front arm after head? keep simple
+  // near arm for profile
   if (profile) {
     ctx.save();
     ctx.translate(fx * 1.5, 0);
     drawArm(fx > 0 ? 1 : -1);
     ctx.restore();
-  }
-
-  if (scarf) {
-    // chunky scarf wrapped around the neck with a dangling tail
-    const syy = shoulderY - 1;
-    const shapePath33 = () => {
-      rrect(ctx, -torsoHalf * 0.72 + fx * 0.8, syy - 3.5, torsoHalf * 1.44, 7, 3.4);
-    };
-    shapePath33();
-    cel(ctx, shapePath33, scarfCol, () => {
-      ctx.beginPath();
-      ctx.rect(-30, syy + 0.8, 60, 6);
-    }, 2.4, -0.2);
-    if (!back) {
-      const tx = torsoHalf * 0.35 + fx * 1.5;
-      const shapePath34 = () => {
-        ctx.beginPath();
-        ctx.moveTo(tx - 3, syy + 1);
-        ctx.lineTo(tx + 3.2, syy + 1);
-        ctx.lineTo(tx + 4 + sway * 0.6, syy + 12);
-        ctx.lineTo(tx + 0.5 + sway * 0.6, syy + 10.5);
-        ctx.lineTo(tx - 2.5 + sway * 0.6, syy + 12.5);
-        ctx.closePath();
-      };
-      shapePath34();
-      cel(ctx, shapePath34, scarfCol, () => {
-        ctx.beginPath();
-        ctx.rect(tx + 1, syy, 8, 16);
-      }, 2.2, -0.2);
-    } else {
-      strokeLine(ctx, INK, 1.6, [[-2, syy - 3], [-2, syy + 3]]);
-    }
   }
 
   ctx.restore(); // body transform

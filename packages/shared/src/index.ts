@@ -290,6 +290,43 @@ export type ClothingGender = 'male' | 'female';
 export type FaceStyle = 'friendly' | 'cool' | 'expressive' | 'classic' | 'fierce' | 'dreamy';
 export type HairStyle = 'fade' | 'wavy' | 'long' | 'afro' | 'buns' | 'bob' | 'ponytail' | 'slick';
 
+export type TopStyle =
+  | 'tee'
+  | 'hoodie'
+  | 'bomber'
+  | 'linen'
+  | 'sweater'
+  | 'moto'
+  | 'cropped'
+  | 'blazer'
+  | 'tech';
+
+export type BottomStyle =
+  | 'jeans'
+  | 'cargo'
+  | 'joggers'
+  | 'trousers'
+  | 'skirt'
+  | 'shorts'
+  | 'wideleg';
+
+export type ShoeStyle =
+  | 'sneakers'
+  | 'hightops'
+  | 'chelsea'
+  | 'platform'
+  | 'loafers'
+  | 'runners'
+  | 'slides';
+
+export interface ClothingPieceOption<T extends string = string> {
+  id: T;
+  name: string;
+  gender: ClothingGender | 'unisex';
+  defaultColor: string;
+  priceLikes: number; // 0 = free starter
+}
+
 export interface ClothingOption {
   id: string;
   name: string;
@@ -297,6 +334,10 @@ export interface ClothingOption {
   topColor: string;
   bottomColor: string;
   accentColor: string;
+  shoeColor?: string;
+  topStyle?: TopStyle;
+  bottomStyle?: BottomStyle;
+  shoeStyle?: ShoeStyle;
   priceLikes: number; // 0 = free starter
 }
 
@@ -304,6 +345,12 @@ export interface AvatarConfig {
   displayName: string;
   gender: ClothingGender;
   clothingId: string;
+  topStyle?: TopStyle;
+  topColor?: string;
+  bottomStyle?: BottomStyle;
+  bottomColor?: string;
+  shoeStyle?: ShoeStyle;
+  shoeColor?: string;
   hairStyle: HairStyle;
   hairColor: string;
   bodySize: BodySize;
@@ -329,6 +376,23 @@ export const HAIR_COLORS = [
   { id: 'crimson', label: 'Neon Rose', hex: '#f43f5e' },
   { id: 'cyan', label: 'Electric Cyan', hex: '#06b6d4' },
   { id: 'violet', label: 'Ultraviolet', hex: '#8b5cf6' }
+];
+
+export const CLOTHING_COLOR_SWATCHES = [
+  { id: 'obsidian', label: 'Obsidian', hex: '#181a20' },
+  { id: 'charcoal', label: 'Charcoal', hex: '#343a46' },
+  { id: 'slate', label: 'Slate Blue', hex: '#334e68' },
+  { id: 'navy', label: 'Midnight Navy', hex: '#1e3354' },
+  { id: 'sky', label: 'Studio Sky', hex: '#3482b8' },
+  { id: 'forest', label: 'Deep Forest', hex: '#264a3b' },
+  { id: 'olive', label: 'Olive Drab', hex: '#525c3e' },
+  { id: 'cream', label: 'Warm Cream', hex: '#ebe6dc' },
+  { id: 'sand', label: 'Sandstone', hex: '#cbbba2' },
+  { id: 'mustard', label: 'Ochre Gold', hex: '#c4923a' },
+  { id: 'terracotta', label: 'Terracotta', hex: '#b5583a' },
+  { id: 'burgundy', label: 'Burgundy', hex: '#7c2d3e' },
+  { id: 'rose', label: 'Dusty Rose', hex: '#a84a62' },
+  { id: 'plum', label: 'Muted Plum', hex: '#5a4678' }
 ];
 
 export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
@@ -358,21 +422,76 @@ export const FACE_STYLES: { id: FaceStyle; label: string }[] = [
   { id: 'dreamy', label: 'Dreamy' }
 ];
 
-export const CLOTHING_CATALOG: ClothingOption[] = [
-  // Male clothing options
-  { id: 'm-street-hoodie', name: 'Midnight Street Hoodie', gender: 'male', topColor: '#334e68', bottomColor: '#1f2937', accentColor: '#9fb3c8', priceLikes: 0 },
-  { id: 'm-bomber-gold', name: 'Manhattan Bomber Jacket', gender: 'male', topColor: '#23262d', bottomColor: '#374151', accentColor: '#c99752', priceLikes: 0 },
-  { id: 'm-miami-linen', name: 'Miami Linen Shirt', gender: 'male', topColor: '#3b7a8c', bottomColor: '#e8e2d5', accentColor: '#c9a67d', priceLikes: 10 },
-  { id: 'm-berlin-tech', name: 'Berlin Techwear Coat', gender: 'male', topColor: '#1c212b', bottomColor: '#151820', accentColor: '#5fa3b3', priceLikes: 16 },
-  { id: 'm-monaco-blazer', name: 'Monaco Riviera Blazer', gender: 'male', topColor: '#ebe6dc', bottomColor: '#243552', accentColor: '#c2a15e', priceLikes: 22 },
-
-  // Female clothing options
-  { id: 'f-cropped-neon', name: 'Studio Crop & Joggers', gender: 'female', topColor: '#9e475c', bottomColor: '#252c38', accentColor: '#d9b5be', priceLikes: 0 },
-  { id: 'f-sunset-dress', name: 'Sunset Rooftop Fit', gender: 'female', topColor: '#b5603f', bottomColor: '#5e3120', accentColor: '#e2c596', priceLikes: 0 },
-  { id: 'f-riviera-chic', name: 'Monaco Satin Set', gender: 'female', topColor: '#c5a265', bottomColor: '#ece7dc', accentColor: '#6992ad', priceLikes: 12 },
-  { id: 'f-seattle-leather', name: 'Seattle Moto Jacket', gender: 'female', topColor: '#24252a', bottomColor: '#3a4d3f', accentColor: '#8ea894', priceLikes: 16 },
-  { id: 'f-cyber-glam', name: 'Ultraviolet Stage Fit', gender: 'female', topColor: '#544270', bottomColor: '#1a1f2e', accentColor: '#68a4b5', priceLikes: 22 }
+export const TOP_CATALOG: ClothingPieceOption<TopStyle>[] = [
+  { id: 'tee', name: 'Fitted Tee', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 0 },
+  { id: 'hoodie', name: 'Oversized Hoodie', gender: 'unisex', defaultColor: '#334e68', priceLikes: 0 },
+  { id: 'bomber', name: 'Bomber Jacket', gender: 'unisex', defaultColor: '#23262d', priceLikes: 0 },
+  { id: 'linen', name: 'Open Linen Shirt', gender: 'unisex', defaultColor: '#3b7a8c', priceLikes: 0 },
+  { id: 'sweater', name: 'Knit Sweater', gender: 'unisex', defaultColor: '#7c2d3e', priceLikes: 0 },
+  { id: 'cropped', name: 'Cropped Top', gender: 'unisex', defaultColor: '#9e475c', priceLikes: 0 },
+  { id: 'moto', name: 'Moto Jacket', gender: 'unisex', defaultColor: '#24252a', priceLikes: 0 },
+  { id: 'blazer', name: 'Tailored Blazer', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 0 },
+  { id: 'tech', name: 'Tech Pullover', gender: 'unisex', defaultColor: '#1c212b', priceLikes: 0 }
 ];
+
+export const BOTTOM_CATALOG: ClothingPieceOption<BottomStyle>[] = [
+  { id: 'jeans', name: 'Slim Jeans', gender: 'unisex', defaultColor: '#2b3e58', priceLikes: 0 },
+  { id: 'cargo', name: 'Cargo Pants', gender: 'unisex', defaultColor: '#48523d', priceLikes: 0 },
+  { id: 'joggers', name: 'Relaxed Joggers', gender: 'unisex', defaultColor: '#252c38', priceLikes: 0 },
+  { id: 'trousers', name: 'Tailored Trousers', gender: 'unisex', defaultColor: '#243552', priceLikes: 0 },
+  { id: 'skirt', name: 'Pleated Skirt', gender: 'unisex', defaultColor: '#5e3120', priceLikes: 0 },
+  { id: 'shorts', name: 'Denim Shorts', gender: 'unisex', defaultColor: '#39557a', priceLikes: 0 },
+  { id: 'wideleg', name: 'Wide-Leg Pants', gender: 'unisex', defaultColor: '#343a46', priceLikes: 0 }
+];
+
+export const SHOE_CATALOG: ClothingPieceOption<ShoeStyle>[] = [
+  { id: 'sneakers', name: 'Low-Top Sneakers', gender: 'unisex', defaultColor: '#ece9e2', priceLikes: 0 },
+  { id: 'hightops', name: 'High-Tops', gender: 'unisex', defaultColor: '#1f242d', priceLikes: 0 },
+  { id: 'chelsea', name: 'Chelsea Boots', gender: 'unisex', defaultColor: '#3d281c', priceLikes: 0 },
+  { id: 'platform', name: 'Platform Boots', gender: 'unisex', defaultColor: '#181a20', priceLikes: 0 },
+  { id: 'loafers', name: 'Loafers', gender: 'unisex', defaultColor: '#4a2e1f', priceLikes: 0 },
+  { id: 'runners', name: 'Chunky Runners', gender: 'unisex', defaultColor: '#d9dde4', priceLikes: 0 },
+  { id: 'slides', name: 'Slides / Sandals', gender: 'unisex', defaultColor: '#cbbba2', priceLikes: 0 }
+];
+
+export const CLOTHING_CATALOG: ClothingOption[] = [
+  // Male clothing presets
+  { id: 'm-street-hoodie', name: 'Midnight Street Hoodie', gender: 'male', topStyle: 'hoodie', bottomStyle: 'joggers', shoeStyle: 'sneakers', topColor: '#334e68', bottomColor: '#1f2937', shoeColor: '#ece9e2', accentColor: '#9fb3c8', priceLikes: 0 },
+  { id: 'm-bomber-gold', name: 'Manhattan Bomber Jacket', gender: 'male', topStyle: 'bomber', bottomStyle: 'jeans', shoeStyle: 'hightops', topColor: '#23262d', bottomColor: '#374151', shoeColor: '#20242c', accentColor: '#c99752', priceLikes: 0 },
+  { id: 'm-miami-linen', name: 'Miami Linen Shirt', gender: 'male', topStyle: 'linen', bottomStyle: 'trousers', shoeStyle: 'loafers', topColor: '#3b7a8c', bottomColor: '#e8e2d5', shoeColor: '#5c3b28', accentColor: '#c9a67d', priceLikes: 10 },
+  { id: 'm-berlin-tech', name: 'Berlin Techwear Coat', gender: 'male', topStyle: 'tech', bottomStyle: 'cargo', shoeStyle: 'platform', topColor: '#1c212b', bottomColor: '#151820', shoeColor: '#181a20', accentColor: '#5fa3b3', priceLikes: 16 },
+  { id: 'm-monaco-blazer', name: 'Monaco Riviera Blazer', gender: 'male', topStyle: 'blazer', bottomStyle: 'trousers', shoeStyle: 'loafers', topColor: '#ebe6dc', bottomColor: '#243552', shoeColor: '#3b2418', accentColor: '#c2a15e', priceLikes: 22 },
+
+  // Female clothing presets
+  { id: 'f-cropped-neon', name: 'Studio Crop & Joggers', gender: 'female', topStyle: 'cropped', bottomStyle: 'joggers', shoeStyle: 'runners', topColor: '#9e475c', bottomColor: '#252c38', shoeColor: '#ece9e2', accentColor: '#d9b5be', priceLikes: 0 },
+  { id: 'f-sunset-dress', name: 'Sunset Rooftop Fit', gender: 'female', topStyle: 'cropped', bottomStyle: 'skirt', shoeStyle: 'slides', topColor: '#b5603f', bottomColor: '#5e3120', shoeColor: '#cbbba2', accentColor: '#e2c596', priceLikes: 0 },
+  { id: 'f-riviera-chic', name: 'Monaco Satin Set', gender: 'female', topStyle: 'linen', bottomStyle: 'wideleg', shoeStyle: 'loafers', topColor: '#c5a265', bottomColor: '#ece7dc', shoeColor: '#4a2e1f', accentColor: '#6992ad', priceLikes: 12 },
+  { id: 'f-seattle-leather', name: 'Seattle Moto Jacket', gender: 'female', topStyle: 'moto', bottomStyle: 'cargo', shoeStyle: 'chelsea', topColor: '#24252a', bottomColor: '#3a4d3f', shoeColor: '#1f1c1a', accentColor: '#8ea894', priceLikes: 16 },
+  { id: 'f-cyber-glam', name: 'Ultraviolet Stage Fit', gender: 'female', topStyle: 'sweater', bottomStyle: 'wideleg', shoeStyle: 'platform', topColor: '#544270', bottomColor: '#1a1f2e', shoeColor: '#1b1e28', accentColor: '#68a4b5', priceLikes: 22 }
+];
+
+export interface ResolvedOutfit {
+  topStyle: TopStyle;
+  topColor: string;
+  bottomStyle: BottomStyle;
+  bottomColor: string;
+  shoeStyle: ShoeStyle;
+  shoeColor: string;
+  accentColor: string;
+}
+
+export function resolveAvatarOutfit(avatar: AvatarConfig): ResolvedOutfit {
+  const preset = CLOTHING_CATALOG.find((c) => c.id === avatar.clothingId) ?? CLOTHING_CATALOG[0];
+  return {
+    topStyle: avatar.topStyle ?? preset.topStyle ?? 'hoodie',
+    topColor: avatar.topColor || preset.topColor,
+    bottomStyle: avatar.bottomStyle ?? preset.bottomStyle ?? 'joggers',
+    bottomColor: avatar.bottomColor || preset.bottomColor,
+    shoeStyle: avatar.shoeStyle ?? preset.shoeStyle ?? 'sneakers',
+    shoeColor: avatar.shoeColor || preset.shoeColor || '#ece9e2',
+    accentColor: preset.accentColor
+  };
+}
 
 export type MusicPackId = 'rap-hiphop' | 'electronic' | 'rock' | 'country-bluegrass';
 
