@@ -8,8 +8,11 @@ import {
   FURNITURE_CATALOG,
   FurnitureItem,
   PROXIMITY_MAX_UNITS,
+  DEFAULT_ROOM_STYLE,
   PlacedFurniture,
+  PlaqueMilestone,
   RoomShapeId,
+  RoomStyle,
   VenueInfo,
   VoteBadge
 } from "@studiofeed/shared";
@@ -61,7 +64,11 @@ export interface RenderOptions {
   liveTrackTitle?: string | null;
   stageQueueIds?: string[];
   stagePerformerId?: string | null;
+  roomStyle?: RoomStyle;
+  unlockedPlaques?: PlaqueMilestone[];
 }
+
+const STAGE_ELEV = 15;
 
 const FURNITURE_BY_ID = new Map<string, FurnitureItem>(FURNITURE_CATALOG.map((f) => [f.id, f]));
 const CLOTHING_BY_ID = new Map<string, ClothingOption>(CLOTHING_CATALOG.map((c) => [c.id, c]));
@@ -650,10 +657,352 @@ const WALL_H = 104;
 const WALL_THICK = 9;
 const SLAB_H = 18;
 
+function drawWallPatternOnQuad(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  pattern: RoomStyle["wallPattern"],
+  baseColor: string
+) {
+  if (pattern === "matte") return;
+  const lerp = (u: number) => ({ x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * u });
+  const quad = (u0: number, u1: number, h0: number, h1: number) => {
+    const a = lerp(u0);
+    const b = lerp(u1);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - h0);
+    ctx.lineTo(b.x, b.y - h0);
+    ctx.lineTo(b.x, b.y - h1);
+    ctx.lineTo(a.x, a.y - h1);
+    ctx.closePath();
+  };
+
+  if (pattern === "wood-slats") {
+    for (let i = 0; i < 6; i++) {
+      const u0 = i / 6 + 0.025;
+      const u1 = (i + 1) / 6 - 0.025;
+      quad(u0, u1, 9, WALL_H - 6);
+      ctx.fillStyle = shade(baseColor, i % 2 === 0 ? 0.08 : -0.06);
+      ctx.fill();
+      quad(u1, (i + 1) / 6, 9, WALL_H - 6);
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.fill();
+    }
+  } else if (pattern === "stripes") {
+    for (let i = 0; i < 4; i++) {
+      if (i % 2 === 0) {
+        quad(i / 4, (i + 1) / 4, 9, WALL_H - 5);
+        ctx.fillStyle = "rgba(255,255,255,0.065)";
+        ctx.fill();
+      }
+    }
+  } else if (pattern === "brick") {
+    const rows = 9;
+    const rowH = (WALL_H - 16) / rows;
+    for (let r = 0; r < rows; r++) {
+      const h0 = 9 + r * rowH;
+      const h1 = h0 + rowH;
+      const a = lerp(0);
+      const b = lerp(1);
+      ctx.strokeStyle = "rgba(255,245,235,0.13)";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y - h0);
+      ctx.lineTo(b.x, b.y - h0);
+      ctx.stroke();
+      const offset = r % 2 === 0 ? 0.5 : 0.25;
+      for (const u of [offset, offset + 0.5]) {
+        if (u > 0.04 && u < 0.96) {
+          const p = lerp(u);
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y - h0);
+          ctx.lineTo(p.x, p.y - h1);
+          ctx.stroke();
+        }
+      }
+    }
+  } else if (pattern === "wainscot") {
+    // Classic lower wood wainscot panel with chair rail
+    quad(0, 1, 9, 36);
+    ctx.fillStyle = shade(baseColor, -0.14);
+    ctx.fill();
+    quad(0.12, 0.88, 13, 31);
+    ctx.strokeStyle = "rgba(255,255,255,0.16)";
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+    quad(0, 1, 35, 38.5);
+    ctx.fillStyle = shade(baseColor, 0.18);
+    ctx.fill();
+  } else if (pattern === "geometric") {
+    // Refined Art-Deco diamond/chevron motif
+    const m = lerp(0.5);
+    const l = lerp(0.08);
+    const r = lerp(0.92);
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 0.95;
+    for (const cy of [34, 66]) {
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y - (cy + 14));
+      ctx.lineTo(r.x, r.y - cy);
+      ctx.lineTo(m.x, m.y - (cy - 14));
+      ctx.lineTo(l.x, l.y - cy);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+}
+
+function drawWallPlaque(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  side: "NW" | "NE",
+  plaque: PlaqueMilestone
+) {
+  const lerp = (u: number) => ({ x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * u });
+  const quad = (u0: number, u1: number, h0: number, h1: number) => {
+    const a = lerp(u0);
+    const b = lerp(u1);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - h0);
+    ctx.lineTo(b.x, b.y - h0);
+    ctx.lineTo(b.x, b.y - h1);
+    ctx.lineTo(a.x, a.y - h1);
+    ctx.closePath();
+  };
+  const pm = lerp(0.5);
+
+  // Drop shadow & dark velvet museum display frame
+  quad(0.2, 0.82, 42, 79);
+  ctx.fillStyle = "rgba(0,0,0,0.38)";
+  ctx.fill();
+
+  quad(0.18, 0.8, 44, 81);
+  ctx.fillStyle = "#111622";
+  ctx.fill();
+  ctx.strokeStyle = plaque.frameColor;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  // Inner metallic bezel trim
+  quad(0.24, 0.74, 48, 77);
+  ctx.strokeStyle = alpha(plaque.secondaryColor, 0.55);
+  ctx.lineWidth = 0.75;
+  ctx.stroke();
+
+  const tilt = side === "NW" ? -0.35 : 0.35;
+  if (plaque.category === "likes") {
+    // Record award disc(s)
+    if (plaque.id === "plaque-multi-platinum") {
+      // Dual overlapping platinum discs
+      for (const [du, dh] of [[-0.08, -2], [0.08, 2]]) {
+        const dp = lerp(0.5 + du);
+        ctx.beginPath();
+        ctx.ellipse(dp.x, dp.y - (64 + dh), 5.6, 7.2, tilt, 0, Math.PI * 2);
+        ctx.fillStyle = plaque.primaryColor;
+        ctx.fill();
+        ctx.strokeStyle = plaque.secondaryColor;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(dp.x, dp.y - (64 + dh), 1.6, 2.0, tilt, 0, Math.PI * 2);
+        ctx.fillStyle = "#0f172a";
+        ctx.fill();
+      }
+    } else if (plaque.id === "plaque-diamond") {
+      // Faceted crystalline Diamond record emblem
+      ctx.beginPath();
+      ctx.ellipse(pm.x, pm.y - 64, 7.4, 9.4, tilt, 0, Math.PI * 2);
+      ctx.fillStyle = plaque.primaryColor;
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(pm.x, pm.y - 71);
+      ctx.lineTo(pm.x + 5, pm.y - 64);
+      ctx.lineTo(pm.x, pm.y - 57);
+      ctx.lineTo(pm.x - 5, pm.y - 64);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.fill();
+    } else {
+      // Gold or Platinum single record disc
+      ctx.beginPath();
+      ctx.ellipse(pm.x, pm.y - 64, 7.0, 9.0, tilt, 0, Math.PI * 2);
+      ctx.fillStyle = plaque.primaryColor;
+      ctx.fill();
+      ctx.strokeStyle = plaque.secondaryColor;
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(pm.x, pm.y - 64, 2.1, 2.6, tilt, 0, Math.PI * 2);
+      ctx.fillStyle = "#0f172a";
+      ctx.fill();
+    }
+  } else {
+    // Friends Add Plaque: faceted gemstone crest emblem
+    ctx.beginPath();
+    ctx.moveTo(pm.x, pm.y - 73);
+    ctx.lineTo(pm.x + 6.5, pm.y - 64);
+    ctx.lineTo(pm.x, pm.y - 55);
+    ctx.lineTo(pm.x - 6.5, pm.y - 64);
+    ctx.closePath();
+    ctx.fillStyle = plaque.primaryColor;
+    ctx.fill();
+    ctx.strokeStyle = plaque.secondaryColor;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    // Upper gemstone facet glint
+    ctx.beginPath();
+    ctx.moveTo(pm.x, pm.y - 71);
+    ctx.lineTo(pm.x + 3.5, pm.y - 64);
+    ctx.lineTo(pm.x, pm.y - 62);
+    ctx.lineTo(pm.x - 3.5, pm.y - 64);
+    ctx.closePath();
+    ctx.fillStyle = alpha(plaque.secondaryColor, 0.72);
+    ctx.fill();
+  }
+
+  // Engraved nameplate bar at bottom of plaque
+  quad(0.32, 0.68, 49, 52.5);
+  ctx.fillStyle = plaque.primaryColor;
+  ctx.fill();
+}
+
+function drawPrivateWindow(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  theme: DioramaTheme
+) {
+  const lerp = (u: number) => ({ x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * u });
+  const quad = (u0: number, u1: number, h0: number, h1: number) => {
+    const a = lerp(u0);
+    const b = lerp(u1);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - h0);
+    ctx.lineTo(b.x, b.y - h0);
+    ctx.lineTo(b.x, b.y - h1);
+    ctx.lineTo(a.x, a.y - h1);
+    ctx.closePath();
+  };
+  // Human-scale proportions: sill at 30px (above chair backs/waist), top at 88px (well above character heads)
+  const sillH = 30;
+  const topH = 88;
+  const pm = lerp(0.5);
+
+  // Outer recessed architectural casing
+  quad(0.06, 0.94, sillH - 2, topH + 2);
+  ctx.fillStyle = "rgba(10,14,22,0.55)";
+  ctx.fill();
+
+  // Glass opening with soft twilight/sky exterior glow
+  quad(0.11, 0.89, sillH, topH);
+  ctx.fillStyle = vGrad(ctx, pm.y - topH, pm.y - sillH, [
+    [0, theme.windowSkyTop],
+    [0.65, theme.windowSkyBot],
+    [1, "#2a456b"]
+  ]);
+  ctx.fill();
+
+  // Distant twilight skyline silhouette inside window
+  quad(0.18, 0.38, sillH, sillH + 18);
+  ctx.fillStyle = "#0f172a";
+  ctx.fill();
+  quad(0.46, 0.72, sillH, sillH + 26);
+  ctx.fillStyle = "#162033";
+  ctx.fill();
+  quad(0.55, 0.62, sillH + 14, sillH + 18);
+  ctx.fillStyle = "#fbbf24";
+  ctx.fill();
+
+  // Subtle architectural glass sheen
+  quad(0.16, 0.36, sillH + 10, topH - 6);
+  ctx.fillStyle = "rgba(255,255,255,0.07)";
+  ctx.fill();
+
+  // Crisp inner mullions (center vertical + upper transom bar)
+  const mid = lerp(0.5);
+  ctx.strokeStyle = "#526075";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(mid.x, mid.y - sillH);
+  ctx.lineTo(mid.x, mid.y - topH);
+  ctx.stroke();
+
+  const tr0 = lerp(0.11);
+  const tr1 = lerp(0.89);
+  ctx.beginPath();
+  ctx.moveTo(tr0.x, tr0.y - (topH - 15));
+  ctx.lineTo(tr1.x, tr1.y - (topH - 15));
+  ctx.stroke();
+
+  // Frame border
+  quad(0.11, 0.89, sillH, topH);
+  ctx.strokeStyle = "#6b7a90";
+  ctx.lineWidth = 2.0;
+  ctx.stroke();
+
+  // Protruding architectural bottom window sill ledge
+  quad(0.04, 0.96, sillH - 3.5, sillH + 0.5);
+  ctx.fillStyle = "#94a3b8";
+  ctx.fill();
+}
+
 function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: Set<string>, theme: DioramaTheme) {
   const { layout, time, audioPulse: beatPulse } = opts;
   const hw = TILE_W / 2;
   const hh = TILE_H / 2;
+  const isPrivate = theme.style === "private";
+  const rStyle = isPrivate ? (opts.roomStyle ?? DEFAULT_ROOM_STYLE) : null;
+
+  const wallLeftCol = rStyle ? rStyle.wallColor : theme.wallLeft;
+  const wallRightCol = rStyle ? shade(rStyle.wallColor, -0.11) : theme.wallRight;
+  const baseboardCol = rStyle ? shade(rStyle.wallColor, -0.25) : theme.baseboard;
+  const wallCapCol = rStyle ? shade(rStyle.wallColor, 0.14) : theme.wallCap;
+
+  // For private rooms: strictly 1 centered window on NW wall and 1 centered window on NE wall,
+  // plus map unlocked plaques ONLY to open wall tiles (zero default/unearned plaques!).
+  let nwWindowY = -1;
+  let neWindowX = -1;
+  const plaqueSlotMap = new Map<string, PlaqueMilestone>();
+
+  if (isPrivate) {
+    const nwYs = layout.tiles.filter((t) => !tileSet.has((t.x - 1) + "," + t.y) && t.x === 0).map((t) => t.y).sort((a, b) => a - b);
+    const neXs = layout.tiles.filter((t) => !tileSet.has(t.x + "," + (t.y - 1)) && t.y === 0).map((t) => t.x).sort((a, b) => a - b);
+    const doorY = layout.doorTile?.y ?? 3;
+    if (nwYs.length > 0) {
+      let midY = nwYs[Math.floor(nwYs.length / 2)];
+      if (Math.abs(midY - doorY) <= 1) midY = Math.min(nwYs[nwYs.length - 2] ?? midY, doorY + 3);
+      nwWindowY = midY;
+    }
+    if (neXs.length > 0) {
+      neWindowX = neXs[Math.floor(neXs.length / 2)];
+    }
+
+    const plaques = opts.unlockedPlaques ?? [];
+    if (plaques.length > 0) {
+      const slots: string[] = [];
+      for (const x of neXs) {
+        if (x === neWindowX || x === 0) continue;
+        slots.push("NE:" + x);
+      }
+      for (const y of nwYs) {
+        if (y === nwWindowY || Math.abs(y - doorY) <= 1 || y === 0) continue;
+        slots.push("NW:" + y);
+      }
+      for (let i = 0; i < Math.min(plaques.length, slots.length); i++) {
+        plaqueSlotMap.set(slots[i], plaques[i]);
+      }
+    }
+  }
 
   // Sort back-to-front so overlapping wall corners (especially V-shape notch!) paint cleanly
   const sorted = [...layout.tiles].sort((a, b) => a.x + a.y - (b.x + b.y));
@@ -678,11 +1027,15 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x0, y0 - WALL_H);
       ctx.closePath();
       ctx.fillStyle = vGrad(ctx, y1 - WALL_H, y0, [
-        [0, shade(theme.wallLeft, 0.14)],
-        [0.62, theme.wallLeft],
-        [1, shade(theme.wallLeft, -0.2)]
+        [0, shade(wallLeftCol, 0.14)],
+        [0.62, wallLeftCol],
+        [1, shade(wallLeftCol, -0.2)]
       ]);
       ctx.fill();
+
+      if (rStyle) {
+        drawWallPatternOnQuad(ctx, x0, y0, x1, y1, rStyle.wallPattern, wallLeftCol);
+      }
 
       // Subtle architectural vertical panel seam
       ctx.strokeStyle = "rgba(0,0,0,0.2)";
@@ -699,9 +1052,9 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x1, y1 - 9);
       ctx.lineTo(x0, y0 - 9);
       ctx.closePath();
-      ctx.fillStyle = shade(theme.baseboard, -0.22);
+      ctx.fillStyle = shade(baseboardCol, -0.22);
       ctx.fill();
-      ctx.strokeStyle = shade(theme.baseboard, 0.16);
+      ctx.strokeStyle = shade(baseboardCol, 0.16);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x0, y0 - 9);
@@ -715,7 +1068,7 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x1, y1 - WALL_H);
       ctx.lineTo(x0, y0 - WALL_H);
       ctx.closePath();
-      ctx.fillStyle = shade(theme.wallCap, -0.14);
+      ctx.fillStyle = shade(wallCapCol, -0.14);
       ctx.fill();
 
       // Top parapet / coping cap (extruded outward by WALL_THICK)
@@ -725,7 +1078,7 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x1 - WALL_THICK, y1 - WALL_H - WALL_THICK * 0.5);
       ctx.lineTo(x0 - WALL_THICK, y0 - WALL_H - WALL_THICK * 0.5);
       ctx.closePath();
-      ctx.fillStyle = shade(theme.wallCap, 0.08);
+      ctx.fillStyle = shade(wallCapCol, 0.08);
       ctx.fill();
       ctx.strokeStyle = "rgba(255,255,255,0.16)";
       ctx.lineWidth = 0.85;
@@ -739,8 +1092,20 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x1, y1);
       ctx.stroke();
 
-      // Venue/room interior details along NW wall
-      drawWallDetail(ctx, x0, y0, x1, y1, t.y, "NW", theme, time, beatPulse);
+      if (isPrivate) {
+        const doorX = layout.doorTile?.x ?? 0;
+        const doorY = layout.doorTile?.y ?? 3;
+        if (t.x === doorX && t.y === doorY) {
+          drawEntranceDoor(ctx, x0, y0, x1, y1, "NW", theme);
+        } else if (t.x === 0 && t.y === nwWindowY) {
+          drawPrivateWindow(ctx, x0, y0, x1, y1, theme);
+        } else {
+          const pl = plaqueSlotMap.get("NW:" + t.y);
+          if (pl) drawWallPlaque(ctx, x0, y0, x1, y1, "NW", pl);
+        }
+      } else {
+        drawWallDetail(ctx, x0, y0, x1, y1, t.y, "NW", theme, time, beatPulse);
+      }
     }
 
     // NE wall face (runs along top-right edge of tile: from (cx, cy - hh) to (cx + hw, cy))
@@ -758,11 +1123,15 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x0, y0 - WALL_H);
       ctx.closePath();
       ctx.fillStyle = vGrad(ctx, y0 - WALL_H, y1, [
-        [0, shade(theme.wallRight, 0.1)],
-        [0.62, theme.wallRight],
-        [1, shade(theme.wallRight, -0.24)]
+        [0, shade(wallRightCol, 0.1)],
+        [0.62, wallRightCol],
+        [1, shade(wallRightCol, -0.24)]
       ]);
       ctx.fill();
+
+      if (rStyle) {
+        drawWallPatternOnQuad(ctx, x0, y0, x1, y1, rStyle.wallPattern, wallRightCol);
+      }
 
       ctx.strokeStyle = "rgba(0,0,0,0.22)";
       ctx.lineWidth = 1;
@@ -778,9 +1147,9 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x1, y1 - 9);
       ctx.lineTo(x0, y0 - 9);
       ctx.closePath();
-      ctx.fillStyle = shade(theme.baseboard, -0.32);
+      ctx.fillStyle = shade(baseboardCol, -0.32);
       ctx.fill();
-      ctx.strokeStyle = shade(theme.baseboard, 0.08);
+      ctx.strokeStyle = shade(baseboardCol, 0.08);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x0, y0 - 9);
@@ -794,7 +1163,7 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x1, y1 - WALL_H);
       ctx.lineTo(x0, y0 - WALL_H);
       ctx.closePath();
-      ctx.fillStyle = shade(theme.wallCap, -0.22);
+      ctx.fillStyle = shade(wallCapCol, -0.22);
       ctx.fill();
 
       // Top coping cap
@@ -804,7 +1173,7 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x1 + WALL_THICK, y1 - WALL_H - WALL_THICK * 0.5);
       ctx.lineTo(x0 + WALL_THICK, y0 - WALL_H - WALL_THICK * 0.5);
       ctx.closePath();
-      ctx.fillStyle = shade(theme.wallCap, -0.06);
+      ctx.fillStyle = shade(wallCapCol, -0.06);
       ctx.fill();
       ctx.strokeStyle = "rgba(255,255,255,0.12)";
       ctx.lineWidth = 0.85;
@@ -818,8 +1187,16 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
       ctx.lineTo(x1, y1);
       ctx.stroke();
 
-      // Venue/room interior details along NE wall
-      drawWallDetail(ctx, x0, y0, x1, y1, t.x, "NE", theme, time, beatPulse);
+      if (isPrivate) {
+        if (t.y === 0 && t.x === neWindowX) {
+          drawPrivateWindow(ctx, x0, y0, x1, y1, theme);
+        } else {
+          const pl = plaqueSlotMap.get("NE:" + t.x);
+          if (pl) drawWallPlaque(ctx, x0, y0, x1, y1, "NE", pl);
+        }
+      } else {
+        drawWallDetail(ctx, x0, y0, x1, y1, t.x, "NE", theme, time, beatPulse);
+      }
     }
   }
 }
@@ -989,13 +1366,13 @@ function drawWallDetail(
   }
 
   if (theme.style === "nyc") {
-    // Tall arched warm gallery windows casting golden hour sunset glow!
+    // Human-scale arched warm gallery windows (sill above chair backs, top well above character heads)
     if (idx % 2 === 1 && idx >= 1 && idx <= 11) {
-      const p0 = lerp(0.14);
-      const p1 = lerp(0.86);
+      const p0 = lerp(0.13);
+      const p1 = lerp(0.87);
       const pm = lerp(0.5);
-      const h0 = 16;
-      const h1 = WALL_H - 16;
+      const h0 = 28;
+      const h1 = WALL_H - 14;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y - h0);
       ctx.lineTo(p1.x, p1.y - h0);
@@ -1109,18 +1486,34 @@ function drawWallDetail(
       return;
     }
 
-    // Recessed vista window
+    // Human-scale recessed vista window (sill at 30px above floor, top at 88px above character heads)
     if (idx % 3 === 1) {
-      wallQuad(0.1, 0.9, 24, WALL_H - 18);
+      const wSill = 30;
+      const wTop = WALL_H - 16;
+      wallQuad(0.06, 0.94, wSill - 2, wTop + 2);
+      ctx.fillStyle = "rgba(8,12,20,0.45)";
+      ctx.fill();
+      wallQuad(0.11, 0.89, wSill, wTop);
       const pm = lerp(0.5);
-      ctx.fillStyle = vGrad(ctx, pm.y - (WALL_H - 18), pm.y - 24, [
+      ctx.fillStyle = vGrad(ctx, pm.y - wTop, pm.y - wSill, [
         [0, theme.windowSkyTop],
         [1, theme.windowSkyBot]
       ]);
       ctx.fill();
-      ctx.strokeStyle = alpha(theme.wallCap, 0.9);
+      // Crisp mullions & bottom architectural sill ledge
+      ctx.strokeStyle = alpha(theme.wallCap, 0.72);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pm.x, pm.y - wSill);
+      ctx.lineTo(pm.x, pm.y - wTop);
+      ctx.stroke();
+      wallQuad(0.11, 0.89, wSill, wTop);
+      ctx.strokeStyle = alpha(theme.wallCap, 0.92);
       ctx.lineWidth = 2;
       ctx.stroke();
+      wallQuad(0.05, 0.95, wSill - 3, wSill + 0.5);
+      ctx.fillStyle = shade(theme.wallCap, 0.16);
+      ctx.fill();
 
       if (theme.style === "vegas" || theme.style === "amsterdam") {
         // Manhattan skyline towers inside window
@@ -1446,7 +1839,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
     }
 
     if (isStage) {
-      const stageH = 12;
+      const stageH = STAGE_ELEV;
       const woodStage = isBeach || theme.style === "nyc" || theme.style === "budapest" || theme.style === "amsterdam";
       const deckBase = woodStage ? "#543b27" : "#252c38";
       const riserLeft = woodStage ? "#362518" : "#151a24";
@@ -1585,16 +1978,74 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
       continue;
     }
 
+    const rStyle = theme.style === "private" ? (opts.roomStyle ?? DEFAULT_ROOM_STYLE) : null;
     diamond(ctx, c.x, c.y, TILE_W + 0.4, TILE_H + 0.4);
-    const baseCol = isAccent ? theme.accentFloor : alt ? theme.floorA : theme.floorB;
-    ctx.fillStyle = shade(baseCol, (hVal - 0.5) * 0.055);
+    let baseCol = isAccent ? theme.accentFloor : alt ? theme.floorA : theme.floorB;
+    if (rStyle) {
+      if (rStyle.floorPattern === "checkerboard") {
+        baseCol = alt ? shade(rStyle.floorColor, 0.18) : shade(rStyle.floorColor, -0.18);
+      } else {
+        baseCol = alt ? rStyle.floorColor : shade(rStyle.floorColor, -0.045);
+      }
+    }
+    ctx.fillStyle = shade(baseCol, (hVal - 0.5) * 0.05);
     ctx.fill();
 
     ctx.strokeStyle = "rgba(0,0,0,0.14)";
     ctx.lineWidth = 0.75;
     ctx.stroke();
 
-    if (theme.style === "berlin" || theme.style === "vegas") {
+    if (rStyle) {
+      const fp = rStyle.floorPattern;
+      if (fp === "hardwood") {
+        ctx.strokeStyle = "rgba(0,0,0,0.16)";
+        ctx.lineWidth = 0.75;
+        for (const o of [-6, 1, 8]) {
+          ctx.beginPath();
+          ctx.moveTo(c.x - 19, c.y + o - 5);
+          ctx.lineTo(c.x + 15, c.y + o + 7);
+          ctx.stroke();
+        }
+      } else if (fp === "herringbone") {
+        ctx.strokeStyle = "rgba(0,0,0,0.17)";
+        ctx.lineWidth = 0.75;
+        for (const o of [-7, 0, 7]) {
+          ctx.beginPath();
+          ctx.moveTo(c.x - 16, c.y + o);
+          ctx.lineTo(c.x, c.y + o - 5);
+          ctx.lineTo(c.x + 16, c.y + o);
+          ctx.stroke();
+        }
+      } else if (fp === "concrete") {
+        if (hVal > 0.52) {
+          ctx.fillStyle = "rgba(255,255,255,0.045)";
+          diamond(ctx, c.x, c.y, TILE_W - 10, TILE_H - 5);
+          ctx.fill();
+        }
+      } else if (fp === "terrazzo") {
+        const specks = [
+          [-10, -2, "#f8fafc"],
+          [8, 3, "#cbd5e1"],
+          [-2, 5, "#fbbf24"],
+          [11, -3, "#0f172a"],
+          [-13, 3, "#94a3b8"]
+        ] as const;
+        for (let si = 0; si < specks.length; si++) {
+          const [sx, sy, sc] = specks[si];
+          const jx = ((hVal * (si + 3) * 11) % 5) - 2.5;
+          const jy = ((hVal * (si + 5) * 7) % 3) - 1.5;
+          ctx.fillStyle = alpha(sc, 0.45);
+          ctx.fillRect(c.x + sx + jx, c.y + sy + jy, 2.2, 1.5);
+        }
+      } else if (fp === "marble") {
+        ctx.strokeStyle = "rgba(255,255,255,0.2)";
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(c.x - 17, c.y - 2 + (hVal - 0.5) * 4);
+        ctx.quadraticCurveTo(c.x, c.y + (hVal - 0.5) * 6, c.x + 17, c.y + 3);
+        ctx.stroke();
+      }
+    } else if (theme.style === "berlin" || theme.style === "vegas") {
       if (hVal > 0.62) {
         ctx.fillStyle = "rgba(255,255,255,0.025)";
         diamond(ctx, c.x, c.y, TILE_W - 6, TILE_H - 3);
@@ -1619,6 +2070,78 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
         ctx.fillStyle = "rgba(186,230,253,0.03)";
         diamond(ctx, c.x, c.y, TILE_W - 8, TILE_H - 4);
         ctx.fill();
+      }
+    }
+  }
+
+  // Proportional 3-step isometric staircase connecting main floor (y=3) cleanly flush to stage deck (y=2, z=STAGE_ELEV)
+  if (stageSet.size > 0 && opts.scene.type === "venue") {
+    const woodStage = isBeach || theme.style === "nyc" || theme.style === "budapest" || theme.style === "amsterdam";
+    const treadCol = woodStage ? "#694a31" : "#343e50";
+    const riserFrontCol = woodStage ? "#3c281a" : "#181e29";
+    const stringerCol = woodStage ? "#4f3623" : "#222938";
+    const nosingCol = woodStage ? "#d9b478" : "#94a3b8";
+
+    // Span x = 8 and x = 9 along front edge between stage (y=2) and floor (y=3)
+    const stairXs = [8, 9].filter((sx) => stageSet.has(sx + ",2") && tileSet.has(sx + ",3"));
+    if (stairXs.length > 0) {
+      const steps = 3;
+      const stepH = STAGE_ELEV / steps; // 5px per riser
+      const treadFrac = 0.28; // comfortable tread depth in grid units along +y
+      // Draw from top step (closest to stage) to bottom step (closest to floor)
+      for (let s = steps; s >= 1; s--) {
+        const zTop = s * stepH;
+        const zBot = (s - 1) * stepH;
+        const yBack = 2.5 + (steps - s) * treadFrac;
+        const yFront = yBack + treadFrac;
+        const xLeft = stairXs[0] - 0.5;
+        const xRight = stairXs[stairXs.length - 1] + 0.5;
+
+        const pBL = gridToWorld(xLeft, yBack);
+        const pBR = gridToWorld(xRight, yBack);
+        const pFL = gridToWorld(xLeft, yFront);
+        const pFR = gridToWorld(xRight, yFront);
+
+        // Step tread top face
+        ctx.beginPath();
+        ctx.moveTo(pBL.x, pBL.y - zTop);
+        ctx.lineTo(pBR.x, pBR.y - zTop);
+        ctx.lineTo(pFR.x, pFR.y - zTop);
+        ctx.lineTo(pFL.x, pFL.y - zTop);
+        ctx.closePath();
+        ctx.fillStyle = shade(treadCol, (s - 2) * 0.04);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0,0,0,0.22)";
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        // Front SW riser face (facing viewer)
+        ctx.beginPath();
+        ctx.moveTo(pFL.x, pFL.y - zTop);
+        ctx.lineTo(pFR.x, pFR.y - zTop);
+        ctx.lineTo(pFR.x, pFR.y - zBot);
+        ctx.lineTo(pFL.x, pFL.y - zBot);
+        ctx.closePath();
+        ctx.fillStyle = riserFrontCol;
+        ctx.fill();
+
+        // Right SE side stringer cheek
+        ctx.beginPath();
+        ctx.moveTo(pBR.x, pBR.y - zTop);
+        ctx.lineTo(pFR.x, pFR.y - zTop);
+        ctx.lineTo(pFR.x, pFR.y);
+        ctx.lineTo(pBR.x, pBR.y);
+        ctx.closePath();
+        ctx.fillStyle = stringerCol;
+        ctx.fill();
+
+        // Subtle brushed-metal / brass nosing highlight along front lip of each tread
+        ctx.strokeStyle = alpha(nosingCol, 0.72);
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(pFL.x, pFL.y - zTop + 0.5);
+        ctx.lineTo(pFR.x, pFR.y - zTop + 0.5);
+        ctx.stroke();
       }
     }
   }
@@ -1651,24 +2174,8 @@ function drawStage(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOpti
   }
   ctx.restore();
 
-  // Solid two-tier architectural stage entry steps with brushed-metal nosing
-  const stepTop = woodStage ? "#664830" : "#343e4f";
-  const stepLeft = woodStage ? "#47311f" : "#1c222e";
-  const stepRight = woodStage ? "#382618" : "#141923";
-  contactShadow(ctx, c.x, c.y + 23, 48, 15, 0.42);
-  isoBeveledBox(ctx, c.x, c.y + 22, 86, 24, 5, stepTop, stepLeft, stepRight, 1.4);
-  isoBeveledBox(ctx, c.x, c.y + 15, 86, 16, 10, shade(stepTop, 0.06), stepLeft, stepRight, 1.4);
-  // Subtle warm step nosing highlight
-  ctx.strokeStyle = "rgba(245,205,130,0.45)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(c.x - 40, c.y + 17.5);
-  ctx.lineTo(c.x, c.y + 29.5);
-  ctx.lineTo(c.x + 40, c.y + 17.5);
-  ctx.stroke();
-
-  // Sculpted, 100% solid opaque architectural DJ console
-  const baseY = c.y - 11;
+  // Sculpted, 100% solid opaque architectural DJ console seated flush on the STAGE_ELEV deck
+  const baseY = c.y - STAGE_ELEV;
   contactShadow(ctx, c.x, baseY + 3, 52, 24, 0.52);
 
   // Recessed brushed-metal plinth / toe-kick
@@ -2205,8 +2712,7 @@ function seatNeedsFrontBackrest(x: number, y: number, opts: RenderOptions): bool
     (ch) =>
       !ch.moving &&
       ch.action === "sit" &&
-      Math.round(ch.x) === Math.round(x) &&
-      Math.round(ch.y) === Math.round(y) &&
+      Math.hypot(ch.x - x, ch.y - y) < 0.65 &&
       (ch.facing === "N" || ch.facing === "NE" || ch.facing === "NW")
   );
 }
@@ -2255,6 +2761,208 @@ function drawFurnitureCore(
         ctx.beginPath();
         ctx.moveTo(cx - 18, cy + o - 4);
         ctx.lineTo(cx + 18, cy + o + 5);
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case "desk-pc": {
+      // Moveable & rotatable Studio PC workstation desk
+      const flip = rotation === 1 || rotation === 3;
+      const facingBack = rotation === 2 || rotation === 3;
+      contactShadow(ctx, cx, cy + 4, 34, 17, 0.48);
+
+      // Sturdy matte-steel A-frame legs
+      for (const sx of [-16, 16]) {
+        ctx.strokeStyle = "#2b3342";
+        ctx.lineWidth = 3.0;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx + sx - 4, cy + 4);
+        ctx.lineTo(cx + sx, cy - 18);
+        ctx.lineTo(cx + sx + 4, cy + 1);
+        ctx.stroke();
+      }
+      // Desktop workstation tower tucked under one side
+      const towerDx = flip ? -14 : 14;
+      isoBeveledBox(ctx, cx + towerDx, cy + 1, 11, 14, 17, "#2d3545", "#171c26", "#10141c", 1.1);
+      ctx.fillStyle = A;
+      ctx.fillRect(cx + towerDx - 2, cy - 11, 2.4, 1.4);
+
+      // Solid beveled walnut tabletop
+      const deskW = flip ? 46 : 56;
+      const deskD = flip ? 34 : 30;
+      isoBeveledBox(ctx, cx, cy - 18, deskW, deskD, 5.5, P, shade(P, -0.28), shade(P, -0.42), 1.8);
+
+      // Flanking mini studio monitors
+      for (const dx of [-17, 13]) {
+        isoBeveledBox(ctx, cx + dx, cy - 23.5, 8.5, 6, 10.5, "#2a3242", "#141923", "#1c2230", 0.8);
+      }
+
+      // Widescreen DAW monitor
+      const monX = flip ? 3 : -3;
+      isoBeveledBox(ctx, cx + monX, cy - 23.5, 9, 5.5, 2, "#8a96a8", "#556072", "#434c5c", 0.6);
+      ctx.strokeStyle = "#7a8699";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + monX, cy - 25);
+      ctx.lineTo(cx + monX, cy - 30);
+      ctx.stroke();
+      isoBeveledBox(ctx, cx + monX, cy - 29, 24, 5.5, 16.5, "#283040", "#111620", "#1a202e", 1.1);
+      if (!facingBack) {
+        drawFaceQuad(ctx, cx + monX, cy - 29, 24, 5.5, 0, -0.84, 0.84, 2.2, 14.5, "#0c192c");
+        for (let i = 0; i < 6; i++) {
+          const bh = 2 + Math.abs(Math.sin(time * 4 + i * 0.9)) * 6.2;
+          ctx.fillStyle = i % 2 === 0 ? A : "#e5b869";
+          const wp = facePoint(cx + monX, cy - 29, 24, 5.5, 0, -0.66 + i * 0.25, 3.5);
+          ctx.fillRect(wp.x, wp.y - bh, 2.0, bh);
+        }
+        glow(ctx, cx + monX, cy - 37, 20, A, 0.2);
+      }
+
+      // Studio MIDI keyboard controller
+      const kbX = flip ? -5 : 5;
+      isoBeveledBox(ctx, cx + kbX, cy - 23, 19, 10, 2.6, "#262e3d", "#141923", "#1b212e", 0.8);
+      diamond(ctx, cx + kbX, cy - 25.6, 15.5, 6.8);
+      ctx.fillStyle = "#eceef2";
+      ctx.fill();
+
+      // Crisp floating Studio PC tag
+      ctx.save();
+      ctx.font = "700 9.5px -apple-system, Segoe UI, Roboto, sans-serif";
+      const txt = "Studio PC";
+      const tw = ctx.measureText(txt).width;
+      rr(ctx, cx - tw / 2 - 6, cy - 64, tw + 12, 16, 8);
+      ctx.fillStyle = "rgba(14,165,233,0.92)";
+      ctx.fill();
+      ctx.fillStyle = "#f8fafc";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(txt, cx, cy - 56);
+      ctx.restore();
+      break;
+    }
+
+    case "divider": {
+      const isFull = item.id === "divider-full";
+      const wallH = isFull ? 78 : 28; // full near-wall height vs waist/chest height (~45% of char)
+      const hw = TILE_W * 0.46;
+      const hh = TILE_H * 0.46;
+      const alongNE = rotation % 2 === 0;
+      const x0 = alongNE ? cx - hw : cx - hw;
+      const y0 = alongNE ? cy + hh * 0.04 : cy - hh * 0.04;
+      const ax0 = alongNE ? cx - hw * 0.96 : cx - hw * 0.96;
+      const ay0 = alongNE ? cy + hh * 0.96 - hh : cy - hh * 0.96 + hh;
+      void x0; void y0; void ax0; void ay0;
+
+      // Exact isometric endpoints aligned cleanly with tile axes
+      const p0 = alongNE ? { x: cx - hw, y: cy + hh * 0.0 } : { x: cx, y: cy - hh };
+      const p1 = alongNE ? { x: cx, y: cy - hh } : { x: cx + hw, y: cy };
+      // Center the divider across the middle of the tile
+      const shiftX = alongNE ? hw * 0.5 : -hw * 0.5;
+      const shiftY = alongNE ? hh * 0.5 : hh * 0.5;
+      const a0 = { x: p0.x + shiftX, y: p0.y + shiftY };
+      const a1 = { x: p1.x + shiftX, y: p1.y + shiftY };
+      const thickX = alongNE ? 4.5 : -4.5;
+      const thickY = 2.25;
+
+      contactShadow(ctx, cx, cy + 3, 28, 13, 0.42);
+
+      // Front visible architectural face
+      ctx.beginPath();
+      ctx.moveTo(a0.x, a0.y);
+      ctx.lineTo(a1.x, a1.y);
+      ctx.lineTo(a1.x, a1.y - wallH);
+      ctx.lineTo(a0.x, a0.y - wallH);
+      ctx.closePath();
+      ctx.fillStyle = vGrad(ctx, a0.y - wallH, a0.y, [
+        [0, shade(P, 0.16)],
+        [0.65, P],
+        [1, shade(P, -0.24)]
+      ]);
+      ctx.fill();
+      ctx.strokeStyle = shade(P, -0.35);
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Side thickness edge
+      const se = alongNE ? a1 : a0;
+      ctx.beginPath();
+      ctx.moveTo(se.x, se.y);
+      ctx.lineTo(se.x + thickX, se.y + thickY);
+      ctx.lineTo(se.x + thickX, se.y + thickY - wallH);
+      ctx.lineTo(se.x, se.y - wallH);
+      ctx.closePath();
+      ctx.fillStyle = shade(P, -0.32);
+      ctx.fill();
+
+      // Top brushed-metal / wood coping cap
+      ctx.beginPath();
+      ctx.moveTo(a0.x, a0.y - wallH);
+      ctx.lineTo(a1.x, a1.y - wallH);
+      ctx.lineTo(a1.x + thickX, a1.y + thickY - wallH);
+      ctx.lineTo(a0.x + thickX, a0.y + thickY - wallH);
+      ctx.closePath();
+      ctx.fillStyle = shade(A, 0.12);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      // Base architectural plinth kickplate
+      ctx.beginPath();
+      ctx.moveTo(a0.x, a0.y);
+      ctx.lineTo(a1.x, a1.y);
+      ctx.lineTo(a1.x, a1.y - 5.5);
+      ctx.lineTo(a0.x, a0.y - 5.5);
+      ctx.closePath();
+      ctx.fillStyle = "#181f2c";
+      ctx.fill();
+
+      // Vertical architectural wood slats or frosted glass panel inset
+      const lerpP = (u: number) => ({ x: a0.x + (a1.x - a0.x) * u, y: a0.y + (a1.y - a0.y) * u });
+      if (!isFull) {
+        // Half-height divider: lower wood slats + upper frosted glass inset
+        for (let i = 1; i <= 5; i++) {
+          const sp = lerpP(i / 6);
+          ctx.strokeStyle = "rgba(0,0,0,0.28)";
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(sp.x, sp.y - 6);
+          ctx.lineTo(sp.x, sp.y - 16);
+          ctx.stroke();
+        }
+        const g0 = lerpP(0.08);
+        const g1 = lerpP(0.92);
+        ctx.beginPath();
+        ctx.moveTo(g0.x, g0.y - 17);
+        ctx.lineTo(g1.x, g1.y - 17);
+        ctx.lineTo(g1.x, g1.y - (wallH - 3));
+        ctx.lineTo(g0.x, g0.y - (wallH - 3));
+        ctx.closePath();
+        ctx.fillStyle = "rgba(203,230,248,0.28)";
+        ctx.fill();
+        ctx.strokeStyle = alpha(A, 0.55);
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+      } else {
+        // Full-height divider: crisp recessed acoustic timber slats + mid transom
+        for (let i = 1; i <= 6; i++) {
+          const sp = lerpP(i / 7);
+          ctx.strokeStyle = i % 2 === 0 ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.34)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(sp.x, sp.y - 6);
+          ctx.lineTo(sp.x, sp.y - (wallH - 5));
+          ctx.stroke();
+        }
+        const m0 = lerpP(0.04);
+        const m1 = lerpP(0.96);
+        ctx.strokeStyle = alpha(A, 0.48);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(m0.x, m0.y - wallH * 0.52);
+        ctx.lineTo(m1.x, m1.y - wallH * 0.52);
         ctx.stroke();
       }
       break;
@@ -2431,22 +3139,17 @@ function drawFurnitureCore(
       isoBeveledBox(ctx, cx, cy, 24, 11, 4.5, "#4a3828", "#2d2218", "#211911", 1.0);
       isoBeveledBox(ctx, cx, cy - 4, 28, 6.5, 36, shade(A, -0.1), P, shade(P, -0.24), 1.4);
       if (item.id === "poster-retro") {
-        // Framed Gold & Platinum Record Award Plaque
+        // Framed Retro Vinyl Soundwave Print (not an award plaque)
         ctx.fillStyle = "#141923";
         ctx.fillRect(cx - 10, cy - 36, 20, 28);
-        ctx.strokeStyle = "#d4a85a";
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.0;
         ctx.strokeRect(cx - 10, cy - 36, 20, 28);
-        ctx.beginPath();
-        ctx.arc(cx, cy - 25, 7.5, 0, Math.PI * 2);
-        ctx.fillStyle = A;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(cx, cy - 25, 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = "#0f172a";
-        ctx.fill();
-        ctx.fillStyle = "#d4dce8";
-        ctx.fillRect(cx - 6, cy - 13, 12, 2.8);
+        for (let b = 0; b < 5; b++) {
+          const bh = 6 + ((b * 5) % 13);
+          ctx.fillStyle = b % 2 === 0 ? A : "#38bdf8";
+          ctx.fillRect(cx - 7.5 + b * 3.2, cy - 15 - bh, 2.1, bh);
+        }
       } else {
         ctx.fillStyle = "#f4efe6";
         ctx.fillRect(cx - 9.5, cy - 35, 19, 25);
@@ -2823,7 +3526,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
       draw: () => {
         if (onStage) {
           ctx.save();
-          ctx.translate(0, -11);
+          ctx.translate(0, -STAGE_ELEV);
           drawCharacter(ctx, ch, 1);
           ctx.restore();
         } else {
@@ -2841,101 +3544,84 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
     drawBeachLampsAndCabanas(ctx, theme, opts.time);
   }
 
-  // Solid architectural low stone parapet curb + sleek dark-bronze steel railings along front edges
+  // Realistic waist-height architectural balustrades (~25px = ~40% of character height) along front edges
   if (theme.style === "bangkok" || theme.style === "vegas" || theme.style === "amsterdam") {
     const hw = TILE_W / 2;
     const hh = TILE_H / 2;
-    const curbH = 7.5;
-    const railH = 13.5;
+    const curbH = 6;
+    const railH = 19;
     const totalH = curbH + railH;
     const steelTop = theme.style === "amsterdam" ? "#5c4a3a" : "#3a4556";
-    const steelHi = theme.style === "amsterdam" ? "#9e8368" : "#7c8ba1";
+    const steelHi = theme.style === "amsterdam" ? "#b09478" : "#94a3b8";
+    const drawRailSegment = (x0: number, y0: number, x1: number, y1: number, curbShade: number) => {
+      // Low solid stone curb
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo(x1, y1 - curbH);
+      ctx.lineTo(x0, y0 - curbH);
+      ctx.closePath();
+      ctx.fillStyle = shade(theme.wallCap, curbShade);
+      ctx.fill();
+      ctx.strokeStyle = shade(theme.wallCap, curbShade + 0.24);
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 - curbH);
+      ctx.lineTo(x1, y1 - curbH);
+      ctx.stroke();
+
+      // Subtle tempered-glass infill panel
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 - curbH);
+      ctx.lineTo(x1, y1 - curbH);
+      ctx.lineTo(x1, y1 - totalH + 1.5);
+      ctx.lineTo(x0, y0 - totalH + 1.5);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(186,230,253,0.11)";
+      ctx.fill();
+
+      // Mid horizontal tension bar
+      ctx.strokeStyle = alpha(steelTop, 0.85);
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 - curbH - railH * 0.48);
+      ctx.lineTo(x1, y1 - curbH - railH * 0.48);
+      ctx.stroke();
+
+      // Evenly spaced slim vertical stanchions (start & midpoint per tile)
+      ctx.strokeStyle = steelTop;
+      ctx.lineWidth = 1.8;
+      for (const u of [0, 0.5]) {
+        const sx = x0 + (x1 - x0) * u;
+        const sy = y0 + (y1 - y0) * u;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - curbH);
+        ctx.lineTo(sx, sy - totalH);
+        ctx.stroke();
+      }
+
+      // Solid brushed-metal top handrail + specular top edge
+      ctx.strokeStyle = steelTop;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 - totalH);
+      ctx.lineTo(x1, y1 - totalH);
+      ctx.stroke();
+      ctx.strokeStyle = steelHi;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 - totalH - 0.9);
+      ctx.lineTo(x1, y1 - totalH - 0.9);
+      ctx.stroke();
+    };
+
     for (const t of layout.tiles) {
       const c = gridToWorld(t.x, t.y);
       if (!tileSet.has(t.x + "," + (t.y + 1))) {
-        // Solid stone parapet curb
-        ctx.beginPath();
-        ctx.moveTo(c.x - hw, c.y);
-        ctx.lineTo(c.x, c.y + hh);
-        ctx.lineTo(c.x, c.y + hh - curbH);
-        ctx.lineTo(c.x - hw, c.y - curbH);
-        ctx.closePath();
-        ctx.fillStyle = shade(theme.wallCap, -0.06);
-        ctx.fill();
-        // Beveled coping cap
-        ctx.strokeStyle = shade(theme.wallCap, 0.24);
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(c.x - hw, c.y - curbH);
-        ctx.lineTo(c.x, c.y + hh - curbH);
-        ctx.stroke();
-        // Sleek dark-steel mid cable & top handrail (zero milky glass!)
-        ctx.strokeStyle = steelTop;
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(c.x - hw, c.y - curbH - railH * 0.5);
-        ctx.lineTo(c.x, c.y + hh - curbH - railH * 0.5);
-        ctx.stroke();
-        ctx.strokeStyle = steelTop;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(c.x - hw, c.y - totalH);
-        ctx.lineTo(c.x, c.y + hh - totalH);
-        ctx.stroke();
-        ctx.strokeStyle = steelHi;
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(c.x - hw, c.y - totalH - 0.8);
-        ctx.lineTo(c.x, c.y + hh - totalH - 0.8);
-        ctx.stroke();
-        // Solid vertical stanchion post
-        ctx.strokeStyle = steelTop;
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.moveTo(c.x - hw, c.y - curbH);
-        ctx.lineTo(c.x - hw, c.y - totalH);
-        ctx.stroke();
+        drawRailSegment(c.x - hw, c.y, c.x, c.y + hh, -0.06);
       }
       if (!tileSet.has((t.x + 1) + "," + t.y)) {
-        // Solid stone parapet curb
-        ctx.beginPath();
-        ctx.moveTo(c.x + hw, c.y);
-        ctx.lineTo(c.x, c.y + hh);
-        ctx.lineTo(c.x, c.y + hh - curbH);
-        ctx.lineTo(c.x + hw, c.y - curbH);
-        ctx.closePath();
-        ctx.fillStyle = shade(theme.wallCap, -0.18);
-        ctx.fill();
-        ctx.strokeStyle = shade(theme.wallCap, 0.14);
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(c.x + hw, c.y - curbH);
-        ctx.lineTo(c.x, c.y + hh - curbH);
-        ctx.stroke();
-        ctx.strokeStyle = steelTop;
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(c.x + hw, c.y - curbH - railH * 0.5);
-        ctx.lineTo(c.x, c.y + hh - curbH - railH * 0.5);
-        ctx.stroke();
-        ctx.strokeStyle = steelTop;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(c.x + hw, c.y - totalH);
-        ctx.lineTo(c.x, c.y + hh - totalH);
-        ctx.stroke();
-        ctx.strokeStyle = steelHi;
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(c.x + hw, c.y - totalH - 0.8);
-        ctx.lineTo(c.x, c.y + hh - totalH - 0.8);
-        ctx.stroke();
-        ctx.strokeStyle = steelTop;
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.moveTo(c.x + hw, c.y - curbH);
-        ctx.lineTo(c.x + hw, c.y - totalH);
-        ctx.stroke();
+        drawRailSegment(c.x + hw, c.y, c.x, c.y + hh, -0.18);
       }
     }
 
@@ -3800,8 +4486,8 @@ function drawCelIndoorBackdrop(ctx: CanvasRenderingContext2D, w: number, h: numb
 function drawRooftopBackParapet(ctx: CanvasRenderingContext2D, layout: SceneLayout, tileSet: Set<string>, theme: DioramaTheme) {
   const hw = TILE_W / 2;
   const hh = TILE_H / 2;
-  const paraH = 19;
-  const railH = 15;
+  const paraH = 9;
+  const railH = 16;
   const steelCol = theme.style === "amsterdam" ? "#5c4a3a" : "#3a4556";
   const steelHi = theme.style === "amsterdam" ? "#a68a6e" : "#7c8ba1";
   const door = layout.doorTile ?? { x: 0, y: 3 };
@@ -3858,32 +4544,45 @@ function drawRooftopBackParapet(ctx: CanvasRenderingContext2D, layout: SceneLayo
         ctx.lineWidth = 0.75;
         ctx.stroke();
 
-        // Sleek dark-bronze/gunmetal steel top handrail + mid-cable + vertical stanchions (zero milky glass!)
-        ctx.strokeStyle = steelCol;
-        ctx.lineWidth = 0.95;
+        // Subtle tempered-glass infill + mid-bar + 2 slim vertical stanchions + solid brushed-metal top handrail
         ctx.beginPath();
-        ctx.moveTo(e.x0, e.y0 - paraH - railH * 0.5);
-        ctx.lineTo(e.x1, e.y1 - paraH - railH * 0.5);
+        ctx.moveTo(e.x0, e.y0 - paraH);
+        ctx.lineTo(e.x1, e.y1 - paraH);
+        ctx.lineTo(e.x1, e.y1 - paraH - railH + 1.5);
+        ctx.lineTo(e.x0, e.y0 - paraH - railH + 1.5);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(186,230,253,0.11)";
+        ctx.fill();
+
+        ctx.strokeStyle = alpha(steelCol, 0.85);
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        ctx.moveTo(e.x0, e.y0 - paraH - railH * 0.48);
+        ctx.lineTo(e.x1, e.y1 - paraH - railH * 0.48);
         ctx.stroke();
 
         ctx.strokeStyle = steelCol;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 1.8;
+        for (const u of [0, 0.5]) {
+          const sx = e.x0 + (e.x1 - e.x0) * u;
+          const sy = e.y0 + (e.y1 - e.y0) * u;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - paraH);
+          ctx.lineTo(sx, sy - paraH - railH);
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = steelCol;
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
         ctx.moveTo(e.x0, e.y0 - paraH - railH);
         ctx.lineTo(e.x1, e.y1 - paraH - railH);
         ctx.stroke();
         ctx.strokeStyle = steelHi;
-        ctx.lineWidth = 0.85;
+        ctx.lineWidth = 0.9;
         ctx.beginPath();
-        ctx.moveTo(e.x0, e.y0 - paraH - railH - 0.8);
-        ctx.lineTo(e.x1, e.y1 - paraH - railH - 0.8);
-        ctx.stroke();
-
-        ctx.strokeStyle = steelCol;
-        ctx.lineWidth = 2.0;
-        ctx.beginPath();
-        ctx.moveTo(e.x0, e.y0 - paraH);
-        ctx.lineTo(e.x0, e.y0 - paraH - railH);
+        ctx.moveTo(e.x0, e.y0 - paraH - railH - 0.9);
+        ctx.lineTo(e.x1, e.y1 - paraH - railH - 0.9);
         ctx.stroke();
       }
     }

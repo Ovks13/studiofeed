@@ -601,13 +601,12 @@ export function buildPrivateRoomLayout(
     }
   }
 
-  // Every private room includes a personal Desk + Studio PC
-  const deskPcTile = { x: 2, y: 1 };
-  const props: VenueProp[] = [
-    { id: "studio-desk-pc", kind: "desk-pc", x: deskPcTile.x, y: deskPcTile.y, label: "Studio PC", facing: "SE" }
-  ];
+  // Studio PC is now a real moveable & rotatable furniture item in placedFurniture
+  const pcFurn = placedFurniture.find((f) => f.itemId === "studio-desk-pc");
+  const deskPcTile = pcFurn ? { x: pcFurn.x, y: pcFurn.y } : undefined;
+  const props: VenueProp[] = [];
 
-  const blocked = new Set<string>([tileKey(deskPcTile.x, deskPcTile.y)]);
+  const blocked = new Set<string>();
   for (const furn of placedFurniture) {
     if (!floorDecalIds.has(furn.itemId)) {
       blocked.add(tileKey(furn.x, furn.y));

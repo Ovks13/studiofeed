@@ -13,9 +13,11 @@ const STYLE_LABELS: Record<FurnitureStyle, string> = {
 };
 
 const CATEGORY_LABELS: Record<FurnitureCategory, string> = {
+  "desk-pc": "Studio PC",
   chair: "Chairs",
-  couch: "Couches",
+  couch: "Couches & Booths",
   speaker: "Speakers",
+  divider: "Room Dividers",
   "full-fridge": "Full Fridges",
   "mini-fridge": "Mini Fridges",
   rug: "Rugs",

@@ -4,6 +4,7 @@ export const TRACK_MAX_SECONDS = 30;
 export const DOWNVOTE_CUTOFF = 10; // More than 10 downvotes (>10) ends track immediately
 export const DEFAULT_ROOM_LIMIT = 2;
 export const EXTRA_ROOM_SLOT_COST = 40;
+export const STARTER_LIKES = 100;
 
 export type Direction8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
 export type CharacterAction = 'idle' | 'dance' | 'sit' | 'wave' | 'hop';
@@ -284,11 +285,127 @@ export const ROOM_ACCESS_LABELS: Record<RoomAccessMode, { label: string; descrip
   vip: { label: 'VIP Guest List', description: 'Only named VIPs on your guest list can enter.' }
 };
 
+
+export type WallPatternId = 'matte' | 'wood-slats' | 'stripes' | 'brick' | 'wainscot' | 'geometric';
+export type FloorPatternId = 'hardwood' | 'herringbone' | 'concrete' | 'checkerboard' | 'terrazzo' | 'marble';
+
+export interface RoomStyle {
+  wallColor: string;
+  wallPattern: WallPatternId;
+  floorColor: string;
+  floorPattern: FloorPatternId;
+}
+
+export const DEFAULT_ROOM_STYLE: RoomStyle = {
+  wallColor: '#3b4256',
+  wallPattern: 'matte',
+  floorColor: '#5c4636',
+  floorPattern: 'hardwood'
+};
+
+export const WALL_PATTERNS: { id: WallPatternId; label: string }[] = [
+  { id: 'matte', label: 'Matte Plaster' },
+  { id: 'wood-slats', label: 'Acoustic Slats' },
+  { id: 'stripes', label: 'Vertical Stripes' },
+  { id: 'brick', label: 'Exposed Brick' },
+  { id: 'wainscot', label: 'Wainscot Panels' },
+  { id: 'geometric', label: 'Art-Deco Geo' }
+];
+
+export const FLOOR_PATTERNS: { id: FloorPatternId; label: string }[] = [
+  { id: 'hardwood', label: 'Hardwood' },
+  { id: 'herringbone', label: 'Herringbone' },
+  { id: 'concrete', label: 'Polished Concrete' },
+  { id: 'checkerboard', label: 'Checkerboard' },
+  { id: 'terrazzo', label: 'Terrazzo' },
+  { id: 'marble', label: 'Veined Marble' }
+];
+
+export const ROOM_WALL_SWATCHES = [
+  { id: 'studio-slate', label: 'Studio Slate', hex: '#3b4256' },
+  { id: 'warm-plaster', label: 'Warm Plaster', hex: '#c8bfb0' },
+  { id: 'sage-mist', label: 'Sage Mist', hex: '#4f6659' },
+  { id: 'terracotta', label: 'Terracotta', hex: '#94513d' },
+  { id: 'midnight-navy', label: 'Midnight Navy', hex: '#243452' },
+  { id: 'velvet-plum', label: 'Velvet Plum', hex: '#4e395e' },
+  { id: 'charcoal', label: 'Charcoal', hex: '#272b35' },
+  { id: 'cream-linen', label: 'Cream Linen', hex: '#dfd7c8' }
+];
+
+export const ROOM_FLOOR_SWATCHES = [
+  { id: 'walnut', label: 'Warm Walnut', hex: '#5c4636' },
+  { id: 'honey-oak', label: 'Honey Oak', hex: '#8b6844' },
+  { id: 'ash-grey', label: 'Ash Wood', hex: '#736c63' },
+  { id: 'polished-slate', label: 'Polished Slate', hex: '#353c4a' },
+  { id: 'travertine', label: 'Travertine', hex: '#bfb4a2' },
+  { id: 'espresso', label: 'Dark Espresso', hex: '#3a2b22' },
+  { id: 'terracotta-tile', label: 'Clay Tile', hex: '#8c4c3a' },
+  { id: 'ivory-marble', label: 'Ivory Marble', hex: '#d7d3cb' }
+];
+
+export type PlaqueCategory = 'likes' | 'friends';
+export type PlaqueId =
+  | 'plaque-gold'
+  | 'plaque-platinum'
+  | 'plaque-multi-platinum'
+  | 'plaque-diamond'
+  | 'add-plaque-silver'
+  | 'add-plaque-gold'
+  | 'add-plaque-diamond'
+  | 'add-plaque-ruby'
+  | 'add-plaque-red-diamond'
+  | 'add-plaque-amber'
+  | 'add-plaque-emerald'
+  | 'add-plaque-sapphire';
+
+export interface PlaqueMilestone {
+  id: PlaqueId;
+  name: string;
+  shortName: string;
+  category: PlaqueCategory;
+  threshold: number;
+  primaryColor: string;
+  secondaryColor: string;
+  frameColor: string;
+  description: string;
+}
+
+export const PLAQUE_MILESTONES: PlaqueMilestone[] = [
+  // Earned Track Likes Plaques
+  { id: 'plaque-gold', name: 'Gold Plaque', shortName: 'Gold', category: 'likes', threshold: 500_000, primaryColor: '#f59e0b', secondaryColor: '#fef08a', frameColor: '#b45309', description: '500,000 earned track Likes' },
+  { id: 'plaque-platinum', name: 'Platinum Plaque', shortName: 'Platinum', category: 'likes', threshold: 1_000_000, primaryColor: '#cbd5e1', secondaryColor: '#f8fafc', frameColor: '#64748b', description: '1,000,000 earned track Likes' },
+  { id: 'plaque-multi-platinum', name: 'Multi-Platinum Plaque', shortName: 'Multi-Plat', category: 'likes', threshold: 2_000_000, primaryColor: '#e2e8f0', secondaryColor: '#38bdf8', frameColor: '#94a3b8', description: '2,000,000 earned track Likes' },
+  { id: 'plaque-diamond', name: 'Diamond Plaque', shortName: 'Diamond', category: 'likes', threshold: 10_000_000, primaryColor: '#67e8f9', secondaryColor: '#ffffff', frameColor: '#0ea5e9', description: '10,000,000 earned track Likes' },
+
+  // Friends Count Add Plaques
+  { id: 'add-plaque-silver', name: 'Silver Add Plaque', shortName: 'Silver Add', category: 'friends', threshold: 100, primaryColor: '#94a3b8', secondaryColor: '#e2e8f0', frameColor: '#475569', description: '100 non-blocked friends' },
+  { id: 'add-plaque-gold', name: 'Gold Add Plaque', shortName: 'Gold Add', category: 'friends', threshold: 250, primaryColor: '#eab308', secondaryColor: '#fef08a', frameColor: '#a16207', description: '250 non-blocked friends' },
+  { id: 'add-plaque-diamond', name: 'Diamond Add Plaque', shortName: 'Diamond Add', category: 'friends', threshold: 500, primaryColor: '#7dd3fc', secondaryColor: '#f0f9ff', frameColor: '#0284c7', description: '500 non-blocked friends' },
+  { id: 'add-plaque-ruby', name: 'Ruby Add Plaque', shortName: 'Ruby Add', category: 'friends', threshold: 1_000, primaryColor: '#e11d48', secondaryColor: '#fda4af', frameColor: '#881337', description: '1,000 non-blocked friends' },
+  { id: 'add-plaque-red-diamond', name: 'Red Diamond Add Plaque', shortName: 'Red Diamond', category: 'friends', threshold: 2_500, primaryColor: '#ef4444', secondaryColor: '#fecaca', frameColor: '#991b1b', description: '2,500 non-blocked friends' },
+  { id: 'add-plaque-amber', name: 'Amber Add Plaque', shortName: 'Amber Add', category: 'friends', threshold: 3_000, primaryColor: '#d97706', secondaryColor: '#fde68a', frameColor: '#78350f', description: '3,000+ non-blocked friends' },
+  { id: 'add-plaque-emerald', name: 'Emerald Add Plaque', shortName: 'Emerald Add', category: 'friends', threshold: 3_000, primaryColor: '#10b981', secondaryColor: '#a7f3d0', frameColor: '#065f46', description: '3,000+ non-blocked friends' },
+  { id: 'add-plaque-sapphire', name: 'Sapphire Add Plaque', shortName: 'Sapphire Add', category: 'friends', threshold: 3_000, primaryColor: '#2563eb', secondaryColor: '#bfdbfe', frameColor: '#1e3a8a', description: '3,000+ non-blocked friends' }
+];
+
+export function getUnlockedPlaques(
+  earnedLikes: number,
+  activeFriendCount: number,
+  founderAllPlaques?: boolean
+): PlaqueMilestone[] {
+  if (founderAllPlaques) return [...PLAQUE_MILESTONES];
+  return PLAQUE_MILESTONES.filter((p) =>
+    p.category === 'likes' ? earnedLikes >= p.threshold : activeFriendCount >= p.threshold
+  );
+}
+
 export type FurnitureStyle = 'retro' | 'mid-century' | 'modern';
 export type FurnitureCategory =
+  | 'desk-pc'
   | 'chair'
   | 'couch'
   | 'speaker'
+  | 'divider'
   | 'full-fridge'
   | 'mini-fridge'
   | 'rug'
@@ -307,20 +424,28 @@ export interface FurnitureItem {
   isFloorDecal?: boolean; // rugs can be walked on
   isWallMount?: boolean;  // posters sit cleanly along walls or edges
   isSittable?: boolean;   // chairs & couches can be sat on
+  seatCapacity?: number;  // 1 for chairs/stools, 2-3 for sofas/booths
   description: string;
 }
 
 export const FURNITURE_CATALOG: FurnitureItem[] = [
-  // Chairs
-  { id: 'chair-retro', name: '70s Velvet Lounge Chair', style: 'retro', category: 'chair', priceLikes: 8, primaryColor: '#d97706', accentColor: '#fef3c7', isSittable: true, description: 'Warm amber ribbed velvet swivel chair.' },
-  { id: 'chair-mid', name: 'Walnut Shell Armchair', style: 'mid-century', category: 'chair', priceLikes: 12, primaryColor: '#78350f', accentColor: '#334155', isSittable: true, description: 'Molded walnut shell with supple slate leather.' },
-  { id: 'chair-modern', name: 'Aero Chrome Accent Chair', style: 'modern', category: 'chair', priceLikes: 15, primaryColor: '#e2e8f0', accentColor: '#38bdf8', isSittable: true, description: 'Sculpted matte-white shell with cyan LED rim.' },
+  // Studio Workstation (Moveable & Rotatable)
+  { id: 'studio-desk-pc', name: 'Studio PC Desk', style: 'modern', category: 'desk-pc', priceLikes: 35, primaryColor: '#9c6334', accentColor: '#38bdf8', description: 'Personal music production desk with DAW monitor & MIDI controller. Moveable & rotatable.' },
 
-  // Couches & Lounge Booths
-  { id: 'couch-retro', name: 'Groove Corduroy Sofa', style: 'retro', category: 'couch', priceLikes: 18, primaryColor: '#b45309', accentColor: '#fde68a', isSittable: true, description: 'Plush mustard-ochre corduroy 3-seater.' },
-  { id: 'couch-mid', name: 'Teak Tufted Loveseat', style: 'mid-century', category: 'couch', priceLikes: 22, primaryColor: '#0f766e', accentColor: '#92400e', isSittable: true, description: 'Teal button-tufted cushions on tapered teak legs.' },
-  { id: 'couch-booth', name: 'Wraparound Velvet Booth', style: 'mid-century', category: 'couch', priceLikes: 26, primaryColor: '#1e3a5f', accentColor: '#fbbf24', isSittable: true, description: 'Curved studio lounge booth with brass trim.' },
-  { id: 'couch-modern', name: 'Cloud Modular Sectional', style: 'modern', category: 'couch', priceLikes: 28, primaryColor: '#334155', accentColor: '#a855f7', isSittable: true, description: 'Low-profile slate sectional with violet underglow.' },
+  // Chairs (strictly 1 seat)
+  { id: 'chair-retro', name: '70s Velvet Lounge Chair', style: 'retro', category: 'chair', priceLikes: 8, primaryColor: '#d97706', accentColor: '#fef3c7', isSittable: true, seatCapacity: 1, description: 'Warm amber ribbed velvet swivel chair (1 seat).' },
+  { id: 'chair-mid', name: 'Walnut Shell Armchair', style: 'mid-century', category: 'chair', priceLikes: 12, primaryColor: '#78350f', accentColor: '#334155', isSittable: true, seatCapacity: 1, description: 'Molded walnut shell with supple slate leather (1 seat).' },
+  { id: 'chair-modern', name: 'Aero Chrome Accent Chair', style: 'modern', category: 'chair', priceLikes: 15, primaryColor: '#e2e8f0', accentColor: '#38bdf8', isSittable: true, seatCapacity: 1, description: 'Sculpted matte-white shell with cyan LED rim (1 seat).' },
+
+  // Couches & Lounge Booths (multi-seat: 2-3 people)
+  { id: 'couch-retro', name: 'Groove Corduroy Sofa', style: 'retro', category: 'couch', priceLikes: 18, primaryColor: '#b45309', accentColor: '#fde68a', isSittable: true, seatCapacity: 3, description: 'Plush mustard-ochre corduroy 3-seater.' },
+  { id: 'couch-mid', name: 'Teak Tufted Loveseat', style: 'mid-century', category: 'couch', priceLikes: 22, primaryColor: '#0f766e', accentColor: '#92400e', isSittable: true, seatCapacity: 2, description: 'Teal button-tufted 2-seat loveseat on tapered teak legs.' },
+  { id: 'couch-booth', name: 'Wraparound Velvet Booth', style: 'mid-century', category: 'couch', priceLikes: 26, primaryColor: '#1e3a5f', accentColor: '#fbbf24', isSittable: true, seatCapacity: 3, description: 'Curved studio lounge booth with brass trim (3 seats).' },
+  { id: 'couch-modern', name: 'Cloud Modular Sectional', style: 'modern', category: 'couch', priceLikes: 28, primaryColor: '#334155', accentColor: '#a855f7', isSittable: true, seatCapacity: 3, description: 'Low-profile slate sectional with violet underglow (3 seats).' },
+
+  // Architectural Room Dividers (Moveable & Rotatable)
+  { id: 'divider-half', name: 'Half-Height Room Divider', style: 'modern', category: 'divider', priceLikes: 14, primaryColor: '#7a563b', accentColor: '#94a3b8', description: 'Waist-high architectural wood-slat & frosted glass partition. Rotatable.' },
+  { id: 'divider-full', name: 'Full-Height Room Divider', style: 'modern', category: 'divider', priceLikes: 22, primaryColor: '#2d3748', accentColor: '#cbd5e1', description: 'Full-height architectural studio partition with acoustic slats & steel frame.' },
 
   // Speakers & Studio Gear
   { id: 'speaker-retro', name: 'Studio Monitor on Stand', style: 'retro', category: 'speaker', priceLikes: 16, primaryColor: '#92400e', accentColor: '#fbbf24', description: 'Warm oak studio monitor mounted on an acoustic pedestal.' },
@@ -344,7 +469,7 @@ export const FURNITURE_CATALOG: FurnitureItem[] = [
   { id: 'rug-modern', name: 'Plush Velvet Grid Rug', style: 'modern', category: 'rug', priceLikes: 14, primaryColor: '#312e81', accentColor: '#38bdf8', isFloorDecal: true, description: 'Deep indigo studio rug with cyan-violet border.' },
 
   // Posters & Record Plaques
-  { id: 'poster-retro', name: 'Gold Record Plaque', style: 'retro', category: 'poster', priceLikes: 9, primaryColor: '#1e293b', accentColor: '#fbbf24', isWallMount: true, description: 'Framed StudioFeed gold & platinum disc award plaque.' },
+  { id: 'poster-retro', name: 'Retro Vinyl Wave Print', style: 'retro', category: 'poster', priceLikes: 9, primaryColor: '#1e293b', accentColor: '#fbbf24', isWallMount: true, description: 'Framed vintage soundwave studio art print.' },
   { id: 'poster-mid', name: 'Jazz Quartet Print', style: 'mid-century', category: 'poster', priceLikes: 9, primaryColor: '#0284c7', accentColor: '#f8fafc', isWallMount: true, description: 'Minimalist Swiss-grid jazz poster in walnut frame.' },
   { id: 'poster-modern', name: 'Holo Synth Tour Poster', style: 'modern', category: 'poster', priceLikes: 12, primaryColor: '#7c3aed', accentColor: '#22d3ee', isWallMount: true, description: 'Backlit holographic concert art display.' },
 
@@ -778,7 +903,17 @@ export interface PrivateRoom {
   shape: RoomShapeId;
   access: RoomAccessSettings;
   furniture: PlacedFurniture[];
+  style?: RoomStyle;
   createdAt: number;
+}
+
+export function createStarterRoomFurniture(): PlacedFurniture[] {
+  return [
+    { instanceId: 'starter-desk-pc', itemId: 'studio-desk-pc', x: 2, y: 1, rotation: 0 },
+    { instanceId: 'starter-chair-1', itemId: 'chair-mid', x: 2, y: 3, rotation: 2 },
+    { instanceId: 'starter-spk-1', itemId: 'speaker-retro', x: 1, y: 1, rotation: 0 },
+    { instanceId: 'starter-spk-2', itemId: 'speaker-retro', x: 4, y: 1, rotation: 0 }
+  ];
 }
 
 export interface ChatMessage {

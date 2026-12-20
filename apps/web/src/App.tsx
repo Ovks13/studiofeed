@@ -14,9 +14,21 @@ import {
   VoteBadge,
   ChatMessage,
   DEFAULT_ROOM_LIMIT,
+  DEFAULT_ROOM_STYLE,
   DOWNVOTE_CUTOFF,
   Direction8,
   EXTRA_ROOM_SLOT_COST,
+  FLOOR_PATTERNS,
+  FloorPatternId,
+  PLAQUE_MILESTONES,
+  ROOM_FLOOR_SWATCHES,
+  ROOM_WALL_SWATCHES,
+  RoomStyle,
+  STARTER_LIKES,
+  WALL_PATTERNS,
+  WallPatternId,
+  createStarterRoomFurniture,
+  getUnlockedPlaques,
   FACE_STYLES,
   FACIAL_HAIR_STYLES,
   JEWELRY_CATALOG,
@@ -100,7 +112,10 @@ import {
   DoorOpen,
   Plus,
   Monitor,
-  Bell
+  Bell,
+  Paintbrush,
+  Award,
+  Wrench
 } from "lucide-react";
 
 // ---------------------------------------------------------------- types & persistence
@@ -124,6 +139,8 @@ interface Report {
 interface SaveData {
   avatar: AvatarConfig;
   likes: number;
+  earnedLikes: number;
+  founderAllPlaques?: boolean;
   ownedClothing: string[];
   backpack: Record<string, number>;
   rooms: PrivateRoom[];
@@ -154,10 +171,22 @@ const DEFAULT_SAVE: SaveData = {
     faceStyle: "friendly",
     skinTone: "#d89b6a"
   },
-  likes: 60,
+  likes: STARTER_LIKES,
+  earnedLikes: 0,
+  founderAllPlaques: false,
   ownedClothing: ["m-street-hoodie", "m-bomber-gold", "f-cropped-neon", "f-sunset-dress"],
-  backpack: { "chair-retro": 1, "couch-booth": 1, "speaker-rack": 1, "speaker-mid": 1, "rug-mid": 1, "poster-retro": 1, "lamp-cube": 1, "plant-mid": 1 },
-  rooms: [],
+  backpack: {},
+  rooms: [
+    {
+      id: "starter-studio-loft",
+      name: "My Studio Loft",
+      shape: "square",
+      access: { mode: "open", passcode: "", vipGuestList: [], capacityLimit: 12 },
+      furniture: createStarterRoomFurniture(),
+      style: { ...DEFAULT_ROOM_STYLE },
+      createdAt: 1700000000000
+    }
+  ],
   roomSlots: DEFAULT_ROOM_LIMIT,
   tracks: [],
   settings: { controlMode: "tap", showProximity: true, muted: false, phoneStyle: "iphone" },
@@ -189,15 +218,33 @@ function loadSave(): SaveData {
         }
         return merged;
       })(),
+      earnedLikes: typeof parsed.earnedLikes === "number" ? parsed.earnedLikes : 0,
+      founderAllPlaques: !!parsed.founderAllPlaques,
       settings: { ...DEFAULT_SAVE.settings, ...(parsed.settings ?? {}) },
       friends: Array.isArray(parsed.friends) ? parsed.friends : DEFAULT_SAVE.friends,
       blockedIds: Array.isArray(parsed.blockedIds) ? parsed.blockedIds : DEFAULT_SAVE.blockedIds,
       backpack: parsed.backpack ?? DEFAULT_SAVE.backpack,
-      rooms: (parsed.rooms ?? []).map((r) => ({
-        ...r,
-        access: { ...{ mode: "open" as const, passcode: "", vipGuestList: [], capacityLimit: 12 }, ...r.access },
-        furniture: r.furniture ?? []
-      }))
+      rooms: (() => {
+        const loadedRooms = (parsed.rooms && parsed.rooms.length > 0 ? parsed.rooms : DEFAULT_SAVE.rooms).map((r) => ({
+          ...r,
+          access: { ...{ mode: "open" as const, passcode: "", vipGuestList: [], capacityLimit: 12 }, ...r.access },
+          furniture: r.furniture ?? [],
+          style: { ...DEFAULT_ROOM_STYLE, ...(r.style ?? {}) }
+        }));
+        const hasPcAnywhere =
+          loadedRooms.some((r) => r.furniture.some((f) => f.itemId === "studio-desk-pc")) ||
+          ((parsed.backpack ?? {})["studio-desk-pc"] ?? 0) > 0;
+        if (!hasPcAnywhere && loadedRooms.length > 0) {
+          loadedRooms[0] = {
+            ...loadedRooms[0],
+            furniture: [
+              ...loadedRooms[0].furniture,
+              { instanceId: "migrated-desk-pc", itemId: "studio-desk-pc", x: 2, y: 1, rotation: 0 }
+            ]
+          };
+        }
+        return loadedRooms;
+      })()
     };
   } catch {
     return DEFAULT_SAVE;
@@ -218,9 +265,11 @@ const FURN_BY_ID = new Map(FURNITURE_CATALOG.map((f) => [f.id, f]));
 
 const STYLE_LABELS: Record<FurnitureStyle, string> = { retro: "Retro", "mid-century": "Mid-Century", modern: "Modern" };
 const CATEGORY_LABELS: Record<FurnitureCategory, string> = {
+  "desk-pc": "Studio PC",
   chair: "Chairs",
-  couch: "Couches",
+  couch: "Couches & Booths",
   speaker: "Speakers",
+  divider: "Room Dividers",
   "full-fridge": "Full Fridges",
   "mini-fridge": "Mini Fridges",
   rug: "Rugs",
@@ -292,7 +341,11 @@ export default function App() {
   const locationRef = useRef(location);
   locationRef.current = location;
 
-  const [modal, setModal] = useState<null | "backpack" | "phone" | "world" | "help" | "studio" | "settings">(null);
+  const [modal, setModal] = useState<null | "backpack" | "phone" | "world" | "help" | "studio" | "settings" | "plaques">(null);
+  const [roomEditMode, setRoomEditMode] = useState(false);
+  const roomEditModeRef = useRef(false);
+  roomEditModeRef.current = roomEditMode;
+  const [paintPanelOpen, setPaintPanelOpen] = useState(false);
   const [phoneTab, setPhoneTab] = useState<"friends" | "music" | "shop" | "avatar">("friends");
   const [shopTab, setShopTab] = useState<"clothes" | "furniture" | "rooms">("clothes");
   const [playerAction, setPlayerAction] = useState<CharacterAction>("idle");
@@ -681,9 +734,30 @@ export default function App() {
         .filter((pr) => pr.sittable)
         .map((pr) => ({ x: pr.x, y: pr.y, facing: pr.facing ?? "SE", seatGroupId: pr.seatGroupId }));
     }
-    return currentRoomFurniture()
-      .filter((f) => FURN_BY_ID.get(f.itemId)?.isSittable)
-      .map((f) => ({ x: f.x, y: f.y, facing: seatFacingFromRotation(f.rotation) }));
+    const seats: SeatHit[] = [];
+    for (const f of currentRoomFurniture()) {
+      const item = FURN_BY_ID.get(f.itemId);
+      if (!item?.isSittable) continue;
+      const facing = seatFacingFromRotation(f.rotation);
+      const cap = item.seatCapacity ?? (item.category === "couch" ? 2 : 1);
+      if (cap <= 1) {
+        // Chairs & stools: strictly 1 person
+        seats.push({ x: f.x, y: f.y, facing });
+      } else {
+        // Sofas & booths: multiple distinct clickable seat slots
+        const offsets = cap === 2 ? [-0.26, 0.26] : [-0.32, 0, 0.32];
+        const alongY = facing === "SE" || facing === "NW";
+        for (const off of offsets) {
+          seats.push({
+            x: f.x + (alongY ? 0 : off),
+            y: f.y + (alongY ? off : 0),
+            facing,
+            seatGroupId: f.instanceId
+          });
+        }
+      }
+    }
+    return seats;
   };
 
   /** Generous seat hit-test in world pixels, including backrest pixels above the tile diamond. */
@@ -841,8 +915,6 @@ export default function App() {
 
   const canPlaceAt = (itemId: string, x: number, y: number, ignoreInstance?: string | null) => {
     if (!tileExists(x, y)) return false;
-    const desk = layoutRef.current.deskPcTile;
-    if (desk && desk.x === x && desk.y === y) return false;
     const item = FURN_BY_ID.get(itemId);
     const furn = currentRoomFurniture();
     if (item?.isFloorDecal) {
@@ -1088,7 +1160,7 @@ export default function App() {
 
     if (loc.kind === "private") {
       const furn = currentRoomFurniture();
-      const editMode = !!selectedRef.current;
+      const editMode = roomEditModeRef.current || !!selectedRef.current;
       const seat = hitSeatAt(wpt.x, wpt.y);
       if (seat && !editMode) {
         goSit(seat);
@@ -1096,35 +1168,36 @@ export default function App() {
       }
       const tileFurn = [...furn].reverse().find((f) => f.x === tx && f.y === ty);
       const bodyFurn = seat
-        ? furn.find((f) => f.x === seat.x && f.y === seat.y)
+        ? furn.find((f) => f.instanceId === seat.seatGroupId || (f.x === Math.round(seat.x) && f.y === Math.round(seat.y)))
         : [...furn].reverse().find((f) => {
             if (FURN_BY_ID.get(f.itemId)?.isFloorDecal) return false;
             const c = gridToWorld(f.x, f.y);
-            return Math.abs(wpt.x - c.x) <= TILE_W / 2 && wpt.y <= c.y + 6 && wpt.y >= c.y - 40;
+            const hSpan = f.itemId === "divider-full" ? 78 : 44;
+            return Math.abs(wpt.x - c.x) <= TILE_W / 2 && wpt.y <= c.y + 6 && wpt.y >= c.y - hSpan;
           });
-      const hit = tileFurn ?? (editMode ? bodyFurn : undefined);
-      if (hit && (editMode || !FURN_BY_ID.get(hit.itemId)?.isSittable)) {
-        setSelectedFurn(hit.instanceId);
-        return;
-      }
-      if (selectedRef.current) setSelectedFurn(null);
-      const desk = layoutRef.current.deskPcTile;
-      if (desk && desk.x === tx && desk.y === ty) {
+      const hit = tileFurn ?? bodyFurn;
+      // Clicking Studio PC when NOT in Edit mode opens the Music Creator DAW
+      if (!editMode && hit && hit.itemId === "studio-desk-pc") {
         standUp();
-        if (gridDistance(player.current.x, player.current.y, desk.x, desk.y) <= 2.2) {
+        if (gridDistance(player.current.x, player.current.y, hit.x, hit.y) <= 2.2) {
           setModal("studio");
         } else {
           const adj = [
-            [desk.x, desk.y + 1],
-            [desk.x + 1, desk.y],
-            [desk.x + 1, desk.y + 1],
-            [desk.x - 1, desk.y],
-            [desk.x, desk.y - 1]
+            [hit.x, hit.y + 1],
+            [hit.x + 1, hit.y],
+            [hit.x + 1, hit.y + 1],
+            [hit.x - 1, hit.y],
+            [hit.x, hit.y - 1]
           ].find(([ax, ay]) => layoutRef.current.walkableTiles.has(tileKey(ax, ay)));
           if (adj && walkTo(adj[0], adj[1], true)) showToast("Walking to the Studio PC…");
         }
         return;
       }
+      if (hit && (editMode || (!FURN_BY_ID.get(hit.itemId)?.isSittable && hit.itemId !== "studio-desk-pc"))) {
+        setSelectedFurn(hit.instanceId);
+        return;
+      }
+      if (selectedRef.current) setSelectedFurn(null);
     } else {
       // Tap the venue stage or stage queue line to join the auto-advancing queue
       const onStageArea = tx >= 6 && tx <= 11 && ty >= 0 && ty <= 2;
@@ -1301,7 +1374,7 @@ export default function App() {
       const voter = npcs.current[Math.floor(Math.random() * npcs.current.length)];
       voteBadgesRef.current.set(voter.id, { kind: vote, startedAt: nowSec, until: nowSec + 2.5 });
     }
-    if (likeGain) setSave((s) => ({ ...s, likes: s.likes + likeGain }));
+    if (likeGain) setSave((s) => ({ ...s, likes: s.likes + likeGain, earnedLikes: s.earnedLikes + likeGain }));
     if (down > DOWNVOTE_CUTOFF) stopLive("downvotes", down);
   };
 
@@ -1516,8 +1589,11 @@ export default function App() {
             voteBadge: pvb && pvb.until > nowSec ? { kind: pvb.kind, age: nowSec - pvb.startedAt } : undefined
           });
 
-          const furniture = loc.kind === "private" ? s.rooms.find((r) => r.id === loc.roomId)?.furniture ?? [] : [];
+          const activeRoomObj = loc.kind === "private" ? s.rooms.find((r) => r.id === loc.roomId) ?? null : null;
+          const furniture = activeRoomObj?.furniture ?? [];
           const venue = loc.kind === "venue" ? VENUES.find((v) => v.id === loc.venueId) ?? VENUES[0] : null;
+          const activeFriendsCount = s.friends.filter((f) => !s.blockedIds.includes(f.id) && !s.blockedIds.includes(f.name.toLowerCase())).length;
+          const unlockedPlaquesNow = getUnlockedPlaques(s.earnedLikes, activeFriendsCount, s.founderAllPlaques);
 
           let ghostOpt = null as null | { itemId: string; x: number; y: number; rotation: number; valid: boolean };
           if (ghost.current && (placingRef.current || movingRef.current)) {
@@ -1553,7 +1629,9 @@ export default function App() {
             doorHover: doorHoverRef.current,
             liveTrackTitle: liveRef.current?.track.title ?? (stagePerformerRef.current?.isNpc ? stagePerformerRef.current.trackTitle ?? null : null),
             stageQueueIds: stageQueueRef.current.map((e) => e.id),
-            stagePerformerId: stagePerformerRef.current?.id ?? null
+            stagePerformerId: stagePerformerRef.current?.id ?? null,
+            roomStyle: activeRoomObj?.style ?? DEFAULT_ROOM_STYLE,
+            unlockedPlaques: unlockedPlaquesNow
           });
         }
       }
@@ -1632,6 +1710,7 @@ export default function App() {
       shape: newRoomShape,
       access: { mode: "open", passcode: "", vipGuestList: [], capacityLimit: 12 },
       furniture: [],
+      style: { ...DEFAULT_ROOM_STYLE },
       createdAt: Date.now()
     };
     setSave((p) => ({ ...p, rooms: [...p.rooms, room] }));
@@ -1713,14 +1792,7 @@ export default function App() {
     updateRoom(currentRoom.id, (r) => ({ ...r, furniture: r.furniture.filter((f) => f.instanceId !== selectedFurniture.instanceId) }));
     setSave((s) => ({ ...s, backpack: { ...s.backpack, [itemId]: (s.backpack[itemId] ?? 0) + 1 } }));
     setSelectedFurn(null);
-    showToast("Picked up to Backpack.");
-  };
-  const deleteSelected = () => {
-    if (!currentRoom || !selectedFurniture) return;
-    const name = FURN_BY_ID.get(selectedFurniture.itemId)?.name ?? "Item";
-    updateRoom(currentRoom.id, (r) => ({ ...r, furniture: r.furniture.filter((f) => f.instanceId !== selectedFurniture.instanceId) }));
-    setSelectedFurn(null);
-    showToast("Deleted " + name + ".");
+    showToast("Stored in Backpack.");
   };
   // ------------- studio creator state
   const [studioPack, setStudioPack] = useState<MusicPackId>("rap-hiphop");
@@ -1851,6 +1923,41 @@ export default function App() {
           <button className="glass-pill icon-only" onClick={() => setModal("settings")} aria-label="Settings"><Settings size={15} /></button>
         </div>
 
+        {location.kind === "private" && currentRoom && (
+          <div className="hud-pill-group" style={{ marginTop: "6px" }}>
+            <button
+              className={"glass-pill" + (roomEditMode ? " active-pill" : "")}
+              style={{ fontSize: "12px" }}
+              onClick={() => {
+                setRoomEditMode((v) => {
+                  const next = !v;
+                  if (!next) {
+                    setSelectedFurn(null);
+                    setMovingFurn(null);
+                  }
+                  return next;
+                });
+              }}
+            >
+              <Wrench size={13} /> {roomEditMode ? "Editing Room" : "Edit Room"}
+            </button>
+            <button
+              className={"glass-pill" + (paintPanelOpen ? " active-pill" : "")}
+              style={{ fontSize: "12px" }}
+              onClick={() => setPaintPanelOpen((v) => !v)}
+            >
+              <Paintbrush size={13} /> Paint &amp; Style
+            </button>
+            <button
+              className="glass-pill"
+              style={{ fontSize: "12px" }}
+              onClick={() => setModal("plaques")}
+            >
+              <Award size={13} color="#fbbf24" /> Plaques ({getUnlockedPlaques(save.earnedLikes, save.friends.filter((f) => !save.blockedIds.includes(f.id) && !save.blockedIds.includes(f.name.toLowerCase())).length, save.founderAllPlaques).length}/{PLAQUE_MILESTONES.length})
+            </button>
+          </div>
+        )}
+
         {location.kind === "venue" && (
           <div className="hud-pill-group" style={{ marginTop: "6px" }}>
             <span className="glass-pill" style={{ fontSize: "12px", gap: "8px" }}>
@@ -1916,15 +2023,113 @@ export default function App() {
         </div>
       )}
 
-      {/* Furniture selection actions (Move, Rotate, Pick up, Delete) */}
+      {/* Furniture selection actions (Move, Rotate, Store in Backpack — NO Delete) */}
       {selectedFurniture && !movingFurn && !placingItem && (
         <div className="action-banner">
           <span>{FURN_BY_ID.get(selectedFurniture.itemId)?.name}</span>
+          {selectedFurniture.itemId === "studio-desk-pc" && (
+            <button className="btn-primary" onClick={() => setModal("studio")}><Monitor size={14} /> Open DAW</button>
+          )}
           <button className="btn-secondary" onClick={() => { setMovingFurn(selectedFurniture.instanceId); ghost.current = { x: selectedFurniture.x, y: selectedFurniture.y }; }}><Move size={14} /> Move</button>
           <button className="btn-secondary" onClick={rotateSelected}><RotateCw size={14} /> Rotate</button>
-          <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Pick up</button>
-          <button className="btn-secondary btn-danger" onClick={deleteSelected}><Trash2 size={14} /> Delete</button>
+          <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Store in Backpack</button>
           <button className="modal-close" onClick={() => setSelectedFurn(null)} aria-label="Deselect"><X size={16} /></button>
+        </div>
+      )}
+
+      {/* Floating Private Room Paint & Style Panel */}
+      {location.kind === "private" && currentRoom && paintPanelOpen && !modal && (
+        <div className="paint-drawer" role="dialog" aria-label="Room Paint and Style">
+          <div className="paint-drawer-head">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700 }}>
+              <Paintbrush size={15} color="#38bdf8" /> Room Paint &amp; Style
+            </span>
+            <button className="modal-close" onClick={() => setPaintPanelOpen(false)} aria-label="Close paint panel"><X size={16} /></button>
+          </div>
+          {(() => {
+            const st: RoomStyle = { ...DEFAULT_ROOM_STYLE, ...(currentRoom.style ?? {}) };
+            const patchStyle = (patch: Partial<RoomStyle>) =>
+              updateRoom(currentRoom.id, (r) => ({ ...r, style: { ...DEFAULT_ROOM_STYLE, ...(r.style ?? {}), ...patch } }));
+            return (
+              <div className="paint-drawer-body">
+                <div className="paint-section">
+                  <div className="paint-label-row">
+                    <span>Wall Color</span>
+                    <label className="paint-picker-btn" title="Custom wall color">
+                      <input
+                        type="color"
+                        value={st.wallColor}
+                        onChange={(e) => patchStyle({ wallColor: e.target.value })}
+                      />
+                      <span>Custom</span>
+                    </label>
+                  </div>
+                  <div className="paint-swatches">
+                    {ROOM_WALL_SWATCHES.map((sw) => (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        className={"paint-swatch" + (st.wallColor.toLowerCase() === sw.hex.toLowerCase() ? " active" : "")}
+                        style={{ background: sw.hex }}
+                        title={sw.label}
+                        onClick={() => patchStyle({ wallColor: sw.hex })}
+                      />
+                    ))}
+                  </div>
+                  <div className="paint-patterns">
+                    {WALL_PATTERNS.map((wp) => (
+                      <button
+                        key={wp.id}
+                        type="button"
+                        className={"chip" + (st.wallPattern === wp.id ? " active" : "")}
+                        onClick={() => patchStyle({ wallPattern: wp.id as WallPatternId })}
+                      >
+                        {wp.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="paint-section">
+                  <div className="paint-label-row">
+                    <span>Floor Color</span>
+                    <label className="paint-picker-btn" title="Custom floor color">
+                      <input
+                        type="color"
+                        value={st.floorColor}
+                        onChange={(e) => patchStyle({ floorColor: e.target.value })}
+                      />
+                      <span>Custom</span>
+                    </label>
+                  </div>
+                  <div className="paint-swatches">
+                    {ROOM_FLOOR_SWATCHES.map((sw) => (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        className={"paint-swatch" + (st.floorColor.toLowerCase() === sw.hex.toLowerCase() ? " active" : "")}
+                        style={{ background: sw.hex }}
+                        title={sw.label}
+                        onClick={() => patchStyle({ floorColor: sw.hex })}
+                      />
+                    ))}
+                  </div>
+                  <div className="paint-patterns">
+                    {FLOOR_PATTERNS.map((fp) => (
+                      <button
+                        key={fp.id}
+                        type="button"
+                        className={"chip" + (st.floorPattern === fp.id ? " active" : "")}
+                        onClick={() => patchStyle({ floorPattern: fp.id as FloorPatternId })}
+                      >
+                        {fp.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -2042,6 +2247,85 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {/* ---------------- Plaques & Milestones ---------------- */}
+      {modal === "plaques" && (() => {
+        const activeFriends = save.friends.filter((f) => !save.blockedIds.includes(f.id) && !save.blockedIds.includes(f.name.toLowerCase())).length;
+        const unlockedIds = new Set(getUnlockedPlaques(save.earnedLikes, activeFriends, save.founderAllPlaques).map((p) => p.id));
+        const likesPlaques = PLAQUE_MILESTONES.filter((p) => p.category === "likes");
+        const friendPlaques = PLAQUE_MILESTONES.filter((p) => p.category === "friends");
+        return (
+          <div className="modal-backdrop" onClick={() => setModal(null)}>
+            <div className="modal-card plaques-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-head">
+                <h3 style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                  <Award size={18} color="#fbbf24" /> Plaques &amp; Milestones
+                </h3>
+                <button className="modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18} /></button>
+              </div>
+              <div className="modal-body">
+                <div className="plaque-summary-bar">
+                  <div className="plaque-stat">
+                    <span className="muted small">Spendable Likes</span>
+                    <strong>❤️ {save.likes.toLocaleString()}</strong>
+                  </div>
+                  <div className="plaque-stat">
+                    <span className="muted small">Earned Track Likes</span>
+                    <strong>🎵 {save.earnedLikes.toLocaleString()}</strong>
+                  </div>
+                  <div className="plaque-stat">
+                    <span className="muted small">Active Friends</span>
+                    <strong>👥 {activeFriends.toLocaleString()}</strong>
+                  </div>
+                </div>
+                <p className="muted small" style={{ marginTop: 8, marginBottom: 12 }}>
+                  Your 100 starter Likes are spendable only and don't count toward plaques. Earned plaques mount automatically on your Private Room walls.
+                </p>
+
+                <h4 className="section-title">Earned Track Likes Plaques</h4>
+                <div className="plaque-grid">
+                  {likesPlaques.map((pl) => {
+                    const unlocked = unlockedIds.has(pl.id);
+                    const pct = Math.min(100, Math.round((save.earnedLikes / pl.threshold) * 100));
+                    return (
+                      <div key={pl.id} className={"plaque-card" + (unlocked ? " unlocked" : "")}>
+                        <div className="plaque-swatch-dot" style={{ background: `linear-gradient(135deg, ${pl.secondaryColor}, ${pl.primaryColor})`, borderColor: pl.frameColor }} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="plaque-name">
+                            {pl.name} {unlocked && <span className="plaque-badge">Unlocked</span>}
+                          </div>
+                          <div className="muted small">{save.earnedLikes.toLocaleString()} / {pl.threshold.toLocaleString()} earned likes</div>
+                          <div className="plaque-bar"><div className="plaque-bar-fill" style={{ width: (unlocked ? 100 : pct) + "%", background: pl.primaryColor }} /></div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <h4 className="section-title" style={{ marginTop: 14 }}>Friends Add Plaques</h4>
+                <div className="plaque-grid">
+                  {friendPlaques.map((pl) => {
+                    const unlocked = unlockedIds.has(pl.id);
+                    const pct = Math.min(100, Math.round((activeFriends / pl.threshold) * 100));
+                    return (
+                      <div key={pl.id} className={"plaque-card" + (unlocked ? " unlocked" : "")}>
+                        <div className="plaque-swatch-dot gem" style={{ background: `linear-gradient(135deg, ${pl.secondaryColor}, ${pl.primaryColor})`, borderColor: pl.frameColor }} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="plaque-name">
+                            {pl.name} {unlocked && <span className="plaque-badge">Unlocked</span>}
+                          </div>
+                          <div className="muted small">{activeFriends.toLocaleString()} / {pl.threshold.toLocaleString()} friends</div>
+                          <div className="plaque-bar"><div className="plaque-bar-fill" style={{ width: (unlocked ? 100 : pct) + "%", background: pl.primaryColor }} /></div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ---------------- Backpack ---------------- */}
       {modal === "backpack" && (
