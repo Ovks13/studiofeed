@@ -360,18 +360,18 @@ export const FACE_STYLES: { id: FaceStyle; label: string }[] = [
 
 export const CLOTHING_CATALOG: ClothingOption[] = [
   // Male clothing options
-  { id: 'm-street-hoodie', name: 'Midnight Street Hoodie', gender: 'male', topColor: '#3b82f6', bottomColor: '#1e293b', accentColor: '#93c5fd', priceLikes: 0 },
-  { id: 'm-bomber-gold', name: 'Manhattan Bomber Jacket', gender: 'male', topColor: '#18181b', bottomColor: '#334155', accentColor: '#f59e0b', priceLikes: 0 },
-  { id: 'm-miami-linen', name: 'Miami Linen Shirt', gender: 'male', topColor: '#06b6d4', bottomColor: '#f1f5f9', accentColor: '#f472b6', priceLikes: 10 },
-  { id: 'm-berlin-tech', name: 'Berlin Techwear Coat', gender: 'male', topColor: '#0f172a', bottomColor: '#111827', accentColor: '#22d3ee', priceLikes: 16 },
-  { id: 'm-monaco-blazer', name: 'Monaco Riviera Blazer', gender: 'male', topColor: '#f8fafc', bottomColor: '#1e3a8a', accentColor: '#eab308', priceLikes: 22 },
+  { id: 'm-street-hoodie', name: 'Midnight Street Hoodie', gender: 'male', topColor: '#334e68', bottomColor: '#1f2937', accentColor: '#9fb3c8', priceLikes: 0 },
+  { id: 'm-bomber-gold', name: 'Manhattan Bomber Jacket', gender: 'male', topColor: '#23262d', bottomColor: '#374151', accentColor: '#c99752', priceLikes: 0 },
+  { id: 'm-miami-linen', name: 'Miami Linen Shirt', gender: 'male', topColor: '#3b7a8c', bottomColor: '#e8e2d5', accentColor: '#c9a67d', priceLikes: 10 },
+  { id: 'm-berlin-tech', name: 'Berlin Techwear Coat', gender: 'male', topColor: '#1c212b', bottomColor: '#151820', accentColor: '#5fa3b3', priceLikes: 16 },
+  { id: 'm-monaco-blazer', name: 'Monaco Riviera Blazer', gender: 'male', topColor: '#ebe6dc', bottomColor: '#243552', accentColor: '#c2a15e', priceLikes: 22 },
 
   // Female clothing options
-  { id: 'f-cropped-neon', name: 'Studio Crop & Joggers', gender: 'female', topColor: '#ec4899', bottomColor: '#1e293b', accentColor: '#fbcfe8', priceLikes: 0 },
-  { id: 'f-sunset-dress', name: 'Sunset Rooftop Fit', gender: 'female', topColor: '#f97316', bottomColor: '#7c2d12', accentColor: '#fde68a', priceLikes: 0 },
-  { id: 'f-riviera-chic', name: 'Monaco Satin Set', gender: 'female', topColor: '#eab308', bottomColor: '#f8fafc', accentColor: '#38bdf8', priceLikes: 12 },
-  { id: 'f-seattle-leather', name: 'Seattle Moto Jacket', gender: 'female', topColor: '#18181b', bottomColor: '#065f46', accentColor: '#34d399', priceLikes: 16 },
-  { id: 'f-cyber-glam', name: 'Ultraviolet Stage Fit', gender: 'female', topColor: '#7c3aed', bottomColor: '#0f172a', accentColor: '#22d3ee', priceLikes: 22 }
+  { id: 'f-cropped-neon', name: 'Studio Crop & Joggers', gender: 'female', topColor: '#9e475c', bottomColor: '#252c38', accentColor: '#d9b5be', priceLikes: 0 },
+  { id: 'f-sunset-dress', name: 'Sunset Rooftop Fit', gender: 'female', topColor: '#b5603f', bottomColor: '#5e3120', accentColor: '#e2c596', priceLikes: 0 },
+  { id: 'f-riviera-chic', name: 'Monaco Satin Set', gender: 'female', topColor: '#c5a265', bottomColor: '#ece7dc', accentColor: '#6992ad', priceLikes: 12 },
+  { id: 'f-seattle-leather', name: 'Seattle Moto Jacket', gender: 'female', topColor: '#24252a', bottomColor: '#3a4d3f', accentColor: '#8ea894', priceLikes: 16 },
+  { id: 'f-cyber-glam', name: 'Ultraviolet Stage Fit', gender: 'female', topColor: '#544270', bottomColor: '#1a1f2e', accentColor: '#68a4b5', priceLikes: 22 }
 ];
 
 export type MusicPackId = 'rap-hiphop' | 'electronic' | 'rock' | 'country-bluegrass';

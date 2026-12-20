@@ -71,25 +71,32 @@ function poly(ctx: Ctx, pts: Pt[]) {
   ctx.closePath();
 }
 
-/** Fill current path, add a crisp two-tone cel shadow clipped inside it, then ink outline. */
-function cel(ctx: Ctx, shapePath: () => void, color: string, shadow?: (g: Ctx) => void, lw = 2.4, shadowAmt = -0.2) {
+/** Fill current path with soft directional 3D shading and subtle rim edge (outline-free semi-realistic style). */
+function cel(ctx: Ctx, shapePath: () => void, color: string, shadow?: (g: Ctx) => void, lw = 2.4, shadowAmt = -0.22) {
   ctx.fillStyle = color;
   ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // Soft directional ambient gradient (upper-left key light -> lower-right shadow)
+  const g = ctx.createLinearGradient(-22, -72, 22, 6);
+  g.addColorStop(0, "rgba(255,255,255,0.14)");
+  g.addColorStop(0.45, "rgba(255,255,255,0)");
+  g.addColorStop(1, "rgba(8,10,18,0.22)");
+  ctx.fillStyle = g;
+  ctx.fillRect(-60, -100, 120, 120);
   if (shadow) {
-    ctx.save();
-    ctx.clip();
+    ctx.globalAlpha = 0.72;
     ctx.fillStyle = shade(color, shadowAmt);
-    // Draw the shadow through Path2D so the current outline path is preserved for the stroke.
     shadow(pathCtx(ctx));
-    ctx.restore();
+    ctx.globalAlpha = 1;
   }
-  // Clean smooth soft-shaded edge (subtle tone-matched rim, zero bold dark outline)
+  ctx.restore();
   if (lw > 0) {
     ctx.save();
     shapePath();
-    ctx.globalAlpha = 0.32;
-    ctx.strokeStyle = shade(color, -0.36);
-    ctx.lineWidth = 0.7;
+    ctx.globalAlpha = 0.24;
+    ctx.strokeStyle = shade(color, -0.42);
+    ctx.lineWidth = 0.55;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.stroke();
@@ -467,181 +474,166 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
 // ---------- face ----------
 function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, fx: number, profile: boolean, skin: string) {
   const k = R / HR;
-  const look = profile ? fx * 6.5 : fx * 2.6;
+  const look = profile ? fx * 5.8 : fx * 2.2;
   const cx = hx + look * k;
-  const eyeY = hy + 4.5 * k;
+  const eyeY = hy + 3.2 * k;
   const style = a.faceStyle;
-  const inkDark = "#23140f";
+  const lashCol = "#1a1412";
+  const browCol = shade(a.hairColor || "#2c221e", -0.22);
 
-  const eyeXs = profile ? [cx + fx * 1.5 * k] : [cx - 7.2 * k, cx + 7.2 * k];
-  const bigEye = style === "expressive" || style === "dreamy";
+  const eyeXs = profile ? [cx + fx * 1.4 * k] : [cx - 6.6 * k, cx + 6.6 * k];
+
+  // Subtle nose bridge & tip shadow
+  if (!profile) {
+    ctx.fillStyle = shade(skin, -0.16);
+    ctx.globalAlpha = 0.45;
+    ell(ctx, cx + fx * 0.6 * k, eyeY + 4.8 * k, 1.3 * k, 0.85 * k);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.strokeStyle = shade(skin, -0.2);
+    ctx.lineWidth = 1.1 * k;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx + fx * 4.5 * k, eyeY + 1.2 * k);
+    ctx.lineTo(cx + fx * 5.8 * k, eyeY + 4.6 * k);
+    ctx.lineTo(cx + fx * 4.2 * k, eyeY + 5.3 * k);
+    ctx.stroke();
+  }
 
   if (style === "cool") {
-    // chunky outlined sunglasses
-    const lensW = profile ? 13 : 12.5;
+    const lensW = profile ? 10.5 : 10.8;
+    const lensH = 6.6;
     if (profile) {
       const shapePath10 = () => {
-        rrect(ctx, cx - lensW * 0.45 * k + fx * 1 * k, eyeY - 5 * k, lensW * k, 10 * k, 3.5 * k);
+        rrect(ctx, cx - lensW * 0.4 * k + fx * 1 * k, eyeY - 3.2 * k, lensW * k, lensH * k, 2.4 * k);
       };
       shapePath10();
-      cel(ctx, shapePath10, "#1d1b2a", undefined, 2.2);
-      strokeLine(ctx, INK, 2.2 * k, [[cx - fx * 6 * k, eyeY - 3 * k], [hx - fx * R * 0.95, eyeY - 4 * k]]);
+      cel(ctx, shapePath10, "#14161f", undefined, 1.2);
+      strokeLine(ctx, "#2b2f3d", 1.5 * k, [[cx - fx * 4.8 * k, eyeY - 1.5 * k], [hx - fx * R * 0.9, eyeY - 2.2 * k]]);
     } else {
-      strokeLine(ctx, INK, 2.2 * k, [[cx - 2 * k, eyeY - 2 * k], [cx + 2 * k, eyeY - 2 * k]]);
-      for (const ex of [cx - 7.6 * k, cx + 7.6 * k]) {
+      strokeLine(ctx, "#2b2f3d", 1.4 * k, [[cx - 1.8 * k, eyeY - 1.2 * k], [cx + 1.8 * k, eyeY - 1.2 * k]]);
+      for (const ex of [cx - 6.8 * k, cx + 6.8 * k]) {
         const shapePath11 = () => {
-          rrect(ctx, ex - (lensW / 2) * k, eyeY - 5 * k, lensW * k, 10.5 * k, 3.6 * k);
+          rrect(ctx, ex - (lensW / 2) * k, eyeY - 3.2 * k, lensW * k, lensH * k, 2.4 * k);
         };
         shapePath11();
-        cel(ctx, shapePath11, "#1d1b2a", () => {
+        cel(ctx, shapePath11, "#14161f", () => {
           ctx.beginPath();
-          ctx.rect(ex - 8 * k, eyeY + 1.5 * k, 16 * k, 6 * k);
-        }, 2.2, 0.25);
+          ctx.rect(ex - 6 * k, eyeY + 0.5 * k, 12 * k, 4 * k);
+        }, 1.2, 0.18);
+        ctx.save();
+        ctx.strokeStyle = "rgba(255,255,255,0.28)";
+        ctx.lineWidth = 1.3 * k;
+        ctx.beginPath();
+        ctx.moveTo(ex - 3.2 * k, eyeY - 1.8 * k);
+        ctx.lineTo(ex - 0.8 * k, eyeY + 1.8 * k);
+        ctx.stroke();
+        ctx.restore();
       }
-    }
-    // glints
-    ctx.fillStyle = "#ffffff";
-    const gx = profile ? cx + fx * 1 * k : cx - 9.5 * k;
-    ctx.save();
-    ctx.translate(gx, eyeY - 2 * k);
-    ctx.rotate(-0.5);
-    ctx.fillRect(-1 * k, -2.4 * k, 2 * k, 4.8 * k);
-    ctx.restore();
-    if (!profile) {
-      ctx.save();
-      ctx.translate(cx + 5.6 * k, eyeY - 2 * k);
-      ctx.rotate(-0.5);
-      ctx.fillRect(-1 * k, -2.4 * k, 2 * k, 4.8 * k);
-      ctx.restore();
     }
   } else {
     for (const ex of eyeXs) {
-      const rx = (bigEye ? 3.9 : 3.5) * k * (profile ? 0.9 : 1);
-      const ry = (style === "fierce" ? 4.6 : bigEye ? 5.8 : 5.3) * k;
+      const rx = (style === "expressive" ? 3.2 : 2.9) * k * (profile ? 0.85 : 1);
+      const ry = (style === "fierce" ? 2.1 : style === "expressive" ? 2.7 : 2.4) * k;
       if (style === "dreamy") {
-        // happy closed eyes ^ ^
-        ctx.strokeStyle = inkDark;
-        ctx.lineWidth = 2.4 * k;
+        ctx.strokeStyle = lashCol;
+        ctx.lineWidth = 1.7 * k;
         ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.arc(ex, eyeY + 1.5 * k, 4 * k, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.arc(ex, eyeY + 0.6 * k, 3.0 * k, Math.PI * 1.12, Math.PI * 1.88);
         ctx.stroke();
         continue;
       }
-      // big dark vertical oval eye
-      ell(ctx, ex, eyeY, rx, ry);
-      ctx.fillStyle = inkDark;
+      ell(ctx, ex, eyeY, rx * 1.08, ry * 0.92);
+      ctx.fillStyle = "#f2efe9";
       ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = shade(a.hairColor, 0.05);
-      ctx.globalAlpha = 0.0;
-      // iris tint at bottom
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = "#5a3a2a";
+      const irisR = Math.min(rx * 0.78, ry * 0.92);
+      ell(ctx, ex + fx * 0.35 * k, eyeY + 0.1 * k, irisR, irisR * 1.04);
+      ctx.fillStyle = "#3a2a22";
+      ctx.fill();
+      ell(ctx, ex + fx * 0.35 * k, eyeY + 0.1 * k, irisR * 0.56, irisR * 0.6);
+      ctx.fillStyle = "#110d0b";
+      ctx.fill();
+      ctx.strokeStyle = lashCol;
+      ctx.lineWidth = 1.65 * k;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.ellipse(ex, eyeY + ry * 0.62, rx, ry * 0.55, 0, 0, Math.PI * 2);
+      ctx.moveTo(ex - rx * 1.12, eyeY + 0.2 * k);
+      ctx.quadraticCurveTo(ex, eyeY - ry * 1.25, ex + rx * 1.12, eyeY + 0.15 * k);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.88)";
+      ell(ctx, ex - irisR * 0.28, eyeY - irisR * 0.32, 0.75 * k, 0.75 * k);
       ctx.fill();
-      ctx.restore();
-      // highlights
-      ctx.fillStyle = "#ffffff";
-      ell(ctx, ex - rx * 0.32, eyeY - ry * 0.42, rx * 0.42, rx * 0.5);
-      ctx.fill();
-      ctx.globalAlpha = 0.85;
-      ell(ctx, ex + rx * 0.38, eyeY + ry * 0.38, rx * 0.22, rx * 0.24);
-      ctx.fill();
-      ctx.globalAlpha = 1;
     }
-    // brows
-    const browCol = shade(a.hairColor, -0.25) === a.hairColor ? INK : INK;
     for (const ex of eyeXs) {
-      const by = eyeY - (bigEye ? 8.6 : 8.2) * k;
+      const by = eyeY - 5.2 * k;
       const left = ex < cx - 0.5 || (profile && fx < 0);
       ctx.strokeStyle = browCol;
-      ctx.lineWidth = 2.2 * k;
+      ctx.lineWidth = 1.55 * k;
       ctx.lineCap = "round";
       ctx.beginPath();
       if (style === "fierce") {
         const inner = left ? 1 : -1;
-        ctx.moveTo(ex - 4 * k, by + (inner < 0 ? 1.8 : -1.2) * k);
-        ctx.lineTo(ex + 4 * k, by + (inner < 0 ? -1.2 : 1.8) * k);
+        ctx.moveTo(ex - 3.4 * k, by + (inner < 0 ? 1.1 : -0.8) * k);
+        ctx.lineTo(ex + 3.4 * k, by + (inner < 0 ? -0.8 : 1.1) * k);
       } else if (style === "classic") {
-        ctx.moveTo(ex - 3.6 * k, by);
-        ctx.lineTo(ex + 3.6 * k, by);
+        ctx.moveTo(ex - 3.2 * k, by + 0.2 * k);
+        ctx.quadraticCurveTo(ex, by - 0.7 * k, ex + 3.2 * k, by + 0.2 * k);
       } else {
-        ctx.moveTo(ex - 3.6 * k, by + 0.6 * k);
-        ctx.quadraticCurveTo(ex, by - 1.8 * k, ex + 3.6 * k, by + 0.4 * k);
+        ctx.moveTo(ex - 3.3 * k, by + 0.5 * k);
+        ctx.quadraticCurveTo(ex, by - 1.1 * k, ex + 3.3 * k, by + 0.3 * k);
       }
       ctx.stroke();
     }
   }
 
-  // blush
-  const blushA = style === "dreamy" || style === "expressive" ? 0.7 : 0.5;
-  ctx.fillStyle = "rgba(244,114,128," + blushA + ")";
-  const blushXs = profile ? [cx + fx * 4 * k] : [cx - 12.2 * k, cx + 12.2 * k];
+  const blushXs = profile ? [cx + fx * 3.5 * k] : [cx - 9.2 * k, cx + 9.2 * k];
   for (const bx of blushXs) {
-    ell(ctx, bx, eyeY + 5.6 * k, 3.4 * k, 2 * k);
+    const bg = ctx.createRadialGradient(bx, eyeY + 4.4 * k, 0.5 * k, bx, eyeY + 4.4 * k, 3.6 * k);
+    bg.addColorStop(0, "rgba(210,108,105,0.22)");
+    bg.addColorStop(1, "rgba(210,108,105,0)");
+    ctx.fillStyle = bg;
+    ell(ctx, bx, eyeY + 4.4 * k, 3.6 * k, 2.2 * k);
     ctx.fill();
   }
-  if (style === "dreamy" || style === "expressive") {
-    ctx.strokeStyle = "rgba(200,60,80,0.55)";
-    ctx.lineWidth = 0.9 * k;
-    for (const bx of blushXs) {
-      for (const d of [-1.4, 0.6]) {
-        ctx.beginPath();
-        ctx.moveTo(bx + d * k, eyeY + 6.4 * k);
-        ctx.lineTo(bx + (d + 1) * k, eyeY + 4.8 * k);
-        ctx.stroke();
-      }
-    }
-  }
 
-  // mouth
-  const mx = cx + (profile ? fx * 1.5 * k : 0);
-  const my = eyeY + 8.2 * k;
-  ctx.lineWidth = 2 * k;
-  ctx.strokeStyle = INK;
+  const mx = cx + (profile ? fx * 1.4 * k : 0);
+  const my = eyeY + 8.6 * k;
+  const lipCol = shade(skin, -0.34);
+  ctx.lineWidth = 1.45 * k;
+  ctx.strokeStyle = lipCol;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   if (style === "expressive" || style === "friendly") {
-    // open happy mouth with tongue
     ctx.beginPath();
-    ctx.moveTo(mx - 3.6 * k, my - 1 * k);
-    ctx.quadraticCurveTo(mx, my + 0.4 * k, mx + 3.6 * k, my - 1 * k);
-    ctx.quadraticCurveTo(mx + 3 * k, my + 5 * k, mx, my + 5.2 * k);
-    ctx.quadraticCurveTo(mx - 3 * k, my + 5 * k, mx - 3.6 * k, my - 1 * k);
-    ctx.closePath();
-    ctx.fillStyle = "#7a1f1a";
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = "#f4706a";
-    ell(ctx, mx, my + 4.6 * k, 2.6 * k, 1.8 * k);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(mx - 4 * k, my - 1.4 * k, 8 * k, 1.8 * k);
-    ctx.restore();
+    ctx.moveTo(mx - 3.2 * k, my - 0.3 * k);
+    ctx.quadraticCurveTo(mx, my + 2.2 * k, mx + 3.2 * k, my - 0.3 * k);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.lineWidth = 0.8 * k;
+    ctx.beginPath();
+    ctx.moveTo(mx - 1.4 * k, my + 1.6 * k);
+    ctx.lineTo(mx + 1.4 * k, my + 1.6 * k);
     ctx.stroke();
   } else if (style === "fierce") {
     ctx.beginPath();
-    ctx.moveTo(mx - 3 * k, my + 0.8 * k);
-    ctx.lineTo(mx + 3 * k, my - 0.4 * k);
+    ctx.moveTo(mx - 2.6 * k, my + 0.4 * k);
+    ctx.quadraticCurveTo(mx + 0.4 * k, my + 0.2 * k, mx + 3.0 * k, my - 0.8 * k);
     ctx.stroke();
-  } else if (style === "classic" || style === "cool") {
+  } else if (style === "cool") {
     ctx.beginPath();
-    ctx.moveTo(mx - 2.6 * k, my);
-    ctx.quadraticCurveTo(mx + 0.5 * k, my + 1.6 * k, mx + 2.8 * k, my - 0.6 * k);
+    ctx.moveTo(mx - 2.4 * k, my + 0.2 * k);
+    ctx.quadraticCurveTo(mx, my + 0.8 * k, mx + 2.6 * k, my - 0.4 * k);
     ctx.stroke();
   } else {
     ctx.beginPath();
-    ctx.arc(mx, my - 1 * k, 2.8 * k, 0.2 * Math.PI, 0.8 * Math.PI);
+    ctx.moveTo(mx - 2.6 * k, my);
+    ctx.quadraticCurveTo(mx, my + 1.4 * k, mx + 2.6 * k, my);
     ctx.stroke();
   }
-  void skin;
 }
 
-// ---------- clothing ----------
 type Outfit =
   | "hoodie"
   | "bomber"
@@ -697,7 +689,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const danceBounce = isDancing ? Math.abs(Math.sin(dancePhase)) * 3.8 + beat * 4.5 : 0;
   const hopWave = isHopping ? Math.abs(Math.sin(actT * 6.2)) : 0;
   const hopLift = isHopping ? Math.pow(hopWave, 0.72) * 19 : 0;
-  const sitDrop = isSitting ? 6.5 : 0;
+  const sitDrop = isSitting ? 8.5 : 0;
 
   const bob = ch.moving
     ? bounce * 3.2
@@ -736,15 +728,20 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   ctx.translate(c.x, c.y + 4);
   ctx.scale(scale, scale);
 
-  // soft dark oval ground shadow (scales down when hopping!)
-  const shadowScale = isHopping ? Math.max(0.55, 1 - hopLift / 38) : ch.moving ? 1 - bounce * 0.08 : 1;
+  // grounded multi-layer soft ambient-occlusion shadow beneath feet
+  const shadowScale = isHopping ? Math.max(0.5, 1 - hopLift / 40) : ch.moving ? 1 - bounce * 0.08 : 1;
   ctx.save();
-  ctx.fillStyle = "rgba(20,10,8,0.22)";
-  ell(ctx, 0, 1, 22 * body.w * shadowScale, 8.2 * shadowScale);
+  const sg = ctx.createRadialGradient(0, 1, 2, 0, 1, 22 * body.w * shadowScale);
+  sg.addColorStop(0, "rgba(6,8,14,0.48)");
+  sg.addColorStop(0.55, "rgba(6,8,14,0.22)");
+  sg.addColorStop(1, "rgba(6,8,14,0)");
+  ctx.fillStyle = sg;
+  ctx.save();
+  ctx.scale(1, 0.38);
+  ctx.beginPath();
+  ctx.arc(0, 2.5, 22 * body.w * shadowScale, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "rgba(20,10,8,0.34)";
-  ell(ctx, 0, 0.5, 17 * body.w * shadowScale, 6.2 * shadowScale);
-  ctx.fill();
+  ctx.restore();
   ctx.restore();
   if (ch.isPlayer) {
     ctx.strokeStyle = "rgba(56,189,248,0.9)";
@@ -761,19 +758,19 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   else if (isWaving) ctx.rotate(-0.04 + Math.sin(actT * 4.5) * 0.025);
 
   const bw = body.w;
-  const torsoHalf = 12.5 * bw;
-  const hipHalf = 12 * body.hip;
-  const shoulderY = -31;
-  const hemY = -17;
+  const torsoHalf = 10.6 * bw;
+  const hipHalf = 10.0 * body.hip;
+  const shoulderY = -42;
+  const hemY = -23;
   const legColor = cloth.bottomColor;
   const top = cloth.topColor;
   const accent = cloth.accentColor;
   const isDress = outfit === "dress" || outfit === "satin";
   const longCoat = outfit === "tech";
 
-  const R = 19;
-  const hx = fx * (profile ? 2.2 : 1.0);
-  const hy = -48;
+  const R = 13.5;
+  const hx = fx * (profile ? 1.8 : 0.85);
+  const hy = -57;
   const hair: HairCtx = { hx, hy, R, color: a.hairColor, back, profile, fx, sway };
 
   // ---- back hair ----
@@ -814,15 +811,15 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   }
 
   // ---- legs & shoes ----
-  const legSpread = 5.6 * body.hip;
-  const legW = 7.2;
+  const legSpread = 4.5 * body.hip;
+  const legW = 5.5;
   const shoeCol = outfit === "blazer" || outfit === "satin" ? "#3b2418" : outfit === "dress" ? accent : "#f8f4ea";
   for (const side of [-1, 1] as const) {
     const fwd = side * swing; // -1..1
     const lift = ch.moving ? Math.max(0, fwd) * 3.2 : isDancing ? Math.max(0, fwd) * 2.4 : isSitting ? 4.5 : 0;
     const lx = side * (isSitting ? legSpread * 1.18 : legSpread) + (profile ? fx * fwd * 3.2 : fwd * 0.8) + (isSitting ? fx * 3.2 : 0);
     const legTop = hemY - 2;
-    const legBot = (isSitting ? -9.5 : -6) - lift;
+    const legBot = (isSitting ? -11.5 : -5.5) - lift;
     if (isDress) {
       // bare legs
       const shapePath15 = () => {
@@ -845,14 +842,14 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     }
     // chunky shoe
     const toe = profile ? fx * 2.2 : fx * 1.0;
-    const sy = -7.5 - lift;
+    const sy = (isSitting ? -11.5 : -6.2) - lift;
     const shapePath17 = () => {
       ctx.beginPath();
-      ctx.moveTo(lx - legW / 2 - 1.2 + Math.min(0, toe), sy + 1);
-      ctx.quadraticCurveTo(lx - legW / 2 - 1.6 + Math.min(0, toe) * 1.4, sy + 7.6, lx + toe * 0.4, sy + 8);
-      ctx.quadraticCurveTo(lx + legW / 2 + 1.8 + Math.max(0, toe) * 1.4, sy + 7.8, lx + legW / 2 + 1.2 + Math.max(0, toe), sy + 1.5);
-      ctx.quadraticCurveTo(lx + legW / 2, sy - 1.5, lx, sy - 1.5);
-      ctx.quadraticCurveTo(lx - legW / 2, sy - 1.5, lx - legW / 2 - 1.2 + Math.min(0, toe), sy + 1);
+      ctx.moveTo(lx - legW / 2 - 0.6 + Math.min(0, toe), sy + 1.2);
+      ctx.quadraticCurveTo(lx - legW / 2 - 0.9 + Math.min(0, toe) * 1.2, sy + 6.2, lx + toe * 0.45, sy + 6.6);
+      ctx.quadraticCurveTo(lx + legW / 2 + 1.1 + Math.max(0, toe) * 1.2, sy + 6.4, lx + legW / 2 + 0.6 + Math.max(0, toe), sy + 1.5);
+      ctx.quadraticCurveTo(lx + legW / 2, sy - 0.8, lx, sy - 0.8);
+      ctx.quadraticCurveTo(lx - legW / 2, sy - 0.8, lx - legW / 2 - 0.6 + Math.min(0, toe), sy + 1.2);
       ctx.closePath();
     };
     shapePath17();
@@ -873,9 +870,9 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
       ctx.beginPath();
       ctx.moveTo(-torsoHalf * 0.8, shoulderY + 1);
       ctx.lineTo(torsoHalf * 0.8, shoulderY + 1);
-      ctx.lineTo(hipHalf + flare, -10);
-      ctx.quadraticCurveTo(hipHalf * 0.5, -7.5, 0, -9);
-      ctx.quadraticCurveTo(-hipHalf * 0.5, -7.5, -hipHalf - flare, -10);
+      ctx.lineTo(hipHalf + flare * 0.7, -14);
+      ctx.quadraticCurveTo(hipHalf * 0.5, -12, 0, -13);
+      ctx.quadraticCurveTo(-hipHalf * 0.5, -12, -hipHalf - flare * 0.7, -14);
       ctx.closePath();
     };
     shapePath18();
@@ -893,20 +890,20 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     ctx.beginPath();
     ctx.moveTo(-torsoHalf * 0.8, shoulderY + 1);
     ctx.lineTo(torsoHalf * 0.8, shoulderY + 1);
-    ctx.lineTo(hipHalf + flare, -10);
-    ctx.quadraticCurveTo(0, -7, -hipHalf - flare, -10);
+    ctx.lineTo(hipHalf + flare * 0.7, -14);
+    ctx.quadraticCurveTo(0, -11.5, -hipHalf - flare * 0.7, -14);
     ctx.closePath();
     ctx.clip();
     ctx.fillStyle = accent;
-    ctx.fillRect(-30, -21, 60, 3.4);
+    ctx.fillRect(-30, -29, 60, 2.8);
     if (outfit === "satin") {
       ctx.fillStyle = shade(top, 0.35);
       ctx.fillRect(-30, shoulderY + 3, 60, 2);
     }
     ctx.restore();
-    strokeLine(ctx, INK, 1.6, [[-torsoHalf * 0.95, -21], [torsoHalf * 0.95, -21]]);
+    strokeLine(ctx, shade(accent, -0.25), 0.9, [[-torsoHalf * 0.92, -29], [torsoHalf * 0.92, -29]]);
   } else {
-    const bottom = longCoat ? -12 : outfit === "cropped" ? -22 : hemY;
+    const bottom = longCoat ? -16 : outfit === "cropped" ? -29 : hemY;
     const flareB = longCoat ? 2.5 : 0;
     const shapePath19 = () => {
       ctx.beginPath();
@@ -1005,7 +1002,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
         case "tech": {
           strokeLine(ctx, accent, 1.8, [[f + 2, shoulderY + 1], [f - 1, bottom - 1]]);
           strokeLine(ctx, shade(top, 0.25), 1.4, [[-torsoHalf + 3, shoulderY + 8], [-torsoHalf + 3, bottom - 4]]);
-          rrect(ctx, torsoHalf * 0.25 + f, -20, 6, 4.5, 1);
+          rrect(ctx, torsoHalf * 0.25 + f, -28, 5.5, 4, 1);
           ctx.fillStyle = shade(top, 0.18);
           ctx.fill();
           ctx.strokeStyle = INK;
@@ -1090,8 +1087,8 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   // ---- arms (stubby) ----
   const sleeveShort = outfit === "linen" || outfit === "cropped" || isDress;
   const armSwing = swing * 3.2;
-  const armW = 6.2;
-  const armLen = sleeveShort ? 8 : 13.5;
+  const armW = 4.6;
+  const armLen = sleeveShort ? 9.5 : 15.5;
   const drawArm = (side: -1 | 1) => {
     const ax = side * (torsoHalf + armW * 0.42);
     const ay = shoulderY + 1.5 + side * armSwing * 0.5;
@@ -1127,7 +1124,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     // hand
     const handY = armLen + (sleeveShort ? 3.2 : 2.4);
     const shapePath27 = () => {
-      ell(ctx, 0, handY, 3.6, 3.5);
+      ell(ctx, 0, handY, 2.6, 2.7);
     };
     shapePath27();
     cel(ctx, shapePath27, skin, () => {
@@ -1153,7 +1150,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const scarfCol = accent;
 
   // ---- neck & head ----
-  rrect(ctx, -3.5, shoulderY - 5, 7, 7, 2);
+  rrect(ctx, -3.0, shoulderY - 6.5, 6, 8.5, 2.2);
   ctx.fillStyle = shade(skin, -0.12);
   ctx.fill();
 
@@ -1161,22 +1158,22 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   if (!profile) {
     for (const s of [-1, 1]) {
       const shapePath28 = () => {
-        ell(ctx, hx + s * R * 0.98, hy + 3, 3.2, 4);
+        ell(ctx, hx + s * R * 0.92, hy + 2.5, 2.2, 3.0);
       };
       shapePath28();
       cel(ctx, shapePath28, skin, undefined, 2.2, -0.1);
     }
   } else {
     const shapePath29 = () => {
-      ell(ctx, hx - fx * R * 0.25, hy + 3, 3.2, 4);
+      ell(ctx, hx - fx * R * 0.25, hy + 2.5, 2.2, 3.0);
     };
     shapePath29();
     cel(ctx, shapePath29, shade(skin, -0.06), undefined, 2.2);
   }
 
   // head: big rounded chibi skull, slightly wider than tall, soft cheeks
-  const hrx = R * (profile ? 0.96 : 1.04);
-  const hry = R * 0.95;
+  const hrx = R * (profile ? 0.9 : 0.94);
+  const hry = R * 1.05;
   const shapePath30 = () => {
     ctx.beginPath();
     ctx.moveTo(hx - hrx, hy - 1);
@@ -1250,29 +1247,29 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
 
   ctx.restore(); // body transform
 
-  // name tag
+  // sleek glassmorphic name tag
   ctx.save();
-  ctx.font = (ch.isPlayer ? "800 " : "600 ") + "11px -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.font = (ch.isPlayer ? "700 " : "600 ") + "10.5px -apple-system, Segoe UI, Roboto, sans-serif";
   const name = a.displayName;
-  let ny = c.y - 80 * scale;
+  let ny = c.y - 84 * scale;
   if (name) {
     const tw = ctx.measureText(name).width;
-    rrTag(ctx, c.x - tw / 2 - 7, ny - 8.5, tw + 14, 16, 8);
-    ctx.fillStyle = ch.isPlayer ? "rgba(2,132,199,0.9)" : "rgba(255,252,245,0.95)";
+    rrTag(ctx, c.x - tw / 2 - 7, ny - 8, tw + 14, 15.5, 7.5);
+    ctx.fillStyle = ch.isPlayer ? "rgba(14,116,184,0.88)" : "rgba(15,23,42,0.78)";
     ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = ch.isPlayer ? "rgba(125,211,252,0.55)" : "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 1;
     ctx.stroke();
-    ctx.fillStyle = ch.isPlayer ? "#f8fafc" : INK;
+    ctx.fillStyle = "#f8fafc";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(name, c.x, ny);
   } else {
-    ny = c.y - 74 * scale;
+    ny = c.y - 78 * scale;
   }
   ctx.restore();
 
-  const topAnchor = c.y - (80 + bob - sitDrop) * scale;
+  const topAnchor = c.y - (84 + bob - sitDrop) * scale;
   if (ch.bubble) {
     drawChibiBubble(ctx, c.x, Math.min(ny, topAnchor) - 14, ch.bubble, ch.isPlayer);
   }

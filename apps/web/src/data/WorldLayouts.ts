@@ -288,7 +288,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
           gender: "female",
           clothingId: "f-cyber-glam",
           hairStyle: "buns",
-          hairColor: "#06b6d4",
+          hairColor: "#2d343d",
           bodySize: "slim",
           faceStyle: "expressive",
           skinTone: "#fde2cf"
@@ -311,7 +311,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
           gender: "female",
           clothingId: "f-cropped-neon",
           hairStyle: "bob",
-          hairColor: "#8b5cf6",
+          hairColor: "#4a2535",
           bodySize: "athletic",
           faceStyle: "friendly",
           skinTone: "#f3c6a5"
@@ -333,7 +333,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
           gender: "male",
           clothingId: "m-bomber-gold",
           hairStyle: "fade",
-          hairColor: "#e2e8f0",
+          hairColor: "#b8b4ae",
           bodySize: "athletic",
           faceStyle: "classic",
           skinTone: "#f3c6a5"
@@ -452,7 +452,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
         gender: "female",
         clothingId: "f-cropped-neon",
         hairStyle: "buns",
-        hairColor: "#8b5cf6",
+        hairColor: "#3e2723",
         bodySize: "slim",
         faceStyle: "expressive",
         skinTone: "#d89b6a"
@@ -498,7 +498,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
         gender: "female",
         clothingId: "f-riviera-chic",
         hairStyle: "long",
-        hairColor: "#eab308",
+        hairColor: "#c8a265",
         bodySize: "curvy",
         faceStyle: "friendly",
         skinTone: "#fde2cf"
@@ -521,7 +521,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
         gender: "male",
         clothingId: "m-miami-linen",
         hairStyle: "wavy",
-        hairColor: "#06b6d4",
+        hairColor: "#29323c",
         bodySize: "broad",
         faceStyle: "classic",
         skinTone: "#b57445"
