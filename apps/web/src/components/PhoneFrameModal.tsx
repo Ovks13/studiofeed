@@ -38,29 +38,29 @@ interface AppMeta {
 const PHONE_APPS: AppMeta[] = [
   {
     id: "contacts",
-    label: "Contacts",
-    subtitle: "Friends",
+    label: "Friends",
+    subtitle: "Friends & Profiles",
     accent: "contacts",
     icon: <UserRound size={26} strokeWidth={2.2} />
   },
   {
     id: "text",
-    label: "Text",
-    subtitle: "Messages",
+    label: "Messenger",
+    subtitle: "Direct Messages",
     accent: "text",
     icon: <MessageCircle size={26} strokeWidth={2.2} />
   },
   {
     id: "chair",
-    label: "Chair",
-    subtitle: "Furniture",
+    label: "Furniture",
+    subtitle: "Furniture Store",
     accent: "chair",
     icon: <Armchair size={26} strokeWidth={2.2} />
   },
   {
     id: "shirt",
-    label: "Shirt",
-    subtitle: "Clothes",
+    label: "Clothes",
+    subtitle: "Outfit Shop",
     accent: "shirt",
     icon: <Shirt size={26} strokeWidth={2.2} />
   },
@@ -74,8 +74,8 @@ const PHONE_APPS: AppMeta[] = [
 ];
 
 const APP_TITLES: Record<Exclude<PhoneAppId, "home">, string> = {
-  contacts: "Contacts",
-  text: "Text",
+  contacts: "Friends",
+  text: "Messenger",
   chair: "Furniture",
   shirt: "Clothes",
   music: "Music"

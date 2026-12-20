@@ -5,6 +5,8 @@ export const DOWNVOTE_CUTOFF = 10; // More than 10 downvotes (>10) ends track im
 export const DEFAULT_ROOM_LIMIT = 2;
 export const EXTRA_ROOM_SLOT_COST = 40;
 export const STARTER_LIKES = 100;
+export const FOUNDER_STARTER_LIKES = 1_000_000;
+export const FOUNDER_EARNED_LIKES = 10_000_000;
 
 export type Direction8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
 export type CharacterAction = 'idle' | 'dance' | 'sit' | 'wave' | 'hop';
@@ -887,6 +889,8 @@ export interface StudioTrack {
   durationSec: number; // 5..30 max
   pattern: boolean[][]; // 4 x 16
   createdAt: number;
+  likes?: number;
+  downvotes?: number;
 }
 
 export interface PlacedFurniture {
@@ -904,6 +908,8 @@ export interface PrivateRoom {
   access: RoomAccessSettings;
   furniture: PlacedFurniture[];
   style?: RoomStyle;
+  ownerEmail?: string;
+  ownerName?: string;
   createdAt: number;
 }
 

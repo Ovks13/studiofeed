@@ -58,7 +58,28 @@ import {
   isWithinProximity,
   vectorToDirection8
 } from "@studiofeed/shared";
-import { buildPrivateRoomLayout, buildVenueLayout, SceneLayout, WorldNpc } from "./data/WorldLayouts";
+import { buildPrivateRoomLayout, buildVenueLayout, SceneLayout, VenueProp, WorldNpc } from "./data/WorldLayouts";
+import {
+  AccountRecord,
+  DEFAULT_FRIENDS,
+  Friend,
+  SaveData,
+  VenueOverridesMap,
+  getCurrentSessionAccount,
+  loadVenueOverrides,
+  persistAccountSave,
+  saveVenueOverrides,
+  setCurrentSessionEmail
+} from "./auth/accountStore";
+import { LoginGate } from "./components/LoginGate";
+import { PlayerProfileModal } from "./components/PlayerProfileModal";
+import {
+  PublicPlayerProfile,
+  buildFriendProfile,
+  buildNpcProfile,
+  buildSelfProfile,
+  getCombinedTrackLikes
+} from "./data/PlayerProfiles";
 import { findPath8, tileKey } from "./engine/Pathfinding";
 import {
   drawAvatarPreview,
@@ -117,176 +138,84 @@ import {
   Bell,
   Paintbrush,
   Award,
-  Wrench
+  Crown,
+  LogOut,
+  User
 } from "lucide-react";
 
 // ---------------------------------------------------------------- types & persistence
 type Location = { kind: "venue"; venueId: VenueId } | { kind: "private"; roomId: string };
-type ControlMode = "tap" | "joystick";
 
-interface Friend {
-  id: string;
-  name: string;
-  online: boolean;
-  where: string;
-}
+const FRIENDS: Friend[] = DEFAULT_FRIENDS;
 
-interface Report {
-  id: string;
-  category: string;
-  text: string;
-  at: number;
-}
+const FRIEND_SHOWCASE_ROOMS: PrivateRoom[] = [
+  {
+    id: "visit-maya-loft",
+    name: "Maya's Skyline Studio (Visit)",
+    shape: "square",
+    access: { mode: "open", passcode: "", vipGuestList: [], capacityLimit: 12 },
+    furniture: [
+      { instanceId: "maya-pc", itemId: "studio-desk-pc", x: 2, y: 1, rotation: 0 },
+      { instanceId: "maya-sofa", itemId: "couch-modern", x: 6, y: 3, rotation: 2 },
+      { instanceId: "maya-chair", itemId: "chair-modern", x: 3, y: 5, rotation: 1 },
+      { instanceId: "maya-spk-1", itemId: "speaker-modern", x: 1, y: 1, rotation: 0 },
+      { instanceId: "maya-spk-2", itemId: "speaker-modern", x: 4, y: 1, rotation: 0 },
+      { instanceId: "maya-plant", itemId: "plant-mid", x: 8, y: 2, rotation: 0 }
+    ],
+    style: { wallColor: "#4e395e", wallPattern: "wood-slats", floorColor: "#353c4a", floorPattern: "herringbone" },
+    ownerEmail: "maya@studiofeed.fm",
+    ownerName: "Maya",
+    createdAt: 1700000000000
+  }
+];
 
-interface SaveData {
-  avatar: AvatarConfig;
-  likes: number;
-  earnedLikes: number;
-  founderAllPlaques?: boolean;
-  ownedClothing: string[];
-  backpack: Record<string, number>;
-  rooms: PrivateRoom[];
-  roomSlots: number;
-  tracks: StudioTrack[];
-  settings: { controlMode: ControlMode; showProximity: boolean; muted: boolean; phoneStyle?: PhoneStyle };
-  friends: Friend[];
-  blockedIds: string[];
-  reports: Report[];
-}
+const MOVABLE_VENUE_PROP_KINDS = new Set<VenueProp["kind"]>(["lounge", "table", "speaker", "lamp", "plant", "palm"]);
 
-const SAVE_KEY = "studiofeed.save.v1";
-
-const DEFAULT_SAVE: SaveData = {
-  avatar: {
-    displayName: "You",
-    gender: "female",
-    clothingId: "f-cropped-neon",
-    topStyle: "cropped",
-    topColor: "#9e475c",
-    bottomStyle: "joggers",
-    bottomColor: "#252c38",
-    shoeStyle: "runners",
-    shoeColor: "#ece9e2",
-    hairStyle: "ponytail",
-    hairColor: "#452414",
-    bodySize: "athletic",
-    faceStyle: "friendly",
-    skinTone: "#d89b6a"
-  },
-  likes: STARTER_LIKES,
-  earnedLikes: 0,
-  founderAllPlaques: false,
-  ownedClothing: ["m-street-hoodie", "m-bomber-gold", "f-cropped-neon", "f-sunset-dress"],
-  backpack: {},
-  rooms: [
-    {
-      id: "starter-studio-loft",
-      name: "My Studio Loft",
-      shape: "square",
-      access: { mode: "open", passcode: "", vipGuestList: [], capacityLimit: 12 },
-      furniture: createStarterRoomFurniture(),
-      style: { ...DEFAULT_ROOM_STYLE },
-      createdAt: 1700000000000
-    }
-  ],
-  roomSlots: DEFAULT_ROOM_LIMIT,
-  tracks: [],
-  settings: { controlMode: "tap", showProximity: true, muted: false, phoneStyle: "iphone" },
-  friends: [
-    { id: "maya", name: "Maya", online: true, where: "Bangkok Sky Market" },
-    { id: "devon", name: "Devon", online: true, where: "Berlin Concrete Basement" },
-    { id: "sora", name: "Sora", online: true, where: "Ibiza Sunset Terrace" },
-    { id: "leo", name: "Leo", online: false, where: "Offline" },
-    { id: "priya", name: "Priya", online: true, where: "Budapest Ruin & Sparty" },
-    { id: "kai", name: "Kai", online: false, where: "Offline" }
-  ],
-  blockedIds: [],
-  reports: []
-};
-
-function loadSave(): SaveData {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return DEFAULT_SAVE;
-    const parsed = JSON.parse(raw) as Partial<SaveData>;
-    return {
-      ...DEFAULT_SAVE,
-      ...parsed,
-      avatar: (() => {
-        const merged = { ...DEFAULT_SAVE.avatar, ...(parsed.avatar ?? {}) };
-        if (parsed.avatar && !parsed.avatar.topStyle) {
-          const r = resolveAvatarOutfit({ ...merged, topStyle: undefined, topColor: undefined, bottomStyle: undefined, bottomColor: undefined, shoeStyle: undefined, shoeColor: undefined });
-          return { ...merged, topStyle: r.topStyle, topColor: r.topColor, bottomStyle: r.bottomStyle, bottomColor: r.bottomColor, shoeStyle: r.shoeStyle, shoeColor: r.shoeColor };
-        }
-        return merged;
-      })(),
-      earnedLikes: typeof parsed.earnedLikes === "number" ? parsed.earnedLikes : 0,
-      founderAllPlaques: !!parsed.founderAllPlaques,
-      settings: { ...DEFAULT_SAVE.settings, ...(parsed.settings ?? {}) },
-      friends: Array.isArray(parsed.friends) ? parsed.friends : DEFAULT_SAVE.friends,
-      blockedIds: Array.isArray(parsed.blockedIds) ? parsed.blockedIds : DEFAULT_SAVE.blockedIds,
-      backpack: parsed.backpack ?? DEFAULT_SAVE.backpack,
-      rooms: (() => {
-        const loadedRooms = (parsed.rooms && parsed.rooms.length > 0 ? parsed.rooms : DEFAULT_SAVE.rooms).map((r) => ({
-          ...r,
-          access: { ...{ mode: "open" as const, passcode: "", vipGuestList: [], capacityLimit: 12 }, ...r.access },
-          furniture: r.furniture ?? [],
-          style: { ...DEFAULT_ROOM_STYLE, ...(r.style ?? {}) }
-        }));
-        const hasPcAnywhere =
-          loadedRooms.some((r) => r.furniture.some((f) => f.itemId === "studio-desk-pc")) ||
-          ((parsed.backpack ?? {})["studio-desk-pc"] ?? 0) > 0;
-        if (!hasPcAnywhere && loadedRooms.length > 0) {
-          loadedRooms[0] = {
-            ...loadedRooms[0],
-            furniture: [
-              ...loadedRooms[0].furniture,
-              { instanceId: "migrated-desk-pc", itemId: "studio-desk-pc", x: 2, y: 1, rotation: 0 }
-            ]
-          };
-        }
-        return loadedRooms;
-      })()
-    };
-  } catch {
-    return DEFAULT_SAVE;
+function labelForVenueProp(p: VenueProp): string {
+  if (p.label) return p.label;
+  switch (p.kind) {
+    case "lounge":
+      return p.seat === "couch" ? "Venue Sofa" : p.seat === "lounger" ? "Beach Lounger" : p.seat === "chair" ? "Venue Chair" : "VIP Lounge Seat";
+    case "table":
+      return "Lounge Table";
+    case "speaker":
+      return "Stage Speaker";
+    case "lamp":
+      return "Venue Lamp";
+    case "plant":
+      return "Venue Plant";
+    case "palm":
+      return "Venue Palm";
+    default:
+      return "Venue Prop";
   }
 }
 
-const FRIENDS: Friend[] = [
-  { id: "maya", name: "Maya", online: true, where: "Bangkok Sky Market" },
-  { id: "devon", name: "Devon", online: true, where: "Berlin Concrete Basement" },
-  { id: "sora", name: "Sora", online: true, where: "Ibiza Sunset Terrace" },
-  { id: "leo", name: "Leo", online: false, where: "Offline" },
-  { id: "priya", name: "Priya", online: true, where: "Budapest Ruin & Sparty" },
-  { id: "kai", name: "Kai", online: false, where: "Offline" }
-];
-
-const FLOOR_DECALS = new Set(FURNITURE_CATALOG.filter((f) => f.isFloorDecal).map((f) => f.id));
-const FURN_BY_ID = new Map(FURNITURE_CATALOG.map((f) => [f.id, f]));
-
-const STYLE_LABELS: Record<FurnitureStyle, string> = { retro: "Retro", "mid-century": "Mid-Century", modern: "Modern" };
-const CATEGORY_LABELS: Record<FurnitureCategory, string> = {
-  "desk-pc": "Studio PC",
-  chair: "Chairs",
-  couch: "Couches & Booths",
-  speaker: "Speakers",
-  divider: "Room Dividers",
-  "full-fridge": "Full Fridges",
-  "mini-fridge": "Mini Fridges",
-  rug: "Rugs",
-  poster: "Posters",
-  lamp: "Lamps",
-  plant: "Plants"
+const ROTATE_DIR_CW: Record<Direction8, Direction8> = {
+  N: "E",
+  NE: "SE",
+  E: "S",
+  SE: "SW",
+  S: "W",
+  SW: "NW",
+  W: "N",
+  NW: "NE"
 };
 
+const FURN_BY_ID = new Map(FURNITURE_CATALOG.map((f) => [f.id, f]));
+const FLOOR_DECALS = new Set(FURNITURE_CATALOG.filter((f) => f.isFloorDecal).map((f) => f.id));
 const ACCESS_MODES: RoomAccessMode[] = ["open", "friends", "passcode", "doorbell", "vip"];
 
-const clonePattern = (p: boolean[][]) => p.map((row) => [...row]);
-const uid = (prefix: string) => prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+function uid(prefix: string) {
+  return prefix + "-" + Math.random().toString(36).slice(2, 8);
+}
 
 function emptyPattern(): boolean[][] {
-  return [0, 1, 2, 3].map(() => Array.from({ length: 16 }, () => false));
+  return Array.from({ length: 4 }, () => Array.from({ length: 16 }, () => false));
+}
+
+function clonePattern(p: boolean[][]): boolean[][] {
+  return p.map((row) => [...row]);
 }
 
 interface LiveTrack {
@@ -334,19 +263,56 @@ function Modal({ title, icon, onClose, children, tabs, phone, wide }: { title: R
 
 // ---------------------------------------------------------------- App
 export default function App() {
-  const initial = useMemo(loadSave, []);
-  const [save, setSave] = useState<SaveData>(initial);
+  const [account, setAccount] = useState<AccountRecord | null>(() => getCurrentSessionAccount());
+
+  if (!account) {
+    return <LoginGate onAuthenticated={(acc) => setAccount(acc)} />;
+  }
+
+  return (
+    <StudioFeedWorld
+      key={account.email}
+      account={account}
+      onSignOut={() => {
+        setCurrentSessionEmail(null);
+        setAccount(null);
+      }}
+    />
+  );
+}
+
+function StudioFeedWorld({
+  account,
+  onSignOut
+}: {
+  account: AccountRecord;
+  onSignOut: () => void;
+}) {
+  const [save, setSave] = useState<SaveData>(() => account.save);
   const saveRef = useRef(save);
   saveRef.current = save;
+  const isFounder = account.isFounder;
+
+  const [characterSetupOpen, setCharacterSetupOpen] = useState<boolean>(() => Boolean(account.needsCharacterSetup));
+  const [profileModal, setProfileModal] = useState<PublicPlayerProfile | null>(null);
+
+  const [venueOverrides, setVenueOverrides] = useState<VenueOverridesMap>(() => loadVenueOverrides());
+  const venueOverridesRef = useRef(venueOverrides);
+  venueOverridesRef.current = venueOverrides;
+
+  const [selectedVenuePropId, setSelectedVenuePropId] = useState<string | null>(null);
+  const selectedVenuePropRef = useRef<string | null>(null);
+  selectedVenuePropRef.current = selectedVenuePropId;
+
+  const [movingVenuePropId, setMovingVenuePropId] = useState<string | null>(null);
+  const movingVenuePropRef = useRef<string | null>(null);
+  movingVenuePropRef.current = movingVenuePropId;
 
   const [location, setLocation] = useState<Location>({ kind: "venue", venueId: DEFAULT_VENUE_ID });
   const locationRef = useRef(location);
   locationRef.current = location;
 
   const [modal, setModal] = useState<null | "backpack" | "phone" | "world" | "help" | "studio" | "settings" | "plaques">(null);
-  const [roomEditMode, setRoomEditMode] = useState(false);
-  const roomEditModeRef = useRef(false);
-  roomEditModeRef.current = roomEditMode;
   const [paintPanelOpen, setPaintPanelOpen] = useState(false);
   const [phoneApp, setPhoneApp] = useState<PhoneAppId>("home");
   const [shirtTab, setShirtTab] = useState<"avatar" | "clothes" | "rooms">("avatar");
@@ -551,14 +517,14 @@ export default function App() {
     setChatLog((prev) => [...prev.slice(-40), { ...msg, id: uid("c"), timestamp: Date.now() }]);
   }, []);
 
-  // persist
+  // persist to per-email account registry
   useEffect(() => {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(save));
-    } catch {
-      /* ignore */
-    }
-  }, [save]);
+    persistAccountSave(account.email, save, { needsCharacterSetup: characterSetupOpen });
+  }, [account.email, save, characterSetupOpen]);
+
+  useEffect(() => {
+    saveVenueOverrides(venueOverrides);
+  }, [venueOverrides]);
 
   useEffect(() => {
     musicEngine.setMuted(save.settings.muted);
@@ -569,18 +535,29 @@ export default function App() {
   }, [chatLog, chatOpen]);
 
   // ------------- scene building
-  const currentRoom = location.kind === "private" ? save.rooms.find((r) => r.id === location.roomId) ?? null : null;
+  const findRoomById = useCallback((roomId: string, s: SaveData = saveRef.current): PrivateRoom | null => {
+    return s.rooms.find((r) => r.id === roomId) ?? FRIEND_SHOWCASE_ROOMS.find((r) => r.id === roomId) ?? null;
+  }, []);
+
+  const currentRoom = location.kind === "private" ? findRoomById(location.roomId, save) : null;
+  const canEditCurrentRoom = Boolean(
+    currentRoom && (!currentRoom.ownerEmail || currentRoom.ownerEmail.toLowerCase() === account.email.toLowerCase())
+  );
+  const canEditRoomRef = useRef(canEditCurrentRoom);
+  canEditRoomRef.current = canEditCurrentRoom;
+
   const currentVenue = location.kind === "venue" ? VENUES.find((v) => v.id === location.venueId) ?? VENUES[0] : null;
 
   const rebuildLayout = useCallback(() => {
     const loc = locationRef.current;
     const s = saveRef.current;
     if (loc.kind === "venue") {
-      layoutRef.current = buildVenueLayout(resolveVenueId(loc.venueId));
+      const vid = resolveVenueId(loc.venueId);
+      layoutRef.current = buildVenueLayout(vid, venueOverridesRef.current[vid]);
     } else {
-      const room = s.rooms.find((r) => r.id === loc.roomId);
+      const room = findRoomById(loc.roomId, s);
       if (!room) {
-        layoutRef.current = buildVenueLayout(DEFAULT_VENUE_ID);
+        layoutRef.current = buildVenueLayout(DEFAULT_VENUE_ID, venueOverridesRef.current[DEFAULT_VENUE_ID]);
       } else {
         layoutRef.current = buildPrivateRoomLayout(room.shape, room.furniture, FLOOR_DECALS);
       }
@@ -631,11 +608,38 @@ export default function App() {
         stageQueue: stageQueueRef.current
       }),
       travelVenue: (venueId: VenueId) => travel({ kind: "venue", venueId }, false),
+      travelRoom: (roomId: string) => travel({ kind: "private", roomId }, false),
       openWorldMap: () => {
         setWorldTab("venues");
         setModal("world");
       },
-      closeModal: () => setModal(null),
+      openFirstNpcProfile: () => {
+        const npc = npcs.current[0];
+        if (!npc) return false;
+        const where = currentVenue?.name ?? currentRoom?.name ?? "StudioFeed";
+        const isFr = saveRef.current.friends.some((f) => f.name.toLowerCase() === npc.avatar.displayName.toLowerCase());
+        setProfileModal(buildNpcProfile(npc, where, isFr));
+        return true;
+      },
+      selectFirstMovableVenueProp: () => {
+        if (!isFounder || locationRef.current.kind !== "venue") return false;
+        const prop = layoutRef.current.props.find((p) => MOVABLE_VENUE_PROP_KINDS.has(p.kind));
+        if (!prop) return false;
+        setSelectedVenuePropId(prop.id);
+        return true;
+      },
+      selectFirstRoomFurniture: () => {
+        if (!canEditRoomRef.current || locationRef.current.kind !== "private") return false;
+        const furn = currentRoomFurniture();
+        if (!furn.length) return false;
+        setSelectedFurn(furn[0].instanceId);
+        return true;
+      },
+      finishCharacterSetup: () => setCharacterSetupOpen(false),
+      closeModal: () => {
+        setModal(null);
+        setProfileModal(null);
+      },
       project: (gx: number, gy: number) => {
         const canvas = canvasRef.current!;
         const rect = canvas.getBoundingClientRect();
@@ -681,9 +685,11 @@ export default function App() {
       setPlacingItem(null);
       setSelectedFurn(null);
       setMovingFurn(null);
+      setSelectedVenuePropId(null);
+      setMovingVenuePropId(null);
       setModal(null);
       if (announce) {
-        const name = loc.kind === "venue" ? VENUES.find((v) => v.id === loc.venueId)?.name : saveRef.current.rooms.find((r) => r.id === loc.roomId)?.name;
+        const name = loc.kind === "venue" ? VENUES.find((v) => v.id === loc.venueId)?.name : findRoomById(loc.roomId, saveRef.current)?.name;
         pushChat({ senderId: "system", senderName: "StudioFeed", text: "Arrived at " + name + ".", isSystem: true });
       }
     },
@@ -989,7 +995,7 @@ export default function App() {
   const currentRoomFurniture = (): { instanceId: string; itemId: string; x: number; y: number; rotation: number }[] => {
     const loc = locationRef.current;
     if (loc.kind !== "private") return [];
-    return saveRef.current.rooms.find((r) => r.id === loc.roomId)?.furniture ?? [];
+    return findRoomById(loc.roomId, saveRef.current)?.furniture ?? [];
   };
 
   const tileExists = (x: number, y: number) => layoutRef.current.tiles.some((t) => t.x === x && t.y === y);
@@ -1185,7 +1191,7 @@ export default function App() {
   // ------------- pointer on canvas
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     pointerDown.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-    if (placingRef.current || movingRef.current) {
+    if (placingRef.current || movingRef.current || movingVenuePropRef.current) {
       const g = screenToGrid(e.clientX, e.clientY);
       ghost.current = { x: Math.round(g.x), y: Math.round(g.y) };
     }
@@ -1203,7 +1209,7 @@ export default function App() {
       setDoorTip(over ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : null);
       canvasRef.current.style.cursor = over ? "pointer" : "";
     }
-    if (placingRef.current || movingRef.current) {
+    if (placingRef.current || movingRef.current || movingVenuePropRef.current) {
       const g = screenToGrid(e.clientX, e.clientY);
       ghost.current = { x: Math.round(g.x), y: Math.round(g.y) };
     }
@@ -1220,20 +1226,43 @@ export default function App() {
     const ty = Math.round(g.y);
     const loc = locationRef.current;
 
-    // build mode
+    // build mode (private room)
     if (placingRef.current) {
-      placeFromBackpack(placingRef.current, tx, ty, ghostRotRef.current);
+      if (canEditRoomRef.current) placeFromBackpack(placingRef.current, tx, ty, ghostRotRef.current);
       return;
     }
     if (movingRef.current) {
-      moveFurnitureTo(movingRef.current, tx, ty);
+      if (canEditRoomRef.current) moveFurnitureTo(movingRef.current, tx, ty);
+      return;
+    }
+    // Founder public-venue prop relocation
+    if (movingVenuePropRef.current) {
+      moveVenuePropTo(movingVenuePropRef.current, tx, ty);
       return;
     }
     const wpt = screenToWorld(e.clientX, e.clientY);
 
+    // Click any other character / NPC to open their public Player Profile Card
+    const clickedNpc = npcs.current.find((n) => {
+      const c = gridToWorld(n.x, n.y);
+      return Math.abs(wpt.x - c.x) <= 22 && wpt.y <= c.y + 8 && wpt.y >= c.y - 62;
+    });
+    if (clickedNpc) {
+      const whereName =
+        loc.kind === "venue"
+          ? VENUES.find((v) => v.id === loc.venueId)?.name ?? "Public Venue"
+          : findRoomById(loc.roomId)?.name ?? "Private Room";
+      const isFr = saveRef.current.friends.some(
+        (f) => f.name.toLowerCase() === clickedNpc.avatar.displayName.toLowerCase() && !saveRef.current.blockedIds.includes(f.id)
+      );
+      setProfileModal(buildNpcProfile(clickedNpc, whereName, isFr));
+      return;
+    }
+
     // Click the entrance door / beach gate / rooftop penthouse door to leave
     if (hitDoorAt(wpt.x, wpt.y)) {
       if (selectedRef.current) setSelectedFurn(null);
+      if (selectedVenuePropRef.current) setSelectedVenuePropId(null);
       leaveStageOrQueue(true);
       goToDoor();
       return;
@@ -1241,12 +1270,8 @@ export default function App() {
 
     if (loc.kind === "private") {
       const furn = currentRoomFurniture();
-      const editMode = roomEditModeRef.current || !!selectedRef.current;
+      const canEdit = canEditRoomRef.current;
       const seat = hitSeatAt(wpt.x, wpt.y);
-      if (seat && !editMode) {
-        goSit(seat);
-        return;
-      }
       const tileFurn = [...furn].reverse().find((f) => f.x === tx && f.y === ty);
       const bodyFurn = seat
         ? furn.find((f) => f.instanceId === seat.seatGroupId || (f.x === Math.round(seat.x) && f.y === Math.round(seat.y)))
@@ -1257,25 +1282,24 @@ export default function App() {
             return Math.abs(wpt.x - c.x) <= TILE_W / 2 && wpt.y <= c.y + 6 && wpt.y >= c.y - hSpan;
           });
       const hit = tileFurn ?? bodyFurn;
-      // Clicking Studio PC when NOT in Edit mode opens the Music Creator DAW
-      if (!editMode && hit && hit.itemId === "studio-desk-pc") {
-        standUp();
-        if (gridDistance(player.current.x, player.current.y, hit.x, hit.y) <= 2.2) {
-          setModal("studio");
-        } else {
-          const adj = [
-            [hit.x, hit.y + 1],
-            [hit.x + 1, hit.y],
-            [hit.x + 1, hit.y + 1],
-            [hit.x - 1, hit.y],
-            [hit.x, hit.y - 1]
-          ].find(([ax, ay]) => layoutRef.current.walkableTiles.has(tileKey(ax, ay)));
-          if (adj && walkTo(adj[0], adj[1], true)) showToast("Walking to the Studio PC…");
+
+      if (seat) {
+        goSit(seat);
+        if (canEdit && hit) {
+          setSelectedFurn(hit.instanceId);
         }
         return;
       }
-      if (hit && (editMode || (!FURN_BY_ID.get(hit.itemId)?.isSittable && hit.itemId !== "studio-desk-pc"))) {
-        setSelectedFurn(hit.instanceId);
+
+      if (hit) {
+        if (canEdit) {
+          // One-click furniture selection in owned room: immediately shows Move, Rotate, Pick Up (+ Open DAW for Studio PC)
+          setSelectedFurn(hit.instanceId);
+          return;
+        }
+        if (hit.itemId === "studio-desk-pc") {
+          showToast("Only the room owner can edit furniture here.");
+        }
         return;
       }
       if (selectedRef.current) setSelectedFurn(null);
@@ -1284,6 +1308,7 @@ export default function App() {
       const onStageArea = tx >= 6 && tx <= 11 && ty >= 0 && ty <= 2;
       const onQueueArea = (layoutRef.current.queueSpots ?? []).some((qs) => Math.hypot(g.x - qs.x, g.y - qs.y) <= 0.72);
       if (onStageArea || onQueueArea) {
+        setSelectedVenuePropId(null);
         joinStageQueue();
         return;
       }
@@ -1293,8 +1318,29 @@ export default function App() {
       if (seat) {
         leaveStageOrQueue(true);
         goSit(seat);
+        if (isFounder) {
+          const seatProp = layoutRef.current.props.find(
+            (p) => MOVABLE_VENUE_PROP_KINDS.has(p.kind) && p.x === Math.round(seat.x) && p.y === Math.round(seat.y)
+          );
+          if (seatProp) setSelectedVenuePropId(seatProp.id);
+        }
         return;
       }
+
+      // Founder-only: one-click public venue furniture selection (tables, speakers, lamps, plants, palms)
+      if (isFounder) {
+        const hitProp = [...layoutRef.current.props].reverse().find((p) => {
+          if (!MOVABLE_VENUE_PROP_KINDS.has(p.kind)) return false;
+          if (p.x === tx && p.y === ty) return true;
+          const c = gridToWorld(p.x, p.y);
+          return Math.abs(wpt.x - c.x) <= TILE_W / 2 && wpt.y <= c.y + 8 && wpt.y >= c.y - 44;
+        });
+        if (hitProp) {
+          setSelectedVenuePropId(hitProp.id);
+          return;
+        }
+      }
+      if (selectedVenuePropRef.current) setSelectedVenuePropId(null);
     }
 
     // Click off the chair / stage / queue: immediately leave stage or queue and walk to tapped tile
@@ -1434,17 +1480,29 @@ export default function App() {
     let up = cur.upvotes;
     let down = cur.downvotes;
     let myVote = cur.myVote;
-    let likeGain = 0;
+    let likeDelta = 0;
+    let downDelta = 0;
     if (who === "me") {
       if (myVote === vote) return;
-      if (myVote === "up") up -= 1;
-      if (myVote === "down") down -= 1;
+      if (myVote === "up") {
+        up -= 1;
+        likeDelta -= 1;
+      }
+      if (myVote === "down") {
+        down -= 1;
+        likeDelta += 1;
+        downDelta -= 1;
+      }
       myVote = vote;
     }
     if (vote === "up") {
       up += 1;
-      likeGain = 1;
-    } else down += 1;
+      likeDelta += 1;
+    } else {
+      down += 1;
+      likeDelta -= 1;
+      downDelta += 1;
+    }
     const next = { ...cur, upvotes: up, downvotes: down, myVote };
     liveRef.current = next;
     setLive(next);
@@ -1455,7 +1513,23 @@ export default function App() {
       const voter = npcs.current[Math.floor(Math.random() * npcs.current.length)];
       voteBadgesRef.current.set(voter.id, { kind: vote, startedAt: nowSec, until: nowSec + 2.5 });
     }
-    if (likeGain) setSave((s) => ({ ...s, likes: s.likes + likeGain, earnedLikes: s.earnedLikes + likeGain }));
+    if (likeDelta !== 0 || downDelta !== 0) {
+      const trackId = cur.track.id;
+      setSave((s) => ({
+        ...s,
+        likes: Math.max(0, s.likes + likeDelta),
+        earnedLikes: Math.max(0, s.earnedLikes + likeDelta),
+        tracks: s.tracks.map((t) =>
+          t.id === trackId
+            ? {
+                ...t,
+                likes: Math.max(0, (t.likes ?? 0) + likeDelta),
+                downvotes: Math.max(0, (t.downvotes ?? 0) + downDelta)
+              }
+            : t
+        )
+      }));
+    }
     if (down > DOWNVOTE_CUTOFF) stopLive("downvotes", down);
   };
 
@@ -1670,7 +1744,7 @@ export default function App() {
             voteBadge: pvb && pvb.until > nowSec ? { kind: pvb.kind, age: nowSec - pvb.startedAt } : undefined
           });
 
-          const activeRoomObj = loc.kind === "private" ? s.rooms.find((r) => r.id === loc.roomId) ?? null : null;
+          const activeRoomObj = loc.kind === "private" ? findRoomById(loc.roomId, s) : null;
           const furniture = activeRoomObj?.furniture ?? [];
           const venue = loc.kind === "venue" ? VENUES.find((v) => v.id === loc.venueId) ?? VENUES[0] : null;
           const activeFriendsCount = s.friends.filter((f) => !s.blockedIds.includes(f.id) && !s.blockedIds.includes(f.name.toLowerCase())).length;
@@ -1706,6 +1780,15 @@ export default function App() {
             targetMarker: target.current && t - target.current.t < 1.2 ? target.current : null,
             placementGhost: ghostOpt,
             selectedFurnitureId: selectedRef.current,
+            selectedVenuePropId: selectedVenuePropRef.current,
+            venueMoveGhost:
+              ghost.current && movingVenuePropRef.current && locationRef.current.kind === "venue"
+                ? {
+                    x: ghost.current.x,
+                    y: ghost.current.y,
+                    valid: layoutRef.current.walkableTiles.has(tileKey(ghost.current.x, ghost.current.y))
+                  }
+                : null,
             highlightDesk: nd,
             doorHover: doorHoverRef.current,
             liveTrackTitle: liveRef.current?.track.title ?? (stagePerformerRef.current?.isNpc ? stagePerformerRef.current.trackTitle ?? null : null),
@@ -1792,6 +1875,8 @@ export default function App() {
       access: { mode: "open", passcode: "", vipGuestList: [], capacityLimit: 12 },
       furniture: [],
       style: { ...DEFAULT_ROOM_STYLE },
+      ownerEmail: account.email,
+      ownerName: s.avatar.displayName,
       createdAt: Date.now()
     };
     setSave((p) => ({ ...p, rooms: [...p.rooms, room] }));
@@ -1868,12 +1953,67 @@ export default function App() {
     }));
   };
   const pickupSelected = () => {
-    if (!currentRoom || !selectedFurniture) return;
+    if (!currentRoom || !selectedFurniture || !canEditCurrentRoom) return;
     const itemId = selectedFurniture.itemId;
     updateRoom(currentRoom.id, (r) => ({ ...r, furniture: r.furniture.filter((f) => f.instanceId !== selectedFurniture.instanceId) }));
     setSave((s) => ({ ...s, backpack: { ...s.backpack, [itemId]: (s.backpack[itemId] ?? 0) + 1 } }));
     setSelectedFurn(null);
-    showToast("Stored in Backpack.");
+    showToast("Picked up into Backpack.");
+  };
+
+  // ------------- Founder-exclusive public venue furniture actions
+  const selectedVenueProp =
+    isFounder && location.kind === "venue" && selectedVenuePropId
+      ? layoutRef.current.props.find((p) => p.id === selectedVenuePropId) ?? null
+      : null;
+
+  const rotateSelectedVenueProp = () => {
+    if (!isFounder || location.kind !== "venue" || !selectedVenueProp) return;
+    const vid = location.venueId;
+    const nextFacing = ROTATE_DIR_CW[selectedVenueProp.facing ?? "S"];
+    const nextVenueMap = {
+      ...(venueOverridesRef.current[vid] ?? {}),
+      [selectedVenueProp.id]: {
+        x: selectedVenueProp.x,
+        y: selectedVenueProp.y,
+        facing: nextFacing
+      }
+    };
+    setVenueOverrides((prev) => {
+      const next: VenueOverridesMap = { ...prev, [vid]: nextVenueMap };
+      venueOverridesRef.current = next;
+      return next;
+    });
+    layoutRef.current = buildVenueLayout(vid, nextVenueMap);
+    showToast("Rotated " + labelForVenueProp(selectedVenueProp));
+  };
+
+  const moveVenuePropTo = (propId: string, x: number, y: number) => {
+    const loc = locationRef.current;
+    if (!isFounder || loc.kind !== "venue") {
+      setMovingVenuePropId(null);
+      return;
+    }
+    const vid = loc.venueId;
+    if (!layoutRef.current.walkableTiles.has(tileKey(x, y))) {
+      showToast("Pick an open floor tile in the venue.");
+      return;
+    }
+    const existing = layoutRef.current.props.find((p) => p.id === propId);
+    const facing = existing?.facing;
+    const nextVenueMap = {
+      ...(venueOverridesRef.current[vid] ?? {}),
+      [propId]: { x, y, ...(facing ? { facing } : {}) }
+    };
+    setVenueOverrides((prev) => {
+      const next: VenueOverridesMap = { ...prev, [vid]: nextVenueMap };
+      venueOverridesRef.current = next;
+      return next;
+    });
+    layoutRef.current = buildVenueLayout(vid, nextVenueMap);
+    setMovingVenuePropId(null);
+    ghost.current = null;
+    showToast("Moved venue furniture.");
   };
   // ------------- studio creator state
   const [studioPack, setStudioPack] = useState<MusicPackId>("rap-hiphop");
@@ -1993,7 +2133,20 @@ export default function App() {
             <span className="venue-badge-dot" style={{ background: locationAccent, color: locationAccent }} />
             {locationName}
           </button>
-          <span className="glass-pill likes-pill"><Heart size={14} fill="#f43f5e" color="#f43f5e" /> {likes}</span>
+          <button
+            className="glass-pill profile-pill"
+            onClick={() =>
+              setProfileModal(
+                buildSelfProfile(account, save, currentVenue?.name ?? currentRoom?.name ?? "StudioFeed")
+              )
+            }
+            title="View your public profile, friends & combined track likes"
+          >
+            {isFounder ? <Crown size={14} color="#fbbf24" /> : <User size={14} color="#38bdf8" />}
+            <span>{save.avatar.displayName}</span>
+            {isFounder && <span className="hud-founder-tag">FOUNDER</span>}
+          </button>
+          <span className="glass-pill likes-pill"><Heart size={14} fill="#f43f5e" color="#f43f5e" /> {likes.toLocaleString()}</span>
           <button
             className={"glass-pill" + (save.settings.showProximity ? " active" : "")}
             onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, showProximity: !s.settings.showProximity } }))}
@@ -2016,29 +2169,19 @@ export default function App() {
 
         {location.kind === "private" && currentRoom && (
           <div className="hud-pill-group" style={{ marginTop: "6px" }}>
-            <button
-              className={"glass-pill" + (roomEditMode ? " active-pill" : "")}
-              style={{ fontSize: "12px" }}
-              onClick={() => {
-                setRoomEditMode((v) => {
-                  const next = !v;
-                  if (!next) {
-                    setSelectedFurn(null);
-                    setMovingFurn(null);
-                  }
-                  return next;
-                });
-              }}
-            >
-              <Wrench size={13} /> {roomEditMode ? "Editing Room" : "Edit Room"}
-            </button>
-            <button
-              className={"glass-pill" + (paintPanelOpen ? " active-pill" : "")}
-              style={{ fontSize: "12px" }}
-              onClick={() => setPaintPanelOpen((v) => !v)}
-            >
-              <Paintbrush size={13} /> Paint &amp; Style
-            </button>
+            {canEditCurrentRoom ? (
+              <button
+                className={"glass-pill" + (paintPanelOpen ? " active-pill" : "")}
+                style={{ fontSize: "12px" }}
+                onClick={() => setPaintPanelOpen((v) => !v)}
+              >
+                <Paintbrush size={13} /> Paint &amp; Style
+              </button>
+            ) : (
+              <span className="glass-pill" style={{ fontSize: "12px", opacity: 0.85 }}>
+                <Lock size={12} /> Visiting {currentRoom.ownerName ?? "Friend"}'s Room (View Only)
+              </span>
+            )}
             <button
               className="glass-pill"
               style={{ fontSize: "12px" }}
@@ -2098,6 +2241,9 @@ export default function App() {
               <button className={"vote-btn down" + (live.myVote === "down" ? " voted" : "")} onClick={() => applyVote("me", "down")}>
                 <ThumbsDown size={14} /> {live.downvotes}
               </button>
+              <span className="vote-net-pill" title="Dislikes deduct from net track likes">
+                Net {live.upvotes - live.downvotes >= 0 ? "+" : ""}{live.upvotes - live.downvotes}
+              </span>
             </div>
           </div>
         )}
@@ -2114,17 +2260,50 @@ export default function App() {
         </div>
       )}
 
-      {/* Furniture selection actions (Move, Rotate, Store in Backpack — NO Delete) */}
-      {selectedFurniture && !movingFurn && !placingItem && (
+      {/* One-click furniture selection actions (Move, Rotate, Pick Up — NO Delete; owner-only) */}
+      {selectedFurniture && canEditCurrentRoom && !movingFurn && !placingItem && (
         <div className="action-banner">
           <span>{FURN_BY_ID.get(selectedFurniture.itemId)?.name}</span>
           {selectedFurniture.itemId === "studio-desk-pc" && (
-            <button className="btn-primary" onClick={() => setModal("studio")}><Monitor size={14} /> Open DAW</button>
+            <button className="btn-primary" onClick={() => { setSelectedFurn(null); setModal("studio"); }}><Monitor size={14} /> Open DAW</button>
           )}
           <button className="btn-secondary" onClick={() => { setMovingFurn(selectedFurniture.instanceId); ghost.current = { x: selectedFurniture.x, y: selectedFurniture.y }; }}><Move size={14} /> Move</button>
           <button className="btn-secondary" onClick={rotateSelected}><RotateCw size={14} /> Rotate</button>
-          <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Store in Backpack</button>
+          <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Pick Up</button>
           <button className="modal-close" onClick={() => setSelectedFurn(null)} aria-label="Deselect"><X size={16} /></button>
+        </div>
+      )}
+
+      {/* Founder-exclusive public venue furniture editing */}
+      {selectedVenueProp && isFounder && !movingVenuePropId && (
+        <div className="action-banner founder-float-bar">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <Crown size={14} color="#fbbf24" /> {labelForVenueProp(selectedVenueProp)}
+          </span>
+          <button
+            className="btn-secondary"
+            onClick={() => {
+              setMovingVenuePropId(selectedVenueProp.id);
+              ghost.current = { x: selectedVenueProp.x, y: selectedVenueProp.y };
+            }}
+          >
+            <Move size={14} /> Move
+          </button>
+          <button className="btn-secondary" onClick={rotateSelectedVenueProp}>
+            <RotateCw size={14} /> Rotate
+          </button>
+          <button className="modal-close" onClick={() => setSelectedVenuePropId(null)} aria-label="Deselect">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {movingVenuePropId && isFounder && (
+        <div className="action-banner founder-float-bar">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <Crown size={14} color="#fbbf24" /> Click any open floor tile to move venue furniture
+          </span>
+          <button className="btn-secondary" onClick={() => { setMovingVenuePropId(null); ghost.current = null; }}>Cancel</button>
         </div>
       )}
 
@@ -2472,9 +2651,30 @@ export default function App() {
         >
           {phoneApp === "contacts" && (
             <div className="friends-list-wrap">
+              <div className="phone-self-stats-bar">
+                <div>
+                  <div className="phone-self-name">
+                    {save.avatar.displayName} {isFounder && <Crown size={12} color="#fbbf24" />}
+                  </div>
+                  <div className="muted small">
+                    {save.friends.filter((fr) => !save.blockedIds.includes(fr.id)).length} Friends · {getCombinedTrackLikes(save).toLocaleString()} Track Likes
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="friend-act-btn join"
+                  onClick={() =>
+                    setProfileModal(
+                      buildSelfProfile(account, save, currentVenue?.name ?? currentRoom?.name ?? "StudioFeed")
+                    )
+                  }
+                >
+                  My Profile
+                </button>
+              </div>
               <div className="friends-list-header">
                 <span className="muted small">
-                  {onlineFriendsCount} online · {save.friends.length} contacts
+                  {onlineFriendsCount} online · {save.friends.length} friends
                 </span>
                 {save.blockedIds.length > 0 && (
                   <span className="blocked-count-pill">{save.blockedIds.length} blocked</span>
@@ -2503,7 +2703,14 @@ export default function App() {
                         <div className="friend-meta">
                           <div className="friend-name-line">
                             <span className={"status-dot" + (f.online && !isBlocked ? " on" : "")} />
-                            <b>{f.name}</b>
+                            <button
+                              type="button"
+                              className="friend-name-link"
+                              onClick={() => setProfileModal(buildFriendProfile(f, true))}
+                              title={"View " + f.name + "'s profile & stats"}
+                            >
+                              {f.name}
+                            </button>
                             {isBlocked && <span className="friend-blocked-tag">Blocked</span>}
                           </div>
                           <div className="muted small friend-where">
@@ -2511,14 +2718,22 @@ export default function App() {
                           </div>
                         </div>
                         <div className="friend-actions">
+                          <button
+                            type="button"
+                            className="friend-act-btn profile"
+                            title={"View " + f.name + "'s friends & track likes"}
+                            onClick={() => setProfileModal(buildFriendProfile(f, true))}
+                          >
+                            <User size={12} /> Profile
+                          </button>
                           {!isBlocked && (
                             <button
                               type="button"
                               className="friend-act-btn message"
-                              title={"Text " + f.name}
+                              title={"Message " + f.name}
                               onClick={() => openDmThread(f.id)}
                             >
-                              <MessageCircle size={12} /> Text
+                              <MessageCircle size={12} /> Msg
                             </button>
                           )}
                           {f.online && !isBlocked && (
@@ -2667,7 +2882,7 @@ export default function App() {
                   <div key={t.id} className="list-row track-row">
                     <div style={{ minWidth: 0 }}>
                       <b>{t.title}</b>
-                      <div className="muted small">{MUSIC_PACKS.find((p) => p.id === t.packId)?.name} · {t.bpm} BPM · {t.durationSec}s</div>
+                      <div className="muted small">{MUSIC_PACKS.find((p) => p.id === t.packId)?.name} · {t.bpm} BPM · {t.durationSec}s · ❤️ {(t.likes ?? 0).toLocaleString()}</div>
                     </div>
                     <div className="row-gap">
                       <button className="btn-primary" onClick={() => playLive(t)}><Play size={14} /> Play Live</button>
@@ -2777,6 +2992,26 @@ export default function App() {
                 })}
               </div>
 
+              <h4 className="section-title" style={{ marginTop: 14 }}>Visit a Friend's Private Room</h4>
+              <div className="list" style={{ marginBottom: 14 }}>
+                {FRIEND_SHOWCASE_ROOMS.map((fr) => {
+                  const here = location.kind === "private" && location.roomId === fr.id;
+                  return (
+                    <div key={fr.id} className="card-box">
+                      <div className="row-between">
+                        <div>
+                          <div className="card-title">{fr.name}</div>
+                          <div className="muted small">Owned by {fr.ownerName} · Visitors cannot rearrange furniture</div>
+                        </div>
+                        <button className="btn-secondary" disabled={here} onClick={() => travel({ kind: "private", roomId: fr.id })}>
+                          {here ? "Here" : "Visit"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
               <h4 className="section-title">Create a Private Room ({save.rooms.length}/{save.roomSlots} slots used)</h4>
               {save.rooms.length >= save.roomSlots ? (
                 <div className="info-box">
@@ -2867,9 +3102,109 @@ export default function App() {
             </div>
             <label className="toggle-row"><input type="checkbox" checked={save.settings.showProximity} onChange={(e) => setSave((s) => ({ ...s, settings: { ...s.settings, showProximity: e.target.checked } }))} /> Show 2-unit proximity circle</label>
             <label className="toggle-row"><input type="checkbox" checked={save.settings.muted} onChange={(e) => setSave((s) => ({ ...s, settings: { ...s.settings, muted: e.target.checked } }))} /> Mute audio</label>
-            <button className="btn-danger" onClick={() => { if (window.confirm("Reset all StudioFeed progress?")) { localStorage.removeItem(SAVE_KEY); window.location.reload(); } }}>Reset progress</button>
+            <div className="settings-account-card">
+              <div className="row-between">
+                <div>
+                  <div className="card-title" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    {save.avatar.displayName}
+                    {isFounder && <span className="founder-badge"><Crown size={11} /> FOUNDER</span>}
+                  </div>
+                  <div className="muted small">{account.email} · {account.provider.toUpperCase()}</div>
+                </div>
+                <button className="btn-secondary" onClick={onSignOut}>
+                  <LogOut size={14} /> Sign Out
+                </button>
+              </div>
+            </div>
           </div>
         </Modal>
+      )}
+
+      {/* ---------------- First-Time Character Creator ---------------- */}
+      {characterSetupOpen && (
+        <div className="modal-backdrop">
+          <div className="modal wide character-setup-modal" role="dialog" aria-modal="true" aria-label="Create Your Character">
+            <div className="modal-head">
+              <div className="modal-title">
+                {isFounder ? <Crown size={18} color="#fbbf24" /> : <User size={18} color="#38bdf8" />}
+                <span>{isFounder ? "Welcome Founder — Design Your Character" : "Create Your Character"}</span>
+              </div>
+              <button
+                className="btn-primary"
+                onClick={() => {
+                  setCharacterSetupOpen(false);
+                  showToast(isFounder ? "Founder perks active: 1,000,000 Likes & all 12 plaques unlocked!" : "Welcome to StudioFeed, " + save.avatar.displayName + "!");
+                }}
+              >
+                Finish &amp; Enter StudioFeed
+              </button>
+            </div>
+            <div className="modal-body">
+              {isFounder && (
+                <div className="founder-welcome-banner">
+                  <Crown size={15} color="#fbbf24" />
+                  <span>
+                    <strong>Founder Account Active:</strong> 1,000,000 Likes, all 12 Wall Plaques unlocked, and exclusive public-venue furniture editing enabled.
+                  </span>
+                </div>
+              )}
+              <AvatarCustomizer
+                avatar={save.avatar}
+                owned={save.ownedClothing}
+                onChange={(patch) => setSave((s) => ({ ...s, avatar: { ...s.avatar, ...patch } }))}
+                onPickClothing={(id) => buyClothing(id)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- Public Player Profile Card ---------------- */}
+      {profileModal && (
+        <PlayerProfileModal
+          profile={profileModal}
+          onClose={() => setProfileModal(null)}
+          onEditAvatar={
+            profileModal.isSelf
+              ? () => {
+                  setProfileModal(null);
+                  setPhoneApp("shirt");
+                  setShirtTab("avatar");
+                  setModal("phone");
+                }
+              : undefined
+          }
+          onMessage={
+            !profileModal.isSelf && profileModal.isFriend
+              ? () => {
+                  const friend = save.friends.find(
+                    (f) => f.id === profileModal.id || f.name.toLowerCase() === profileModal.displayName.toLowerCase()
+                  );
+                  setProfileModal(null);
+                  if (friend) openDmThread(friend.id);
+                }
+              : undefined
+          }
+          onAddFriend={
+            !profileModal.isSelf && !profileModal.isFriend
+              ? () => {
+                  const newFriend: Friend = {
+                    id: profileModal.displayName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+                    name: profileModal.displayName,
+                    online: true,
+                    where: profileModal.where
+                  };
+                  setSave((s) =>
+                    s.friends.some((f) => f.name.toLowerCase() === newFriend.name.toLowerCase())
+                      ? s
+                      : { ...s, friends: [newFriend, ...s.friends] }
+                  );
+                  setProfileModal((p) => (p ? { ...p, isFriend: true, friendsCount: p.friendsCount + 1 } : null));
+                  showToast("Added " + profileModal.displayName + " to Friends!");
+                }
+              : undefined
+          }
+        />
       )}
 
       {/* ---------------- Studio PC ---------------- */}

@@ -56,6 +56,8 @@ export interface RenderOptions {
   characters: RenderCharacter[];
   furniture: PlacedFurniture[];
   selectedFurnitureId?: string | null;
+  selectedVenuePropId?: string | null;
+  venueMoveGhost?: { x: number; y: number; valid: boolean } | null;
   placementGhost?: { itemId: string; x: number; y: number; rotation: number; valid: boolean } | null;
   targetMarker?: { x: number; y: number; t: number } | null;
   highlightDesk?: boolean;
@@ -3471,6 +3473,22 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
     drawables.push({
       depth: p.x + p.y + (p.kind === "stage" ? 0.4 : 0.1),
       draw: () => {
+        if (opts.selectedVenuePropId && p.id === opts.selectedVenuePropId) {
+          const sc = gridToWorld(p.x, p.y);
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(sc.x, sc.y - TILE_H / 2 - 2);
+          ctx.lineTo(sc.x + TILE_W / 2 + 2, sc.y);
+          ctx.lineTo(sc.x, sc.y + TILE_H / 2 + 2);
+          ctx.lineTo(sc.x - TILE_W / 2 - 2, sc.y);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+          ctx.fill();
+          ctx.strokeStyle = "#38bdf8";
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.restore();
+        }
         if (p.kind === "stage") drawStage(ctx, p, opts);
         else if (p.kind === "speaker") {
           drawVenueSpeaker(ctx, p, opts);
@@ -3516,6 +3534,29 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
     drawables.push({
       depth: g.x + g.y + 0.18,
       draw: () => drawFurniture(ctx, g, opts, { valid: g.valid })
+    });
+  }
+
+  if (opts.venueMoveGhost) {
+    const vg = opts.venueMoveGhost;
+    drawables.push({
+      depth: vg.x + vg.y + 0.05,
+      draw: () => {
+        const gc = gridToWorld(vg.x, vg.y);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(gc.x, gc.y - TILE_H / 2);
+        ctx.lineTo(gc.x + TILE_W / 2, gc.y);
+        ctx.lineTo(gc.x, gc.y + TILE_H / 2);
+        ctx.lineTo(gc.x - TILE_W / 2, gc.y);
+        ctx.closePath();
+        ctx.fillStyle = vg.valid ? "rgba(34, 197, 94, 0.3)" : "rgba(239, 68, 68, 0.32)";
+        ctx.fill();
+        ctx.strokeStyle = vg.valid ? "#4ade80" : "#f87171";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.restore();
+      }
     });
   }
 

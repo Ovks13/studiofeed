@@ -91,7 +91,7 @@ function addMultiSeat(
   });
 }
 
-export function buildVenueLayout(rawVenueId: VenueId | string): SceneLayout {
+export function buildVenueLayout(rawVenueId: VenueId | string, propOverrides?: Record<string, { x: number; y: number; facing?: Direction8 }>): SceneLayout {
   const venueId = resolveVenueId(rawVenueId);
   const tiles: { x: number; y: number; kind?: TileKind }[] = [];
   const blocked = new Set<string>();
@@ -307,6 +307,23 @@ export function buildVenueLayout(rawVenueId: VenueId | string): SceneLayout {
     blocked.add(tileKey(isAmsterdam ? 14 : 16, 11));
     blocked.add(tileKey(1, 12));
     blocked.add(tileKey(isAmsterdam ? 14 : 16, 4));
+  }
+
+  // Apply Founder public-venue furniture layout overrides (if any)
+  if (propOverrides) {
+    const waterOrStage = new Set(
+      tiles.filter((t) => t.kind === "water" || t.kind === "ocean" || t.kind === "stage").map((t) => tileKey(t.x, t.y))
+    );
+    for (const p of props) {
+      const ov = propOverrides[p.id];
+      if (!ov) continue;
+      const oldKey = tileKey(p.x, p.y);
+      if (!waterOrStage.has(oldKey)) blocked.delete(oldKey);
+      p.x = ov.x;
+      p.y = ov.y;
+      if (ov.facing) p.facing = ov.facing;
+      blocked.add(tileKey(p.x, p.y));
+    }
   }
 
   const walkableTiles = new Set<string>();
