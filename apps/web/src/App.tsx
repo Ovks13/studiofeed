@@ -76,7 +76,9 @@ import {
 import { musicEngine } from "./audio/MusicEngine";
 import { GlobalWorldMap } from "./components/GlobalWorldMap";
 import { BackpackModal } from "./components/BackpackModal";
-import { PhoneFrameModal, PhoneStyle } from "./components/PhoneFrameModal";
+import { PhoneAppId, PhoneFrameModal, PhoneStyle } from "./components/PhoneFrameModal";
+import { DmThreads, loadThreads, MessengerApp, npcReply, saveThreads } from "./components/MessengerApp";
+import { FurnitureStoreApp } from "./components/FurnitureStoreApp";
 import {
   Backpack,
   Ban,
@@ -252,11 +254,11 @@ function loadSave(): SaveData {
 }
 
 const FRIENDS: Friend[] = [
-  { id: "maya", name: "Maya", online: true, where: "New York Rooftop" },
-  { id: "devon", name: "Devon", online: true, where: "Germany Underground Venue" },
-  { id: "sora", name: "Sora", online: true, where: "Tokyo Electric Lounge" },
+  { id: "maya", name: "Maya", online: true, where: "Bangkok Sky Market" },
+  { id: "devon", name: "Devon", online: true, where: "Berlin Concrete Basement" },
+  { id: "sora", name: "Sora", online: true, where: "Ibiza Sunset Terrace" },
   { id: "leo", name: "Leo", online: false, where: "Offline" },
-  { id: "priya", name: "Priya", online: true, where: "Korea Sound Loft" },
+  { id: "priya", name: "Priya", online: true, where: "Budapest Ruin & Sparty" },
   { id: "kai", name: "Kai", online: false, where: "Offline" }
 ];
 
@@ -346,8 +348,87 @@ export default function App() {
   const roomEditModeRef = useRef(false);
   roomEditModeRef.current = roomEditMode;
   const [paintPanelOpen, setPaintPanelOpen] = useState(false);
-  const [phoneTab, setPhoneTab] = useState<"friends" | "music" | "shop" | "avatar">("friends");
-  const [shopTab, setShopTab] = useState<"clothes" | "furniture" | "rooms">("clothes");
+  const [phoneApp, setPhoneApp] = useState<PhoneAppId>("home");
+  const [shirtTab, setShirtTab] = useState<"avatar" | "clothes" | "rooms">("avatar");
+  const [dmState, setDmState] = useState<{ threads: DmThreads; unread: Record<string, number> }>(() => {
+    const loaded = loadThreads(save.friends);
+    return { threads: loaded.threads, unread: loaded.unread };
+  });
+  const [activeDmFriendId, setActiveDmFriendId] = useState<string | null>(null);
+  const activeDmRef = useRef<string | null>(null);
+  activeDmRef.current = activeDmFriendId;
+  const phoneAppRef = useRef<PhoneAppId>(phoneApp);
+  phoneAppRef.current = phoneApp;
+  const modalRef = useRef(modal);
+  modalRef.current = modal;
+
+  useEffect(() => {
+    saveThreads(dmState.threads, dmState.unread);
+  }, [dmState]);
+
+  const openDmThread = (friendId: string) => {
+    setActiveDmFriendId(friendId);
+    setPhoneApp("text");
+    setModal("phone");
+    setDmState((prev) => {
+      if (!prev.unread[friendId]) return prev;
+      const nextUnread = { ...prev.unread };
+      delete nextUnread[friendId];
+      return { ...prev, unread: nextUnread };
+    });
+  };
+
+  const sendDm = (friendId: string, text: string) => {
+    const friend = saveRef.current.friends.find((f) => f.id === friendId);
+    if (!friend) return;
+    const msgId = uid("dm");
+    const now = Date.now();
+    let turnCount = 1;
+    setDmState((prev) => {
+      const existing = prev.threads[friendId] ?? [];
+      turnCount = existing.length + 1;
+      const nextThreads: DmThreads = {
+        ...prev.threads,
+        [friendId]: [...existing, { id: msgId, from: "me", text, at: now, status: "sent" }]
+      };
+      return { ...prev, threads: nextThreads };
+    });
+    const delay = 950 + Math.round(Math.random() * 550);
+    window.setTimeout(() => {
+      const currentFriend = saveRef.current.friends.find((f) => f.id === friendId);
+      if (!currentFriend) return;
+      if (saveRef.current.blockedIds.includes(friendId) || saveRef.current.blockedIds.includes(currentFriend.name.toLowerCase())) {
+        return;
+      }
+      const replyText = npcReply(currentFriend, text, turnCount);
+      const isViewing = modalRef.current === "phone" && phoneAppRef.current === "text" && activeDmRef.current === friendId;
+      setDmState((prev) => {
+        const list = (prev.threads[friendId] ?? []).map((m) =>
+          m.id === msgId ? { ...m, status: "read" as const } : m
+        );
+        const nextThreads: DmThreads = {
+          ...prev.threads,
+          [friendId]: [...list, { id: uid("dm"), from: "them", text: replyText, at: Date.now() }]
+        };
+        const nextUnread = { ...prev.unread };
+        if (!isViewing) {
+          nextUnread[friendId] = (nextUnread[friendId] ?? 0) + 1;
+        }
+        return { threads: nextThreads, unread: nextUnread };
+      });
+    }, delay);
+  };
+
+  const deleteDmThread = (friendId: string) => {
+    setDmState((prev) => {
+      const nextThreads = { ...prev.threads };
+      delete nextThreads[friendId];
+      const nextUnread = { ...prev.unread };
+      delete nextUnread[friendId];
+      return { threads: nextThreads, unread: nextUnread };
+    });
+    if (activeDmFriendId === friendId) setActiveDmFriendId(null);
+  };
   const [playerAction, setPlayerAction] = useState<CharacterAction>("idle");
   const playerActionRef = useRef<CharacterAction>("idle");
   const actionStartRef = useRef<number>(0);
@@ -1023,7 +1104,7 @@ export default function App() {
         stagePerformerRef.current = { id: "player", name: next.name, isNpc: false };
         walkPlayerToSpot(layout.stageSpot.x, layout.stageSpot.y, layout.stageSpot.facing);
         showToast("Your turn on stage! Pick a track from your Phone Music Catalog.");
-        setPhoneTab("music");
+        setPhoneApp("music");
         setModal("phone");
       } else {
         stagePerformerRef.current = {
@@ -1053,7 +1134,7 @@ export default function App() {
     const me = saveRef.current.avatar.displayName || "You";
 
     if (stagePerformerRef.current?.id === "player") {
-      setPhoneTab("music");
+      setPhoneApp("music");
       setModal("phone");
       return;
     }
@@ -1068,7 +1149,7 @@ export default function App() {
       walkPlayerToSpot(layout.stageSpot.x, layout.stageSpot.y, layout.stageSpot.facing);
       syncStageHud();
       showToast("Your turn on stage! Pick a track to play.");
-      setPhoneTab("music");
+      setPhoneApp("music");
       setModal("phone");
       return;
     }
@@ -1675,7 +1756,7 @@ export default function App() {
         showToast("Need " + (item.priceLikes - s.likes) + " more Likes.");
         return s;
       }
-      showToast("Bought " + item.name + " — it's in your Backpack.");
+      showToast(item.name + " — Added to Backpack!");
       return { ...s, likes: s.likes - item.priceLikes, backpack: { ...s.backpack, [id]: (s.backpack[id] ?? 0) + 1 } };
     });
   };
@@ -1879,6 +1960,16 @@ export default function App() {
   const locationName = currentVenue ? currentVenue.name : currentRoom?.name ?? "StudioFeed";
   const locationAccent = currentVenue ? currentVenue.accentColor : "#a855f7";
   const backpackCount = Object.values(save.backpack).reduce((a, b) => a + b, 0);
+  const activeFriendsList = save.friends.filter((f) => !save.blockedIds.includes(f.id) && !save.blockedIds.includes(f.name.toLowerCase()));
+  const onlineFriendsCount = activeFriendsList.filter((f) => f.online).length;
+  const unreadDmCount = activeFriendsList.reduce((acc, f) => acc + (dmState.unread[f.id] ?? 0), 0);
+  const placedFurnitureCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const r of save.rooms) {
+      for (const f of r.furniture) counts[f.itemId] = (counts[f.itemId] ?? 0) + 1;
+    }
+    return counts;
+  }, [save.rooms]);
   const isMobile = viewport.w <= 640;
   void isMobile;
   const liveRemaining = live ? Math.max(0, Math.ceil(Math.min(TRACK_MAX_SECONDS, live.track.durationSec) * (1 - liveProgress))) : 0;
@@ -2233,8 +2324,19 @@ export default function App() {
             <button className={"nav-btn" + (modal === "world" ? " active" : "")} onClick={() => setModal(modal === "world" ? null : "world")}>
               <MapPin size={18} /> Map
             </button>
-            <button className={"nav-btn" + (modal === "phone" ? " active" : "")} onClick={() => setModal(modal === "phone" ? null : "phone")}>
+            <button
+              className={"nav-btn" + (modal === "phone" ? " active" : "")}
+              onClick={() => {
+                if (modal === "phone") {
+                  setModal(null);
+                } else {
+                  setPhoneApp("home");
+                  setModal("phone");
+                }
+              }}
+            >
               <Smartphone size={18} /> Phone
+              {unreadDmCount > 0 && <span className="nav-badge">{unreadDmCount}</span>}
             </button>
             <button className={"nav-btn" + (modal === "backpack" ? " active" : "")} onClick={() => setModal(modal === "backpack" ? null : "backpack")}>
               <Backpack size={18} /> Backpack
@@ -2358,16 +2460,21 @@ export default function App() {
           onChangeStyle={(phoneStyle) =>
             setSave((s) => ({ ...s, settings: { ...s.settings, phoneStyle } }))
           }
-          phoneTab={phoneTab}
-          onChangeTab={setPhoneTab}
+          phoneApp={phoneApp}
+          onChangeApp={(app) => {
+            if (app !== "text") setActiveDmFriendId(null);
+            setPhoneApp(app);
+          }}
           likes={likes}
+          unreadDms={unreadDmCount}
+          onlineFriendsCount={onlineFriendsCount}
           onClose={() => setModal(null)}
         >
-          {phoneTab === "friends" && (
+          {phoneApp === "contacts" && (
             <div className="friends-list-wrap">
               <div className="friends-list-header">
                 <span className="muted small">
-                  {save.friends.filter((f) => f.online && !save.blockedIds.includes(f.id)).length} online · {save.friends.length} friends
+                  {onlineFriendsCount} online · {save.friends.length} contacts
                 </span>
                 {save.blockedIds.length > 0 && (
                   <span className="blocked-count-pill">{save.blockedIds.length} blocked</span>
@@ -2375,16 +2482,16 @@ export default function App() {
               </div>
               {save.friends.length === 0 ? (
                 <div className="card-box" style={{ textAlign: "center", padding: 18 }}>
-                  <p className="muted small">No friends in your list right now.</p>
+                  <p className="muted small">No contacts in your list right now.</p>
                   <button
                     type="button"
                     className="btn-secondary"
                     onClick={() => {
                       setSave((s) => ({ ...s, friends: FRIENDS, blockedIds: [] }));
-                      showToast("Restored friends list");
+                      showToast("Restored contacts list");
                     }}
                   >
-                    Restore Friends
+                    Restore Contacts
                   </button>
                 </div>
               ) : (
@@ -2404,6 +2511,16 @@ export default function App() {
                           </div>
                         </div>
                         <div className="friend-actions">
+                          {!isBlocked && (
+                            <button
+                              type="button"
+                              className="friend-act-btn message"
+                              title={"Text " + f.name}
+                              onClick={() => openDmThread(f.id)}
+                            >
+                              <MessageCircle size={12} /> Text
+                            </button>
+                          )}
                           {f.online && !isBlocked && (
                             <button
                               type="button"
@@ -2436,14 +2553,15 @@ export default function App() {
                             type="button"
                             className="friend-act-btn delete"
                             aria-label={"Delete " + f.name}
-                            title={"Remove " + f.name + " from friends"}
+                            title={"Remove " + f.name + " from contacts"}
                             onClick={() => {
                               setSave((s) => ({
                                 ...s,
                                 friends: s.friends.filter((x) => x.id !== f.id),
                                 blockedIds: s.blockedIds.filter((id) => id !== f.id && id !== f.name.toLowerCase())
                               }));
-                              showToast("Removed " + f.name + " from friends");
+                              deleteDmThread(f.id);
+                              showToast("Removed " + f.name + " from contacts");
                             }}
                           >
                             <UserX size={12} /> Delete
@@ -2457,41 +2575,47 @@ export default function App() {
             </div>
           )}
 
-          {phoneTab === "music" && (
-            <div>
-              <div className="row-between">
-                <h4 className="section-title">Music Catalog</h4>
-                {location.kind === "private" && <button className="btn-secondary" onClick={() => setModal("studio")}><Monitor size={14} /> Studio PC</button>}
-              </div>
-              {save.tracks.length === 0 && (
-                <p className="muted">No tracks yet. Go to a Private Room, use the Studio PC desk, and create a 30-second beat.</p>
-              )}
-              <div className="list">
-                {save.tracks.map((t) => (
-                  <div key={t.id} className="list-row track-row">
-                    <div style={{ minWidth: 0 }}>
-                      <b>{t.title}</b>
-                      <div className="muted small">{MUSIC_PACKS.find((p) => p.id === t.packId)?.name} · {t.bpm} BPM · {t.durationSec}s</div>
-                    </div>
-                    <div className="row-gap">
-                      <button className="btn-primary" onClick={() => playLive(t)}><Play size={14} /> Play Live</button>
-                      <button className="btn-secondary" aria-label="Delete" onClick={() => setSave((s) => ({ ...s, tracks: s.tracks.filter((x) => x.id !== t.id) }))}><Trash2 size={14} /></button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="muted small">“Play Live” performs the track on this {location.kind === "venue" ? "venue's stage" : "room's stereo"} with a 30s countdown and live voting.</p>
-            </div>
+          {phoneApp === "text" && (
+            <MessengerApp
+              phoneStyle={save.settings.phoneStyle ?? "iphone"}
+              friends={save.friends}
+              blockedIds={save.blockedIds}
+              threads={dmState.threads}
+              unread={dmState.unread}
+              activeFriendId={activeDmFriendId}
+              onOpenThread={openDmThread}
+              onCloseThread={() => setActiveDmFriendId(null)}
+              onSend={sendDm}
+              onDeleteThread={deleteDmThread}
+            />
           )}
 
-          {phoneTab === "shop" && (
+          {phoneApp === "chair" && (
+            <FurnitureStoreApp
+              phoneStyle={save.settings.phoneStyle ?? "iphone"}
+              likes={likes}
+              backpack={save.backpack}
+              placedCounts={placedFurnitureCounts}
+              onBuy={buyFurniture}
+            />
+          )}
+
+          {phoneApp === "shirt" && (
             <div>
               <div className="tabs-row inner">
-                {([["clothes", "Clothes"], ["furniture", "Furniture"], ["rooms", "Room Slots"]] as const).map(([id, label]) => (
-                  <button key={id} className={"tab-btn" + (shopTab === id ? " active" : "")} onClick={() => setShopTab(id)}>{label}</button>
+                {([["avatar", "Wardrobe & Avatar"], ["clothes", "Clothes Shop"], ["rooms", "Room Slots"]] as const).map(([id, label]) => (
+                  <button key={id} type="button" className={"tab-btn" + (shirtTab === id ? " active" : "")} onClick={() => setShirtTab(id)}>{label}</button>
                 ))}
               </div>
-              {shopTab === "clothes" && (
+              {shirtTab === "avatar" && (
+                <AvatarCustomizer
+                  avatar={save.avatar}
+                  owned={save.ownedClothing}
+                  onChange={(patch) => setSave((s) => ({ ...s, avatar: { ...s.avatar, ...patch } }))}
+                  onPickClothing={buyClothing}
+                />
+              )}
+              {shirtTab === "clothes" && (
                 <>
                   {(["male", "female"] as const).map((g) => (
                     <div key={g}>
@@ -2519,8 +2643,7 @@ export default function App() {
                   ))}
                 </>
               )}
-              {shopTab === "furniture" && <FurnitureShop onBuy={buyFurniture} likes={likes} />}
-              {shopTab === "rooms" && (
+              {shirtTab === "rooms" && (
                 <div className="card-box">
                   <div className="card-title">Extra Private Room Slot</div>
                   <p className="muted small">You can own {save.roomSlots} rooms right now ({save.rooms.length} created). Each extra slot costs {EXTRA_ROOM_SLOT_COST} Likes.</p>
@@ -2530,13 +2653,31 @@ export default function App() {
             </div>
           )}
 
-          {phoneTab === "avatar" && (
-            <AvatarCustomizer
-              avatar={save.avatar}
-              owned={save.ownedClothing}
-              onChange={(patch) => setSave((s) => ({ ...s, avatar: { ...s.avatar, ...patch } }))}
-              onPickClothing={buyClothing}
-            />
+          {phoneApp === "music" && (
+            <div>
+              <div className="row-between">
+                <h4 className="section-title">Music Catalog</h4>
+                {location.kind === "private" && <button className="btn-secondary" onClick={() => setModal("studio")}><Monitor size={14} /> Studio PC</button>}
+              </div>
+              {save.tracks.length === 0 && (
+                <p className="muted">No tracks yet. Go to a Private Room, use the Studio PC desk, and create a 30-second beat.</p>
+              )}
+              <div className="list">
+                {save.tracks.map((t) => (
+                  <div key={t.id} className="list-row track-row">
+                    <div style={{ minWidth: 0 }}>
+                      <b>{t.title}</b>
+                      <div className="muted small">{MUSIC_PACKS.find((p) => p.id === t.packId)?.name} · {t.bpm} BPM · {t.durationSec}s</div>
+                    </div>
+                    <div className="row-gap">
+                      <button className="btn-primary" onClick={() => playLive(t)}><Play size={14} /> Play Live</button>
+                      <button className="btn-secondary" aria-label="Delete" onClick={() => setSave((s) => ({ ...s, tracks: s.tracks.filter((x) => x.id !== t.id) }))}><Trash2 size={14} /></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="muted small">“Play Live” performs the track on this {location.kind === "venue" ? "venue's stage" : "room's stereo"} with a 30s countdown and live voting.</p>
+            </div>
           )}
         </PhoneFrameModal>
       )}
@@ -2798,54 +2939,6 @@ export default function App() {
 }
 
 // ---------------------------------------------------------------- sub components
-function FurnitureSwatch({ item }: { item: (typeof FURNITURE_CATALOG)[number] }) {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    if (ref.current) drawFurnitureThumbnail(ref.current, item);
-  }, [item]);
-  return (
-    <div className="furn-thumb-wrap">
-      <canvas ref={ref} className="furn-thumb-canvas" width={104} height={84} />
-    </div>
-  );
-}
-
-function FurnitureShop({ onBuy, likes }: { onBuy: (id: string) => void; likes: number }) {
-  const [style, setStyle] = useState<FurnitureStyle | "all">("all");
-  const [cat, setCat] = useState<FurnitureCategory | "all">("all");
-  const items = FURNITURE_CATALOG.filter((f) => (style === "all" || f.style === style) && (cat === "all" || f.category === cat));
-  return (
-    <div>
-      <div className="catalog-banner">
-        <div className="catalog-kicker">STUDIOFEED ONLINE CATALOGUE</div>
-        <div className="catalog-headline">Turn your Likes into items.</div>
-        <div className="muted small">Retro, Mid-Century &amp; Modern studio gear, lounge seating, lighting &amp; decor.</div>
-      </div>
-      <div className="chip-row">
-        {(["all", "retro", "mid-century", "modern"] as const).map((s) => (
-          <button key={s} className={"chip" + (style === s ? " active" : "")} onClick={() => setStyle(s)}>{s === "all" ? "All Styles" : STYLE_LABELS[s]}</button>
-        ))}
-      </div>
-      <div className="chip-row">
-        <button className={"chip" + (cat === "all" ? " active" : "")} onClick={() => setCat("all")}>All</button>
-        {(Object.keys(CATEGORY_LABELS) as FurnitureCategory[]).map((c) => (
-          <button key={c} className={"chip" + (cat === c ? " active" : "")} onClick={() => setCat(c)}>{CATEGORY_LABELS[c]}</button>
-        ))}
-      </div>
-      <div className="grid-3">
-        {items.map((f) => (
-          <div key={f.id} className="card-box catalog-card">
-            <FurnitureSwatch item={f} />
-            <div className="card-title">{f.name}</div>
-            <div className="muted small">{STYLE_LABELS[f.style]} · {CATEGORY_LABELS[f.category]}</div>
-            <button className="btn-primary" disabled={likes < f.priceLikes} onClick={() => onBuy(f.id)}><Heart size={13} /> {f.priceLikes}</button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function ColorPickerRow({
   label,
   value,
@@ -2906,15 +2999,15 @@ function AvatarCustomizer({
       <div className="avatar-preview-wrap">
         <AvatarPreview avatar={avatar} facing={facing} />
         <div className="avatar-preview-actions">
-          <button type="button" className="btn-secondary" onClick={() => setFacingIdx((i) => (i + 1) % 8)}>
-            <RotateCw size={14} /> Turn
-          </button>
           <button
             type="button"
             className="btn-secondary"
             onClick={() => setFacingIdx((i) => (i === 4 ? 0 : 4))}
           >
             {facingIdx === 4 ? "Front" : "Back"}
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => setFacingIdx((i) => (i + 1) % 8)}>
+            <RotateCw size={14} /> Turn
           </button>
         </div>
       </div>

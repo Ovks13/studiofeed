@@ -1502,25 +1502,34 @@ function drawHat(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, f
     const brimCol = "#111827";
     const accent = "#38bdf8";
 
-    // Visor brim behind or in front depending on facing
-    const drawBrim = () => {
+    // Backwards snapback: visor/brim extends BEHIND the head (opposite facing direction)
+    const drawBackwardsBrim = () => {
       ctx.beginPath();
       if (profile) {
-        ctx.moveTo(hx - fx * 6 * k, hy - 8.5 * k);
-        ctx.quadraticCurveTo(hx + fx * 15 * k, hy - 10.5 * k, hx + fx * 26 * k, hy - 6.8 * k);
-        ctx.quadraticCurveTo(hx + fx * 14 * k, hy - 4.0 * k, hx - fx * 4 * k, hy - 6.2 * k);
+        // Side/profile view (E/W): visor extends behind the head (-fx)
+        ctx.moveTo(hx + fx * 4 * k, hy - 8.4 * k);
+        ctx.quadraticCurveTo(hx - fx * 15 * k, hy - 10.6 * k, hx - fx * 26.5 * k, hy - 6.8 * k);
+        ctx.quadraticCurveTo(hx - fx * 14 * k, hy - 3.8 * k, hx + fx * 2 * k, hy - 6.2 * k);
+      } else if (back) {
+        // Back view (N/NE/NW): visor extends toward the viewer, shifted opposite fx
+        const shift = -fx * 5.2 * k;
+        ctx.moveTo(hx - 18.5 * k + shift * 0.45, hy - 8.0 * k);
+        ctx.quadraticCurveTo(hx + shift, hy - 13.8 * k, hx + 18.5 * k + shift * 0.45, hy - 8.0 * k);
+        ctx.quadraticCurveTo(hx + shift, hy - 4.0 * k, hx - 18.5 * k + shift * 0.45, hy - 8.0 * k);
       } else {
-        const shift = fx * 4.5 * k;
-        ctx.moveTo(hx - 18.5 * k + shift * 0.4, hy - 8.0 * k);
-        ctx.quadraticCurveTo(hx + shift, hy - 13.8 * k, hx + 18.5 * k + shift * 0.4, hy - 8.0 * k);
-        ctx.quadraticCurveTo(hx + shift, hy - 4.2 * k, hx - 18.5 * k + shift * 0.4, hy - 8.0 * k);
+        // Front / 3-4 view (S/SE/SW): visor peeks out behind the crown on the far side (-fx)
+        const shift = -fx * 9.5 * k;
+        ctx.moveTo(hx - 18.0 * k + shift * 0.55, hy - 8.2 * k);
+        ctx.quadraticCurveTo(hx + shift, hy - 12.2 * k, hx + 18.0 * k + shift * 0.55, hy - 8.2 * k);
+        ctx.quadraticCurveTo(hx + shift, hy - 4.6 * k, hx - 18.0 * k + shift * 0.55, hy - 8.2 * k);
       }
       ctx.closePath();
     };
 
-    if (back) {
-      drawBrim();
-      cel(ctx, drawBrim, brimCol, undefined, 1.8, -0.15);
+    // When facing front (S/SE/SW) or profile (E/W), the backwards brim sits behind/off the rear of the crown
+    if (!back) {
+      drawBackwardsBrim();
+      cel(ctx, drawBackwardsBrim, brimCol, undefined, 1.8, -0.15);
     }
 
     // Structured 6-panel dome
@@ -1545,27 +1554,50 @@ function drawHat(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, f
     ctx.fill();
 
     if (back) {
-      // Rear keyhole cutout + snapback plastic strap
-      ctx.fillStyle = shade(a.hairColor || "#18181b", -0.1);
+      // Back view (N/NE/NW): emblem panel on the rear + curved visor extending toward viewer
+      rrect(ctx, hx - 3.6 * k - fx * 2.2 * k, hy - 14.5 * k, 7.2 * k, 4.0 * k, 1.2 * k);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      drawBackwardsBrim();
+      cel(ctx, drawBackwardsBrim, brimCol, undefined, 1.8, -0.18);
+    } else if (profile) {
+      // Side/profile view (E/W): snapback keyhole notch & plastic strap on the forehead side (+fx)
+      const kx = hx + fx * 13.8 * k;
+      ctx.fillStyle = shade(a.skinTone || "#d89b6a", -0.06);
       ctx.beginPath();
-      ctx.arc(hx, hy - 7.5 * k, 5.2 * k, Math.PI, 0);
+      ctx.arc(kx, hy - 7.3 * k, 3.6 * k, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
-      rrect(ctx, hx - 5.5 * k, hy - 8.5 * k, 11 * k, 2.2 * k, 1.0 * k);
+      rrect(ctx, kx - 3.2 * k, hy - 8.3 * k, 6.4 * k, 2.0 * k, 0.9 * k);
+      ctx.fillStyle = "#334155";
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 0.75 * k;
+      ctx.stroke();
+    } else {
+      // Front / 3-4 view (S/SE/SW): keyhole cutout + studded snapback plastic strap right above forehead
+      const kx = hx + fx * 3.0 * k;
+      ctx.fillStyle = shade(a.skinTone || "#d89b6a", -0.05);
+      ctx.beginPath();
+      ctx.arc(kx, hy - 7.2 * k, 5.2 * k, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.0 * k;
+      ctx.stroke();
+      // Plastic snapback strap with subtle studs
+      rrect(ctx, kx - 5.6 * k, hy - 8.4 * k, 11.2 * k, 2.3 * k, 1.0 * k);
       ctx.fillStyle = "#334155";
       ctx.fill();
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = 0.8 * k;
       ctx.stroke();
-    } else {
-      // Front emblem & visor
-      if (!profile) {
-        rrect(ctx, hx - 3.6 * k + fx * 2.2 * k, hy - 14.5 * k, 7.2 * k, 4.0 * k, 1.2 * k);
-        ctx.fillStyle = accent;
+      ctx.fillStyle = "#94a3b8";
+      for (const dx of [-2.4, 0, 2.4]) {
+        ctx.beginPath();
+        ctx.arc(kx + dx * k, hy - 7.25 * k, 0.55 * k, 0, Math.PI * 2);
         ctx.fill();
       }
-      drawBrim();
-      cel(ctx, drawBrim, brimCol, undefined, 1.8, -0.18);
     }
   } else if (style === "beanie") {
     const knit = "#7c2d3e";

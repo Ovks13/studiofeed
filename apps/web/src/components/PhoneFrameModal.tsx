@@ -1,8 +1,18 @@
 import React, { useEffect, useState } from "react";
-import { Heart, Music, Settings, ShoppingBag, Users, Wifi, X } from "lucide-react";
+import {
+  Armchair,
+  ChevronLeft,
+  Heart,
+  MessageCircle,
+  Music,
+  Shirt,
+  UserRound,
+  Wifi,
+  X
+} from "lucide-react";
 
 export type PhoneStyle = "iphone" | "android";
-export type PhoneTab = "friends" | "music" | "shop" | "avatar";
+export type PhoneAppId = "home" | "contacts" | "text" | "chair" | "shirt" | "music";
 
 function formatLocalTime(): string {
   const now = new Date();
@@ -12,45 +22,123 @@ function formatLocalTime(): string {
   return `${hr12}:${m}`;
 }
 
+function formatLocalDate(): string {
+  const now = new Date();
+  return now.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+}
+
+interface AppMeta {
+  id: Exclude<PhoneAppId, "home">;
+  label: string;
+  subtitle: string;
+  accent: string;
+  icon: React.ReactNode;
+}
+
+const PHONE_APPS: AppMeta[] = [
+  {
+    id: "contacts",
+    label: "Contacts",
+    subtitle: "Friends",
+    accent: "contacts",
+    icon: <UserRound size={26} strokeWidth={2.2} />
+  },
+  {
+    id: "text",
+    label: "Text",
+    subtitle: "Messages",
+    accent: "text",
+    icon: <MessageCircle size={26} strokeWidth={2.2} />
+  },
+  {
+    id: "chair",
+    label: "Chair",
+    subtitle: "Furniture",
+    accent: "chair",
+    icon: <Armchair size={26} strokeWidth={2.2} />
+  },
+  {
+    id: "shirt",
+    label: "Shirt",
+    subtitle: "Clothes",
+    accent: "shirt",
+    icon: <Shirt size={26} strokeWidth={2.2} />
+  },
+  {
+    id: "music",
+    label: "Music",
+    subtitle: "Tunes",
+    accent: "music",
+    icon: <Music size={26} strokeWidth={2.2} />
+  }
+];
+
+const APP_TITLES: Record<Exclude<PhoneAppId, "home">, string> = {
+  contacts: "Contacts",
+  text: "Text",
+  chair: "Furniture",
+  shirt: "Clothes",
+  music: "Music"
+};
+
 export function PhoneFrameModal({
   phoneStyle,
   onChangeStyle,
-  phoneTab,
-  onChangeTab,
+  phoneApp,
+  onChangeApp,
   likes,
+  unreadDms,
+  onlineFriendsCount,
   onClose,
   children
 }: {
   phoneStyle: PhoneStyle;
   onChangeStyle: (style: PhoneStyle) => void;
-  phoneTab: PhoneTab;
-  onChangeTab: (tab: PhoneTab) => void;
+  phoneApp: PhoneAppId;
+  onChangeApp: (app: PhoneAppId) => void;
   likes: number;
+  unreadDms: number;
+  onlineFriendsCount: number;
   onClose: () => void;
   children: React.ReactNode;
 }) {
   const [clock, setClock] = useState(formatLocalTime);
+  const [dateStr, setDateStr] = useState(formatLocalDate);
 
   useEffect(() => {
-    const id = window.setInterval(() => setClock(formatLocalTime()), 15000);
+    const id = window.setInterval(() => {
+      setClock(formatLocalTime());
+      setDateStr(formatLocalDate());
+    }, 15000);
     return () => clearInterval(id);
   }, []);
 
   const isIos = phoneStyle === "iphone";
+  const isHome = phoneApp === "home";
+
+  const handleHomeAction = () => {
+    if (!isHome) {
+      onChangeApp("home");
+    } else {
+      onClose();
+    }
+  };
 
   const handleAndroidBack = () => {
-    if (phoneTab !== "friends") {
-      onChangeTab("friends");
+    if (!isHome) {
+      onChangeApp("home");
     } else {
       onClose();
     }
   };
 
   const handleAndroidRecents = () => {
-    const order: PhoneTab[] = ["friends", "music", "shop", "avatar"];
-    const next = order[(order.indexOf(phoneTab) + 1) % order.length];
-    onChangeTab(next);
+    const order: PhoneAppId[] = ["home", "contacts", "text", "chair", "shirt", "music"];
+    const next = order[(order.indexOf(phoneApp) + 1) % order.length];
+    onChangeApp(next);
   };
+
+  const dockApps: Exclude<PhoneAppId, "home">[] = ["contacts", "text", "chair", "music"];
 
   return (
     <div
@@ -71,7 +159,7 @@ export function PhoneFrameModal({
         <span className="phone-hw-btn power" aria-hidden="true" />
 
         {/* Inner Display Screen */}
-        <div className="phone-screen">
+        <div className={"phone-screen" + (isHome ? " is-home" : "")}>
           {/* Status Bar */}
           <div className="phone-status-bar">
             <span className="phone-clock">{clock}</span>
@@ -104,17 +192,37 @@ export function PhoneFrameModal({
             </div>
           </div>
 
-          {/* Phone App Header + Style Switcher */}
+          {/* Phone Top Controls Row */}
           <div className="phone-app-header">
             <div className="phone-brand-row">
-              <div className="phone-brand-title">
-                <span>StudioFeed</span>
-                <span className="likes-inline">
-                  <Heart size={12} fill="#f43f5e" color="#f43f5e" /> {likes}
-                </span>
-              </div>
+              {isHome ? (
+                <div className="phone-brand-title">
+                  <span>StudioFeed</span>
+                  <span className="likes-inline">
+                    <Heart size={12} fill="#f43f5e" color="#f43f5e" /> {likes.toLocaleString()}
+                  </span>
+                </div>
+              ) : (
+                <div className="phone-open-app-bar">
+                  <button
+                    type="button"
+                    className="phone-home-back-btn"
+                    onClick={() => onChangeApp("home")}
+                    aria-label="Back to Home Screen"
+                  >
+                    <ChevronLeft size={16} />
+                    <span>Home</span>
+                  </button>
+                  <span className="phone-open-app-title">{APP_TITLES[phoneApp]}</span>
+                </div>
+              )}
 
               <div className="phone-header-controls">
+                {!isHome && (
+                  <span className="likes-inline compact" title="Spendable Likes">
+                    <Heart size={11} fill="#f43f5e" color="#f43f5e" /> {likes.toLocaleString()}
+                  </span>
+                )}
                 <div className="phone-style-switcher" role="group" aria-label="Phone Style">
                   <button
                     type="button"
@@ -132,38 +240,95 @@ export function PhoneFrameModal({
                   </button>
                 </div>
                 <button type="button" className="phone-close-btn" onClick={onClose} aria-label="Close Phone">
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               </div>
             </div>
-
-            {/* App Navigation Tabs */}
-            <div className={"phone-tabs " + (isIos ? "ios" : "android")}>
-              {([
-                ["friends", "Friends", <Users size={14} key="u" />],
-                ["music", "Music", <Music size={14} key="m" />],
-                ["shop", "Shop", <ShoppingBag size={14} key="s" />],
-                ["avatar", "Avatar", <Settings size={14} key="a" />]
-              ] as const).map(([id, label, ic]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={"phone-tab-btn" + (phoneTab === id ? " active" : "")}
-                  onClick={() => onChangeTab(id)}
-                >
-                  {ic}
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
           </div>
 
-          {/* Scrollable App Content */}
-          <div className="phone-screen-body">{children}</div>
+          {/* Main Screen Body: Smartphone Home Screen OR Active App */}
+          {isHome ? (
+            <div className={"phone-home-screen " + (isIos ? "ios" : "android")}>
+              {/* Clock & Likes Widget */}
+              <div className="phone-home-widget">
+                <div className="phone-home-date">{dateStr}</div>
+                <div className="phone-home-big-clock">{clock}</div>
+                <div className="phone-home-widget-pills">
+                  <span className="phone-widget-pill">
+                    <Heart size={12} fill="#f43f5e" color="#f43f5e" /> {likes.toLocaleString()} Likes
+                  </span>
+                  <span className="phone-widget-pill">
+                    <span className="status-dot on" /> {onlineFriendsCount} Friends Online
+                  </span>
+                </div>
+              </div>
+
+              {/* App Icon Grid */}
+              <div className="phone-app-grid" role="navigation" aria-label="Phone Apps">
+                {PHONE_APPS.map((app) => {
+                  const badge = app.id === "text" && unreadDms > 0 ? unreadDms : 0;
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      className="phone-app-tile"
+                      onClick={() => onChangeApp(app.id)}
+                      aria-label={app.label + " — " + app.subtitle}
+                    >
+                      <span className={"phone-app-icon " + app.accent + (isIos ? " ios" : " android")}>
+                        {app.icon}
+                        {badge > 0 && (
+                          <span className="phone-app-badge">{badge > 99 ? "99+" : badge}</span>
+                        )}
+                      </span>
+                      <span className="phone-app-label">{app.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Page Dots */}
+              <div className="phone-page-dots" aria-hidden="true">
+                <span className="active" />
+                <span />
+              </div>
+
+              {/* Smartphone Bottom Dock */}
+              <div className={"phone-dock " + (isIos ? "ios" : "android")}>
+                {dockApps.map((id) => {
+                  const app = PHONE_APPS.find((a) => a.id === id)!;
+                  const badge = id === "text" && unreadDms > 0 ? unreadDms : 0;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className="phone-dock-btn"
+                      onClick={() => onChangeApp(id)}
+                      aria-label={"Open " + app.label}
+                      title={app.label}
+                    >
+                      <span className={"phone-app-icon sm " + app.accent + (isIos ? " ios" : " android")}>
+                        {app.icon}
+                        {badge > 0 && (
+                          <span className="phone-app-badge">{badge > 99 ? "99+" : badge}</span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="phone-screen-body">{children}</div>
+          )}
 
           {/* Bottom Hardware / System Nav */}
           {isIos ? (
-            <div className="phone-ios-home-area" onClick={onClose} title="Close Phone">
+            <div
+              className="phone-ios-home-area"
+              onClick={handleHomeAction}
+              title={isHome ? "Close Phone" : "Return to Home Screen"}
+            >
               <span className="phone-ios-home-pill" />
             </div>
           ) : (
@@ -173,7 +338,7 @@ export function PhoneFrameModal({
                 className="android-nav-btn"
                 onClick={handleAndroidBack}
                 aria-label="Back"
-                title="Back"
+                title={isHome ? "Close" : "Back to Home"}
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                   <path d="M11.5 2.5L4.5 8L11.5 13.5V2.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
@@ -182,9 +347,9 @@ export function PhoneFrameModal({
               <button
                 type="button"
                 className="android-nav-btn"
-                onClick={onClose}
+                onClick={handleHomeAction}
                 aria-label="Home"
-                title="Home (Close)"
+                title={isHome ? "Close Phone" : "Home Screen"}
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                   <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.7" />
