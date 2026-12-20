@@ -112,9 +112,14 @@ import { BackpackModal } from "./components/BackpackModal";
 import { PhoneAppId, PhoneFrameModal, PhoneStyle } from "./components/PhoneFrameModal";
 import { DmThreads, loadThreads, MessengerApp, npcReply, saveThreads } from "./components/MessengerApp";
 import { FurnitureStoreApp } from "./components/FurnitureStoreApp";
+import { FeedApp } from "./components/FeedApp";
+import { FURNITURE_COLOR_SWATCHES, sanitizeHexColor } from "./data/FurnitureColors";
 import {
   Backpack,
   Ban,
+  Link2,
+  Palette,
+  RotateCcw,
   Globe2,
   HelpCircle,
   Heart,
@@ -484,10 +489,20 @@ function StudioFeedWorld({
 
   // backpack / build mode
   const [placingItem, setPlacingItem] = useState<string | null>(null);
+  const [placingColor, setPlacingColor] = useState<string | undefined>(undefined);
   const [selectedFurn, setSelectedFurn] = useState<string | null>(null);
+  const [furnColorOpen, setFurnColorOpen] = useState(false);
   const [movingFurn, setMovingFurn] = useState<string | null>(null);
   const placingRef = useRef(placingItem);
   placingRef.current = placingItem;
+  const placingColorRef = useRef(placingColor);
+  placingColorRef.current = placingColor;
+  // chat rate-limit timestamps (max 3 messages per 4 seconds) & venue-level founder mutes
+  const chatTimestampsRef = useRef<number[]>([]);
+  const [venueMutedIds, setVenueMutedIds] = useState<Record<string, string[]>>({});
+  const venueMutedRef = useRef(venueMutedIds);
+  venueMutedRef.current = venueMutedIds;
+  const deepLinkHandledRef = useRef(false);
   const selectedRef = useRef(selectedFurn);
   selectedRef.current = selectedFurn;
   const movingRef = useRef(movingFurn);
@@ -1047,9 +1062,10 @@ function StudioFeedWorld({
       setPlacingItem(null);
       return;
     }
+    const chosenColor = sanitizeHexColor(placingColorRef.current ?? saveRef.current.backpackColors?.[itemId]);
     updateRoom(loc.roomId, (r) => ({
       ...r,
-      furniture: [...r.furniture, { instanceId: uid("f"), itemId, x, y, rotation: (rotation % 4) as 0 | 1 | 2 | 3 }]
+      furniture: [...r.furniture, { instanceId: uid("f"), itemId, x, y, rotation: (rotation % 4) as 0 | 1 | 2 | 3, ...(chosenColor ? { customColor: chosenColor } : {}) }]
     }));
     setSave((s) => {
       const bp = { ...s.backpack };
@@ -1418,6 +1434,13 @@ function StudioFeedWorld({
     e?.preventDefault();
     const text = chatInput.trim().slice(0, 200);
     if (!text) return;
+    const nowMs = Date.now();
+    chatTimestampsRef.current = chatTimestampsRef.current.filter((ts) => nowMs - ts < 4000);
+    if (chatTimestampsRef.current.length >= 3) {
+      showToast("Slow down — max 3 chat messages every 4 seconds.");
+      return;
+    }
+    chatTimestampsRef.current.push(nowMs);
     setChatInput("");
     const now = performance.now();
     bubbles.current.player = { text, until: now + 5000 };
@@ -1439,7 +1462,10 @@ function StudioFeedWorld({
       window.setTimeout(() => {
         if (!npcs.current.includes(n)) return;
         const blocked = saveRef.current.blockedIds ?? [];
-        if (blocked.includes(n.id) || blocked.includes(n.avatar.displayName.toLowerCase())) return;
+        const muted = saveRef.current.mutedIds ?? [];
+        const vMuted = locationRef.current.kind === "venue" ? (venueMutedRef.current[locationRef.current.venueId] ?? []) : [];
+        const lowerName = n.avatar.displayName.toLowerCase();
+        if (blocked.includes(n.id) || blocked.includes(lowerName) || muted.includes(n.id) || muted.includes(lowerName) || vMuted.includes(n.id) || vMuted.includes(lowerName)) return;
         if (!isWithinProximity(player.current.x, player.current.y, n.x, n.y)) return;
         const reply = n.replies[Math.floor(Math.random() * n.replies.length)];
         n.bubbleText = reply;
@@ -1773,17 +1799,20 @@ function StudioFeedWorld({
           const activeFriendsCount = s.friends.filter((f) => !s.blockedIds.includes(f.id) && !s.blockedIds.includes(f.name.toLowerCase())).length;
           const unlockedPlaquesNow = getUnlockedPlaques(s.earnedLikes, activeFriendsCount, s.founderAllPlaques);
 
-          let ghostOpt = null as null | { itemId: string; x: number; y: number; rotation: number; valid: boolean };
+          let ghostOpt = null as null | { itemId: string; x: number; y: number; rotation: number; valid: boolean; customColor?: string };
           if (ghost.current && (placingRef.current || movingRef.current)) {
-            const itemId = placingRef.current ?? furniture.find((f) => f.instanceId === movingRef.current)?.itemId;
+            const movingObj = furniture.find((f) => f.instanceId === movingRef.current);
+            const itemId = placingRef.current ?? movingObj?.itemId;
             if (itemId) {
-              const rot = placingRef.current ? ghostRotRef.current : furniture.find((f) => f.instanceId === movingRef.current)?.rotation ?? 0;
+              const rot = placingRef.current ? ghostRotRef.current : movingObj?.rotation ?? 0;
+              const gColor = placingRef.current ? (placingColorRef.current ?? s.backpackColors?.[itemId]) : movingObj?.customColor;
               ghostOpt = {
                 itemId,
                 x: ghost.current.x,
                 y: ghost.current.y,
                 rotation: rot,
-                valid: canPlaceAt(itemId, ghost.current.x, ghost.current.y, movingRef.current)
+                valid: canPlaceAt(itemId, ghost.current.x, ghost.current.y, movingRef.current),
+                customColor: gColor
               };
             }
           }
@@ -1854,18 +1883,81 @@ function StudioFeedWorld({
     });
   };
 
-  const buyFurniture = (id: string) => {
+  const buyFurniture = (id: string, customColor?: string) => {
     const item = FURN_BY_ID.get(id);
     if (!item) return;
+    const cleanColor = sanitizeHexColor(customColor);
     setSave((s) => {
       if (s.likes < item.priceLikes) {
         showToast("Need " + (item.priceLikes - s.likes) + " more Likes.");
         return s;
       }
       showToast(item.name + " — Added to Backpack!");
-      return { ...s, likes: s.likes - item.priceLikes, backpack: { ...s.backpack, [id]: (s.backpack[id] ?? 0) + 1 } };
+      const nextColors = cleanColor ? { ...(s.backpackColors ?? {}), [id]: cleanColor } : s.backpackColors;
+      return {
+        ...s,
+        likes: s.likes - item.priceLikes,
+        backpack: { ...s.backpack, [id]: (s.backpack[id] ?? 0) + 1 },
+        ...(nextColors ? { backpackColors: nextColors } : {})
+      };
     });
   };
+
+  const setBackpackItemColor = (itemId: string, color?: string) => {
+    const cleanColor = sanitizeHexColor(color);
+    setSave((s) => {
+      const next = { ...(s.backpackColors ?? {}) };
+      if (cleanColor) next[itemId] = cleanColor;
+      else delete next[itemId];
+      return { ...s, backpackColors: next };
+    });
+  };
+
+  const copyInviteLink = useCallback((target: { kind: "venue"; venueId: VenueId; label?: string } | { kind: "studio"; studioId: string; label?: string }) => {
+    const base = "https://ovks13.github.io/studiofeed/";
+    const url = target.kind === "venue"
+      ? base + "?venue=" + encodeURIComponent(target.venueId)
+      : base + "?studio=" + encodeURIComponent(target.studioId);
+    const label = target.label ?? (target.kind === "venue" ? "venue" : "studio");
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(url).then(
+        () => showToast("Copied invite link for " + label + "!"),
+        () => showToast("Invite link: " + url)
+      );
+    } else {
+      showToast("Invite link: " + url);
+    }
+  }, [showToast]);
+
+  // Deep-link auto-routing on load: ?venue=<venueId> or ?studio=<studioId>
+  useEffect(() => {
+    if (deepLinkHandledRef.current) return;
+    deepLinkHandledRef.current = true;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const venueParam = params.get("venue");
+      const studioParam = params.get("studio");
+      if (venueParam) {
+        const resolved = resolveVenueId(venueParam);
+        const vObj = VENUES.find((v) => v.id === resolved);
+        if (vObj) {
+          travel({ kind: "venue", venueId: vObj.id });
+          showToast("Joined via invite link: " + vObj.name);
+        }
+      } else if (studioParam) {
+        const found = saveRef.current.rooms.find((r) => r.id === studioParam);
+        if (found) {
+          travel({ kind: "private", roomId: found.id });
+          showToast("Entered studio via invite link: " + found.name);
+        } else if (saveRef.current.rooms[0]) {
+          travel({ kind: "private", roomId: saveRef.current.rooms[0].id });
+          showToast("Studio invite opened — entered " + saveRef.current.rooms[0].name);
+        }
+      }
+    } catch {
+      // ignore malformed URLs
+    }
+  }, []);
 
   const buyRoomSlot = () => {
     setSave((s) => {
@@ -1975,12 +2067,34 @@ function StudioFeedWorld({
       furniture: r.furniture.map((f) => (f.instanceId === selectedFurniture.instanceId ? { ...f, rotation: (((f.rotation + 1) % 4) as 0 | 1 | 2 | 3) } : f))
     }));
   };
+  const recolorSelected = (color?: string) => {
+    if (!currentRoom || !selectedFurniture || !canEditCurrentRoom) return;
+    const cleanColor = sanitizeHexColor(color);
+    updateRoom(currentRoom.id, (r) => ({
+      ...r,
+      furniture: r.furniture.map((f) =>
+        f.instanceId === selectedFurniture.instanceId
+          ? { ...f, customColor: cleanColor }
+          : f
+      )
+    }));
+  };
+
   const pickupSelected = () => {
     if (!currentRoom || !selectedFurniture || !canEditCurrentRoom) return;
     const itemId = selectedFurniture.itemId;
+    const savedColor = sanitizeHexColor(selectedFurniture.customColor);
     updateRoom(currentRoom.id, (r) => ({ ...r, furniture: r.furniture.filter((f) => f.instanceId !== selectedFurniture.instanceId) }));
-    setSave((s) => ({ ...s, backpack: { ...s.backpack, [itemId]: (s.backpack[itemId] ?? 0) + 1 } }));
+    setSave((s) => {
+      const nextColors = savedColor ? { ...(s.backpackColors ?? {}), [itemId]: savedColor } : s.backpackColors;
+      return {
+        ...s,
+        backpack: { ...s.backpack, [itemId]: (s.backpack[itemId] ?? 0) + 1 },
+        ...(nextColors ? { backpackColors: nextColors } : {})
+      };
+    });
     setSelectedFurn(null);
+    setFurnColorOpen(false);
     showToast("Picked up into Backpack.");
   };
 
@@ -2260,6 +2374,17 @@ function StudioFeedWorld({
             {locationName}
           </button>
           <button
+            className="glass-pill"
+            onClick={() =>
+              location.kind === "venue"
+                ? copyInviteLink({ kind: "venue", venueId: location.venueId, label: locationName })
+                : copyInviteLink({ kind: "studio", studioId: location.roomId, label: locationName })
+            }
+            title="Copy direct invite link to this room or venue"
+          >
+            <Link2 size={13} color="#38bdf8" /> Share Link
+          </button>
+          <button
             className="glass-pill profile-pill"
             onClick={() =>
               setProfileModal(
@@ -2386,17 +2511,55 @@ function StudioFeedWorld({
         </div>
       )}
 
-      {/* One-click furniture selection actions (Move, Rotate, Pick Up — NO Delete; owner-only) */}
+      {/* One-click furniture selection actions (Move, Rotate, Color, Pick Up — owner-only) */}
       {selectedFurniture && canEditCurrentRoom && !movingFurn && !placingItem && (
-        <div className="action-banner">
-          <span>{FURN_BY_ID.get(selectedFurniture.itemId)?.name}</span>
-          {selectedFurniture.itemId === "studio-desk-pc" && (
-            <button className="btn-primary" onClick={() => { setSelectedFurn(null); setModal("studio"); }}><Monitor size={14} /> Open DAW</button>
+        <div className="action-banner furn-action-wrap">
+          <div className="furn-action-row">
+            <span>{FURN_BY_ID.get(selectedFurniture.itemId)?.name}</span>
+            {selectedFurniture.itemId === "studio-desk-pc" && (
+              <button className="btn-primary" onClick={() => { setSelectedFurn(null); setFurnColorOpen(false); setModal("studio"); }}><Monitor size={14} /> Open DAW</button>
+            )}
+            <button className="btn-secondary" onClick={() => { setFurnColorOpen(false); setMovingFurn(selectedFurniture.instanceId); ghost.current = { x: selectedFurniture.x, y: selectedFurniture.y }; }}><Move size={14} /> Move</button>
+            <button className="btn-secondary" onClick={rotateSelected}><RotateCw size={14} /> Rotate</button>
+            <button className={"btn-secondary" + (furnColorOpen ? " active-btn" : "")} onClick={() => setFurnColorOpen((v) => !v)}><Palette size={14} /> Color</button>
+            <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Pick Up</button>
+            <button className="modal-close" onClick={() => { setSelectedFurn(null); setFurnColorOpen(false); }} aria-label="Deselect"><X size={16} /></button>
+          </div>
+          {furnColorOpen && (
+            <div className="furn-color-popover" role="group" aria-label="Recolor placed furniture">
+              <div className="bp-swatch-row compact">
+                {FURNITURE_COLOR_SWATCHES.map((sw) => {
+                  const isAct = (selectedFurniture.customColor ?? "").toLowerCase() === sw.hex.toLowerCase();
+                  return (
+                    <button
+                      key={sw.hex}
+                      type="button"
+                      className={"bp-swatch sm" + (isAct ? " active" : "")}
+                      style={{ background: sw.hex }}
+                      title={sw.name}
+                      onClick={() => recolorSelected(sw.hex)}
+                    />
+                  );
+                })}
+              </div>
+              <div className="furn-color-pop-actions">
+                <label className="bp-hex-picker compact">
+                  <input
+                    type="color"
+                    value={selectedFurniture.customColor ?? FURN_BY_ID.get(selectedFurniture.itemId)?.primaryColor ?? "#6b8f71"}
+                    onChange={(e) => recolorSelected(e.target.value)}
+                    aria-label="In-room custom furniture color"
+                  />
+                  <span>Hex</span>
+                </label>
+                {selectedFurniture.customColor && (
+                  <button type="button" className="bp-reset-color" onClick={() => recolorSelected(undefined)}>
+                    <RotateCcw size={11} /> Reset
+                  </button>
+                )}
+              </div>
+            </div>
           )}
-          <button className="btn-secondary" onClick={() => { setMovingFurn(selectedFurniture.instanceId); ghost.current = { x: selectedFurniture.x, y: selectedFurniture.y }; }}><Move size={14} /> Move</button>
-          <button className="btn-secondary" onClick={rotateSelected}><RotateCw size={14} /> Rotate</button>
-          <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Pick Up</button>
-          <button className="modal-close" onClick={() => setSelectedFurn(null)} aria-label="Deselect"><X size={16} /></button>
         </div>
       )}
 
@@ -2738,22 +2901,30 @@ function StudioFeedWorld({
       {modal === "backpack" && (
         <BackpackModal
           backpack={save.backpack}
+          backpackColors={save.backpackColors ?? {}}
           likes={likes}
           inPrivateRoom={location.kind === "private"}
           currentRoomName={currentRoom?.name ?? null}
           placedFurniture={currentRoom?.furniture ?? []}
-          onPlaceItem={(id) => {
+          onSetItemColor={setBackpackItemColor}
+          onPlaceItem={(id, customColor) => {
             setPlacingItem(id);
+            setPlacingColor(customColor);
             setSelectedFurn(null);
+            setFurnColorOpen(false);
             setGhostRot(0);
             ghost.current = { x: Math.round(player.current.x) + 1, y: Math.round(player.current.y) };
             setModal(null);
           }}
           onSelectPlaced={(instanceId) => {
             setSelectedFurn(instanceId);
+            setFurnColorOpen(false);
             setModal(null);
           }}
-          onBuyFurniture={buyFurniture}
+          onOpenPhoneCatalogue={() => {
+            setPhoneApp("chair");
+            setModal("phone");
+          }}
           onClose={() => setModal(null)}
         />
       )}
@@ -2781,6 +2952,42 @@ function StudioFeedWorld({
             setPhoneApp("socials");
           }}
         >
+          {phoneApp === "feed" && (
+            <FeedApp
+              playerTracks={save.tracks}
+              playerAvatar={save.avatar}
+              playerStudioName={save.rooms[0]?.name ?? "My Studio"}
+              onVoteTrack={(trackId, dir, isOwn) => {
+                if (isOwn) {
+                  setSave((s) => ({
+                    ...s,
+                    likes: dir === "up" ? s.likes + 1 : s.likes,
+                    earnedLikes: dir === "up" ? s.earnedLikes + 1 : s.earnedLikes,
+                    tracks: s.tracks.map((t) =>
+                      t.id === trackId
+                        ? { ...t, likes: (t.likes ?? 0) + (dir === "up" ? 1 : 0), downvotes: (t.downvotes ?? 0) + (dir === "down" ? 1 : 0) }
+                        : t
+                    )
+                  }));
+                }
+                showToast(dir === "up" ? "Upvoted track! +1 Like" : "Downvoted track");
+              }}
+              onVisitStudio={() => {
+                const room = save.rooms[0];
+                if (room) {
+                  setModal(null);
+                  travel({ kind: "private", roomId: room.id });
+                  showToast("Entered " + room.name);
+                }
+              }}
+              onVisitVenue={(venueId) => {
+                const vObj = VENUES.find((v) => v.id === venueId);
+                setModal(null);
+                travel({ kind: "venue", venueId });
+                if (vObj) showToast("Traveled to " + vObj.name);
+              }}
+            />
+          )}
           {phoneApp === "contacts" && (
             <div className="friends-list-wrap">
               <div className="phone-self-stats-bar">
@@ -3058,6 +3265,10 @@ function StudioFeedWorld({
             currentVenueId={location.kind === "venue" ? location.venueId : null}
             currentRoomId={location.kind === "private" ? location.roomId : null}
             onTravel={(venueId) => travel({ kind: "venue", venueId })}
+            onCopyVenueLink={(venueId) => {
+              const vObj = VENUES.find((v) => v.id === venueId);
+              copyInviteLink({ kind: "venue", venueId, label: vObj?.name ?? venueId });
+            }}
             onClose={() => setModal(null)}
             initialTab={worldTab === "rooms" ? "studios" : "public"}
             studiosCount={save.rooms.length + "/" + save.roomSlots + " studio slots"}
@@ -3081,6 +3292,7 @@ function StudioFeedWorld({
                           <div className="muted small">{shape.name} · {shape.dimensionsLabel} · {ROOM_ACCESS_LABELS[r.access.mode].label} · cap {r.access.capacityLimit} · {r.furniture.length} items</div>
                         </div>
                         <div className="row-gap">
+                          <button className="btn-secondary" onClick={() => copyInviteLink({ kind: "studio", studioId: r.id, label: r.name })} title="Copy studio invite link"><Link2 size={13} /> Invite</button>
                           <button className="btn-primary" disabled={here} onClick={() => travel({ kind: "private", roomId: r.id })}>{here ? "Here" : "Enter"}</button>
                           <button className="btn-secondary" onClick={() => setEditingRoom(editing ? null : r.id)}>{editing ? "Close" : "Manage"}</button>
                         </div>
@@ -3319,6 +3531,82 @@ function StudioFeedWorld({
               ? () => {
                   setProfileModal(null);
                   openSocialManager(null);
+                }
+              : undefined
+          }
+          isMuted={Boolean((save.mutedIds ?? []).includes(profileModal.id) || (save.mutedIds ?? []).includes(profileModal.displayName.toLowerCase()))}
+          isBlocked={Boolean(save.blockedIds.includes(profileModal.id) || save.blockedIds.includes(profileModal.displayName.toLowerCase()))}
+          onToggleMute={(prof) => {
+            const key = prof.displayName.toLowerCase();
+            setSave((s) => {
+              const cur = s.mutedIds ?? [];
+              const has = cur.includes(prof.id) || cur.includes(key);
+              const next = has ? cur.filter((x) => x !== prof.id && x !== key) : [...cur, key];
+              showToast(has ? "Unmuted " + prof.displayName : "Muted " + prof.displayName + " (proximity chat hidden)");
+              return { ...s, mutedIds: next };
+            });
+          }}
+          onToggleBlock={(prof) => {
+            const key = prof.displayName.toLowerCase();
+            setSave((s) => {
+              const has = s.blockedIds.includes(prof.id) || s.blockedIds.includes(key);
+              const next = has ? s.blockedIds.filter((x) => x !== prof.id && x !== key) : [...s.blockedIds, key];
+              showToast(has ? "Unblocked " + prof.displayName : "Blocked " + prof.displayName);
+              return { ...s, blockedIds: next };
+            });
+          }}
+          onReport={(prof, reason, details) => {
+            setSave((s) => ({
+              ...s,
+              reports: [
+                ...s.reports,
+                {
+                  id: uid("rep"),
+                  category: reason,
+                  text: `Reported ${prof.displayName}${details ? ": " + details : ""}`,
+                  at: Date.now()
+                }
+              ]
+            }));
+            showToast("Report submitted for " + prof.displayName + " (" + reason + ").");
+          }}
+          viewerIsFounder={isFounder}
+          inPublicVenue={location.kind === "venue"}
+          isVenueMuted={
+            location.kind === "venue" &&
+            Boolean(
+              (venueMutedIds[location.venueId] ?? []).includes(profileModal.id) ||
+              (venueMutedIds[location.venueId] ?? []).includes(profileModal.displayName.toLowerCase())
+            )
+          }
+          onFounderVenueMute={
+            isFounder && location.kind === "venue"
+              ? (prof) => {
+                  const vid = location.venueId;
+                  const key = prof.displayName.toLowerCase();
+                  setVenueMutedIds((prev) => {
+                    const cur = prev[vid] ?? [];
+                    const has = cur.includes(prof.id) || cur.includes(key);
+                    const next = has ? cur.filter((x) => x !== prof.id && x !== key) : [...cur, key];
+                    showToast(has ? "Unmuted " + prof.displayName + " in venue." : "Venue-muted " + prof.displayName + " (Founder).");
+                    return { ...prev, [vid]: next };
+                  });
+                }
+              : undefined
+          }
+          onFounderRemoveFromVenue={
+            isFounder && location.kind === "venue"
+              ? (prof) => {
+                  const key = prof.displayName.toLowerCase();
+                  npcs.current = npcs.current.filter((n) => n.id !== prof.id && n.avatar.displayName.toLowerCase() !== key);
+                  pushChat({
+                    senderId: "system",
+                    senderName: "Founder Moderation",
+                    text: prof.displayName + " was removed from the venue by Founder.",
+                    isSystem: true
+                  });
+                  showToast("Removed " + prof.displayName + " from venue.");
+                  setProfileModal(null);
                 }
               : undefined
           }

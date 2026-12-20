@@ -14,7 +14,7 @@ export function FurnitureStoreApp({
   likes: number;
   backpack: Record<string, number>;
   placedCounts: Record<string, number>;
-  onBuy: (itemId: string) => void;
+  onBuy: (itemId: string, customColor?: string) => void;
 }) {
   const bagTotal = useMemo(() => Object.values(backpack).reduce((a, b) => a + b, 0), [backpack]);
   const ownedCounts = useMemo(() => {

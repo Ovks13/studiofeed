@@ -165,7 +165,7 @@ const socialFollowLog: { from: string; target: string; platform: string; at: num
 
 /** Platforms that currently expose an OAuth-authorized follow API usable by third parties (none today for follows). */
 const OAUTH_FOLLOW_SUPPORT: Record<string, boolean> = {
-  tiktok: false, instagram: false, facebook: false, soundcloud: false, pinterest: false, snapchat: false
+  tiktok: false, instagram: false, appleMusic: false, soundcloud: false, spotify: false, snapchat: false
 };
 
 app.put("/api/auth/social-links", (req, res) => {

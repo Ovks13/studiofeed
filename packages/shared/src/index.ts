@@ -943,6 +943,8 @@ export interface PlacedFurniture {
   x: number;
   y: number;
   rotation: 0 | 1 | 2 | 3;
+  /** Optional custom hex color chosen in Backpack, Catalogue, or in-room Color menu. */
+  customColor?: string;
 }
 
 export interface PrivateRoom {

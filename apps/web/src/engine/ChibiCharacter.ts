@@ -345,7 +345,7 @@ function drawHairBack(ctx: Ctx, h: HairCtx, style: string) {
 
   switch (style) {
     case "long": {
-      const shift = h.profile ? -h.fx * 3.2 : 0;
+      const shift = h.profile ? -h.fx * 5.4 : -h.fx * 3.4;
       const shapePath1 = () => {
         hairSmooth(ctx, { ...h, hx: hx + shift * k }, [
           [-20, -12], [-23, 2], [-22 + sw, 18], [-17 + sw, 28], [-11 + sw, 24], [-6 + sw, 29],
@@ -360,7 +360,7 @@ function drawHairBack(ctx: Ctx, h: HairCtx, style: string) {
       break;
     }
     case "bob": {
-      const shift = h.profile ? -h.fx * 2.6 : 0;
+      const shift = h.profile ? -h.fx * 4.2 : -h.fx * 2.8;
       const shapePath2 = () => {
         hairSmooth(ctx, { ...h, hx: hx + shift * k }, [
           [-20, -12], [-22, 0], [-21, 13], [-16, 18], [-8, 19], [0, 18], [8, 19], [16, 18], [21, 13], [22, 0], [20, -12], [0, -22]
@@ -374,12 +374,13 @@ function drawHairBack(ctx: Ctx, h: HairCtx, style: string) {
       break;
     }
     case "ponytail": {
-      const side = h.profile ? -h.fx : 1;
-      const px = hx + side * R * (h.profile ? 0.92 : 0.96);
+      // Swings cleanly behind the head on E/W and onto the far rear side on SE/SW
+      const side = h.profile ? -h.fx : Math.abs(h.fx) > 0.2 ? -Math.sign(h.fx) : 1;
+      const px = hx + side * R * (h.profile ? 0.96 : 0.94);
       const shapePath3 = () => {
         ctx.beginPath();
         ctx.moveTo(px - side * 3 * k, hy - 11 * k);
-        ctx.bezierCurveTo(px + side * 16 * k, hy - 17 * k, px + side * 20 * k + sw, hy + 4 * k, px + side * 10 * k + sw * 1.4, hy + 24 * k);
+        ctx.bezierCurveTo(px + side * 17 * k, hy - 17 * k, px + side * 21 * k + sw, hy + 4 * k, px + side * 11 * k + sw * 1.4, hy + 25 * k);
         ctx.quadraticCurveTo(px + side * 7 * k + sw, hy + 14 * k, px + side * 2 * k, hy + 12 * k);
         ctx.bezierCurveTo(px + side * 9 * k, hy + 2 * k, px + side * 6 * k, hy - 7 * k, px - side * 3 * k, hy - 11 * k);
         ctx.closePath();
@@ -391,34 +392,48 @@ function drawHairBack(ctx: Ctx, h: HairCtx, style: string) {
       }, 2.4);
       // subtle hair tie
       const shapePath4 = () => {
-        ell(ctx, px + side * 1 * k, hy - 9.5 * k, 3.2 * k, 2.8 * k);
+        ell(ctx, px + side * 1.2 * k, hy - 9.5 * k, 3.2 * k, 2.8 * k);
       };
       shapePath4();
       cel(ctx, shapePath4, "#334155", undefined, 1.4);
       break;
     }
     case "afro": {
+      const afroShift = h.profile ? -h.fx * 3.8 * k : -h.fx * 2.2 * k;
       const shapePath5 = () => {
-        puff(ctx, hx, hy - 4 * k, R * 1.5, R * 1.42, 12);
+        puff(ctx, hx + afroShift, hy - 4 * k, R * 1.5, R * 1.42, 12);
       };
       shapePath5();
       cel(ctx, shapePath5, base, () => {
         ctx.beginPath();
-        ctx.ellipse(hx + R * 0.9, hy + R * 0.6, R * 1.3, R * 1.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(hx + afroShift + R * 0.9, hy + R * 0.6, R * 1.3, R * 1.2, 0, 0, Math.PI * 2);
       }, 2.4);
       break;
     }
     case "buns": {
-      const shapePath6 = () => {
-        puff(ctx, hx - R * 0.9, hy - R * 0.92, R * 0.48, R * 0.46, 8);
-      };
-      shapePath6();
-      cel(ctx, shapePath6, base, undefined, 2.2);
-      const shapePath7 = () => {
-        puff(ctx, hx + R * 0.9, hy - R * 0.92, R * 0.48, R * 0.46, 8);
-      };
-      shapePath7();
-      cel(ctx, shapePath7, base, undefined, 2.2);
+      if (h.profile) {
+        // Side profile: draw ONLY the recessed far-side bun behind the head; foreground bun is drawn in drawHairTop for true 3D depth
+        const farX = hx - h.fx * R * 0.34;
+        const farY = hy - R * 1.04;
+        const farBun = () => puff(ctx, farX, farY, R * 0.42, R * 0.4, 8);
+        farBun();
+        cel(ctx, farBun, shade(base, -0.08), undefined, 2.0);
+      } else {
+        // Front / 3-4: shift buns horizontally with head turn and scale far bun slightly smaller
+        const turnShift = h.fx * R * 0.32;
+        const leftScale = h.fx > 0.1 ? 0.9 : 1.04;
+        const rightScale = h.fx < -0.1 ? 0.9 : 1.04;
+        const shapePath6 = () => {
+          puff(ctx, hx - R * 0.88 + turnShift, hy - R * 0.92, R * 0.48 * leftScale, R * 0.46 * leftScale, 8);
+        };
+        shapePath6();
+        cel(ctx, shapePath6, base, undefined, 2.2);
+        const shapePath7 = () => {
+          puff(ctx, hx + R * 0.88 + turnShift, hy - R * 0.92, R * 0.48 * rightScale, R * 0.46 * rightScale, 8);
+        };
+        shapePath7();
+        cel(ctx, shapePath7, base, undefined, 2.2);
+      }
       break;
     }
     default:
@@ -449,7 +464,7 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
 
   if (back) {
     // Three-quarter rear shift for NE/NW so hair details follow head angle naturally
-    const rearShift = fx * 2.4 * k;
+    const rearShift = fx * 4.8 * k;
     const hb: HairCtx = { ...h, hx: hx + rearShift * 0.25 };
     const strandCol = hexLum(col) < 0.12 ? shade(col, 0.22) : shade(col, -0.32);
 
@@ -761,40 +776,57 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
   }
 
   // Front, three-quarter front (SE/SW), and side profile (E/W) views
-  const shift = profile ? -fx * 2.2 : fx * 1.2;
+  // Shift crown, bangs, and part smoothly with fx so turning the head visibly rotates the hairstyle in 3D
+  const shift = profile ? -fx * 1.4 : fx * 3.2;
   const hh: HairCtx = { ...h, hx: hx + shift * k };
   const mirror = fx < -0.1; // author shapes facing right; mirror for left-facing
 
   const frontHairPath = () => {
     if (profile && style !== "afro") {
-      // Side profile: full back-of-skull hair coverage down to the nape on the rear side (-x when facing right)
-      const hp: HairCtx = { ...hh, hx: hx - fx * 1.2 * k };
+      // Side profile: each hairstyle has its own unmistakable rotated silhouette
+      const hp: HairCtx = { ...hh, hx: hx - fx * 1.0 * k };
       const pm = fx < 0;
       if (style === "fade") {
+        // High tapered temple fade + textured spiky top projecting slightly forward at the brow
         hairSmooth(ctx, hp, [
-          [-19.5, 14], [-21, 3], [-21, -7], [-16.5, -16.5], [-8, -21.5], [1, -22.5], [10, -19.5], [16, -14], [17.5, -8.5],
-          [11, -10.5], [4, -8.5], [-3, -8.5], [-8.5, -4], [-10.5, 5], [-13, 13.5], [-16.5, 16.5]
+          [-19, 10], [-20.5, 1], [-20.5, -8], [-16, -17.5], [-9, -22.5], [-2, -24.5], [4, -22.5], [10, -25], [15, -20], [19.5, -14], [18.5, -9],
+          [11.5, -10.5], [4.5, -9.5], [-3, -9.2], [-9.5, -6.5], [-12.5, 1], [-14.5, 9], [-17, 13.5]
         ], pm);
       } else if (style === "slick") {
+        // Sleek swept-back pompadour wave lifting cleanly above the forehead and flowing back
         hairSmooth(ctx, hp, [
-          [-19.5, 15.5], [-21.5, 4], [-21, -7], [-16.5, -16.5], [-8, -21.8], [1, -22.5], [10, -19.5], [16.5, -14], [18, -8.5],
-          [11.5, -10.5], [4, -8.8], [-3.5, -8.5], [-9.5, -3.5], [-11, 6], [-13.5, 15], [-16.8, 18]
+          [-19.5, 15], [-22, 4], [-22, -7], [-17, -17], [-8, -22.5], [2, -24], [12, -23.5], [19.5, -17.5], [19, -10.5],
+          [11.5, -12.5], [3.5, -10.5], [-4, -9], [-10, -3.5], [-11.8, 5.5], [-14, 14.5], [-17.2, 17.8]
         ], pm);
       } else if (style === "wavy") {
+        // Layered directional S-waves cascading down the rear nape & sweeping forward over the brow
         hairSmooth(ctx, hp, [
-          [-20.5, 16.5], [-23, 5], [-22.5, -5], [-19, -14], [-13, -20], [-6, -23.5], [2, -22.5], [10, -20.5], [17, -15.5], [18.5, -9.5],
-          [12, -10.5], [5.5, -7.8], [-1.5, -8.8], [-8, -4.5], [-11.5, 4], [-13.5, 14], [-16.8, 19]
+          [-20.5, 19], [-24, 12], [-21.5, 5], [-24, -2], [-21, -10], [-16, -18.5], [-8, -23.5], [1, -24], [10, -21.5], [17.5, -15.5], [19.5, -8.5],
+          [12.5, -9.5], [7, -6.5], [1, -8.5], [-6, -5], [-10.5, 3], [-12.5, 13], [-16, 21]
         ], pm);
-      } else if (style === "buns" || style === "ponytail") {
+      } else if (style === "ponytail") {
+        // Pulled-tight sleek crown sweeping directly back toward the rear ponytail tie
         hairSmooth(ctx, hp, [
-          [-19.5, 16], [-21.5, 4], [-21, -7], [-15.5, -17], [-6.5, -21.5], [3, -21.5], [11.5, -17.5], [16.8, -11.5], [17.8, -7],
-          [10.5, -9], [3, -6.5], [-4, -8.5], [-9.5, -3.5], [-11.5, 5], [-13.5, 14.5], [-16.5, 18]
+          [-19.5, 13], [-21.5, 2], [-20.8, -8], [-15, -17.5], [-6, -21.8], [3.5, -21.5], [12, -17.5], [17, -11.5], [17.5, -7.5],
+          [10, -10], [2.5, -8.5], [-4.5, -9], [-10, -4], [-12, 4], [-14, 12], [-16.8, 15.5]
+        ], pm);
+      } else if (style === "buns") {
+        // Pulled-up neat crown (foreground depth-offset bun drawn right after fill)
+        hairSmooth(ctx, hp, [
+          [-19.5, 14], [-21.2, 3], [-20.8, -8], [-15, -17.5], [-6, -21.8], [3.5, -21.5], [12, -17.5], [17, -11.5], [17.8, -7],
+          [10.5, -9.5], [3, -7], [-4, -8.5], [-9.5, -3.5], [-11.5, 4.5], [-13.8, 13], [-16.5, 16.5]
+        ], pm);
+      } else if (style === "bob") {
+        // Rounded sculpted bob with a distinct angled chin-length curve cupping forward toward the jaw
+        hairSmooth(ctx, hp, [
+          [-20.5, 16], [-23, 4], [-21.8, -8], [-15.5, -18], [-6, -22.5], [3.5, -22.8], [12, -19.5], [18, -14], [19, -7.5],
+          [12.5, -9], [7, -5.5], [1.5, -8], [-4.5, -3.5], [-7, 6], [-5.5, 16.5], [-11.5, 19], [-17.5, 19]
         ], pm);
       } else {
-        // long / bob: full back-of-head & side lock framing the face
+        // long: sleek crown + face-framing front lock + flowing drape behind ear/shoulder
         hairSmooth(ctx, hp, [
-          [-21, 18], [-23, 4], [-21.5, -8], [-15.5, -18], [-6, -22], [3, -23], [11.5, -20], [17.5, -15], [19, -9],
-          [13, -10.5], [8, -6], [3, -9.5], [-2.5, -5], [-8.5, -7.5], [-11.5, 0], [-13, 10], [-15.5, 19]
+          [-21, 22], [-23.5, 6], [-21.8, -8], [-15.5, -18], [-6, -22.5], [3.5, -23], [12, -20], [18, -14.5], [19.2, -8],
+          [13, -9.5], [8.5, -5], [3.5, -8.5], [-2, -4], [-8, -6.5], [-11, 2], [-12.5, 13], [-15.5, 23]
         ], pm);
       }
       return;
@@ -808,7 +840,7 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
         hairSmooth(ctx, hh, [[-20, 3], [-21, -7], [-17, -16], [-9, -21], [1, -22], [11, -19], [18, -13], [21, -5], [19, 0], [15, -6], [8, -9], [-2, -9], [-12, -6], [-17, -1]], mirror);
         break;
       case "wavy":
-        hairSmooth(ctx, hh, [[-20, 4], [-22, -5], [-19, -13], [-21, -18], [-13, -19], [-10, -24], [-3, -21], [3, -25], [8, -20], [15, -21], [16, -15], [22, -11], [19, -5], [21, 2], [16, 6], [13, -2], [8, -6], [3, -1], [-2, -6], [-9, -3], [-13, 3], [-16, 8]]);
+        hairSmooth(ctx, hh, [[-20, 4], [-22, -5], [-19, -13], [-21, -18], [-13, -19], [-10, -24], [-3, -21], [3, -25], [8, -20], [15, -21], [16, -15], [22, -11], [19, -5], [21, 2], [16, 6], [13, -2], [8, -6], [3, -1], [-2, -6], [-9, -3], [-13, 3], [-16, 8]], mirror);
         break;
       case "afro": {
         const cx = hh.hx;
@@ -877,11 +909,31 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
 
   if (style === "fade") {
     ctx.save();
-    ctx.fillStyle = shade(col, 0.2);
-    ctx.globalAlpha = 0.45;
-    ell(ctx, hx - dir * R * 0.92 + shift * k, hy - 1 * k, R * 0.16, R * 0.3);
+    ctx.fillStyle = shade(col, 0.22);
+    ctx.globalAlpha = profile ? 0.55 : 0.45;
+    if (profile) {
+      // Tapered temple fade gradient above the ear
+      ell(ctx, hx - fx * R * 0.56, hy + 2.5 * k, R * 0.22, R * 0.38);
+    } else {
+      ell(ctx, hx - dir * R * 0.92 + shift * k, hy - 1 * k, R * 0.16, R * 0.3);
+    }
     ctx.fill();
     ctx.restore();
+  }
+
+  // Side-profile foreground bun for true 3D depth (recessed rear bun is in drawHairBack)
+  if (profile && style === "buns") {
+    const nearX = hx + fx * R * 0.18;
+    const nearY = hy - R * 0.96;
+    const nearBun = () => puff(ctx, nearX, nearY, R * 0.48, R * 0.46, 8);
+    nearBun();
+    cel(ctx, nearBun, col, () => {
+      ctx.beginPath();
+      ctx.ellipse(nearX + R * 0.22, nearY + R * 0.22, R * 0.42, R * 0.42, 0, 0, Math.PI * 2);
+    }, 2.2, -0.2);
+    const tie = () => ell(ctx, nearX - fx * R * 0.08, nearY + R * 0.34, 3.2 * k, 1.8 * k, fx * 0.35);
+    tie();
+    cel(ctx, tie, "#334155", undefined, 1.2);
   }
 }
 
@@ -1682,46 +1734,86 @@ function drawHat(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, f
 
   ctx.save();
   if (style === "backwards-snapback") {
-    const capCol = "#1f2937";
-    const brimCol = "#111827";
+    const capCol = "#24344d";
+    const brimCol = "#162235";
+    const underBrim = "#38bdf8";
     const accent = "#38bdf8";
 
-    // Backwards snapback: visor/brim extends BEHIND the head (opposite facing direction)
+    // Backwards snapback: bold, long flat visor extending BEHIND the head (-fx) with a crisp contrasting under-brim edge
     const drawBackwardsBrim = () => {
       ctx.beginPath();
       if (profile) {
-        // Side/profile view (E/W): visor extends behind the head (-fx)
-        ctx.moveTo(hx + fx * 4 * k, hy - 8.4 * k);
-        ctx.quadraticCurveTo(hx - fx * 15 * k, hy - 10.6 * k, hx - fx * 26.5 * k, hy - 6.8 * k);
-        ctx.quadraticCurveTo(hx - fx * 14 * k, hy - 3.8 * k, hx + fx * 2 * k, hy - 6.2 * k);
+        // Side/profile view (E/W): bold flat snapback bill projecting clearly backward (-fx)
+        ctx.moveTo(hx - fx * 10 * k, hy - 9.4 * k);
+        ctx.lineTo(hx - fx * 34.5 * k, hy - 8.2 * k);
+        ctx.quadraticCurveTo(hx - fx * 35.8 * k, hy - 5.6 * k, hx - fx * 33.2 * k, hy - 4.6 * k);
+        ctx.lineTo(hx - fx * 9 * k, hy - 5.8 * k);
       } else if (back) {
-        // Back view (N/NE/NW): visor extends toward the viewer, shifted opposite fx
-        const shift = -fx * 5.2 * k;
-        ctx.moveTo(hx - 18.5 * k + shift * 0.45, hy - 8.0 * k);
-        ctx.quadraticCurveTo(hx + shift, hy - 13.8 * k, hx + 18.5 * k + shift * 0.45, hy - 8.0 * k);
-        ctx.quadraticCurveTo(hx + shift, hy - 4.0 * k, hx - 18.5 * k + shift * 0.45, hy - 8.0 * k);
+        // Back view (N/NE/NW): wide flat snapback bill projecting prominently toward the viewer
+        const shift = -fx * 6.5 * k;
+        ctx.moveTo(hx - 20.5 * k + shift * 0.45, hy - 8.2 * k);
+        ctx.quadraticCurveTo(hx + shift, hy - 11.2 * k, hx + 20.5 * k + shift * 0.45, hy - 8.2 * k);
+        ctx.quadraticCurveTo(hx + 21.5 * k + shift * 0.55, hy - 2.2 * k, hx + 16.5 * k + shift * 0.85, hy + 0.2 * k);
+        ctx.quadraticCurveTo(hx + shift * 1.05, hy + 2.6 * k, hx - 16.5 * k + shift * 0.85, hy + 0.2 * k);
+        ctx.quadraticCurveTo(hx - 21.5 * k + shift * 0.55, hy - 2.2 * k, hx - 20.5 * k + shift * 0.45, hy - 8.2 * k);
+      } else if (Math.abs(fx) > 0.2) {
+        // 3/4 front view (SE/SW): flat bill projects unmistakably out behind the far rear side (-fx)
+        const d = -Math.sign(fx);
+        ctx.moveTo(hx + d * 12 * k, hy - 9.4 * k);
+        ctx.lineTo(hx + d * 29.5 * k, hy - 8.0 * k);
+        ctx.quadraticCurveTo(hx + d * 30.8 * k, hy - 5.6 * k, hx + d * 28.0 * k, hy - 4.6 * k);
+        ctx.lineTo(hx + d * 11 * k, hy - 5.8 * k);
       } else {
-        // Front / 3-4 view (S/SE/SW): visor peeks out behind the crown on the far side (-fx)
-        const shift = -fx * 9.5 * k;
-        ctx.moveTo(hx - 18.0 * k + shift * 0.55, hy - 8.2 * k);
-        ctx.quadraticCurveTo(hx + shift, hy - 12.2 * k, hx + 18.0 * k + shift * 0.55, hy - 8.2 * k);
-        ctx.quadraticCurveTo(hx + shift, hy - 4.6 * k, hx - 18.0 * k + shift * 0.55, hy - 8.2 * k);
+        // Pure front view (S): flat bill peeks cleanly out behind both rear edges
+        ctx.moveTo(hx - 22.8 * k, hy - 8.4 * k);
+        ctx.quadraticCurveTo(hx, hy - 11.5 * k, hx + 22.8 * k, hy - 8.4 * k);
+        ctx.quadraticCurveTo(hx + 22.2 * k, hy - 4.8 * k, hx + 18.0 * k, hy - 4.8 * k);
+        ctx.lineTo(hx - 18.0 * k, hy - 4.8 * k);
+        ctx.quadraticCurveTo(hx - 22.2 * k, hy - 4.8 * k, hx - 22.8 * k, hy - 8.4 * k);
       }
       ctx.closePath();
     };
 
-    // When facing front (S/SE/SW) or profile (E/W), the backwards brim sits behind/off the rear of the crown
-    if (!back) {
+    const drawUnderBrimAccent = () => {
+      ctx.save();
+      ctx.strokeStyle = underBrim;
+      ctx.lineWidth = 1.65 * k;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      if (profile) {
+        ctx.moveTo(hx - fx * 15 * k, hy - 5.3 * k);
+        ctx.lineTo(hx - fx * 33.4 * k, hy - 4.9 * k);
+      } else if (back) {
+        const shift = -fx * 6.5 * k;
+        ctx.moveTo(hx - 16.5 * k + shift * 0.85, hy + 0.0 * k);
+        ctx.quadraticCurveTo(hx + shift * 1.05, hy + 2.4 * k, hx + 16.5 * k + shift * 0.85, hy + 0.0 * k);
+      } else if (Math.abs(fx) > 0.2) {
+        const d = -Math.sign(fx);
+        ctx.moveTo(hx + d * 15 * k, hy - 5.4 * k);
+        ctx.lineTo(hx + d * 28.2 * k, hy - 4.9 * k);
+      } else {
+        ctx.moveTo(hx - 22.0 * k, hy - 5.6 * k);
+        ctx.lineTo(hx - 18.0 * k, hy - 5.1 * k);
+        ctx.moveTo(hx + 18.0 * k, hy - 5.1 * k);
+        ctx.lineTo(hx + 22.0 * k, hy - 5.6 * k);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    // For S / SE / SW, brim peeks behind the crown
+    if (!back && !profile) {
       drawBackwardsBrim();
       cel(ctx, drawBackwardsBrim, brimCol, undefined, 1.8, -0.15);
+      drawUnderBrimAccent();
     }
 
     // Structured 6-panel dome
     const crown = () => {
       ctx.beginPath();
-      ctx.moveTo(hx - 18.8 * k, hy - 7.5 * k);
-      ctx.bezierCurveTo(hx - 19.5 * k, hy - 24.5 * k, hx + 19.5 * k, hy - 24.5 * k, hx + 18.8 * k, hy - 7.5 * k);
-      ctx.quadraticCurveTo(hx, hy - 5.2 * k, hx - 18.8 * k, hy - 7.5 * k);
+      ctx.moveTo(hx - 19.2 * k, hy - 7.5 * k);
+      ctx.bezierCurveTo(hx - 19.8 * k, hy - 25.0 * k, hx + 19.8 * k, hy - 25.0 * k, hx + 19.2 * k, hy - 7.5 * k);
+      ctx.quadraticCurveTo(hx, hy - 5.2 * k, hx - 19.2 * k, hy - 7.5 * k);
       ctx.closePath();
     };
     crown();
@@ -1731,55 +1823,69 @@ function drawHat(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, f
     }, 2.0, -0.22);
 
     // Panel seam lines & top button
-    strokeLine(ctx, "rgba(255,255,255,0.14)", 0.95 * k, [[hx - 9 * k, hy - 7.6 * k], [hx - 3 * k, hy - 21 * k]]);
-    strokeLine(ctx, "rgba(255,255,255,0.14)", 0.95 * k, [[hx + 9 * k, hy - 7.6 * k], [hx + 3 * k, hy - 21 * k]]);
-    ell(ctx, hx, hy - 21.8 * k, 2.0 * k, 1.2 * k);
+    strokeLine(ctx, "rgba(255,255,255,0.16)", 0.95 * k, [[hx - 9 * k, hy - 7.6 * k], [hx - 3 * k, hy - 21.5 * k]]);
+    strokeLine(ctx, "rgba(255,255,255,0.16)", 0.95 * k, [[hx + 9 * k, hy - 7.6 * k], [hx + 3 * k, hy - 21.5 * k]]);
+    ell(ctx, hx, hy - 22.2 * k, 2.1 * k, 1.25 * k);
     ctx.fillStyle = accent;
     ctx.fill();
 
     if (back) {
-      // Back view (N/NE/NW): emblem panel on the rear + curved visor extending toward viewer
-      rrect(ctx, hx - 3.6 * k - fx * 2.2 * k, hy - 14.5 * k, 7.2 * k, 4.0 * k, 1.2 * k);
+      // Back view (N/NE/NW): emblem panel on rear-facing crown + prominent flat visor toward viewer
+      rrect(ctx, hx - 4.0 * k - fx * 3.0 * k, hy - 15.2 * k, 8.0 * k, 4.4 * k, 1.3 * k);
       ctx.fillStyle = accent;
       ctx.fill();
       drawBackwardsBrim();
       cel(ctx, drawBackwardsBrim, brimCol, undefined, 1.8, -0.18);
+      drawUnderBrimAccent();
     } else if (profile) {
-      // Side/profile view (E/W): snapback keyhole notch & plastic strap on the forehead side (+fx)
-      const kx = hx + fx * 13.8 * k;
-      ctx.fillStyle = shade(a.skinTone || "#d89b6a", -0.06);
-      ctx.beginPath();
-      ctx.arc(kx, hy - 7.3 * k, 3.6 * k, Math.PI, 0);
-      ctx.closePath();
-      ctx.fill();
-      rrect(ctx, kx - 3.2 * k, hy - 8.3 * k, 6.4 * k, 2.0 * k, 0.9 * k);
-      ctx.fillStyle = "#334155";
-      ctx.fill();
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 0.75 * k;
-      ctx.stroke();
-    } else {
-      // Front / 3-4 view (S/SE/SW): keyhole cutout + studded snapback plastic strap right above forehead
-      const kx = hx + fx * 3.0 * k;
+      // Side/profile view (E/W): draw bold flat backwards brim projecting cleanly from rear crown
+      drawBackwardsBrim();
+      cel(ctx, drawBackwardsBrim, brimCol, undefined, 1.8, -0.15);
+      drawUnderBrimAccent();
+      // Open snapback keyhole arch & studded plastic strap on the forehead side (+fx)
+      const kx = hx + fx * 13.4 * k;
       ctx.fillStyle = shade(a.skinTone || "#d89b6a", -0.05);
       ctx.beginPath();
-      ctx.arc(kx, hy - 7.2 * k, 5.2 * k, Math.PI, 0);
+      ctx.arc(kx, hy - 7.1 * k, 4.2 * k, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.0 * k;
+      ctx.lineWidth = 0.85 * k;
       ctx.stroke();
-      // Plastic snapback strap with subtle studs
-      rrect(ctx, kx - 5.6 * k, hy - 8.4 * k, 11.2 * k, 2.3 * k, 1.0 * k);
-      ctx.fillStyle = "#334155";
+      rrect(ctx, kx - 3.8 * k, hy - 8.4 * k, 7.6 * k, 2.3 * k, 1.0 * k);
+      ctx.fillStyle = "#475569";
       ctx.fill();
       ctx.strokeStyle = "#0f172a";
       ctx.lineWidth = 0.8 * k;
       ctx.stroke();
-      ctx.fillStyle = "#94a3b8";
-      for (const dx of [-2.4, 0, 2.4]) {
+      ctx.fillStyle = "#cbd5e1";
+      for (const dx of [-1.8, 0, 1.8]) {
         ctx.beginPath();
-        ctx.arc(kx + dx * k, hy - 7.25 * k, 0.55 * k, 0, Math.PI * 2);
+        ctx.arc(kx + dx * k, hy - 7.25 * k, 0.52 * k, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Front / 3-4 view (S/SE/SW): unmistakable open snapback keyhole cutout + studded plastic strap above forehead
+      const kx = hx + fx * 4.6 * k;
+      ctx.fillStyle = shade(a.skinTone || "#d89b6a", -0.05);
+      ctx.beginPath();
+      ctx.arc(kx, hy - 7.0 * k, 5.8 * k, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1.05 * k;
+      ctx.stroke();
+      // Plastic snapback strap with clear studs
+      rrect(ctx, kx - 6.2 * k, hy - 8.5 * k, 12.4 * k, 2.5 * k, 1.1 * k);
+      ctx.fillStyle = "#475569";
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 0.85 * k;
+      ctx.stroke();
+      ctx.fillStyle = "#e2e8f0";
+      for (const dx of [-3.0, -1.0, 1.0, 3.0]) {
+        ctx.beginPath();
+        ctx.arc(kx + dx * k, hy - 7.25 * k, 0.58 * k, 0, Math.PI * 2);
         ctx.fill();
       }
     }

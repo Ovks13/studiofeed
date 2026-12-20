@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_VENUE_ID, VENUES, VenueId, VenueInfo } from "@studiofeed/shared";
 import { buildVenueLayout } from "../data/WorldLayouts";
 import { renderScene, RenderCharacter } from "../engine/IsoRenderer";
-import { MapPin, Users, Heart } from "lucide-react";
+import { MapPin, Users, Heart, Link2 } from "lucide-react";
 import { drawAvatarPreview } from "../engine/IsoRenderer";
 import type { AvatarConfig } from "@studiofeed/shared";
 
@@ -255,6 +255,7 @@ export function GlobalWorldMap({
   currentVenueId,
   currentRoomId,
   onTravel,
+  onCopyVenueLink,
   onClose,
   initialTab = "public",
   studios,
@@ -265,6 +266,7 @@ export function GlobalWorldMap({
   currentVenueId: VenueId | null;
   currentRoomId: string | null;
   onTravel: (venueId: VenueId) => void;
+  onCopyVenueLink?: (venueId: VenueId) => void;
   onClose: () => void;
   initialTab?: NavTab;
   studios: React.ReactNode;
@@ -410,6 +412,17 @@ export function GlobalWorldMap({
                       {v.name}
                       {here && <span className="sfn-here-tag">Here</span>}
                     </button>
+                    {onCopyVenueLink && (
+                      <button
+                        type="button"
+                        className="sfn-share-btn"
+                        onClick={() => onCopyVenueLink(pin.id)}
+                        aria-label={"Copy invite link for " + v.name}
+                        title={"Copy invite link for " + v.name}
+                      >
+                        <Link2 size={12} />
+                      </button>
+                    )}
                     <button type="button" className="sfn-go" onClick={() => onTravel(pin.id)} aria-label={"Go to " + v.name}>
                       Go!
                     </button>

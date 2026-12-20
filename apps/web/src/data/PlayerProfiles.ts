@@ -48,14 +48,14 @@ function mkSocials(entries: [SocialPlatform, string, boolean?][]): SocialLink[] 
 /** Sample Auras across venues: a realistic mix of linked socials and all 3 privacy settings. */
 const PRESET_SOCIALS: Record<string, { audience: SocialShareAudience; links: SocialLink[] }> = {
   maya: { audience: "everyone", links: mkSocials([["tiktok", "maya.beats"], ["instagram", "mayamakesmusic"], ["soundcloud", "mayasounds"], ["snapchat", "maya_snaps", false]]) },
-  devon: { audience: "friends", links: mkSocials([["soundcloud", "devonconcrete"], ["tiktok", "devon.dj"], ["facebook", "devon.berlin.dj"]]) },
-  sora: { audience: "private", links: mkSocials([["instagram", "sora.sunset"], ["pinterest", "sorasunset"]]) },
+  devon: { audience: "friends", links: mkSocials([["soundcloud", "devonconcrete"], ["tiktok", "devon.dj"], ["appleMusic", "devon.berlin.dj"]]) },
+  sora: { audience: "private", links: mkSocials([["instagram", "sora.sunset"], ["spotify", "sorasunset"]]) },
   leo: { audience: "friends", links: mkSocials([["instagram", "leo.vinyl"], ["snapchat", "leo_brooklyn"], ["soundcloud", "leogroove", false]]) },
-  priya: { audience: "everyone", links: mkSocials([["pinterest", "priyastudio"], ["facebook", "priya.budapest"], ["instagram", "priya.thermal"]]) },
+  priya: { audience: "everyone", links: mkSocials([["spotify", "artist/priyastudio"], ["appleMusic", "priya.budapest"], ["instagram", "priya.thermal"]]) },
   kai: { audience: "private", links: mkSocials([["tiktok", "kai.lofi"]]) },
   nia: { audience: "everyone", links: mkSocials([["tiktok", "nia.waves"], ["snapchat", "niawaves"]]) },
   marco: { audience: "friends", links: mkSocials([["soundcloud", "marco.rio"], ["instagram", "marco.rio"]]) },
-  amara: { audience: "everyone", links: mkSocials([["instagram", "amara.lagos"], ["pinterest", "amaralagos"], ["tiktok", "amara.afro"]]) }
+  amara: { audience: "everyone", links: mkSocials([["instagram", "amara.lagos"], ["spotify", "amara.lagos"], ["tiktok", "amara.afro"]]) }
 };
 
 function socialsForName(name: string, seedKey: string): { socialLinks: SocialLink[]; socialShareAudience: SocialShareAudience } {
@@ -65,7 +65,7 @@ function socialsForName(name: string, seedKey: string): { socialLinks: SocialLin
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 14) || "aura";
   const audiences: SocialShareAudience[] = ["everyone", "friends", "everyone", "private", "friends"];
   const audience = audiences[h % audiences.length];
-  const pool: SocialPlatform[] = ["tiktok", "instagram", "soundcloud", "snapchat", "facebook", "pinterest"];
+  const pool: SocialPlatform[] = ["tiktok", "instagram", "soundcloud", "snapchat", "appleMusic", "spotify"];
   const count = 1 + (h % 3);
   const entries: [SocialPlatform, string, boolean?][] = [];
   for (let i = 0; i < count; i++) {

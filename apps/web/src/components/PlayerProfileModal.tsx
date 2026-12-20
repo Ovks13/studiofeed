@@ -1,9 +1,28 @@
-import React, { useEffect, useRef } from "react";
-import { Award, Crown, Heart, MapPin, MessageCircle, Music, ThumbsDown, UserPlus, Users, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Award,
+  Ban,
+  Crown,
+  Flag,
+  Heart,
+  MapPin,
+  MessageCircle,
+  Music,
+  ShieldAlert,
+  ThumbsDown,
+  UserMinus,
+  UserPlus,
+  Users,
+  Volume2,
+  VolumeX,
+  X
+} from "lucide-react";
 import { drawAvatarPreview } from "../engine/IsoRenderer";
 import type { PublicPlayerProfile } from "../data/PlayerProfiles";
 import type { SocialLink } from "@studiofeed/shared";
 import { SocialFollowList } from "./SocialFollowList";
+
+const REPORT_REASONS = ["Spam", "Harassment", "Inappropriate Name", "Other"] as const;
 
 interface PlayerProfileModalProps {
   profile: PublicPlayerProfile;
@@ -14,6 +33,18 @@ interface PlayerProfileModalProps {
   socialFollows?: Record<string, number>;
   onSocialFollow?: (profile: PublicPlayerProfile, link: SocialLink) => void;
   onManageSocials?: () => void;
+  /** Local moderation */
+  isMuted?: boolean;
+  isBlocked?: boolean;
+  onToggleMute?: (profile: PublicPlayerProfile) => void;
+  onToggleBlock?: (profile: PublicPlayerProfile) => void;
+  onReport?: (profile: PublicPlayerProfile, reason: string, details: string) => void;
+  /** Founder-only public venue moderation (STRICTLY Ovks) */
+  viewerIsFounder?: boolean;
+  inPublicVenue?: boolean;
+  isVenueMuted?: boolean;
+  onFounderVenueMute?: (profile: PublicPlayerProfile) => void;
+  onFounderRemoveFromVenue?: (profile: PublicPlayerProfile) => void;
 }
 
 function MiniAvatar({ profile }: { profile: PublicPlayerProfile }) {
@@ -32,8 +63,32 @@ export function PlayerProfileModal({
   onEditAvatar,
   socialFollows,
   onSocialFollow,
-  onManageSocials
+  onManageSocials,
+  isMuted = false,
+  isBlocked = false,
+  onToggleMute,
+  onToggleBlock,
+  onReport,
+  viewerIsFounder = false,
+  inPublicVenue = false,
+  isVenueMuted = false,
+  onFounderVenueMute,
+  onFounderRemoveFromVenue
 }: PlayerProfileModalProps) {
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState<string>(REPORT_REASONS[0]);
+  const [reportDetails, setReportDetails] = useState("");
+  const [reported, setReported] = useState(false);
+
+  const submitReport = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onReport) return;
+    onReport(profile, reportReason, reportDetails.trim());
+    setReported(true);
+    setReportOpen(false);
+    setReportDetails("");
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal profile-card-modal" onClick={(e) => e.stopPropagation()}>
@@ -105,6 +160,105 @@ export function PlayerProfileModal({
               </div>
             </div>
           </div>
+
+          {/* Safety & Moderation actions for other Auras */}
+          {!profile.isSelf && (onToggleMute || onReport || onToggleBlock) && (
+            <div className="profile-mod-section">
+              <div className="profile-mod-row">
+                {onToggleMute && (
+                  <button
+                    type="button"
+                    className={"profile-mod-btn" + (isMuted ? " active" : "")}
+                    onClick={() => onToggleMute(profile)}
+                  >
+                    {isMuted ? <Volume2 size={13} /> : <VolumeX size={13} />}
+                    <span>{isMuted ? "Unmute" : "Mute"}</span>
+                  </button>
+                )}
+                {onReport && (
+                  <button
+                    type="button"
+                    className={"profile-mod-btn" + (reportOpen || reported ? " warn" : "")}
+                    onClick={() => setReportOpen((v) => !v)}
+                  >
+                    <Flag size={13} />
+                    <span>{reported ? "Reported ✓" : "Report"}</span>
+                  </button>
+                )}
+                {onToggleBlock && (
+                  <button
+                    type="button"
+                    className={"profile-mod-btn" + (isBlocked ? " danger" : "")}
+                    onClick={() => onToggleBlock(profile)}
+                  >
+                    <Ban size={13} />
+                    <span>{isBlocked ? "Unblock" : "Block"}</span>
+                  </button>
+                )}
+              </div>
+
+              {reportOpen && (
+                <form className="profile-report-panel" onSubmit={submitReport}>
+                  <div className="profile-report-title">Report {profile.displayName}</div>
+                  <div className="profile-report-reasons">
+                    {REPORT_REASONS.map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        className={"profile-reason-chip" + (reportReason === r ? " active" : "")}
+                        onClick={() => setReportReason(r)}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    className="field-input"
+                    value={reportDetails}
+                    onChange={(e) => setReportDetails(e.target.value)}
+                    maxLength={160}
+                    placeholder="Optional note (e.g. chat spam)..."
+                  />
+                  <div className="profile-report-actions">
+                    <button type="button" className="btn-secondary" onClick={() => setReportOpen(false)}>Cancel</button>
+                    <button type="submit" className="btn-primary">Submit Report</button>
+                  </div>
+                </form>
+              )}
+
+              {/* Founder-Only Public Venue Moderation (strictly Ovks) */}
+              {viewerIsFounder && inPublicVenue && (onFounderVenueMute || onFounderRemoveFromVenue) && (
+                <div className="profile-founder-mod">
+                  <div className="profile-founder-mod-head">
+                    <Crown size={12} color="#fbbf24" /> Founder Venue Controls
+                  </div>
+                  <div className="profile-mod-row">
+                    {onFounderVenueMute && (
+                      <button
+                        type="button"
+                        className={"profile-mod-btn founder" + (isVenueMuted ? " active" : "")}
+                        onClick={() => onFounderVenueMute(profile)}
+                      >
+                        <ShieldAlert size={13} />
+                        <span>{isVenueMuted ? "Unmute in Venue" : "Venue Mute"}</span>
+                      </button>
+                    )}
+                    {onFounderRemoveFromVenue && (
+                      <button
+                        type="button"
+                        className="profile-mod-btn danger"
+                        onClick={() => onFounderRemoveFromVenue(profile)}
+                      >
+                        <UserMinus size={13} />
+                        <span>Remove from Venue</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {onSocialFollow && (
             <SocialFollowList

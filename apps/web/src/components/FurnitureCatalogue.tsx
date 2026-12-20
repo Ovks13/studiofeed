@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FurnitureItem, FurnitureStyle } from "@studiofeed/shared";
 import { drawFurnitureThumbnail } from "../engine/IsoRenderer";
 import { FURNITURE_COLLECTIONS, collectionItems } from "../data/FurnitureCollections";
-import { Heart } from "lucide-react";
+import { FURNITURE_COLOR_SWATCHES } from "../data/FurnitureColors";
+import { Heart, Palette, RotateCcw } from "lucide-react";
 
 const STYLE_LABELS: Record<FurnitureStyle, string> = {
   retro: "Retro",
@@ -10,15 +11,15 @@ const STYLE_LABELS: Record<FurnitureStyle, string> = {
   modern: "Modern"
 };
 
-function Thumb({ item, className }: { item: FurnitureItem; className: string }) {
+function Thumb({ item, customColor, className }: { item: FurnitureItem; customColor?: string; className: string }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const raf = requestAnimationFrame(() => drawFurnitureThumbnail(c, item));
-    drawFurnitureThumbnail(c, item);
+    const raf = requestAnimationFrame(() => drawFurnitureThumbnail(c, item, customColor));
+    drawFurnitureThumbnail(c, item, customColor);
     return () => cancelAnimationFrame(raf);
-  }, [item]);
+  }, [item, customColor]);
   return <canvas ref={ref} className={className} width={208} height={168} />;
 }
 
@@ -39,16 +40,27 @@ export function FurnitureCatalogue({
 }: {
   likes: number;
   ownedCounts: Record<string, number>;
-  onBuy: (itemId: string) => void;
+  onBuy: (itemId: string, customColor?: string) => void;
   compact?: boolean;
 }) {
   const [page, setPage] = useState(0);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [previewColors, setPreviewColors] = useState<Record<string, string>>({});
   const [flashId, setFlashId] = useState<string | null>(null);
   const total = FURNITURE_COLLECTIONS.length;
   const collection = FURNITURE_COLLECTIONS[page];
   const items = useMemo(() => collectionItems(collection), [collection]);
   const preview = items.find((i) => i.id === previewId) ?? null;
+  const activeColor = preview ? previewColors[preview.id] : undefined;
+
+  const setColorFor = (itemId: string, color?: string) => {
+    setPreviewColors((prev) => {
+      const next = { ...prev };
+      if (!color) delete next[itemId];
+      else next[itemId] = color;
+      return next;
+    });
+  };
 
   const go = (next: number) => {
     setPage((next + total) % total);
@@ -56,11 +68,12 @@ export function FurnitureCatalogue({
   };
 
   const buy = (item: FurnitureItem) => {
+    const chosen = previewColors[item.id];
     if (likes < item.priceLikes) {
-      onBuy(item.id); // surfaces the "Need N more Likes" toast
+      onBuy(item.id, chosen); // surfaces the "Need N more Likes" toast
       return;
     }
-    onBuy(item.id);
+    onBuy(item.id, chosen);
     setFlashId(item.id);
     window.setTimeout(() => setFlashId((cur) => (cur === item.id ? null : cur)), 1100);
   };
@@ -100,7 +113,7 @@ export function FurnitureCatalogue({
                   }}
                   aria-label={`Preview ${item.name}`}
                 >
-                  <Thumb item={item} className="fc-thumb-canvas" />
+                  <Thumb item={item} customColor={previewColors[item.id]} className="fc-thumb-canvas" />
                 </button>
                 <button
                   type="button"
@@ -139,19 +152,55 @@ export function FurnitureCatalogue({
             {preview ? (
               <>
                 <div className="fc-preview-stage">
-                  <Thumb item={preview} className="fc-preview-canvas" />
+                  <Thumb item={preview} customColor={activeColor} className="fc-preview-canvas" />
                 </div>
                 <div className="fc-preview-name">{preview.name}</div>
                 <div className="fc-preview-tags">
                   <span className={"fc-era " + preview.style}>{STYLE_LABELS[preview.style]}</span>
                   <span className="fc-seat">{seatLabel(preview)}</span>
                 </div>
+                <div className="fc-color-bar">
+                  <div className="fc-color-bar-head">
+                    <span><Palette size={11} /> Color</span>
+                    <div className="fc-color-bar-actions">
+                      <label className="bp-hex-picker compact" title="Custom hex color">
+                        <input
+                          type="color"
+                          value={activeColor ?? preview.primaryColor}
+                          onChange={(e) => setColorFor(preview.id, e.target.value)}
+                          aria-label="Catalogue custom furniture color"
+                        />
+                        <span>Hex</span>
+                      </label>
+                      {activeColor && (
+                        <button type="button" className="bp-reset-color" onClick={() => setColorFor(preview.id, undefined)}>
+                          <RotateCcw size={10} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="bp-swatch-row compact">
+                    {FURNITURE_COLOR_SWATCHES.slice(0, 8).map((sw) => {
+                      const isAct = (activeColor ?? "").toLowerCase() === sw.hex.toLowerCase();
+                      return (
+                        <button
+                          key={sw.hex}
+                          type="button"
+                          className={"bp-swatch sm" + (isAct ? " active" : "")}
+                          style={{ background: sw.hex }}
+                          title={sw.name}
+                          onClick={() => setColorFor(preview.id, sw.hex)}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="fc-preview-price">
                   <Heart size={11} fill="#fb7185" color="#fb7185" /> {preview.priceLikes} Likes
                 </div>
               </>
             ) : (
-              <div className="fc-preview-empty">Tap an item to preview it here.</div>
+              <div className="fc-preview-empty">Tap an item to preview &amp; customize color.</div>
             )}
           </div>
         </div>

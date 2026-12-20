@@ -74,7 +74,7 @@ export function SocialLinksApp({
     <div className="socials-manager">
       <div className="socials-manager-head">
         <div className="socials-manager-title"><Link2 size={16} color="#38bdf8" /> Social Links &amp; Privacy</div>
-        <p className="muted small">Link your TikTok, Instagram, Facebook, SoundCloud, Pinterest, and Snapchat. You choose who in StudioFeed can see and add you.</p>
+        <p className="muted small">Link your TikTok, Instagram, Apple Music, SoundCloud, Spotify, and Snapchat. You choose who in StudioFeed can see and add you.</p>
       </div>
 
       <div className="socials-privacy-card">

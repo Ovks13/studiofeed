@@ -48,8 +48,12 @@ export interface SaveData {
   settings: { controlMode: ControlMode; showProximity: boolean; muted: boolean; phoneStyle?: PhoneStyle };
   friends: Friend[];
   blockedIds: string[];
+  /** Locally muted Aura IDs/names (hides their proximity chat bubbles & messages). */
+  mutedIds?: string[];
+  /** Per-item custom hex colors saved for owned furniture in the Backpack. */
+  backpackColors?: Record<string, string>;
   reports: Report[];
-  /** Linked social media accounts (TikTok, Instagram, Facebook, SoundCloud, Pinterest, Snapchat). */
+  /** Linked social media accounts (TikTok, Instagram, Apple Music, SoundCloud, Spotify, Snapchat). */
   socialLinks?: SocialLink[];
   /** Who can see & add/follow this account's socials. Default "friends". */
   socialShareAudience?: SocialShareAudience;

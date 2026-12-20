@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   Armchair,
   ChevronLeft,
+  Disc3,
   Heart,
   MessageCircle,
   Music,
@@ -15,7 +16,7 @@ import { SOCIAL_PLATFORMS, SocialLink, SocialPlatform } from "@studiofeed/shared
 import { SOCIAL_ICON_BG, SocialGlyph } from "./SocialIcons";
 
 export type PhoneStyle = "iphone" | "android";
-export type PhoneAppId = "home" | "contacts" | "text" | "chair" | "shirt" | "music" | "socials";
+export type PhoneAppId = "home" | "feed" | "contacts" | "text" | "chair" | "shirt" | "music" | "socials";
 
 function formatLocalTime(): string {
   const now = new Date();
@@ -39,6 +40,13 @@ interface AppMeta {
 }
 
 const PHONE_APPS: AppMeta[] = [
+  {
+    id: "feed",
+    label: "Feed",
+    subtitle: "30s Music Feed",
+    accent: "feed",
+    icon: <Disc3 size={26} strokeWidth={2.2} />
+  },
   {
     id: "contacts",
     label: "Friends",
@@ -77,6 +85,7 @@ const PHONE_APPS: AppMeta[] = [
 ];
 
 const APP_TITLES: Record<Exclude<PhoneAppId, "home">, string> = {
+  feed: "Music Feed",
   contacts: "Friends",
   text: "Messenger",
   chair: "Furniture",
@@ -144,12 +153,12 @@ export function PhoneFrameModal({
   };
 
   const handleAndroidRecents = () => {
-    const order: PhoneAppId[] = ["home", "contacts", "text", "chair", "shirt", "music", "socials"];
+    const order: PhoneAppId[] = ["home", "feed", "contacts", "text", "chair", "shirt", "music", "socials"];
     const next = order[(order.indexOf(phoneApp) + 1) % order.length];
     onChangeApp(next);
   };
 
-  const dockApps: Exclude<PhoneAppId, "home">[] = ["contacts", "text", "chair", "music"];
+  const dockApps: Exclude<PhoneAppId, "home">[] = ["feed", "contacts", "text", "chair"];
 
   return (
     <div

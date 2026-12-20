@@ -60,7 +60,7 @@ export interface RenderOptions {
   selectedFurnitureId?: string | null;
   selectedVenuePropId?: string | null;
   venueMoveGhost?: { x: number; y: number; valid: boolean } | null;
-  placementGhost?: { itemId: string; x: number; y: number; rotation: number; valid: boolean } | null;
+  placementGhost?: { itemId: string; x: number; y: number; rotation: number; valid: boolean; customColor?: string } | null;
   targetMarker?: { x: number; y: number; t: number } | null;
   highlightDesk?: boolean;
   /** Pointer is hovering the exit door / gate. */
@@ -3386,8 +3386,10 @@ function drawFurnitureCore(
   cy: number,
   rotation: number,
   time: number,
-  beatPulse: number
+  beatPulse: number,
+  customColor?: string
 ) {
+  if (customColor) item = { ...item, primaryColor: customColor };
   const P = item.primaryColor;
   const A = item.accentColor;
   const face = faceFromRotation(rotation);
@@ -3953,7 +3955,7 @@ function cYOffset(cy: number, d: number) { return cy + d; }
 
 function drawFurniture(
   ctx: CanvasRenderingContext2D,
-  f: { itemId: string; x: number; y: number; rotation: number },
+  f: { itemId: string; x: number; y: number; rotation: number; customColor?: string },
   opts: RenderOptions,
   ghost?: { valid: boolean }
 ) {
@@ -3972,7 +3974,7 @@ function drawFurniture(
     ctx.stroke();
   }
 
-  drawFurnitureCore(ctx, item, c.x, c.y, f.rotation, opts.time, opts.audioPulse);
+  drawFurnitureCore(ctx, item, c.x, c.y, f.rotation, opts.time, opts.audioPulse, f.customColor);
 
   if (opts.selectedFurnitureId && "instanceId" in f && (f as PlacedFurniture).instanceId === opts.selectedFurnitureId) {
     diamond(ctx, c.x, c.y, TILE_W - 2, TILE_H - 1);
@@ -3984,7 +3986,7 @@ function drawFurniture(
 }
 
 /** Render a crisp live isometric thumbnail of a FurnitureItem for the Online Catalog UI. */
-export function drawFurnitureThumbnail(canvas: HTMLCanvasElement, item: FurnitureItem) {
+export function drawFurnitureThumbnail(canvas: HTMLCanvasElement, item: FurnitureItem, customColor?: string) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -4017,7 +4019,7 @@ export function drawFurnitureThumbnail(canvas: HTMLCanvasElement, item: Furnitur
   const scale = item.category === "full-fridge" || item.category === "lamp" ? 0.92 : 1.0;
   ctx.translate(w / 2, cy);
   ctx.scale(scale, scale);
-  drawFurnitureCore(ctx, item, 0, 0, 0, 1.2, 0.2);
+  drawFurnitureCore(ctx, item, 0, 0, 0, 1.2, 0.2, customColor);
   ctx.restore();
 }
 
@@ -4042,12 +4044,13 @@ export function drawAvatarPreview(canvas: HTMLCanvasElement, avatar: AvatarConfi
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
+  const previewScale = Math.min(1.55, (Math.min(w * 1.25, h) / 138) * 1.55);
   ctx.save();
-  ctx.translate(w / 2, h * 0.8);
+  ctx.translate(w / 2, h * 0.83);
   drawCharacter(
     ctx,
     { id: "preview", x: 0, y: 0, facing, avatar: { ...avatar, displayName: "" }, isPlayer: false, moving: false, walkPhase: 0, isAtStudioPc },
-    1.55
+    previewScale
   );
   ctx.restore();
 }
