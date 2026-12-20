@@ -1,0 +1,1964 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ANNOUNCEMENTS,
+  AvatarConfig,
+  BODY_SIZES,
+  CLOTHING_CATALOG,
+  ChatMessage,
+  DEFAULT_ROOM_LIMIT,
+  DOWNVOTE_CUTOFF,
+  Direction8,
+  EXTRA_ROOM_SLOT_COST,
+  FACE_STYLES,
+  FURNITURE_CATALOG,
+  FurnitureCategory,
+  FurnitureStyle,
+  HAIR_COLORS,
+  HAIR_STYLES,
+  MUSIC_PACKS,
+  MusicPackId,
+  PROXIMITY_MAX_UNITS,
+  PrivateRoom,
+  ROOM_ACCESS_LABELS,
+  ROOM_SHAPES,
+  RoomAccessMode,
+  RoomShapeId,
+  SKIN_TONES,
+  StudioTrack,
+  TRACK_MAX_SECONDS,
+  VENUES,
+  VenueId,
+  gridDistance,
+  isWithinProximity,
+  vectorToDirection8
+} from "@studiofeed/shared";
+import { buildPrivateRoomLayout, buildVenueLayout, SceneLayout, WorldNpc } from "./data/WorldLayouts";
+import { findPath8, tileKey } from "./engine/Pathfinding";
+import {
+  drawAvatarPreview,
+  gridToWorld,
+  renderScene,
+  screenDirToGrid,
+  worldToGrid,
+  RenderCharacter,
+  shade,
+  TILE_W,
+  TILE_H
+} from "./engine/IsoRenderer";
+import { musicEngine } from "./audio/MusicEngine";
+import {
+  Backpack,
+  Globe2,
+  HelpCircle,
+  Heart,
+  Map as MapIcon,
+  MessageCircle,
+  Music,
+  Phone,
+  Send,
+  Settings,
+  ShoppingBag,
+  Smartphone,
+  ThumbsDown,
+  ThumbsUp,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+  RotateCw,
+  Move,
+  PackageOpen,
+  Trash2,
+  Play,
+  Square as StopIcon,
+  Save,
+  Radio,
+  Lock,
+  DoorOpen,
+  Plus,
+  Monitor,
+  Bell
+} from "lucide-react";
+
+// ---------------------------------------------------------------- types & persistence
+type Location = { kind: "venue"; venueId: VenueId } | { kind: "private"; roomId: string };
+type ControlMode = "tap" | "joystick";
+
+interface Friend {
+  id: string;
+  name: string;
+  online: boolean;
+  where: string;
+}
+
+interface Report {
+  id: string;
+  category: string;
+  text: string;
+  at: number;
+}
+
+interface SaveData {
+  avatar: AvatarConfig;
+  likes: number;
+  ownedClothing: string[];
+  backpack: Record<string, number>;
+  rooms: PrivateRoom[];
+  roomSlots: number;
+  tracks: StudioTrack[];
+  settings: { controlMode: ControlMode; showProximity: boolean; muted: boolean };
+  reports: Report[];
+}
+
+const SAVE_KEY = "studiofeed.save.v1";
+
+const DEFAULT_SAVE: SaveData = {
+  avatar: {
+    displayName: "You",
+    gender: "female",
+    clothingId: "f-cropped-neon",
+    hairStyle: "ponytail",
+    hairColor: "#452414",
+    bodySize: "athletic",
+    faceStyle: "friendly",
+    skinTone: "#d89b6a"
+  },
+  likes: 60,
+  ownedClothing: ["m-street-hoodie", "m-bomber-gold", "f-cropped-neon", "f-sunset-dress"],
+  backpack: { "chair-retro": 1, "rug-mid": 1, "speaker-modern": 1, "couch-mid": 1, "poster-retro": 1 },
+  rooms: [],
+  roomSlots: DEFAULT_ROOM_LIMIT,
+  tracks: [],
+  settings: { controlMode: "tap", showProximity: true, muted: false },
+  reports: []
+};
+
+function loadSave(): SaveData {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return DEFAULT_SAVE;
+    const parsed = JSON.parse(raw) as Partial<SaveData>;
+    return {
+      ...DEFAULT_SAVE,
+      ...parsed,
+      avatar: { ...DEFAULT_SAVE.avatar, ...(parsed.avatar ?? {}) },
+      settings: { ...DEFAULT_SAVE.settings, ...(parsed.settings ?? {}) },
+      backpack: parsed.backpack ?? DEFAULT_SAVE.backpack,
+      rooms: (parsed.rooms ?? []).map((r) => ({
+        ...r,
+        access: { ...{ mode: "open" as const, passcode: "", vipGuestList: [], capacityLimit: 12 }, ...r.access },
+        furniture: r.furniture ?? []
+      }))
+    };
+  } catch {
+    return DEFAULT_SAVE;
+  }
+}
+
+const FRIENDS: Friend[] = [
+  { id: "maya", name: "Maya", online: true, where: "New York Rooftop" },
+  { id: "devon", name: "Devon", online: true, where: "Germany Underground Venue" },
+  { id: "sora", name: "Sora", online: true, where: "Miami Beach" },
+  { id: "leo", name: "Leo", online: false, where: "Offline" },
+  { id: "priya", name: "Priya", online: true, where: "Monaco Beach" },
+  { id: "kai", name: "Kai", online: false, where: "Offline" }
+];
+
+const FLOOR_DECALS = new Set(FURNITURE_CATALOG.filter((f) => f.isFloorDecal).map((f) => f.id));
+const FURN_BY_ID = new Map(FURNITURE_CATALOG.map((f) => [f.id, f]));
+
+const STYLE_LABELS: Record<FurnitureStyle, string> = { retro: "Retro", "mid-century": "Mid-Century", modern: "Modern" };
+const CATEGORY_LABELS: Record<FurnitureCategory, string> = {
+  chair: "Chairs",
+  couch: "Couches",
+  speaker: "Speakers",
+  "full-fridge": "Full Fridges",
+  "mini-fridge": "Mini Fridges",
+  rug: "Rugs",
+  poster: "Posters"
+};
+
+const ACCESS_MODES: RoomAccessMode[] = ["open", "friends", "passcode", "doorbell", "vip"];
+
+const clonePattern = (p: boolean[][]) => p.map((row) => [...row]);
+const uid = (prefix: string) => prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+
+function emptyPattern(): boolean[][] {
+  return [0, 1, 2, 3].map(() => Array.from({ length: 16 }, () => false));
+}
+
+interface LiveTrack {
+  track: StudioTrack;
+  startedAt: number;
+  upvotes: number;
+  downvotes: number;
+  myVote: "up" | "down" | null;
+  where: string;
+}
+
+interface Bubble {
+  text: string;
+  until: number;
+}
+
+interface DoorbellReq {
+  id: string;
+  name: string;
+}
+
+// ---------------------------------------------------------------- small components
+function AvatarPreview({ avatar, facing = "S", className }: { avatar: AvatarConfig; facing?: Direction8; className?: string }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    if (ref.current) drawAvatarPreview(ref.current, avatar, facing);
+  }, [avatar, facing]);
+  return <canvas ref={ref} className={className ?? "avatar-preview"} />;
+}
+
+function Modal({ title, icon, onClose, children, tabs, phone }: { title: React.ReactNode; icon?: React.ReactNode; onClose: () => void; children: React.ReactNode; tabs?: React.ReactNode; phone?: boolean }) {
+  return (
+    <div className="modal-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={"modal-card" + (phone ? " phone-frame" : "")} role="dialog" aria-modal="true">
+        <div className="modal-header">
+          <div className="modal-title">{icon}{title}</div>
+          <button className="modal-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        </div>
+        {tabs}
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- App
+export default function App() {
+  const initial = useMemo(loadSave, []);
+  const [save, setSave] = useState<SaveData>(initial);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  const [location, setLocation] = useState<Location>({ kind: "venue", venueId: "ny-rooftop" });
+  const locationRef = useRef(location);
+  locationRef.current = location;
+
+  const [modal, setModal] = useState<null | "backpack" | "phone" | "world" | "help" | "studio" | "settings">(null);
+  const [phoneTab, setPhoneTab] = useState<"friends" | "music" | "shop" | "avatar">("friends");
+  const [shopTab, setShopTab] = useState<"clothes" | "furniture" | "rooms">("clothes");
+  const [worldTab, setWorldTab] = useState<"venues" | "rooms">("venues");
+  const [helpTab, setHelpTab] = useState<"report" | "news">("news");
+
+  const [chatInput, setChatInput] = useState("");
+  const [chatLog, setChatLog] = useState<ChatMessage[]>([
+    { id: "sys-0", senderId: "system", senderName: "StudioFeed", text: "Welcome! Walk within 1–2 units of someone to chat. Tap the ground to move.", timestamp: Date.now(), isSystem: true }
+  ]);
+  const [chatOpen, setChatOpen] = useState(true);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<number | null>(null);
+
+  const [live, setLive] = useState<LiveTrack | null>(null);
+  const liveRef = useRef<LiveTrack | null>(null);
+  liveRef.current = live;
+  const [liveProgress, setLiveProgress] = useState(0);
+  const [liveStep, setLiveStep] = useState(-1);
+
+  // backpack / build mode
+  const [placingItem, setPlacingItem] = useState<string | null>(null);
+  const [selectedFurn, setSelectedFurn] = useState<string | null>(null);
+  const [movingFurn, setMovingFurn] = useState<string | null>(null);
+  const placingRef = useRef(placingItem);
+  placingRef.current = placingItem;
+  const selectedRef = useRef(selectedFurn);
+  selectedRef.current = selectedFurn;
+  const movingRef = useRef(movingFurn);
+  movingRef.current = movingFurn;
+  const [ghostRot, setGhostRot] = useState(0);
+  const ghostRotRef = useRef(0);
+  ghostRotRef.current = ghostRot;
+
+  const [doorbells, setDoorbells] = useState<DoorbellReq[]>([]);
+  const doorbellsRef = useRef(doorbells);
+  doorbellsRef.current = doorbells;
+
+  const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
+  const [nearDesk, setNearDesk] = useState(false);
+  const [viewport, setViewport] = useState({ w: window.innerWidth, h: window.innerHeight });
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  // ------------- simulation refs (mutated by game loop)
+  const player = useRef({ x: 6, y: 8, facing: "S" as Direction8, path: [] as { x: number; y: number }[], moving: false, walkPhase: 0, pendingDesk: false });
+  const npcs = useRef<(WorldNpc & { homeX: number; homeY: number; phase: number; bubbleUntil: number; bubbleText: string })[]>([]);
+  const layoutRef = useRef<SceneLayout>(buildVenueLayout("ny-rooftop"));
+  const keys = useRef(new Set<string>());
+  const joy = useRef({ x: 0, y: 0, active: false, id: -1 });
+  const camera = useRef({ x: 6, y: 8 });
+  const bubbles = useRef<{ player?: Bubble }>({});
+  const pulse = useRef(0);
+  const target = useRef<{ x: number; y: number; t: number } | null>(null);
+  const pointerDown = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
+  const ghost = useRef<{ x: number; y: number } | null>(null);
+  const crowdTimer = useRef(0);
+  const nearDeskRef = useRef(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2800);
+  }, []);
+
+  const pushChat = useCallback((msg: Omit<ChatMessage, "id" | "timestamp">) => {
+    setChatLog((prev) => [...prev.slice(-40), { ...msg, id: uid("c"), timestamp: Date.now() }]);
+  }, []);
+
+  // persist
+  useEffect(() => {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    } catch {
+      /* ignore */
+    }
+  }, [save]);
+
+  useEffect(() => {
+    musicEngine.setMuted(save.settings.muted);
+  }, [save.settings.muted]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ block: "end" });
+  }, [chatLog, chatOpen]);
+
+  // ------------- scene building
+  const currentRoom = location.kind === "private" ? save.rooms.find((r) => r.id === location.roomId) ?? null : null;
+  const currentVenue = location.kind === "venue" ? VENUES.find((v) => v.id === location.venueId) ?? VENUES[0] : null;
+
+  const rebuildLayout = useCallback(() => {
+    const loc = locationRef.current;
+    const s = saveRef.current;
+    if (loc.kind === "venue") {
+      layoutRef.current = buildVenueLayout(loc.venueId);
+    } else {
+      const room = s.rooms.find((r) => r.id === loc.roomId);
+      if (!room) {
+        layoutRef.current = buildVenueLayout("ny-rooftop");
+      } else {
+        layoutRef.current = buildPrivateRoomLayout(room.shape, room.furniture, FLOOR_DECALS);
+      }
+    }
+    // keep NPCs inside walkable area
+    npcs.current = layoutRef.current.npcs.map((n, i) => {
+      let x = n.x;
+      let y = n.y;
+      if (!layoutRef.current.walkableTiles.has(tileKey(x, y))) {
+        const alt = [...layoutRef.current.walkableTiles][i] ?? "6,8";
+        [x, y] = alt.split(",").map(Number);
+      }
+      return { ...n, x, y, homeX: x, homeY: y, phase: i * 1.7, bubbleUntil: 0, bubbleText: "" };
+    });
+  }, []);
+
+  // ------------- travel
+  const travel = useCallback(
+    (loc: Location, announce = true) => {
+      locationRef.current = loc;
+      setLocation(loc);
+      rebuildLayout();
+      const spawn = layoutRef.current.spawn;
+      let sx = spawn.x;
+      let sy = spawn.y;
+      if (!layoutRef.current.walkableTiles.has(tileKey(sx, sy))) {
+        const first = [...layoutRef.current.walkableTiles][0];
+        if (first) [sx, sy] = first.split(",").map(Number);
+      }
+      player.current.x = sx;
+      player.current.y = sy;
+      player.current.path = [];
+      player.current.pendingDesk = false;
+      camera.current = { x: sx, y: sy };
+      bubbles.current.player = undefined;
+      setPlacingItem(null);
+      setSelectedFurn(null);
+      setMovingFurn(null);
+      setModal(null);
+      if (announce) {
+        const name = loc.kind === "venue" ? VENUES.find((v) => v.id === loc.venueId)?.name : saveRef.current.rooms.find((r) => r.id === loc.roomId)?.name;
+        pushChat({ senderId: "system", senderName: "StudioFeed", text: "Arrived at " + name + ".", isSystem: true });
+      }
+    },
+    [pushChat, rebuildLayout]
+  );
+
+  // initial layout
+  useEffect(() => {
+    rebuildLayout();
+    const spawn = layoutRef.current.spawn;
+    player.current.x = spawn.x;
+    player.current.y = spawn.y;
+    camera.current = { ...spawn };
+  }, [rebuildLayout]);
+
+  // rebuild layout when furniture / rooms change
+  useEffect(() => {
+    if (location.kind === "private") {
+      const room = save.rooms.find((r) => r.id === location.roomId);
+      if (!room) {
+        travel({ kind: "venue", venueId: "ny-rooftop" }, false);
+        return;
+      }
+      layoutRef.current = buildPrivateRoomLayout(room.shape, room.furniture, FLOOR_DECALS);
+    }
+  }, [save.rooms, location, travel]);
+
+  // ------------- audio unlock on first gesture
+  useEffect(() => {
+    const unlock = () => musicEngine.unlock();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("touchend", unlock, { passive: true });
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("touchend", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  // ------------- keyboard
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
+    };
+    const down = (e: KeyboardEvent) => {
+      if (typing(e)) return;
+      const k = e.key.toLowerCase();
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+        keys.current.add(k);
+        e.preventDefault();
+      }
+      if (k === "escape") {
+        setModal(null);
+        setPlacingItem(null);
+        setMovingFurn(null);
+      }
+      if (k === "r" && (placingRef.current || movingRef.current)) setGhostRot((r) => (r + 1) % 4);
+      if (k === "e") {
+        const desk = layoutRef.current.deskPcTile;
+        if (desk && gridDistance(player.current.x, player.current.y, desk.x, desk.y) <= 2.2) setModal("studio");
+      }
+    };
+    const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    const blur = () => keys.current.clear();
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+    };
+  }, []);
+
+  // ------------- resize
+  useEffect(() => {
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+    };
+  }, []);
+
+  // ------------- collision helpers
+  const isWalkable = (x: number, y: number) => layoutRef.current.walkableTiles.has(tileKey(Math.round(x), Math.round(y)));
+
+  const nearestWalkable = (gx: number, gy: number): { x: number; y: number } | null => {
+    const rx = Math.round(gx);
+    const ry = Math.round(gy);
+    if (isWalkable(rx, ry)) return { x: rx, y: ry };
+    let best: { x: number; y: number } | null = null;
+    let bestD = Infinity;
+    for (const k of layoutRef.current.walkableTiles) {
+      const [x, y] = k.split(",").map(Number);
+      const d = Math.hypot(x - gx, y - gy);
+      if (d < bestD) {
+        bestD = d;
+        best = { x, y };
+      }
+    }
+    return bestD < 3 ? best : null;
+  };
+
+  const walkTo = (gx: number, gy: number, pendingDesk = false) => {
+    const goal = nearestWalkable(gx, gy);
+    if (!goal) return false;
+    const start = { x: player.current.x, y: player.current.y };
+    const path = findPath8(start, goal, layoutRef.current.walkableTiles);
+    if (path.length === 0 && (Math.round(start.x) !== goal.x || Math.round(start.y) !== goal.y)) return false;
+    player.current.path = path;
+    player.current.pendingDesk = pendingDesk;
+    target.current = { x: goal.x, y: goal.y, t: performance.now() / 1000 };
+    return true;
+  };
+
+  // ------------- screen <-> grid
+  const zoomFor = (w: number, h: number) => Math.max(0.55, Math.min(1.25, Math.min(w / 900, h / 620) * 1.05 + 0.25));
+
+  const screenToGrid = (sx: number, sy: number) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    const zoom = zoomFor(rect.width, rect.height);
+    const cam = gridToWorld(camera.current.x, camera.current.y);
+    const wx = (sx - rect.left - rect.width / 2) / zoom + cam.x;
+    const wy = (sy - rect.top - (rect.height / 2 - 20)) / zoom + cam.y;
+    return worldToGrid(wx, wy);
+  };
+
+  const currentRoomFurniture = (): { instanceId: string; itemId: string; x: number; y: number; rotation: number }[] => {
+    const loc = locationRef.current;
+    if (loc.kind !== "private") return [];
+    return saveRef.current.rooms.find((r) => r.id === loc.roomId)?.furniture ?? [];
+  };
+
+  const tileExists = (x: number, y: number) => layoutRef.current.tiles.some((t) => t.x === x && t.y === y);
+
+  const canPlaceAt = (itemId: string, x: number, y: number, ignoreInstance?: string | null) => {
+    if (!tileExists(x, y)) return false;
+    const desk = layoutRef.current.deskPcTile;
+    if (desk && desk.x === x && desk.y === y) return false;
+    const item = FURN_BY_ID.get(itemId);
+    const furn = currentRoomFurniture();
+    if (item?.isFloorDecal) {
+      return !furn.some((f) => f.x === x && f.y === y && FURN_BY_ID.get(f.itemId)?.isFloorDecal && f.instanceId !== ignoreInstance);
+    }
+    if (!layoutRef.current.walkableTiles.has(tileKey(x, y)) && !furn.some((f) => f.instanceId === ignoreInstance && f.x === x && f.y === y)) return false;
+    if (furn.some((f) => f.x === x && f.y === y && !FURN_BY_ID.get(f.itemId)?.isFloorDecal && f.instanceId !== ignoreInstance)) return false;
+    if (Math.round(player.current.x) === x && Math.round(player.current.y) === y) return false;
+    return true;
+  };
+
+  const updateRoom = (roomId: string, fn: (r: PrivateRoom) => PrivateRoom) => {
+    setSave((s) => ({ ...s, rooms: s.rooms.map((r) => (r.id === roomId ? fn(r) : r)) }));
+  };
+
+  const placeFromBackpack = (itemId: string, x: number, y: number, rotation: number) => {
+    const loc = locationRef.current;
+    if (loc.kind !== "private") return;
+    if (!canPlaceAt(itemId, x, y)) {
+      showToast("Can't place there — pick an empty floor tile.");
+      return;
+    }
+    if ((saveRef.current.backpack[itemId] ?? 0) <= 0) {
+      setPlacingItem(null);
+      return;
+    }
+    updateRoom(loc.roomId, (r) => ({
+      ...r,
+      furniture: [...r.furniture, { instanceId: uid("f"), itemId, x, y, rotation: (rotation % 4) as 0 | 1 | 2 | 3 }]
+    }));
+    setSave((s) => {
+      const bp = { ...s.backpack };
+      bp[itemId] = Math.max(0, (bp[itemId] ?? 0) - 1);
+      if (bp[itemId] === 0) delete bp[itemId];
+      return { ...s, backpack: bp };
+    });
+    showToast("Placed " + (FURN_BY_ID.get(itemId)?.name ?? "furniture"));
+  };
+
+  const moveFurnitureTo = (instanceId: string, x: number, y: number) => {
+    const loc = locationRef.current;
+    if (loc.kind !== "private") return;
+    const f = currentRoomFurniture().find((ff) => ff.instanceId === instanceId);
+    if (!f) return;
+    if (!canPlaceAt(f.itemId, x, y, instanceId)) {
+      showToast("Can't move there.");
+      return;
+    }
+    updateRoom(loc.roomId, (r) => ({ ...r, furniture: r.furniture.map((ff) => (ff.instanceId === instanceId ? { ...ff, x, y } : ff)) }));
+    setMovingFurn(null);
+  };
+
+  // ------------- pointer on canvas
+  const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointerDown.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+    if (placingRef.current || movingRef.current) {
+      const g = screenToGrid(e.clientX, e.clientY);
+      ghost.current = { x: Math.round(g.x), y: Math.round(g.y) };
+    }
+  };
+
+  const onCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (placingRef.current || movingRef.current) {
+      const g = screenToGrid(e.clientX, e.clientY);
+      ghost.current = { x: Math.round(g.x), y: Math.round(g.y) };
+    }
+  };
+
+  const onCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const pd = pointerDown.current;
+    pointerDown.current = null;
+    if (!pd || pd.id !== e.pointerId) return;
+    const moved = Math.hypot(e.clientX - pd.x, e.clientY - pd.y);
+    if (moved > 12) return;
+    const g = screenToGrid(e.clientX, e.clientY);
+    const tx = Math.round(g.x);
+    const ty = Math.round(g.y);
+    const loc = locationRef.current;
+
+    // build mode
+    if (placingRef.current) {
+      placeFromBackpack(placingRef.current, tx, ty, ghostRotRef.current);
+      return;
+    }
+    if (movingRef.current) {
+      moveFurnitureTo(movingRef.current, tx, ty);
+      return;
+    }
+    if (loc.kind === "private") {
+      const furn = currentRoomFurniture();
+      const hit = [...furn].reverse().find((f) => f.x === tx && f.y === ty);
+      if (hit) {
+        setSelectedFurn(hit.instanceId);
+        return;
+      }
+      if (selectedRef.current) setSelectedFurn(null);
+      const desk = layoutRef.current.deskPcTile;
+      if (desk && desk.x === tx && desk.y === ty) {
+        if (gridDistance(player.current.x, player.current.y, desk.x, desk.y) <= 2.2) {
+          setModal("studio");
+        } else {
+          // walk to an adjacent tile then open
+          const adj = [
+            [desk.x, desk.y + 1],
+            [desk.x + 1, desk.y],
+            [desk.x + 1, desk.y + 1],
+            [desk.x - 1, desk.y],
+            [desk.x, desk.y - 1]
+          ].find(([ax, ay]) => layoutRef.current.walkableTiles.has(tileKey(ax, ay)));
+          if (adj && walkTo(adj[0], adj[1], true)) showToast("Walking to the Studio PC…");
+        }
+        return;
+      }
+    }
+
+    if (saveRef.current.settings.controlMode === "tap") {
+      walkTo(tx, ty);
+    } else {
+      target.current = { x: tx, y: ty, t: performance.now() / 1000 };
+    }
+  };
+
+  // ------------- joystick
+  const joyRefEl = useRef<HTMLDivElement | null>(null);
+  const updateJoy = (clientX: number, clientY: number) => {
+    const el = joyRefEl.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const max = rect.width / 2 - 20;
+    const len = Math.hypot(dx, dy);
+    if (len > max) {
+      dx = (dx / len) * max;
+      dy = (dy / len) * max;
+    }
+    setJoyKnob({ x: dx, y: dy });
+    const nx = dx / max;
+    const ny = dy / max;
+    joy.current.x = Math.hypot(nx, ny) < 0.12 ? 0 : nx;
+    joy.current.y = Math.hypot(nx, ny) < 0.12 ? 0 : ny;
+  };
+  const onJoyDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    joy.current.active = true;
+    joy.current.id = e.pointerId;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    updateJoy(e.clientX, e.clientY);
+    player.current.path = [];
+  };
+  const onJoyMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (joy.current.active && e.pointerId === joy.current.id) updateJoy(e.clientX, e.clientY);
+  };
+  const onJoyUp = () => {
+    joy.current.active = false;
+    joy.current.x = 0;
+    joy.current.y = 0;
+    setJoyKnob({ x: 0, y: 0 });
+  };
+
+  // ------------- chat
+  const sendChat = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const text = chatInput.trim().slice(0, 200);
+    if (!text) return;
+    setChatInput("");
+    const now = performance.now();
+    bubbles.current.player = { text, until: now + 5000 };
+    const me = saveRef.current.avatar.displayName || "You";
+    const listeners = npcs.current.filter((n) => isWithinProximity(player.current.x, player.current.y, n.x, n.y));
+    pushChat({ senderId: "me", senderName: me, text, heardByCount: listeners.length });
+    setChatOpen(true);
+    if (listeners.length === 0) {
+      const others = locationRef.current.kind === "private" ? "No one in your room" : "No one";
+      pushChat({
+        senderId: "system",
+        senderName: "Proximity",
+        text: others + " is within 1–2 units, so nobody heard that. Move closer to chat!",
+        isSystem: true
+      });
+      return;
+    }
+    listeners.forEach((n, i) => {
+      window.setTimeout(() => {
+        if (!npcs.current.includes(n)) return;
+        if (!isWithinProximity(player.current.x, player.current.y, n.x, n.y)) return;
+        const reply = n.replies[Math.floor(Math.random() * n.replies.length)];
+        n.bubbleText = reply;
+        n.bubbleUntil = performance.now() + 4800;
+        pushChat({ senderId: n.id, senderName: n.avatar.displayName, text: reply });
+      }, 900 + i * 1100);
+    });
+  };
+
+  // ------------- live tracks & voting
+  const stopLive = useCallback((reason: "completed" | "downvotes" | "stopped" | "left", downvotes = 0) => {
+    const cur = liveRef.current;
+    musicEngine.stop();
+    if (!cur) return;
+    liveRef.current = null;
+    setLive(null);
+    setLiveStep(-1);
+    setLiveProgress(0);
+    pulse.current = 0;
+    if (reason === "downvotes") {
+      showToast("“" + cur.track.title + "” was pulled after " + downvotes + " downvotes.");
+      pushChat({ senderId: "system", senderName: "Stage", text: "“" + cur.track.title + "” ended early — more than " + DOWNVOTE_CUTOFF + " downvotes (" + downvotes + ").", isSystem: true });
+    } else if (reason === "completed") {
+      showToast("“" + cur.track.title + "” finished · " + cur.upvotes + " upvotes · " + cur.downvotes + " downvotes");
+    }
+  }, [pushChat, showToast]);
+
+  const playLive = useCallback(
+    (track: StudioTrack) => {
+      const loc = locationRef.current;
+      const where = loc.kind === "venue" ? VENUES.find((v) => v.id === loc.venueId)?.name ?? "Venue" : saveRef.current.rooms.find((r) => r.id === loc.roomId)?.name ?? "Room";
+      musicEngine.unlock();
+      const lt: LiveTrack = { track, startedAt: performance.now(), upvotes: 0, downvotes: 0, myVote: null, where: where + (loc.kind === "venue" ? " Stage" : " Stereo") };
+      liveRef.current = lt;
+      setLive(lt);
+      crowdTimer.current = 0;
+      musicEngine.play(track.packId, track.bpm, track.pattern, Math.min(TRACK_MAX_SECONDS, track.durationSec), {
+        onStep: (step, p) => {
+          setLiveStep(step);
+          pulse.current = Math.max(pulse.current * 0.6, p);
+        },
+        onProgress: (elapsed, dur) => setLiveProgress(Math.min(1, elapsed / dur)),
+        onEnd: () => stopLive("completed")
+      });
+      setModal(null);
+      pushChat({ senderId: "system", senderName: "Stage", text: "Now playing live: “" + track.title + "” (" + Math.min(TRACK_MAX_SECONDS, track.durationSec) + "s). Vote 👍 / 👎!", isSystem: true });
+    },
+    [pushChat, stopLive]
+  );
+
+  const applyVote = (who: "me" | "crowd", vote: "up" | "down") => {
+    const cur = liveRef.current;
+    if (!cur) return;
+    let up = cur.upvotes;
+    let down = cur.downvotes;
+    let myVote = cur.myVote;
+    let likeGain = 0;
+    if (who === "me") {
+      if (myVote === vote) return;
+      if (myVote === "up") up -= 1;
+      if (myVote === "down") down -= 1;
+      myVote = vote;
+    }
+    if (vote === "up") {
+      up += 1;
+      likeGain = 1;
+    } else down += 1;
+    const next = { ...cur, upvotes: up, downvotes: down, myVote };
+    liveRef.current = next;
+    setLive(next);
+    if (likeGain) setSave((s) => ({ ...s, likes: s.likes + likeGain }));
+    if (down > DOWNVOTE_CUTOFF) stopLive("downvotes", down);
+  };
+
+  // crowd simulation tick (called from loop)
+  const crowdTick = (dt: number) => {
+    const cur = liveRef.current;
+    if (!cur) return;
+    crowdTimer.current += dt;
+    const interval = locationRef.current.kind === "venue" ? 0.75 : 1.6;
+    if (crowdTimer.current < interval) return;
+    crowdTimer.current = 0;
+    const filled = cur.track.pattern.flat().filter(Boolean).length;
+    const quality = Math.min(1, filled / 22); // fuller grooves earn more love
+    const upChance = 0.35 + quality * 0.5;
+    if (Math.random() < 0.85) applyVote("crowd", Math.random() < upChance ? "up" : "down");
+  };
+
+  // ------------- game loop
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const loop = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const pw = Math.round(rect.width * dpr);
+        const ph = Math.round(rect.height * dpr);
+        if (canvas.width !== pw || canvas.height !== ph) {
+          canvas.width = pw;
+          canvas.height = ph;
+        }
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          const p = player.current;
+          const speed = 3.4; // tiles / sec
+          let vx = 0;
+          let vy = 0;
+
+          // keyboard (screen space)
+          let sx = 0;
+          let sy = 0;
+          const k = keys.current;
+          if (k.has("a") || k.has("arrowleft")) sx -= 1;
+          if (k.has("d") || k.has("arrowright")) sx += 1;
+          if (k.has("w") || k.has("arrowup")) sy -= 1;
+          if (k.has("s") || k.has("arrowdown")) sy += 1;
+          if (joy.current.active) {
+            sx += joy.current.x;
+            sy += joy.current.y;
+          }
+          const manual = sx !== 0 || sy !== 0;
+          if (manual) {
+            const g = screenDirToGrid(sx, sy);
+            const len = Math.hypot(g.x, g.y) || 1;
+            const mag = Math.min(1, Math.hypot(sx, sy));
+            vx = (g.x / len) * mag;
+            vy = (g.y / len) * mag;
+            p.path = [];
+            p.pendingDesk = false;
+          } else if (p.path.length > 0) {
+            const wp = p.path[0];
+            const dx = wp.x - p.x;
+            const dy = wp.y - p.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 0.08) {
+              p.x = wp.x;
+              p.y = wp.y;
+              p.path.shift();
+              if (p.path.length === 0 && p.pendingDesk) {
+                p.pendingDesk = false;
+                setModal("studio");
+              }
+            } else {
+              vx = dx / d;
+              vy = dy / d;
+            }
+          }
+
+          p.moving = vx !== 0 || vy !== 0;
+          if (p.moving) {
+            const stepLen = speed * dt;
+            const nx = p.x + vx * stepLen;
+            const ny = p.y + vy * stepLen;
+            const canStand = (x: number, y: number) => {
+              // allow smooth movement: the tile under the point must be walkable, or close to current tile
+              return layoutRef.current.walkableTiles.has(tileKey(Math.round(x), Math.round(y)));
+            };
+            if (canStand(nx, ny)) {
+              p.x = nx;
+              p.y = ny;
+            } else if (canStand(nx, p.y)) {
+              p.x = nx;
+            } else if (canStand(p.x, ny)) {
+              p.y = ny;
+            } else if (!manual) {
+              p.path = [];
+            }
+            // facing: convert grid direction to screen direction for the 8-way facing
+            const a = gridToWorld(vx, vy);
+            p.facing = vectorToDirection8(a.x, a.y);
+            p.walkPhase += dt * 11;
+          } else {
+            p.walkPhase += dt * 2;
+          }
+
+          // NPCs: gentle idle sway around home spots + occasional ambient lines (handled by bubbles expiry)
+          const t = now / 1000;
+          for (const n of npcs.current) {
+            n.phase += dt;
+          }
+
+          // camera follow
+          camera.current.x += (p.x - camera.current.x) * Math.min(1, dt * 6);
+          camera.current.y += (p.y - camera.current.y) * Math.min(1, dt * 6);
+
+          // desk proximity
+          const desk = layoutRef.current.deskPcTile;
+          const nd = !!desk && gridDistance(p.x, p.y, desk.x, desk.y) <= 2.2;
+          if (nd !== nearDeskRef.current) {
+            nearDeskRef.current = nd;
+            setNearDesk(nd);
+          }
+
+          // pulse decay
+          pulse.current *= Math.pow(0.08, dt);
+          crowdTick(dt);
+
+          const s = saveRef.current;
+          const loc = locationRef.current;
+          const chars: RenderCharacter[] = [];
+          for (const n of npcs.current) {
+            chars.push({
+              id: n.id,
+              x: n.x,
+              y: n.y + Math.sin(n.phase * 0.8) * 0.03,
+              facing: n.facing,
+              avatar: n.avatar,
+              isPlayer: false,
+              moving: false,
+              walkPhase: n.phase * 2,
+              bubble: n.bubbleUntil > now ? n.bubbleText : undefined
+            });
+          }
+          const pb = bubbles.current.player;
+          chars.push({
+            id: "player",
+            x: p.x,
+            y: p.y,
+            facing: p.facing,
+            avatar: s.avatar,
+            isPlayer: true,
+            moving: p.moving,
+            walkPhase: p.walkPhase,
+            bubble: pb && pb.until > now ? pb.text : undefined
+          });
+
+          const furniture = loc.kind === "private" ? s.rooms.find((r) => r.id === loc.roomId)?.furniture ?? [] : [];
+          const venue = loc.kind === "venue" ? VENUES.find((v) => v.id === loc.venueId) ?? VENUES[0] : null;
+
+          let ghostOpt = null as null | { itemId: string; x: number; y: number; rotation: number; valid: boolean };
+          if (ghost.current && (placingRef.current || movingRef.current)) {
+            const itemId = placingRef.current ?? furniture.find((f) => f.instanceId === movingRef.current)?.itemId;
+            if (itemId) {
+              const rot = placingRef.current ? ghostRotRef.current : furniture.find((f) => f.instanceId === movingRef.current)?.rotation ?? 0;
+              ghostOpt = {
+                itemId,
+                x: ghost.current.x,
+                y: ghost.current.y,
+                rotation: rot,
+                valid: canPlaceAt(itemId, ghost.current.x, ghost.current.y, movingRef.current)
+              };
+            }
+          }
+
+          renderScene(ctx, rect.width, rect.height, {
+            layout: layoutRef.current,
+            scene: venue ? { type: "venue", venue } : { type: "private", accent: "#a855f7" },
+            furniture,
+            characters: chars,
+            camera: camera.current,
+            zoom: zoomFor(rect.width, rect.height),
+            time: t,
+            audioPulse: liveRef.current ? Math.min(1, 0.25 + pulse.current) : 0.08 + 0.05 * Math.sin(t * 2),
+            currentStep: -1,
+            showProximityCircle: s.settings.showProximity,
+            proximityRadius: PROXIMITY_MAX_UNITS,
+            targetMarker: target.current && t - target.current.t < 1.2 ? target.current : null,
+            placementGhost: ghostOpt,
+            selectedFurnitureId: selectedRef.current,
+            highlightDesk: nd
+          });
+        }
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ------------- economy actions
+  const buyClothing = (id: string) => {
+    const item = CLOTHING_CATALOG.find((c) => c.id === id);
+    if (!item) return;
+    setSave((s) => {
+      if (s.ownedClothing.includes(id)) return { ...s, avatar: { ...s.avatar, clothingId: id, gender: item.gender } };
+      if (s.likes < item.priceLikes) {
+        showToast("Need " + (item.priceLikes - s.likes) + " more Likes.");
+        return s;
+      }
+      showToast("Unlocked " + item.name + "!");
+      return { ...s, likes: s.likes - item.priceLikes, ownedClothing: [...s.ownedClothing, id], avatar: { ...s.avatar, clothingId: id, gender: item.gender } };
+    });
+  };
+
+  const buyFurniture = (id: string) => {
+    const item = FURN_BY_ID.get(id);
+    if (!item) return;
+    setSave((s) => {
+      if (s.likes < item.priceLikes) {
+        showToast("Need " + (item.priceLikes - s.likes) + " more Likes.");
+        return s;
+      }
+      showToast("Bought " + item.name + " — it's in your Backpack.");
+      return { ...s, likes: s.likes - item.priceLikes, backpack: { ...s.backpack, [id]: (s.backpack[id] ?? 0) + 1 } };
+    });
+  };
+
+  const buyRoomSlot = () => {
+    setSave((s) => {
+      if (s.likes < EXTRA_ROOM_SLOT_COST) {
+        showToast("Need " + (EXTRA_ROOM_SLOT_COST - s.likes) + " more Likes for a room slot.");
+        return s;
+      }
+      showToast("Extra private room slot unlocked!");
+      return { ...s, likes: s.likes - EXTRA_ROOM_SLOT_COST, roomSlots: s.roomSlots + 1 };
+    });
+  };
+
+  // ------------- rooms
+  const [newRoomName, setNewRoomName] = useState("");
+  const [newRoomShape, setNewRoomShape] = useState<RoomShapeId>("square");
+  const [editingRoom, setEditingRoom] = useState<string | null>(null);
+  const [guestPreview, setGuestPreview] = useState<{ roomId: string; passcode: string; asFriend: boolean; name: string } | null>(null);
+
+  const createRoom = () => {
+    const s = saveRef.current;
+    if (s.rooms.length >= s.roomSlots) {
+      showToast("Room limit reached (" + s.roomSlots + "). Buy an extra slot with Likes.");
+      return;
+    }
+    const shape = ROOM_SHAPES.find((r) => r.id === newRoomShape)!;
+    const room: PrivateRoom = {
+      id: uid("room"),
+      name: newRoomName.trim().slice(0, 28) || "My " + shape.name,
+      shape: newRoomShape,
+      access: { mode: "open", passcode: "", vipGuestList: [], capacityLimit: 12 },
+      furniture: [],
+      createdAt: Date.now()
+    };
+    setSave((p) => ({ ...p, rooms: [...p.rooms, room] }));
+    setNewRoomName("");
+    showToast(room.name + " created!");
+  };
+
+  const deleteRoom = (roomId: string) => {
+    const room = saveRef.current.rooms.find((r) => r.id === roomId);
+    if (!room) return;
+    // return furniture to backpack
+    setSave((s) => {
+      const bp = { ...s.backpack };
+      for (const f of room.furniture) bp[f.itemId] = (bp[f.itemId] ?? 0) + 1;
+      return { ...s, backpack: bp, rooms: s.rooms.filter((r) => r.id !== roomId) };
+    });
+    if (locationRef.current.kind === "private" && locationRef.current.roomId === roomId) travel({ kind: "venue", venueId: "ny-rooftop" });
+    showToast("Room deleted; furniture returned to Backpack.");
+  };
+
+  const tryGuestEntry = (room: PrivateRoom) => {
+    const gp = guestPreview;
+    if (!gp) return;
+    const name = gp.name.trim() || "Guest";
+    const approved = doorbellsRef.current.length === 0; // not used
+    void approved;
+    switch (room.access.mode) {
+      case "open":
+        showToast(name + " walked in (Open).");
+        break;
+      case "friends":
+        if (gp.asFriend) showToast(name + " entered — they're on your Friends list.");
+        else showToast(name + " was turned away: Friends Only.");
+        break;
+      case "passcode":
+        if (gp.passcode && gp.passcode === room.access.passcode) showToast(name + " entered with the correct passcode.");
+        else showToast("Wrong passcode — " + name + " can't enter.");
+        break;
+      case "vip":
+        if (room.access.vipGuestList.map((v) => v.toLowerCase()).includes(name.toLowerCase())) showToast(name + " is on the VIP list — welcome in!");
+        else showToast(name + " is not on the VIP Guest List.");
+        break;
+      case "doorbell":
+        setDoorbells((d) => [...d, { id: uid("db"), name }]);
+        showToast(name + " rang the doorbell! Approve from the request.");
+        break;
+    }
+    setGuestPreview(null);
+  };
+
+  // doorbell simulation for owned doorbell rooms
+  useEffect(() => {
+    const iv = window.setInterval(() => {
+      const loc = locationRef.current;
+      if (loc.kind !== "private") return;
+      const room = saveRef.current.rooms.find((r) => r.id === loc.roomId);
+      if (!room || room.access.mode !== "doorbell") return;
+      if (doorbellsRef.current.length > 0) return;
+      if (Math.random() < 0.35) {
+        const f = FRIENDS[Math.floor(Math.random() * FRIENDS.length)];
+        setDoorbells((d) => [...d, { id: uid("db"), name: f.name }]);
+      }
+    }, 25000);
+    return () => window.clearInterval(iv);
+  }, []);
+
+  // ------------- furniture selection actions
+  const selectedFurniture = currentRoom?.furniture.find((f) => f.instanceId === selectedFurn) ?? null;
+  const rotateSelected = () => {
+    if (!currentRoom || !selectedFurniture) return;
+    updateRoom(currentRoom.id, (r) => ({
+      ...r,
+      furniture: r.furniture.map((f) => (f.instanceId === selectedFurniture.instanceId ? { ...f, rotation: (((f.rotation + 1) % 4) as 0 | 1 | 2 | 3) } : f))
+    }));
+  };
+  const pickupSelected = () => {
+    if (!currentRoom || !selectedFurniture) return;
+    const itemId = selectedFurniture.itemId;
+    updateRoom(currentRoom.id, (r) => ({ ...r, furniture: r.furniture.filter((f) => f.instanceId !== selectedFurniture.instanceId) }));
+    setSave((s) => ({ ...s, backpack: { ...s.backpack, [itemId]: (s.backpack[itemId] ?? 0) + 1 } }));
+    setSelectedFurn(null);
+    showToast("Returned to Backpack.");
+  };
+
+  // ------------- studio creator state
+  const [studioPack, setStudioPack] = useState<MusicPackId>("rap-hiphop");
+  const [studioPattern, setStudioPattern] = useState<boolean[][]>(() => clonePattern(MUSIC_PACKS[0].presetPattern));
+  const [studioBpm, setStudioBpm] = useState(MUSIC_PACKS[0].defaultBpm);
+  const [studioDuration, setStudioDuration] = useState(TRACK_MAX_SECONDS);
+  const [studioTitle, setStudioTitle] = useState("");
+  const [studioPlaying, setStudioPlaying] = useState(false);
+  const [studioStep, setStudioStep] = useState(-1);
+  const pack = MUSIC_PACKS.find((p) => p.id === studioPack)!;
+
+  const selectPack = (id: MusicPackId) => {
+    const p = MUSIC_PACKS.find((pp) => pp.id === id)!;
+    setStudioPack(id);
+    setStudioPattern(clonePattern(p.presetPattern));
+    setStudioBpm(p.defaultBpm);
+    if (studioPlaying) {
+      musicEngine.stop();
+      setStudioPlaying(false);
+      setStudioStep(-1);
+    }
+  };
+
+  const previewStudio = () => {
+    if (studioPlaying) {
+      musicEngine.stop();
+      setStudioPlaying(false);
+      setStudioStep(-1);
+      return;
+    }
+    musicEngine.unlock();
+    setStudioPlaying(true);
+    musicEngine.play(studioPack, studioBpm, studioPattern, studioDuration, {
+      onStep: (s) => setStudioStep(s),
+      onEnd: () => {
+        setStudioPlaying(false);
+        setStudioStep(-1);
+      }
+    });
+  };
+
+  const saveTrack = (): StudioTrack | null => {
+    if (!studioPattern.flat().some(Boolean)) {
+      showToast("Add some beats before saving.");
+      return null;
+    }
+    const track: StudioTrack = {
+      id: uid("trk"),
+      title: studioTitle.trim().slice(0, 40) || pack.shortName + " Jam " + (saveRef.current.tracks.length + 1),
+      authorName: saveRef.current.avatar.displayName,
+      packId: studioPack,
+      bpm: studioBpm,
+      durationSec: Math.min(TRACK_MAX_SECONDS, studioDuration),
+      pattern: clonePattern(studioPattern),
+      createdAt: Date.now()
+    };
+    setSave((s) => ({ ...s, tracks: [track, ...s.tracks] }));
+    showToast("Saved “" + track.title + "” to your Phone Music Catalog.");
+    return track;
+  };
+
+  const closeStudio = () => {
+    if (studioPlaying) {
+      musicEngine.stop();
+      setStudioPlaying(false);
+      setStudioStep(-1);
+    }
+    setModal(null);
+  };
+
+  // ------------- help
+  const [reportCategory, setReportCategory] = useState("Bug");
+  const [reportText, setReportText] = useState("");
+  const submitReport = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportText.trim()) return;
+    setSave((s) => ({ ...s, reports: [{ id: uid("rep"), category: reportCategory, text: reportText.trim().slice(0, 500), at: Date.now() }, ...s.reports] }));
+    setReportText("");
+    showToast("Thanks! Your report was submitted.");
+  };
+
+  const likes = save.likes;
+  const controlMode = save.settings.controlMode;
+  const locationName = currentVenue ? currentVenue.name : currentRoom?.name ?? "StudioFeed";
+  const locationAccent = currentVenue ? currentVenue.accentColor : "#a855f7";
+  const backpackCount = Object.values(save.backpack).reduce((a, b) => a + b, 0);
+  const isMobile = viewport.w <= 640;
+  void isMobile;
+  const liveRemaining = live ? Math.max(0, Math.ceil(Math.min(TRACK_MAX_SECONDS, live.track.durationSec) * (1 - liveProgress))) : 0;
+
+  // ================================================================ RENDER
+  return (
+    <div className="app-shell">
+      <canvas
+        ref={canvasRef}
+        className="game-canvas"
+        onPointerDown={onCanvasPointerDown}
+        onPointerMove={onCanvasPointerMove}
+        onPointerUp={onCanvasPointerUp}
+        onPointerCancel={() => (pointerDown.current = null)}
+      />
+
+      {/* Top HUD */}
+      <div className="top-hud">
+        <div className="hud-pill-group">
+          <button className="glass-pill" onClick={() => { setWorldTab(location.kind === "private" ? "rooms" : "venues"); setModal("world"); }}>
+            <span className="venue-badge-dot" style={{ background: locationAccent, color: locationAccent }} />
+            {locationName}
+          </button>
+          <span className="glass-pill likes-pill"><Heart size={14} fill="#f43f5e" color="#f43f5e" /> {likes}</span>
+          <button
+            className={"glass-pill" + (save.settings.showProximity ? " active" : "")}
+            onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, showProximity: !s.settings.showProximity } }))}
+            title="Toggle 2-unit proximity circle"
+          >
+            <Radio size={14} /> 2-unit chat
+          </button>
+          <button
+            className="glass-pill"
+            onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, controlMode: s.settings.controlMode === "tap" ? "joystick" : "tap" } }))}
+            title="Switch movement control"
+          >
+            {controlMode === "tap" ? "👆 Tap to Move" : "🕹️ Joystick"}
+          </button>
+          <button className="glass-pill icon-only" onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, muted: !s.settings.muted } }))} aria-label="Mute">
+            {save.settings.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          </button>
+          <button className="glass-pill icon-only" onClick={() => setModal("settings")} aria-label="Settings"><Settings size={15} /></button>
+        </div>
+
+        {live && (
+          <div className="stage-card">
+            <div className="stage-card-row">
+              <div style={{ minWidth: 0 }}>
+                <div className="stage-track-title">🎶 {live.track.title}</div>
+                <div className="stage-track-sub">{live.where} · {MUSIC_PACKS.find((p) => p.id === live.track.packId)?.shortName} · {live.track.bpm} BPM</div>
+              </div>
+              <div className="countdown">{liveRemaining}s</div>
+            </div>
+            <div className="progress-track"><div className="progress-fill" style={{ width: liveProgress * 100 + "%" }} /></div>
+            <div className="vote-row">
+              <button className={"vote-btn up" + (live.myVote === "up" ? " voted" : "")} onClick={() => applyVote("me", "up")}>
+                <ThumbsUp size={14} /> {live.upvotes}
+              </button>
+              <span className="stage-track-sub">👎 &gt;{DOWNVOTE_CUTOFF} ends track · 👍 = +1 Like</span>
+              <button className={"vote-btn down" + (live.myVote === "down" ? " voted" : "")} onClick={() => applyVote("me", "down")}>
+                <ThumbsDown size={14} /> {live.downvotes}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Build mode banner */}
+      {(placingItem || movingFurn) && (
+        <div className="action-banner">
+          <span>{placingItem ? "Placing " + FURN_BY_ID.get(placingItem)?.name : "Tap a tile to move furniture"} · tap a floor tile</span>
+          {placingItem && (
+            <button className="btn-secondary" onClick={() => setGhostRot((r) => (r + 1) % 4)}><RotateCw size={14} /> Rotate</button>
+          )}
+          <button className="btn-secondary" onClick={() => { setPlacingItem(null); setMovingFurn(null); }}>Done</button>
+        </div>
+      )}
+
+      {/* Furniture selection actions */}
+      {selectedFurniture && !movingFurn && !placingItem && (
+        <div className="action-banner">
+          <span>{FURN_BY_ID.get(selectedFurniture.itemId)?.name}</span>
+          <button className="btn-secondary" onClick={rotateSelected}><RotateCw size={14} /> Rotate</button>
+          <button className="btn-secondary" onClick={() => { setMovingFurn(selectedFurniture.instanceId); ghost.current = { x: selectedFurniture.x, y: selectedFurniture.y }; }}><Move size={14} /> Move</button>
+          <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Backpack</button>
+          <button className="modal-close" onClick={() => setSelectedFurn(null)} aria-label="Deselect"><X size={16} /></button>
+        </div>
+      )}
+
+      {/* Studio PC prompt */}
+      {nearDesk && !modal && !placingItem && (
+        <button className="desk-prompt" onClick={() => setModal("studio")}>
+          <Monitor size={16} /> Open Studio PC
+        </button>
+      )}
+
+      {/* Doorbell requests */}
+      {doorbells.length > 0 && location.kind === "private" && (
+        <div className="doorbell-stack">
+          {doorbells.map((d) => (
+            <div key={d.id} className="doorbell-card">
+              <Bell size={16} /> <span><b>{d.name}</b> is at your door</span>
+              <button className="btn-primary" onClick={() => { setDoorbells((x) => x.filter((y) => y.id !== d.id)); showToast(d.name + " was let in."); pushChat({ senderId: "system", senderName: "Doorbell", text: d.name + " was approved and entered your room.", isSystem: true }); }}>Let in</button>
+              <button className="btn-secondary" onClick={() => setDoorbells((x) => x.filter((y) => y.id !== d.id))}>Deny</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Chat log */}
+      {chatOpen && (
+        <div className={"chat-drawer" + (controlMode === "joystick" ? " with-joy" : "")}>
+          <div className="chat-drawer-head">
+            <span><MessageCircle size={13} /> Proximity Chat · 1–2 units</span>
+            <button onClick={() => setChatOpen(false)} aria-label="Hide chat"><X size={14} /></button>
+          </div>
+          <div className="chat-drawer-messages">
+            {chatLog.slice(-12).map((m) => (
+              <div key={m.id} className={"chat-line" + (m.isSystem ? " system" : "")}>
+                {!m.isSystem && <b style={{ color: m.senderId === "me" ? "#7dd3fc" : "#fcd34d" }}>{m.senderName}: </b>}
+                {m.text}
+                {m.senderId === "me" && typeof m.heardByCount === "number" && <span className="heard"> · heard by {m.heardByCount}</span>}
+              </div>
+            ))}
+            <div ref={chatEndRef} />
+          </div>
+        </div>
+      )}
+
+      {/* Joystick */}
+      {controlMode === "joystick" && (
+        <div
+          ref={joyRefEl}
+          className="joystick-zone"
+          onPointerDown={onJoyDown}
+          onPointerMove={onJoyMove}
+          onPointerUp={onJoyUp}
+          onPointerCancel={onJoyUp}
+        >
+          <div className="joystick-knob" style={{ transform: "translate(" + joyKnob.x + "px," + joyKnob.y + "px)" }} />
+        </div>
+      )}
+
+      {toast && <div className="toast-banner">{toast}</div>}
+
+      {/* Bottom HUD */}
+      <div className="bottom-hud">
+        <div className="bottom-hud-inner">
+          <form className="chat-form" onSubmit={sendChat}>
+            <button type="button" className="chat-log-toggle" onClick={() => setChatOpen((o) => !o)} aria-label="Toggle chat log"><MessageCircle size={16} /></button>
+            <input
+              className="chat-input"
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder="Say something to people within 2 units…"
+              maxLength={200}
+              enterKeyHint="send"
+            />
+            <button type="submit" className="chat-send-btn" aria-label="Send"><Send size={16} /></button>
+          </form>
+          <div className="nav-actions">
+            <button className={"nav-btn" + (modal === "backpack" ? " active" : "")} onClick={() => setModal(modal === "backpack" ? null : "backpack")}>
+              <Backpack size={18} /> Backpack
+              {backpackCount > 0 && <span className="nav-badge">{backpackCount}</span>}
+            </button>
+            <button className={"nav-btn" + (modal === "phone" ? " active" : "")} onClick={() => setModal(modal === "phone" ? null : "phone")}>
+              <Smartphone size={18} /> Phone
+            </button>
+            <button className={"nav-btn" + (modal === "world" ? " active" : "")} onClick={() => setModal(modal === "world" ? null : "world")}>
+              <Globe2 size={18} /> World
+            </button>
+            <button className={"nav-btn" + (modal === "help" ? " active" : "")} onClick={() => setModal(modal === "help" ? null : "help")}>
+              <HelpCircle size={18} /> Help
+              {doorbells.length > 0 && <span className="nav-badge">{doorbells.length}</span>}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ---------------- Backpack ---------------- */}
+      {modal === "backpack" && (
+        <Modal title="Backpack" icon={<Backpack size={18} />} onClose={() => setModal(null)}>
+          {location.kind !== "private" && (
+            <div className="info-box">You're in a public venue. Travel to one of your Private Rooms (World → Private Rooms) to place furniture.</div>
+          )}
+          {backpackCount === 0 ? (
+            <p className="muted">Your Backpack is empty. Buy furniture in Phone → Shop.</p>
+          ) : (
+            <div className="grid-3">
+              {Object.entries(save.backpack).map(([id, count]) => {
+                const item = FURN_BY_ID.get(id);
+                if (!item || count <= 0) return null;
+                return (
+                  <div key={id} className="card-box">
+                    <FurnitureSwatch item={item} />
+                    <div className="card-title">{item.name}</div>
+                    <div className="muted small">{STYLE_LABELS[item.style]} · {CATEGORY_LABELS[item.category]} · ×{count}</div>
+                    <button
+                      className="btn-primary"
+                      disabled={location.kind !== "private"}
+                      onClick={() => {
+                        setPlacingItem(id);
+                        setSelectedFurn(null);
+                        setGhostRot(0);
+                        ghost.current = { x: Math.round(player.current.x) + 1, y: Math.round(player.current.y) };
+                        setModal(null);
+                      }}
+                    >
+                      Place
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {currentRoom && currentRoom.furniture.length > 0 && (
+            <>
+              <h4 className="section-title">Placed in {currentRoom.name}</h4>
+              <div className="list">
+                {currentRoom.furniture.map((f) => (
+                  <div key={f.instanceId} className="list-row">
+                    <span>{FURN_BY_ID.get(f.itemId)?.name} <span className="muted small">({f.x},{f.y})</span></span>
+                    <button className="btn-secondary" onClick={() => { setSelectedFurn(f.instanceId); setModal(null); }}>Select</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          <button className="btn-secondary" style={{ marginTop: 12 }} onClick={() => { setModal("phone"); setPhoneTab("shop"); setShopTab("furniture"); }}>
+            <ShoppingBag size={14} /> Buy more furniture
+          </button>
+        </Modal>
+      )}
+
+      {/* ---------------- Phone ---------------- */}
+      {modal === "phone" && (
+        <Modal
+          phone
+          title={<span>StudioFeed Phone <span className="likes-inline"><Heart size={13} fill="#f43f5e" color="#f43f5e" /> {likes}</span></span>}
+          icon={<Phone size={18} />}
+          onClose={() => setModal(null)}
+          tabs={
+            <div className="tabs-row">
+              {([["friends", "Friends", <Users size={14} key="u" />], ["music", "Music", <Music size={14} key="m" />], ["shop", "Shop", <ShoppingBag size={14} key="s" />], ["avatar", "Avatar", <Settings size={14} key="a" />]] as const).map(([id, label, ic]) => (
+                <button key={id} className={"tab-btn" + (phoneTab === id ? " active" : "")} onClick={() => setPhoneTab(id)}>{ic} {label}</button>
+              ))}
+            </div>
+          }
+        >
+          {phoneTab === "friends" && (
+            <div className="list">
+              {FRIENDS.map((f) => (
+                <div key={f.id} className="list-row">
+                  <span><span className={"status-dot" + (f.online ? " on" : "")} /> <b>{f.name}</b> <span className="muted small">· {f.where}</span></span>
+                  {f.online && (
+                    <button
+                      className="btn-secondary"
+                      onClick={() => {
+                        const v = VENUES.find((vv) => vv.name === f.where);
+                        if (v) travel({ kind: "venue", venueId: v.id });
+                      }}
+                    >
+                      Join
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {phoneTab === "music" && (
+            <div>
+              <div className="row-between">
+                <h4 className="section-title">Music Catalog</h4>
+                {location.kind === "private" && <button className="btn-secondary" onClick={() => setModal("studio")}><Monitor size={14} /> Studio PC</button>}
+              </div>
+              {save.tracks.length === 0 && (
+                <p className="muted">No tracks yet. Go to a Private Room, use the Studio PC desk, and create a 30-second beat.</p>
+              )}
+              <div className="list">
+                {save.tracks.map((t) => (
+                  <div key={t.id} className="list-row track-row">
+                    <div style={{ minWidth: 0 }}>
+                      <b>{t.title}</b>
+                      <div className="muted small">{MUSIC_PACKS.find((p) => p.id === t.packId)?.name} · {t.bpm} BPM · {t.durationSec}s</div>
+                    </div>
+                    <div className="row-gap">
+                      <button className="btn-primary" onClick={() => playLive(t)}><Play size={14} /> Play Live</button>
+                      <button className="btn-secondary" aria-label="Delete" onClick={() => setSave((s) => ({ ...s, tracks: s.tracks.filter((x) => x.id !== t.id) }))}><Trash2 size={14} /></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="muted small">“Play Live” performs the track on this {location.kind === "venue" ? "venue's stage" : "room's stereo"} with a 30s countdown and live voting.</p>
+            </div>
+          )}
+
+          {phoneTab === "shop" && (
+            <div>
+              <div className="tabs-row inner">
+                {([["clothes", "Clothes"], ["furniture", "Furniture"], ["rooms", "Room Slots"]] as const).map(([id, label]) => (
+                  <button key={id} className={"tab-btn" + (shopTab === id ? " active" : "")} onClick={() => setShopTab(id)}>{label}</button>
+                ))}
+              </div>
+              {shopTab === "clothes" && (
+                <>
+                  {(["male", "female"] as const).map((g) => (
+                    <div key={g}>
+                      <h4 className="section-title">{g === "male" ? "Male Clothing" : "Female Clothing"}</h4>
+                      <div className="grid-3">
+                        {CLOTHING_CATALOG.filter((c) => c.gender === g).map((c) => {
+                          const owned = save.ownedClothing.includes(c.id);
+                          const wearing = save.avatar.clothingId === c.id;
+                          return (
+                            <div key={c.id} className={"card-box" + (wearing ? " selected" : "")}>
+                              <div className="swatch-outfit">
+                                <span style={{ background: c.topColor }} />
+                                <span style={{ background: c.bottomColor }} />
+                                <i style={{ background: c.accentColor }} />
+                              </div>
+                              <div className="card-title">{c.name}</div>
+                              <button className={owned ? "btn-secondary" : "btn-primary"} onClick={() => buyClothing(c.id)} disabled={wearing}>
+                                {wearing ? "Wearing" : owned ? "Wear" : <><Heart size={13} /> {c.priceLikes}</>}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
+              {shopTab === "furniture" && <FurnitureShop onBuy={buyFurniture} likes={likes} />}
+              {shopTab === "rooms" && (
+                <div className="card-box">
+                  <div className="card-title">Extra Private Room Slot</div>
+                  <p className="muted small">You can own {save.roomSlots} rooms right now ({save.rooms.length} created). Each extra slot costs {EXTRA_ROOM_SLOT_COST} Likes.</p>
+                  <button className="btn-primary" onClick={buyRoomSlot}><Plus size={14} /> Buy slot · <Heart size={13} /> {EXTRA_ROOM_SLOT_COST}</button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {phoneTab === "avatar" && (
+            <AvatarCustomizer
+              avatar={save.avatar}
+              owned={save.ownedClothing}
+              onChange={(patch) => setSave((s) => ({ ...s, avatar: { ...s.avatar, ...patch } }))}
+              onPickClothing={buyClothing}
+            />
+          )}
+        </Modal>
+      )}
+
+      {/* ---------------- World ---------------- */}
+      {modal === "world" && (
+        <Modal
+          title="World Map & Private Rooms"
+          icon={<MapIcon size={18} />}
+          onClose={() => setModal(null)}
+          tabs={
+            <div className="tabs-row">
+              <button className={"tab-btn" + (worldTab === "venues" ? " active" : "")} onClick={() => setWorldTab("venues")}><Globe2 size={14} /> Global Venues</button>
+              <button className={"tab-btn" + (worldTab === "rooms" ? " active" : "")} onClick={() => setWorldTab("rooms")}><DoorOpen size={14} /> Private Rooms ({save.rooms.length}/{save.roomSlots})</button>
+            </div>
+          }
+        >
+          {worldTab === "venues" && (
+            <div className="grid-2">
+              {VENUES.map((v) => {
+                const here = location.kind === "venue" && location.venueId === v.id;
+                return (
+                  <div key={v.id} className={"card-box venue-card" + (here ? " selected" : "")} style={{ background: "linear-gradient(135deg," + v.skyTop + "," + shade(v.skyBottom, -0.2) + ")" }}>
+                    <div className="venue-art" style={{ background: "linear-gradient(120deg," + v.accentColor + "," + v.secondaryColor + ")" }} />
+                    <div className="card-title">{v.name}</div>
+                    <div className="muted small">{v.city} · ~{v.baseCrowd} people</div>
+                    <p className="small">{v.tagline}</p>
+                    <button className="btn-primary" disabled={here} onClick={() => travel({ kind: "venue", venueId: v.id })}>{here ? "You are here" : "Travel"}</button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {worldTab === "rooms" && (
+            <div>
+              <div className="list">
+                {save.rooms.map((r) => {
+                  const shape = ROOM_SHAPES.find((s) => s.id === r.shape)!;
+                  const here = location.kind === "private" && location.roomId === r.id;
+                  const editing = editingRoom === r.id;
+                  return (
+                    <div key={r.id} className="card-box">
+                      <div className="row-between">
+                        <div>
+                          <div className="card-title">{r.name}</div>
+                          <div className="muted small">{shape.name} · {shape.dimensionsLabel} · {ROOM_ACCESS_LABELS[r.access.mode].label} · cap {r.access.capacityLimit} · {r.furniture.length} items</div>
+                        </div>
+                        <div className="row-gap">
+                          <button className="btn-primary" disabled={here} onClick={() => travel({ kind: "private", roomId: r.id })}>{here ? "Here" : "Enter"}</button>
+                          <button className="btn-secondary" onClick={() => setEditingRoom(editing ? null : r.id)}>{editing ? "Close" : "Manage"}</button>
+                        </div>
+                      </div>
+                      {editing && (
+                        <div className="room-edit">
+                          <label className="field-label">Room name</label>
+                          <input className="field-input" value={r.name} maxLength={28} onChange={(e) => updateRoom(r.id, (x) => ({ ...x, name: e.target.value }))} />
+                          <label className="field-label">Owner access control</label>
+                          <div className="chip-row">
+                            {ACCESS_MODES.map((m) => (
+                              <button key={m} className={"chip" + (r.access.mode === m ? " active" : "")} onClick={() => updateRoom(r.id, (x) => ({ ...x, access: { ...x.access, mode: m } }))}>
+                                {m === "open" ? <DoorOpen size={13} /> : <Lock size={13} />} {ROOM_ACCESS_LABELS[m].label}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="muted small">{ROOM_ACCESS_LABELS[r.access.mode].description}</p>
+                          {r.access.mode === "passcode" && (
+                            <>
+                              <label className="field-label">Passcode</label>
+                              <input className="field-input" value={r.access.passcode} maxLength={12} placeholder="e.g. 4242" onChange={(e) => updateRoom(r.id, (x) => ({ ...x, access: { ...x.access, passcode: e.target.value } }))} />
+                            </>
+                          )}
+                          {r.access.mode === "vip" && (
+                            <>
+                              <label className="field-label">VIP Guest List (comma separated names)</label>
+                              <input
+                                className="field-input"
+                                defaultValue={r.access.vipGuestList.join(", ")}
+                                onBlur={(e) => updateRoom(r.id, (x) => ({ ...x, access: { ...x.access, vipGuestList: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) } }))}
+                              />
+                            </>
+                          )}
+                          <label className="field-label">Capacity Limit: {r.access.capacityLimit}</label>
+                          <input type="range" min={2} max={40} value={r.access.capacityLimit} onChange={(e) => updateRoom(r.id, (x) => ({ ...x, access: { ...x.access, capacityLimit: Number(e.target.value) } }))} />
+
+                          <label className="field-label">Test guest entry</label>
+                          {guestPreview?.roomId === r.id ? (
+                            <div className="guest-test">
+                              <input className="field-input" placeholder="Guest name" value={guestPreview.name} onChange={(e) => setGuestPreview({ ...guestPreview, name: e.target.value })} />
+                              {r.access.mode === "passcode" && <input className="field-input" placeholder="Passcode" value={guestPreview.passcode} onChange={(e) => setGuestPreview({ ...guestPreview, passcode: e.target.value })} />}
+                              {r.access.mode === "friends" && (
+                                <label className="small"><input type="checkbox" checked={guestPreview.asFriend} onChange={(e) => setGuestPreview({ ...guestPreview, asFriend: e.target.checked })} /> Guest is a friend</label>
+                              )}
+                              <button className="btn-primary" onClick={() => tryGuestEntry(r)}>Try to enter</button>
+                            </div>
+                          ) : (
+                            <button className="btn-secondary" onClick={() => setGuestPreview({ roomId: r.id, passcode: "", asFriend: false, name: "Leo" })}>Simulate a visitor</button>
+                          )}
+                          <div className="row-gap" style={{ marginTop: 10 }}>
+                            <button className="btn-danger" onClick={() => deleteRoom(r.id)}><Trash2 size={14} /> Delete room</button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <h4 className="section-title">Create a Private Room ({save.rooms.length}/{save.roomSlots} slots used)</h4>
+              {save.rooms.length >= save.roomSlots ? (
+                <div className="info-box">
+                  You've reached your limit of {save.roomSlots} rooms.
+                  <button className="btn-primary" style={{ marginLeft: 8 }} onClick={buyRoomSlot}><Plus size={14} /> Buy extra slot · <Heart size={13} /> {EXTRA_ROOM_SLOT_COST}</button>
+                </div>
+              ) : (
+                <div className="card-box">
+                  <input className="field-input" placeholder="Room name" value={newRoomName} maxLength={28} onChange={(e) => setNewRoomName(e.target.value)} />
+                  <div className="grid-3">
+                    {ROOM_SHAPES.map((s) => (
+                      <button key={s.id} className={"card-box shape-card" + (newRoomShape === s.id ? " selected" : "")} onClick={() => setNewRoomShape(s.id)}>
+                        <ShapePreview shape={s.id} />
+                        <div className="card-title">{s.name}</div>
+                        <div className="muted small">{s.dimensionsLabel}</div>
+                      </button>
+                    ))}
+                  </div>
+                  <button className="btn-primary" onClick={createRoom}><Plus size={14} /> Create room</button>
+                </div>
+              )}
+            </div>
+          )}
+        </Modal>
+      )}
+
+      {/* ---------------- Help ---------------- */}
+      {modal === "help" && (
+        <Modal
+          title="Help"
+          icon={<HelpCircle size={18} />}
+          onClose={() => setModal(null)}
+          tabs={
+            <div className="tabs-row">
+              <button className={"tab-btn" + (helpTab === "news" ? " active" : "")} onClick={() => setHelpTab("news")}>Announcements</button>
+              <button className={"tab-btn" + (helpTab === "report" ? " active" : "")} onClick={() => setHelpTab("report")}>Report Issue</button>
+            </div>
+          }
+        >
+          {helpTab === "news" && (
+            <>
+              <div className="info-box small">
+                <b>Controls:</b> Tap/click the floor to walk (Tap-to-Move) or switch to the Virtual Joystick. Desktop: WASD / Arrow keys. Chat only reaches people within 1–2 units. In private rooms, tap furniture to rotate, move or store it, and tap the Studio PC desk to make music.
+              </div>
+              <div className="list">
+                {ANNOUNCEMENTS.map((a) => (
+                  <div key={a.id} className="card-box">
+                    <div className="row-between"><b>{a.title}</b><span className="tag">{a.tag}</span></div>
+                    <div className="muted small">{a.date}</div>
+                    <p className="small">{a.body}</p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {helpTab === "report" && (
+            <form onSubmit={submitReport} className="stack">
+              <label className="field-label">Category</label>
+              <select className="field-select" value={reportCategory} onChange={(e) => setReportCategory(e.target.value)}>
+                {["Bug", "Player conduct", "Audio problem", "Suggestion", "Other"].map((c) => <option key={c}>{c}</option>)}
+              </select>
+              <label className="field-label">Describe the issue</label>
+              <textarea className="field-textarea" rows={4} value={reportText} maxLength={500} onChange={(e) => setReportText(e.target.value)} placeholder="What happened?" />
+              <button className="btn-primary" type="submit">Submit report</button>
+              {save.reports.length > 0 && (
+                <>
+                  <h4 className="section-title">Your reports</h4>
+                  <div className="list">
+                    {save.reports.map((r) => (
+                      <div key={r.id} className="list-row"><span><b>{r.category}</b> · {r.text}</span><span className="muted small">{new Date(r.at).toLocaleDateString()}</span></div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </form>
+          )}
+        </Modal>
+      )}
+
+      {/* ---------------- Settings ---------------- */}
+      {modal === "settings" && (
+        <Modal title="Settings" icon={<Settings size={18} />} onClose={() => setModal(null)}>
+          <div className="stack">
+            <label className="field-label">Movement control</label>
+            <div className="chip-row">
+              <button className={"chip" + (controlMode === "tap" ? " active" : "")} onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, controlMode: "tap" } }))}>👆 Tap-to-Move</button>
+              <button className={"chip" + (controlMode === "joystick" ? " active" : "")} onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, controlMode: "joystick" } }))}>🕹️ Virtual Joystick</button>
+            </div>
+            <label className="toggle-row"><input type="checkbox" checked={save.settings.showProximity} onChange={(e) => setSave((s) => ({ ...s, settings: { ...s.settings, showProximity: e.target.checked } }))} /> Show 2-unit proximity circle</label>
+            <label className="toggle-row"><input type="checkbox" checked={save.settings.muted} onChange={(e) => setSave((s) => ({ ...s, settings: { ...s.settings, muted: e.target.checked } }))} /> Mute audio</label>
+            <button className="btn-danger" onClick={() => { if (window.confirm("Reset all StudioFeed progress?")) { localStorage.removeItem(SAVE_KEY); window.location.reload(); } }}>Reset progress</button>
+          </div>
+        </Modal>
+      )}
+
+      {/* ---------------- Studio PC ---------------- */}
+      {modal === "studio" && (
+        <Modal title="Studio PC · Music Creator" icon={<Monitor size={18} />} onClose={closeStudio}>
+          <div className="chip-row">
+            {MUSIC_PACKS.map((p) => (
+              <button key={p.id} className={"chip" + (studioPack === p.id ? " active" : "")} style={studioPack === p.id ? { borderColor: p.accentColor } : undefined} onClick={() => selectPack(p.id)}>
+                <span className="venue-badge-dot" style={{ background: p.accentColor }} /> {p.name}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">{pack.description}</p>
+          <div className="seq-grid">
+            {pack.lanes.map((lane, li) => (
+              <div className="seq-row" key={lane.id}>
+                <div className="seq-label" style={{ color: lane.color }}>{lane.label}</div>
+                <div className="seq-steps">
+                  {studioPattern[li].map((on, si) => (
+                    <button
+                      key={si}
+                      aria-label={lane.label + " step " + (si + 1)}
+                      className={"seq-step" + (on ? " on" : "") + (si % 4 === 0 ? " beat-mark" : "") + (studioPlaying && studioStep === si ? " current" : "")}
+                      style={on ? { background: lane.color, borderColor: lane.color } : undefined}
+                      onClick={() => setStudioPattern((pat) => pat.map((row, ri) => (ri === li ? row.map((v, vi) => (vi === si ? !v : v)) : row)))}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="studio-controls">
+            <label className="field-label">Tempo: {studioBpm} BPM
+              <input type="range" min={pack.minBpm} max={pack.maxBpm} value={studioBpm} onChange={(e) => setStudioBpm(Number(e.target.value))} />
+            </label>
+            <label className="field-label">Length: {studioDuration}s (max {TRACK_MAX_SECONDS}s)
+              <input type="range" min={5} max={TRACK_MAX_SECONDS} value={studioDuration} onChange={(e) => setStudioDuration(Math.min(TRACK_MAX_SECONDS, Number(e.target.value)))} />
+            </label>
+            <label className="field-label">Track title
+              <input className="field-input" value={studioTitle} maxLength={40} placeholder={pack.shortName + " Jam"} onChange={(e) => setStudioTitle(e.target.value)} />
+            </label>
+          </div>
+          <div className="row-gap wrap" style={{ marginTop: 12 }}>
+            <button className="btn-secondary" onClick={previewStudio}>{studioPlaying ? <><StopIcon size={14} /> Stop</> : <><Play size={14} /> Preview</>}</button>
+            <button className="btn-secondary" onClick={() => setStudioPattern(clonePattern(pack.presetPattern))}>Load preset</button>
+            <button className="btn-secondary" onClick={() => setStudioPattern(emptyPattern())}>Clear</button>
+            <button className="btn-primary" onClick={() => saveTrack()}><Save size={14} /> Save to Phone</button>
+            <button
+              className="btn-primary"
+              onClick={() => {
+                const t = saveTrack();
+                if (!t) return;
+                if (studioPlaying) {
+                  musicEngine.stop();
+                  setStudioPlaying(false);
+                }
+                playLive(t);
+              }}
+            >
+              <Radio size={14} /> Save & Play Live here
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- sub components
+function FurnitureSwatch({ item }: { item: (typeof FURNITURE_CATALOG)[number] }) {
+  return (
+    <div className="furn-swatch" style={{ background: "linear-gradient(135deg," + item.primaryColor + "," + shade(item.primaryColor, -0.35) + ")" }}>
+      <span style={{ background: item.accentColor }} />
+    </div>
+  );
+}
+
+function FurnitureShop({ onBuy, likes }: { onBuy: (id: string) => void; likes: number }) {
+  const [style, setStyle] = useState<FurnitureStyle | "all">("all");
+  const [cat, setCat] = useState<FurnitureCategory | "all">("all");
+  const items = FURNITURE_CATALOG.filter((f) => (style === "all" || f.style === style) && (cat === "all" || f.category === cat));
+  return (
+    <div>
+      <div className="chip-row">
+        {(["all", "retro", "mid-century", "modern"] as const).map((s) => (
+          <button key={s} className={"chip" + (style === s ? " active" : "")} onClick={() => setStyle(s)}>{s === "all" ? "All Styles" : STYLE_LABELS[s]}</button>
+        ))}
+      </div>
+      <div className="chip-row">
+        <button className={"chip" + (cat === "all" ? " active" : "")} onClick={() => setCat("all")}>All</button>
+        {(Object.keys(CATEGORY_LABELS) as FurnitureCategory[]).map((c) => (
+          <button key={c} className={"chip" + (cat === c ? " active" : "")} onClick={() => setCat(c)}>{CATEGORY_LABELS[c]}</button>
+        ))}
+      </div>
+      <div className="grid-3">
+        {items.map((f) => (
+          <div key={f.id} className="card-box">
+            <FurnitureSwatch item={f} />
+            <div className="card-title">{f.name}</div>
+            <div className="muted small">{STYLE_LABELS[f.style]} · {CATEGORY_LABELS[f.category]}</div>
+            <button className="btn-primary" disabled={likes < f.priceLikes} onClick={() => onBuy(f.id)}><Heart size={13} /> {f.priceLikes}</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AvatarCustomizer({ avatar, owned, onChange, onPickClothing }: { avatar: AvatarConfig; owned: string[]; onChange: (p: Partial<AvatarConfig>) => void; onPickClothing: (id: string) => void }) {
+  const [facingIdx, setFacingIdx] = useState(2);
+  const facings: Direction8[] = ["S", "SW", "W", "NW", "N", "NE", "E", "SE"];
+  return (
+    <div className="avatar-customizer">
+      <div className="avatar-preview-wrap">
+        <AvatarPreview avatar={avatar} facing={facings[facingIdx]} />
+        <button className="btn-secondary" onClick={() => setFacingIdx((i) => (i + 1) % 8)}><RotateCw size={14} /> Turn</button>
+      </div>
+      <div className="stack">
+        <label className="field-label">Display name</label>
+        <input className="field-input" value={avatar.displayName} maxLength={16} onChange={(e) => onChange({ displayName: e.target.value })} />
+
+        <label className="field-label">Clothing style</label>
+        <div className="chip-row">
+          <button className={"chip" + (avatar.gender === "male" ? " active" : "")} onClick={() => onChange({ gender: "male" })}>Male</button>
+          <button className={"chip" + (avatar.gender === "female" ? " active" : "")} onClick={() => onChange({ gender: "female" })}>Female</button>
+        </div>
+        <div className="chip-row">
+          {CLOTHING_CATALOG.filter((c) => c.gender === avatar.gender).map((c) => {
+            const isOwned = owned.includes(c.id);
+            return (
+              <button key={c.id} className={"chip" + (avatar.clothingId === c.id ? " active" : "")} onClick={() => (isOwned ? onChange({ clothingId: c.id }) : onPickClothing(c.id))}>
+                <span className="dot" style={{ background: c.topColor }} /> {c.name} {!isOwned && <span className="muted">· ♥{c.priceLikes}</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="field-label">Body size</label>
+        <div className="chip-row">
+          {BODY_SIZES.map((b) => (
+            <button key={b.id} className={"chip" + (avatar.bodySize === b.id ? " active" : "")} onClick={() => onChange({ bodySize: b.id })}>{b.label}</button>
+          ))}
+        </div>
+
+        <label className="field-label">Hair style</label>
+        <div className="chip-row">
+          {HAIR_STYLES.map((h) => (
+            <button key={h.id} className={"chip" + (avatar.hairStyle === h.id ? " active" : "")} onClick={() => onChange({ hairStyle: h.id })}>{h.label}</button>
+          ))}
+        </div>
+
+        <label className="field-label">Hair color</label>
+        <div className="chip-row">
+          {HAIR_COLORS.map((h) => (
+            <button key={h.id} aria-label={h.label} title={h.label} className={"color-dot" + (avatar.hairColor === h.hex ? " active" : "")} style={{ background: h.hex }} onClick={() => onChange({ hairColor: h.hex })} />
+          ))}
+        </div>
+
+        <label className="field-label">Face style</label>
+        <div className="chip-row">
+          {FACE_STYLES.map((f) => (
+            <button key={f.id} className={"chip" + (avatar.faceStyle === f.id ? " active" : "")} onClick={() => onChange({ faceStyle: f.id })}>{f.label}</button>
+          ))}
+        </div>
+
+        <label className="field-label">Skin tone</label>
+        <div className="chip-row">
+          {SKIN_TONES.map((s) => (
+            <button key={s.id} aria-label={s.label} title={s.label} className={"color-dot" + (avatar.skinTone === s.hex ? " active" : "")} style={{ background: s.hex }} onClick={() => onChange({ skinTone: s.hex })} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ShapePreview({ shape }: { shape: RoomShapeId }) {
+  const cells: [number, number][] = [];
+  if (shape === "square") for (let x = 0; x < 10; x++) for (let y = 0; y < 10; y++) cells.push([x, y]);
+  else if (shape === "medium-rect") for (let x = 0; x < 15; x++) for (let y = 0; y < 10; y++) cells.push([x, y]);
+  else {
+    for (let x = 0; x < 15; x++) for (let y = 0; y < 7; y++) cells.push([x, y]);
+    for (let x = 0; x < 7; x++) for (let y = 7; y < 15; y++) cells.push([x, y]);
+  }
+  const pts = cells.map(([x, y]) => gridToWorld(x, y));
+  const minX = Math.min(...pts.map((p) => p.x)) - TILE_W / 2;
+  const maxX = Math.max(...pts.map((p) => p.x)) + TILE_W / 2;
+  const minY = Math.min(...pts.map((p) => p.y)) - TILE_H / 2;
+  const maxY = Math.max(...pts.map((p) => p.y)) + TILE_H / 2;
+  return (
+    <svg className="shape-preview" viewBox={minX + " " + minY + " " + (maxX - minX) + " " + (maxY - minY)}>
+      {pts.map((p, i) => (
+        <polygon key={i} points={p.x + "," + (p.y - TILE_H / 2) + " " + (p.x + TILE_W / 2) + "," + p.y + " " + p.x + "," + (p.y + TILE_H / 2) + " " + (p.x - TILE_W / 2) + "," + p.y} fill="rgba(168,85,247,0.35)" stroke="rgba(216,180,254,0.8)" strokeWidth={1.5} />
+      ))}
+    </svg>
+  );
+}

@@ -1,0 +1,17 @@
+{
+  "name": "studiofeed-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm --workspace=apps/web run dev",
+    "dev:server": "npm --workspace=apps/server run dev",
+    "build:web": "npm --workspace=apps/web run build && rm -rf docs && cp -r apps/web/dist docs",
+    "build:server": "npm --workspace=apps/server run build",
+    "typecheck:server": "npm --workspace=apps/server run typecheck",
+    "build": "npm run build:web && npm run typecheck:server"
+  }
+}

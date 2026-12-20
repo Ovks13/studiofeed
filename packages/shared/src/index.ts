@@ -1,0 +1,529 @@
+export const PROXIMITY_MIN_UNITS = 1;
+export const PROXIMITY_MAX_UNITS = 2;
+export const TRACK_MAX_SECONDS = 30;
+export const DOWNVOTE_CUTOFF = 10; // More than 10 downvotes (>10) ends track immediately
+export const DEFAULT_ROOM_LIMIT = 2;
+export const EXTRA_ROOM_SLOT_COST = 40;
+
+export type Direction8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+
+export type VenueId =
+  | 'ny-rooftop'
+  | 'la-rooftop'
+  | 'miami-beach'
+  | 'monaco-beach'
+  | 'germany-underground'
+  | 'seattle-underground';
+
+export interface VenueInfo {
+  id: VenueId;
+  name: string;
+  city: string;
+  tagline: string;
+  vibe: 'rooftop' | 'beach' | 'underground';
+  accentColor: string;
+  secondaryColor: string;
+  skyTop: string;
+  skyBottom: string;
+  floorPrimary: string;
+  floorSecondary: string;
+  stageAccent: string;
+  baseCrowd: number;
+}
+
+export const VENUES: VenueInfo[] = [
+  {
+    id: 'ny-rooftop',
+    name: 'New York Rooftop',
+    city: 'Manhattan, NY',
+    tagline: 'Skyline twilight lounge with neon skyline views & elevated DJ booth.',
+    vibe: 'rooftop',
+    accentColor: '#f43f5e',
+    secondaryColor: '#f59e0b',
+    skyTop: '#0f172a',
+    skyBottom: '#3b1d5e',
+    floorPrimary: '#2a2e3d',
+    floorSecondary: '#232635',
+    stageAccent: '#fb7185',
+    baseCrowd: 42
+  },
+  {
+    id: 'la-rooftop',
+    name: 'Los Angeles Rooftop',
+    city: 'West Hollywood, CA',
+    tagline: 'Golden-hour infinity deck, palm silhouettes & sunset poolside stage.',
+    vibe: 'rooftop',
+    accentColor: '#fb923c',
+    secondaryColor: '#c084fc',
+    skyTop: '#1e1b4b',
+    skyBottom: '#7c2d12',
+    floorPrimary: '#352f44',
+    floorSecondary: '#2c263a',
+    stageAccent: '#fdba74',
+    baseCrowd: 38
+  },
+  {
+    id: 'miami-beach',
+    name: 'Miami Beach',
+    city: 'South Beach, FL',
+    tagline: 'Turquoise surf, warm sand, neon palms & oceanfront boardwalk stage.',
+    vibe: 'beach',
+    accentColor: '#06b6d4',
+    secondaryColor: '#ec4899',
+    skyTop: '#0c4a6e',
+    skyBottom: '#0891b2',
+    floorPrimary: '#e7c99b',
+    floorSecondary: '#dec08e',
+    stageAccent: '#22d3ee',
+    baseCrowd: 51
+  },
+  {
+    id: 'monaco-beach',
+    name: 'Monaco Beach',
+    city: 'Monte Carlo, MC',
+    tagline: 'Azure Riviera terrace, limestone decks & luxury yacht-club soundstage.',
+    vibe: 'beach',
+    accentColor: '#eab308',
+    secondaryColor: '#38bdf8',
+    skyTop: '#0f294a',
+    skyBottom: '#1d6fa5',
+    floorPrimary: '#d9d4c7',
+    floorSecondary: '#cfc9ba',
+    stageAccent: '#facc15',
+    baseCrowd: 29
+  },
+  {
+    id: 'germany-underground',
+    name: 'Germany Underground Venue',
+    city: 'Berlin, DE',
+    tagline: 'Industrial concrete warehouse, laser beams, heavy sub stacks & techno stage.',
+    vibe: 'underground',
+    accentColor: '#22d3ee',
+    secondaryColor: '#ef4444',
+    skyTop: '#05070b',
+    skyBottom: '#111827',
+    floorPrimary: '#1c2028',
+    floorSecondary: '#161920',
+    stageAccent: '#06b6d4',
+    baseCrowd: 64
+  },
+  {
+    id: 'seattle-underground',
+    name: 'Seattle Underground Venue',
+    city: 'Pioneer Square, WA',
+    tagline: 'Brick & timber indie cellar, warm amber amps & intimate live stage.',
+    vibe: 'underground',
+    accentColor: '#10b981',
+    secondaryColor: '#f59e0b',
+    skyTop: '#0b1412',
+    skyBottom: '#1f2923',
+    floorPrimary: '#2c2520',
+    floorSecondary: '#241e1a',
+    stageAccent: '#34d399',
+    baseCrowd: 33
+  }
+];
+
+export type RoomShapeId = 'square' | 'medium-rect' | 'large-v';
+
+export interface RoomShapeInfo {
+  id: RoomShapeId;
+  name: string;
+  dimensionsLabel: string;
+  description: string;
+  tileCount: number;
+}
+
+export const ROOM_SHAPES: RoomShapeInfo[] = [
+  {
+    id: 'square',
+    name: 'Square Studio',
+    dimensionsLabel: '10 × 10',
+    description: 'Compact square studio loft with clean sightlines and cozy acoustics.',
+    tileCount: 100
+  },
+  {
+    id: 'medium-rect',
+    name: 'Medium Rectangle',
+    dimensionsLabel: '10 × 15',
+    description: 'Spacious rectangular suite ideal for a separate lounge and DJ corner.',
+    tileCount: 150
+  },
+  {
+    id: 'large-v',
+    name: 'Large V-Shape',
+    dimensionsLabel: 'Two Connected Wings (V-Shape)',
+    description: 'Architectural dual-wing V-shaped penthouse with two connected halls.',
+    tileCount: 175
+  }
+];
+
+export type RoomAccessMode = 'open' | 'friends' | 'passcode' | 'doorbell' | 'vip';
+
+export interface RoomAccessSettings {
+  mode: RoomAccessMode;
+  passcode: string;
+  vipGuestList: string[];
+  capacityLimit: number;
+}
+
+export const ROOM_ACCESS_LABELS: Record<RoomAccessMode, { label: string; description: string }> = {
+  open: { label: 'Open', description: 'Anyone in StudioFeed can walk right in.' },
+  friends: { label: 'Friends Only', description: 'Only people on your Friends list can enter.' },
+  passcode: { label: 'Passcode', description: 'Visitors must enter your room passcode.' },
+  doorbell: { label: 'Doorbell / Approval', description: 'Guests ring the doorbell; you approve entry.' },
+  vip: { label: 'VIP Guest List', description: 'Only named VIPs on your guest list can enter.' }
+};
+
+export type FurnitureStyle = 'retro' | 'mid-century' | 'modern';
+export type FurnitureCategory =
+  | 'chair'
+  | 'couch'
+  | 'speaker'
+  | 'full-fridge'
+  | 'mini-fridge'
+  | 'rug'
+  | 'poster';
+
+export interface FurnitureItem {
+  id: string;
+  name: string;
+  style: FurnitureStyle;
+  category: FurnitureCategory;
+  priceLikes: number;
+  primaryColor: string;
+  accentColor: string;
+  isFloorDecal?: boolean; // rugs can be walked on
+  isWallMount?: boolean;  // posters sit cleanly along walls or edges
+  description: string;
+}
+
+export const FURNITURE_CATALOG: FurnitureItem[] = [
+  // Chairs
+  { id: 'chair-retro', name: '70s Velvet Lounge Chair', style: 'retro', category: 'chair', priceLikes: 8, primaryColor: '#d97706', accentColor: '#fef3c7', description: 'Warm burnt-orange ribbed velvet swivel chair.' },
+  { id: 'chair-mid', name: 'Eames-Inspired Walnut Chair', style: 'mid-century', category: 'chair', priceLikes: 12, primaryColor: '#78350f', accentColor: '#1f2937', description: 'Molded walnut shell with supple charcoal leather.' },
+  { id: 'chair-modern', name: 'Aero Chrome Accent Chair', style: 'modern', category: 'chair', priceLikes: 15, primaryColor: '#e2e8f0', accentColor: '#38bdf8', description: 'Sculpted matte-white shell with LED rim.' },
+
+  // Couches
+  { id: 'couch-retro', name: 'Groove Corduroy Sofa', style: 'retro', category: 'couch', priceLikes: 18, primaryColor: '#b45309', accentColor: '#fde68a', description: 'Plush mustard-ochre corduroy 3-seater.' },
+  { id: 'couch-mid', name: 'Teak Tufted Loveseat', style: 'mid-century', category: 'couch', priceLikes: 22, primaryColor: '#0f766e', accentColor: '#92400e', description: 'Teal button-tufted cushions on tapered teak legs.' },
+  { id: 'couch-modern', name: 'Cloud Modular Sectional', style: 'modern', category: 'couch', priceLikes: 28, primaryColor: '#334155', accentColor: '#a855f7', description: 'Low-profile slate sectional with ambient underglow.' },
+
+  // Speakers
+  { id: 'speaker-retro', name: 'Vintage Hi-Fi Wood Tower', style: 'retro', category: 'speaker', priceLikes: 16, primaryColor: '#7c2d12', accentColor: '#fbbf24', description: 'Warm oak cabinet with gold-ringed woofers.' },
+  { id: 'speaker-mid', name: 'Acoustic Studio Monitor', style: 'mid-century', category: 'speaker', priceLikes: 20, primaryColor: '#44403c', accentColor: '#f59e0b', description: 'Walnut-trimmed reference monitor with crisp highs.' },
+  { id: 'speaker-modern', name: 'Neon Pulse Sub Tower', style: 'modern', category: 'speaker', priceLikes: 25, primaryColor: '#0f172a', accentColor: '#06b6d4', description: 'Dual-driver active tower with beat-synced cyan ring.' },
+
+  // Full Fridges
+  { id: 'fridge-retro', name: 'Mint Chrome Full Fridge', style: 'retro', category: 'full-fridge', priceLikes: 20, primaryColor: '#34d399', accentColor: '#f8fafc', description: 'Rounded 1950s pastel mint refrigerator with chrome handle.' },
+  { id: 'fridge-mid', name: 'Brushed Brass Full Fridge', style: 'mid-century', category: 'full-fridge', priceLikes: 24, primaryColor: '#d6d3d1', accentColor: '#b45309', description: 'Warm cream enamel with walnut-and-brass trim.' },
+  { id: 'fridge-modern', name: 'Smart Glass Full Fridge', style: 'modern', category: 'full-fridge', priceLikes: 30, primaryColor: '#1e293b', accentColor: '#38bdf8', description: 'Obsidian French-door fridge with glowing display.' },
+
+  // Mini Fridges
+  { id: 'minifridge-retro', name: 'Cherry Red Mini Fridge', style: 'retro', category: 'mini-fridge', priceLikes: 10, primaryColor: '#e11d48', accentColor: '#f1f5f9', description: 'Compact glossy crimson studio drink chiller.' },
+  { id: 'minifridge-mid', name: 'Olive Studio Mini Fridge', style: 'mid-century', category: 'mini-fridge', priceLikes: 12, primaryColor: '#4d7c0f', accentColor: '#fef08a', description: 'Avocado-green compact chiller on wooden legs.' },
+  { id: 'minifridge-modern', name: 'LED Glass Mini Fridge', style: 'modern', category: 'mini-fridge', priceLikes: 14, primaryColor: '#0f172a', accentColor: '#22d3ee', description: 'Clear-front beverage cooler with neon blue glow.' },
+
+  // Rugs
+  { id: 'rug-retro', name: 'Sunburst Shag Rug', style: 'retro', category: 'rug', priceLikes: 8, primaryColor: '#ea580c', accentColor: '#fde047', isFloorDecal: true, description: 'Cozy geometric sunset weave.' },
+  { id: 'rug-mid', name: 'Bauhaus Geo Rug', style: 'mid-century', category: 'rug', priceLikes: 11, primaryColor: '#0d9488', accentColor: '#f59e0b', isFloorDecal: true, description: 'Clean mid-century blocks in teal, cream & ochre.' },
+  { id: 'rug-modern', name: 'Iridescent Grid Rug', style: 'modern', category: 'rug', priceLikes: 14, primaryColor: '#312e81', accentColor: '#ec4899', isFloorDecal: true, description: 'Dark velvet studio rug with neon gradient border.' },
+
+  // Posters
+  { id: 'poster-retro', name: 'Vinyl Groove Art Poster', style: 'retro', category: 'poster', priceLikes: 6, primaryColor: '#f97316', accentColor: '#fef08a', isWallMount: true, description: 'Framed 70s festival print on studio easel stand.' },
+  { id: 'poster-mid', name: 'Jazz Quartet Print', style: 'mid-century', category: 'poster', priceLikes: 9, primaryColor: '#0284c7', accentColor: '#f8fafc', isWallMount: true, description: 'Minimalist Swiss-grid jazz poster in walnut frame.' },
+  { id: 'poster-modern', name: 'Holo Synth Tour Poster', style: 'modern', category: 'poster', priceLikes: 12, primaryColor: '#7c3aed', accentColor: '#22d3ee', isWallMount: true, description: 'Backlit holographic concert art display.' }
+];
+
+export type BodySize = 'slim' | 'athletic' | 'curvy' | 'broad';
+export type ClothingGender = 'male' | 'female';
+export type FaceStyle = 'friendly' | 'cool' | 'expressive' | 'classic' | 'fierce' | 'dreamy';
+export type HairStyle = 'fade' | 'wavy' | 'long' | 'afro' | 'buns' | 'bob' | 'ponytail' | 'slick';
+
+export interface ClothingOption {
+  id: string;
+  name: string;
+  gender: ClothingGender;
+  topColor: string;
+  bottomColor: string;
+  accentColor: string;
+  priceLikes: number; // 0 = free starter
+}
+
+export interface AvatarConfig {
+  displayName: string;
+  gender: ClothingGender;
+  clothingId: string;
+  hairStyle: HairStyle;
+  hairColor: string;
+  bodySize: BodySize;
+  faceStyle: FaceStyle;
+  skinTone: string;
+}
+
+export const SKIN_TONES = [
+  { id: 'porcelain', label: 'Porcelain', hex: '#fde2cf' },
+  { id: 'warm-ivory', label: 'Warm Ivory', hex: '#f3c6a5' },
+  { id: 'golden-tan', label: 'Golden Tan', hex: '#d89b6a' },
+  { id: 'caramel', label: 'Caramel', hex: '#b57445' },
+  { id: 'chestnut', label: 'Chestnut', hex: '#864e2c' },
+  { id: 'espresso', label: 'Espresso', hex: '#522e1a' }
+];
+
+export const HAIR_COLORS = [
+  { id: 'jet', label: 'Jet Black', hex: '#18181b' },
+  { id: 'espresso', label: 'Dark Brown', hex: '#452414' },
+  { id: 'auburn', label: 'Auburn', hex: '#9a3412' },
+  { id: 'honey', label: 'Honey Blonde', hex: '#eab308' },
+  { id: 'platinum', label: 'Platinum', hex: '#e2e8f0' },
+  { id: 'crimson', label: 'Neon Rose', hex: '#f43f5e' },
+  { id: 'cyan', label: 'Electric Cyan', hex: '#06b6d4' },
+  { id: 'violet', label: 'Ultraviolet', hex: '#8b5cf6' }
+];
+
+export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
+  { id: 'fade', label: 'Crisp Fade' },
+  { id: 'wavy', label: 'Wavy Crop' },
+  { id: 'long', label: 'Long Sleek' },
+  { id: 'afro', label: 'Curly Halo' },
+  { id: 'buns', label: 'Twin Buns' },
+  { id: 'bob', label: 'Studio Bob' },
+  { id: 'ponytail', label: 'High Ponytail' },
+  { id: 'slick', label: 'Slick Back' }
+];
+
+export const BODY_SIZES: { id: BodySize; label: string }[] = [
+  { id: 'slim', label: 'Slim' },
+  { id: 'athletic', label: 'Athletic' },
+  { id: 'curvy', label: 'Curvy' },
+  { id: 'broad', label: 'Broad' }
+];
+
+export const FACE_STYLES: { id: FaceStyle; label: string }[] = [
+  { id: 'friendly', label: 'Friendly Smile' },
+  { id: 'cool', label: 'Studio Shades' },
+  { id: 'expressive', label: 'Expressive' },
+  { id: 'classic', label: 'Classic' },
+  { id: 'fierce', label: 'Fierce' },
+  { id: 'dreamy', label: 'Dreamy' }
+];
+
+export const CLOTHING_CATALOG: ClothingOption[] = [
+  // Male clothing options
+  { id: 'm-street-hoodie', name: 'Midnight Street Hoodie', gender: 'male', topColor: '#3b82f6', bottomColor: '#1e293b', accentColor: '#93c5fd', priceLikes: 0 },
+  { id: 'm-bomber-gold', name: 'Manhattan Bomber Jacket', gender: 'male', topColor: '#18181b', bottomColor: '#334155', accentColor: '#f59e0b', priceLikes: 0 },
+  { id: 'm-miami-linen', name: 'Miami Linen Shirt', gender: 'male', topColor: '#06b6d4', bottomColor: '#f1f5f9', accentColor: '#f472b6', priceLikes: 10 },
+  { id: 'm-berlin-tech', name: 'Berlin Techwear Coat', gender: 'male', topColor: '#0f172a', bottomColor: '#111827', accentColor: '#22d3ee', priceLikes: 16 },
+  { id: 'm-monaco-blazer', name: 'Monaco Riviera Blazer', gender: 'male', topColor: '#f8fafc', bottomColor: '#1e3a8a', accentColor: '#eab308', priceLikes: 22 },
+
+  // Female clothing options
+  { id: 'f-cropped-neon', name: 'Studio Crop & Joggers', gender: 'female', topColor: '#ec4899', bottomColor: '#1e293b', accentColor: '#fbcfe8', priceLikes: 0 },
+  { id: 'f-sunset-dress', name: 'Sunset Rooftop Fit', gender: 'female', topColor: '#f97316', bottomColor: '#7c2d12', accentColor: '#fde68a', priceLikes: 0 },
+  { id: 'f-riviera-chic', name: 'Monaco Satin Set', gender: 'female', topColor: '#eab308', bottomColor: '#f8fafc', accentColor: '#38bdf8', priceLikes: 12 },
+  { id: 'f-seattle-leather', name: 'Seattle Moto Jacket', gender: 'female', topColor: '#18181b', bottomColor: '#065f46', accentColor: '#34d399', priceLikes: 16 },
+  { id: 'f-cyber-glam', name: 'Ultraviolet Stage Fit', gender: 'female', topColor: '#7c3aed', bottomColor: '#0f172a', accentColor: '#22d3ee', priceLikes: 22 }
+];
+
+export type MusicPackId = 'rap-hiphop' | 'electronic' | 'rock' | 'country-bluegrass';
+
+export interface MusicLane {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export interface MusicPack {
+  id: MusicPackId;
+  name: string;
+  shortName: string;
+  defaultBpm: number;
+  minBpm: number;
+  maxBpm: number;
+  accentColor: string;
+  description: string;
+  lanes: MusicLane[];
+  presetPattern: boolean[][]; // 4 lanes x 16 steps
+}
+
+export const MUSIC_PACKS: MusicPack[] = [
+  {
+    id: 'rap-hiphop',
+    name: 'Rap & Hip-Hop Beats',
+    shortName: 'Rap / Hip-Hop',
+    defaultBpm: 94,
+    minBpm: 75,
+    maxBpm: 140,
+    accentColor: '#f59e0b',
+    description: 'Deep 808 subs, crisp trap hats, punchy snares & moody Rhodes chords.',
+    lanes: [
+      { id: 'chords', label: 'Moody Chords', color: '#f59e0b' },
+      { id: 'hihat', label: 'Trap Hi-Hats', color: '#fbbf24' },
+      { id: 'snare', label: 'Crisp Snare', color: '#fb7185' },
+      { id: 'kick808', label: '808 Sub Kick', color: '#a855f7' }
+    ],
+    presetPattern: [
+      [true, false, false, false, false, false, true, false, false, false, false, false, true, false, false, false],
+      [true, false, true, true, true, false, true, false, true, false, true, true, true, false, true, true],
+      [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false],
+      [true, false, false, true, false, false, false, false, true, false, true, false, false, false, false, true]
+    ]
+  },
+  {
+    id: 'electronic',
+    name: 'Electronic Beats & Samples',
+    shortName: 'Electronic',
+    defaultBpm: 124,
+    minBpm: 105,
+    maxBpm: 150,
+    accentColor: '#06b6d4',
+    description: 'Four-on-the-floor club kicks, shimmering synth arps, claps & acid bass.',
+    lanes: [
+      { id: 'synth', label: 'Synth Arp', color: '#22d3ee' },
+      { id: 'hat', label: 'Offbeat Hat', color: '#818cf8' },
+      { id: 'clap', label: 'Club Clap', color: '#f472b6' },
+      { id: 'kick', label: '4/4 Kick', color: '#38bdf8' }
+    ],
+    presetPattern: [
+      [true, false, true, false, false, true, false, true, true, false, true, false, false, true, true, false],
+      [false, false, true, false, false, false, true, false, false, false, true, false, false, false, true, false],
+      [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false],
+      [true, false, false, false, true, false, false, false, true, false, false, false, true, false, false, false]
+    ]
+  },
+  {
+    id: 'rock',
+    name: 'Rock Samples',
+    shortName: 'Rock',
+    defaultBpm: 118,
+    minBpm: 90,
+    maxBpm: 155,
+    accentColor: '#ef4444',
+    description: 'Overdriven power chords, driving bass riffs, punchy acoustic kit & crash.',
+    lanes: [
+      { id: 'guitar', label: 'Power Guitar', color: '#ef4444' },
+      { id: 'bass', label: 'Driving Bass', color: '#f97316' },
+      { id: 'snare', label: 'Acoustic Snare', color: '#facc15' },
+      { id: 'kick', label: 'Rock Kick', color: '#fb7185' }
+    ],
+    presetPattern: [
+      [true, false, true, false, false, false, true, false, true, false, false, true, false, false, true, false],
+      [true, true, false, true, true, false, true, false, true, true, false, true, true, false, true, false],
+      [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, true],
+      [true, false, false, false, false, false, true, true, true, false, false, false, false, false, true, false]
+    ]
+  },
+  {
+    id: 'country-bluegrass',
+    name: 'Country & Bluegrass Samples',
+    shortName: 'Country / Bluegrass',
+    defaultBpm: 108,
+    minBpm: 80,
+    maxBpm: 145,
+    accentColor: '#10b981',
+    description: 'Snappy banjo rolls, warm acoustic strums, upright bass & train-beat brush.',
+    lanes: [
+      { id: 'banjo', label: 'Banjo Roll', color: '#10b981' },
+      { id: 'acoustic', label: 'Acoustic Strum', color: '#f59e0b' },
+      { id: 'brush', label: 'Train Brush', color: '#a3e635' },
+      { id: 'upright', label: 'Upright Bass', color: '#34d399' }
+    ],
+    presetPattern: [
+      [true, false, true, true, false, true, true, false, true, false, true, true, false, true, false, true],
+      [false, false, true, false, false, false, true, false, false, false, true, false, false, false, true, false],
+      [false, false, false, false, true, false, false, false, false, false, false, false, true, false, false, false],
+      [true, false, false, false, false, false, false, false, true, false, false, false, false, false, false, false]
+    ]
+  }
+];
+
+export interface StudioTrack {
+  id: string;
+  title: string;
+  authorName: string;
+  packId: MusicPackId;
+  bpm: number;
+  durationSec: number; // 5..30 max
+  pattern: boolean[][]; // 4 x 16
+  createdAt: number;
+}
+
+export interface PlacedFurniture {
+  instanceId: string;
+  itemId: string;
+  x: number;
+  y: number;
+  rotation: 0 | 1 | 2 | 3;
+}
+
+export interface PrivateRoom {
+  id: string;
+  name: string;
+  shape: RoomShapeId;
+  access: RoomAccessSettings;
+  furniture: PlacedFurniture[];
+  createdAt: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  timestamp: number;
+  heardByCount?: number;
+  isSystem?: boolean;
+}
+
+export interface AnnouncementItem {
+  id: string;
+  title: string;
+  date: string;
+  tag: 'Update' | 'Event' | 'Community';
+  body: string;
+}
+
+export const ANNOUNCEMENTS: AnnouncementItem[] = [
+  {
+    id: 'ann-1',
+    title: 'Welcome to StudioFeed v0.1 Live Prototype',
+    date: 'Dec 2026',
+    tag: 'Update',
+    body: 'Explore all 6 global venues, customize your 32-bit HD avatar, build your own private rooms, and drop 30-second live beats from your Studio PC.'
+  },
+  {
+    id: 'ann-2',
+    title: 'Rooftop & Underground Stage Battles',
+    date: 'Dec 2026',
+    tag: 'Event',
+    body: 'Play your custom tracks live at New York Rooftop or Germany Underground! Every upvote earns +1 Like — keep the crowd hyped so you stay under 10 downvotes.'
+  },
+  {
+    id: 'ann-3',
+    title: 'New Mid-Century & Modern Furniture Drop',
+    date: 'Dec 2026',
+    tag: 'Community',
+    body: 'Spend your Likes in the Phone Shop to unlock Neo-Pulse Speakers, Smart Glass Fridges, and extra Private Room slots.'
+  }
+];
+
+export function gridDistance(ax: number, ay: number, bx: number, by: number): number {
+  return Math.hypot(ax - bx, ay - by);
+}
+
+export function isWithinProximity(ax: number, ay: number, bx: number, by: number): boolean {
+  return gridDistance(ax, ay, bx, by) <= PROXIMITY_MAX_UNITS + 0.05;
+}
+
+export function vectorToDirection8(dx: number, dy: number): Direction8 {
+  if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) return 'S';
+  const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+  // Grid: +x is SE on iso, +y is SW on iso; map 8 sectors cleanly
+  if (angle >= -22.5 && angle < 22.5) return 'E';
+  if (angle >= 22.5 && angle < 67.5) return 'SE';
+  if (angle >= 67.5 && angle < 112.5) return 'S';
+  if (angle >= 112.5 && angle < 157.5) return 'SW';
+  if (angle >= 157.5 || angle < -157.5) return 'W';
+  if (angle >= -157.5 && angle < -112.5) return 'NW';
+  if (angle >= -112.5 && angle < -67.5) return 'N';
+  return 'NE';
+}
