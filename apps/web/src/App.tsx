@@ -42,6 +42,7 @@ import {
   drawFurnitureThumbnail,
   gridToWorld,
   renderScene,
+  getDoorGeometry,
   screenDirToGrid,
   worldToGrid,
   RenderCharacter,
@@ -256,6 +257,11 @@ export default function App() {
   const playerEmoteRef = useRef<{ id: EmoteId; startedAt: number; until: number } | null>(null);
   const voteBadgesRef = useRef<Map<string, { kind: VoteBadge; startedAt: number; until: number }>>(new Map());
   const pendingSeatRef = useRef<{ x: number; y: number; facing: Direction8 } | null>(null);
+  const pendingDoorRef = useRef(false);
+  const seatTilesRef = useRef<Set<string>>(new Set());
+  const [doorHover, setDoorHover] = useState(false);
+  const doorHoverRef = useRef(false);
+  const [doorTip, setDoorTip] = useState<{ x: number; y: number } | null>(null);
 
   const setAction = useCallback((next: CharacterAction) => {
     playerActionRef.current = next;
@@ -264,33 +270,12 @@ export default function App() {
   }, []);
 
   const triggerAction = (a: Exclude<CharacterAction, "idle">) => {
+    // Dance / Wave / Hop stand the character up if seated, and cancel any walk-to-seat / walk-to-door
+    pendingSeatRef.current = null;
+    pendingDoorRef.current = false;
     if (playerActionRef.current === a) {
       setAction("idle");
       return;
-    }
-    if (a === "sit") {
-      // If near a venue lounge seat or private room chair/couch, snap facing cleanly
-      const p = player.current;
-      const nearbyProp = layoutRef.current.props.find(
-        (pr) => pr.sittable && gridDistance(p.x, p.y, pr.x, pr.y) <= 1.85
-      );
-      if (nearbyProp) {
-        p.x = nearbyProp.x;
-        p.y = nearbyProp.y;
-        p.path = [];
-        if (nearbyProp.facing) p.facing = nearbyProp.facing;
-      } else if (locationRef.current.kind === "private") {
-        const seatFurn = currentRoomFurniture().find((f) => {
-          const item = FURN_BY_ID.get(f.itemId);
-          return item?.isSittable && gridDistance(p.x, p.y, f.x, f.y) <= 1.85;
-        });
-        if (seatFurn) {
-          p.x = seatFurn.x;
-          p.y = seatFurn.y;
-          p.path = [];
-          p.facing = "SE";
-        }
-      }
     }
     setAction(a);
   };
@@ -412,6 +397,37 @@ export default function App() {
     });
   }, []);
 
+  useEffect(() => {
+    (window as unknown as { __studiofeed?: unknown }).__studiofeed = {
+      state: () => ({
+        x: player.current.x,
+        y: player.current.y,
+        facing: player.current.facing,
+        action: playerActionRef.current,
+        location: locationRef.current,
+        door: layoutRef.current.doorTile,
+        seats: listSeats(),
+        camera: camera.current
+      }),
+      project: (gx: number, gy: number) => {
+        const canvas = canvasRef.current!;
+        const rect = canvas.getBoundingClientRect();
+        const zoom = zoomFor(rect.width, rect.height);
+        const cam = gridToWorld(camera.current.x, camera.current.y);
+        const w = gridToWorld(gx, gy);
+        return { x: rect.left + rect.width / 2 + (w.x - cam.x) * zoom, y: rect.top + rect.height / 2 + 12 + (w.y - cam.y) * zoom };
+      },
+      doorPoint: () => {
+        const d = getDoorGeometry(layoutRef.current);
+        const canvas = canvasRef.current!;
+        const rect = canvas.getBoundingClientRect();
+        const zoom = zoomFor(rect.width, rect.height);
+        const cam = gridToWorld(camera.current.x, camera.current.y);
+        return { x: rect.left + rect.width / 2 + (d.cx - cam.x) * zoom, y: rect.top + rect.height / 2 + 12 + (d.cy - 40 - cam.y) * zoom };
+      }
+    };
+  });
+
   // ------------- travel
   const travel = useCallback(
     (loc: Location, announce = true) => {
@@ -429,6 +445,10 @@ export default function App() {
       player.current.y = sy;
       player.current.path = [];
       player.current.pendingDesk = false;
+      pendingSeatRef.current = null;
+      pendingDoorRef.current = false;
+      playerActionRef.current = "idle";
+      setPlayerAction("idle");
       camera.current = { x: sx, y: sy };
       bubbles.current.player = undefined;
       setPlacingItem(null);
@@ -556,6 +576,135 @@ export default function App() {
     return true;
   };
 
+  // ------------- seating & exit door helpers
+  const seatFacingFromRotation = (rot: number): Direction8 => (["SE", "SW", "NW", "NE"] as Direction8[])[((rot % 4) + 4) % 4];
+
+  interface SeatHit { x: number; y: number; facing: Direction8 }
+
+  const listSeats = (): SeatHit[] => {
+    const loc = locationRef.current;
+    if (loc.kind === "venue") {
+      return layoutRef.current.props.filter((pr) => pr.sittable).map((pr) => ({ x: pr.x, y: pr.y, facing: pr.facing ?? "SE" }));
+    }
+    return currentRoomFurniture()
+      .filter((f) => FURN_BY_ID.get(f.itemId)?.isSittable)
+      .map((f) => ({ x: f.x, y: f.y, facing: seatFacingFromRotation(f.rotation) }));
+  };
+
+  /** Generous seat hit-test in world pixels, including backrest pixels above the tile diamond. */
+  const hitSeatAt = (wx: number, wy: number): SeatHit | null => {
+    let best: SeatHit | null = null;
+    let bestScore = Infinity;
+    for (const seat of listSeats()) {
+      const c = gridToWorld(seat.x, seat.y);
+      const dx = wx - c.x;
+      const dy = wy - c.y;
+      const inDiamond = Math.abs(dx) / (TILE_W / 2 + 6) + Math.abs(dy) / (TILE_H / 2 + 4) <= 1.12;
+      // backrest / seat body above the tile — kept narrow so neighbouring floor tile centres never count as the seat
+      const inBody = Math.abs(dx) <= 23 && dy <= 6 && dy >= -46;
+      if (inDiamond || inBody) {
+        const score = Math.hypot(dx, (dy + 12) * 1.4);
+        if (score < bestScore) {
+          bestScore = score;
+          best = seat;
+        }
+      }
+    }
+    return best;
+  };
+
+  const screenToWorld = (sx: number, sy: number) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    const zoom = zoomFor(rect.width, rect.height);
+    const cam = gridToWorld(camera.current.x, camera.current.y);
+    return {
+      x: (sx - rect.left - rect.width / 2) / zoom + cam.x,
+      y: (sy - rect.top - (rect.height / 2 + 12)) / zoom + cam.y
+    };
+  };
+
+  const hitDoorAt = (wx: number, wy: number) => {
+    const d = getDoorGeometry(layoutRef.current);
+    return wx >= d.x0 && wx <= d.x1 && wy >= d.y0 && wy <= d.y1;
+  };
+
+  const refreshSeatTiles = () => {
+    seatTilesRef.current = new Set(listSeats().map((st) => tileKey(st.x, st.y)));
+  };
+
+  /** Walk onto a seat tile (seat tiles are allowed as the path goal) and sit on arrival. */
+  const goSit = (seat: SeatHit) => {
+    const p = player.current;
+    pendingDoorRef.current = false;
+    if (Math.hypot(p.x - seat.x, p.y - seat.y) < 0.15) {
+      p.path = [];
+      p.facing = seat.facing;
+      pendingSeatRef.current = null;
+      setAction("sit");
+      return;
+    }
+    if (playerActionRef.current === "sit") setAction("idle");
+    const walk = new Set(layoutRef.current.walkableTiles);
+    walk.add(tileKey(seat.x, seat.y));
+    // starting from another seat: allow leaving it
+    walk.add(tileKey(Math.round(p.x), Math.round(p.y)));
+    const path = findPath8({ x: p.x, y: p.y }, { x: seat.x, y: seat.y }, walk);
+    if (path.length === 0) {
+      showToast("Can't reach that seat from here.");
+      return;
+    }
+    p.path = path;
+    p.pendingDesk = false;
+    pendingSeatRef.current = { x: seat.x, y: seat.y, facing: seat.facing };
+    target.current = { x: seat.x, y: seat.y, t: performance.now() / 1000 };
+  };
+
+  const standUp = () => {
+    if (playerActionRef.current === "sit") setAction("idle");
+    pendingSeatRef.current = null;
+  };
+
+  const openExitPicker = () => {
+    setWorldTab(locationRef.current.kind === "private" ? "rooms" : "venues");
+    setModal("world");
+  };
+
+  const goToDoor = () => {
+    const p = player.current;
+    const door = layoutRef.current.doorTile ?? { x: 0, y: 3 };
+    standUp();
+    pendingDoorRef.current = false;
+    if (gridDistance(p.x, p.y, door.x, door.y) <= 1.6) {
+      p.path = [];
+      openExitPicker();
+      return;
+    }
+    let goal: { x: number; y: number } | null = layoutRef.current.walkableTiles.has(tileKey(door.x, door.y)) ? door : null;
+    if (!goal) {
+      goal = [[door.x + 1, door.y], [door.x, door.y + 1], [door.x + 1, door.y + 1]]
+        .filter(([x, y]) => layoutRef.current.walkableTiles.has(tileKey(x, y)))
+        .map(([x, y]) => ({ x, y }))[0] ?? null;
+    }
+    if (!goal) return;
+    const walk = new Set(layoutRef.current.walkableTiles);
+    walk.add(tileKey(Math.round(p.x), Math.round(p.y)));
+    const path = findPath8({ x: p.x, y: p.y }, goal, walk);
+    if (path.length === 0 && (Math.round(p.x) !== goal.x || Math.round(p.y) !== goal.y)) {
+      openExitPicker();
+      return;
+    }
+    p.path = path;
+    p.pendingDesk = false;
+    target.current = { x: goal.x, y: goal.y, t: performance.now() / 1000 };
+    if (path.length === 0) {
+      openExitPicker();
+      return;
+    }
+    pendingDoorRef.current = true;
+    showToast("Walking to the exit…");
+  };
+
   // ------------- screen <-> grid
   const zoomFor = (w: number, h: number) => Math.max(0.55, Math.min(1.25, Math.min(w / 900, h / 620) * 1.05 + 0.25));
 
@@ -643,6 +792,17 @@ export default function App() {
   };
 
   const onCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === "mouse" && canvasRef.current) {
+      const wpt = screenToWorld(e.clientX, e.clientY);
+      const over = hitDoorAt(wpt.x, wpt.y);
+      if (over !== doorHoverRef.current) {
+        doorHoverRef.current = over;
+        setDoorHover(over);
+      }
+      const rect = canvasRef.current.getBoundingClientRect();
+      setDoorTip(over ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : null);
+      canvasRef.current.style.cursor = over ? "pointer" : "";
+    }
     if (placingRef.current || movingRef.current) {
       const g = screenToGrid(e.clientX, e.clientY);
       ghost.current = { x: Math.round(g.x), y: Math.round(g.y) };
@@ -669,20 +829,43 @@ export default function App() {
       moveFurnitureTo(movingRef.current, tx, ty);
       return;
     }
+    const wpt = screenToWorld(e.clientX, e.clientY);
+
+    // Click the entrance door / beach gate / rooftop penthouse door to leave
+    if (hitDoorAt(wpt.x, wpt.y)) {
+      if (selectedRef.current) setSelectedFurn(null);
+      goToDoor();
+      return;
+    }
+
     if (loc.kind === "private") {
       const furn = currentRoomFurniture();
-      const hit = [...furn].reverse().find((f) => f.x === tx && f.y === ty);
-      if (hit) {
+      const editMode = !!selectedRef.current;
+      const seat = hitSeatAt(wpt.x, wpt.y);
+      if (seat && !editMode) {
+        goSit(seat);
+        return;
+      }
+      const tileFurn = [...furn].reverse().find((f) => f.x === tx && f.y === ty);
+      const bodyFurn = seat
+        ? furn.find((f) => f.x === seat.x && f.y === seat.y)
+        : [...furn].reverse().find((f) => {
+            if (FURN_BY_ID.get(f.itemId)?.isFloorDecal) return false;
+            const c = gridToWorld(f.x, f.y);
+            return Math.abs(wpt.x - c.x) <= TILE_W / 2 && wpt.y <= c.y + 6 && wpt.y >= c.y - 40;
+          });
+      const hit = tileFurn ?? (editMode ? bodyFurn : undefined);
+      if (hit && (editMode || !FURN_BY_ID.get(hit.itemId)?.isSittable)) {
         setSelectedFurn(hit.instanceId);
         return;
       }
       if (selectedRef.current) setSelectedFurn(null);
       const desk = layoutRef.current.deskPcTile;
       if (desk && desk.x === tx && desk.y === ty) {
+        standUp();
         if (gridDistance(player.current.x, player.current.y, desk.x, desk.y) <= 2.2) {
           setModal("studio");
         } else {
-          // walk to an adjacent tile then open
           const adj = [
             [desk.x, desk.y + 1],
             [desk.x + 1, desk.y],
@@ -694,36 +877,20 @@ export default function App() {
         }
         return;
       }
-    }
-
-    // Tap a venue lounge seat to walk over & sit!
-    if (loc.kind === "venue") {
-      const seat = layoutRef.current.props.find((pr) => pr.sittable && pr.x === tx && pr.y === ty);
+    } else {
+      // Tap a venue lounge seat / couch / chair / lounger to walk over & sit
+      const seat = hitSeatAt(wpt.x, wpt.y);
       if (seat) {
-        const d = gridDistance(player.current.x, player.current.y, seat.x, seat.y);
-        if (d <= 1.85) {
-          player.current.x = seat.x;
-          player.current.y = seat.y;
-          player.current.path = [];
-          player.current.facing = seat.facing ?? "SE";
-          setAction("sit");
-        } else {
-          const adj = [
-            [seat.x, seat.y + 1],
-            [seat.x + 1, seat.y],
-            [seat.x - 1, seat.y],
-            [seat.x, seat.y - 1]
-          ].find(([ax, ay]) => layoutRef.current.walkableTiles.has(tileKey(ax, ay)));
-          if (adj && walkTo(adj[0], adj[1])) {
-            pendingSeatRef.current = { x: seat.x, y: seat.y, facing: seat.facing ?? "SE" };
-          }
-        }
+        goSit(seat);
         return;
       }
     }
 
-    pendingSeatRef.current = null;
-    if (saveRef.current.settings.controlMode === "tap") {
+    // Click off the chair: stand up and move to the tapped floor tile
+    const wasSitting = playerActionRef.current === "sit";
+    standUp();
+    pendingDoorRef.current = false;
+    if (saveRef.current.settings.controlMode === "tap" || wasSitting) {
       walkTo(tx, ty);
     } else {
       target.current = { x: tx, y: ty, t: performance.now() / 1000 };
@@ -930,6 +1097,8 @@ export default function App() {
           }
           const manual = sx !== 0 || sy !== 0;
           if (manual) {
+            pendingSeatRef.current = null;
+            pendingDoorRef.current = false;
             const g = screenDirToGrid(sx, sy);
             const len = Math.hypot(g.x, g.y) || 1;
             const mag = Math.min(1, Math.hypot(sx, sy));
@@ -949,6 +1118,9 @@ export default function App() {
               if (p.path.length === 0 && p.pendingDesk) {
                 p.pendingDesk = false;
                 setModal("studio");
+              } else if (p.path.length === 0 && pendingDoorRef.current) {
+                pendingDoorRef.current = false;
+                openExitPicker();
               } else if (p.path.length === 0 && pendingSeatRef.current) {
                 const seat = pendingSeatRef.current;
                 pendingSeatRef.current = null;
@@ -974,7 +1146,14 @@ export default function App() {
             const ny = p.y + vy * stepLen;
             const canStand = (x: number, y: number) => {
               // allow smooth movement: the tile under the point must be walkable, or close to current tile
-              return layoutRef.current.walkableTiles.has(tileKey(Math.round(x), Math.round(y)));
+              const rx = Math.round(x);
+              const ry = Math.round(y);
+              if (layoutRef.current.walkableTiles.has(tileKey(rx, ry))) return true;
+              // seats can be walked onto when going to sit, and left when standing up
+              const ps = pendingSeatRef.current;
+              if (ps && ps.x === rx && ps.y === ry) return true;
+              if (seatTilesRef.current.has(tileKey(rx, ry)) && rx === Math.round(p.x) && ry === Math.round(p.y)) return true;
+              return false;
             };
             if (canStand(nx, ny)) {
               p.x = nx;
@@ -1013,6 +1192,7 @@ export default function App() {
           }
 
           // pulse decay
+          refreshSeatTiles();
           pulse.current *= Math.pow(0.08, dt);
           crowdTick(dt);
 
@@ -1093,6 +1273,7 @@ export default function App() {
             placementGhost: ghostOpt,
             selectedFurnitureId: selectedRef.current,
             highlightDesk: nd,
+            doorHover: doorHoverRef.current,
             liveTrackTitle: liveRef.current?.track.title ?? null
           });
         }
@@ -1252,16 +1433,6 @@ export default function App() {
     setSelectedFurn(null);
     showToast("Deleted " + name + ".");
   };
-  const sitOnSelected = () => {
-    if (!selectedFurniture) return;
-    player.current.x = selectedFurniture.x;
-    player.current.y = selectedFurniture.y;
-    player.current.path = [];
-    player.current.facing = "SE";
-    setAction("sit");
-    setSelectedFurn(null);
-  };
-
   // ------------- studio creator state
   const [studioPack, setStudioPack] = useState<MusicPackId>("rap-hiphop");
   const [studioPattern, setStudioPattern] = useState<boolean[][]>(() => clonePattern(MUSIC_PACKS[0].presetPattern));
@@ -1425,13 +1596,10 @@ export default function App() {
         </div>
       )}
 
-      {/* Furniture selection actions (Move, Rotate, Pick up, Delete + Sit) */}
+      {/* Furniture selection actions (Move, Rotate, Pick up, Delete) */}
       {selectedFurniture && !movingFurn && !placingItem && (
         <div className="action-banner">
           <span>{FURN_BY_ID.get(selectedFurniture.itemId)?.name}</span>
-          {FURN_BY_ID.get(selectedFurniture.itemId)?.isSittable && (
-            <button className="btn-primary" onClick={sitOnSelected}>Sit</button>
-          )}
           <button className="btn-secondary" onClick={() => { setMovingFurn(selectedFurniture.instanceId); ghost.current = { x: selectedFurniture.x, y: selectedFurniture.y }; }}><Move size={14} /> Move</button>
           <button className="btn-secondary" onClick={rotateSelected}><RotateCw size={14} /> Rotate</button>
           <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Pick up</button>
@@ -1495,12 +1663,16 @@ export default function App() {
       )}
 
       {toast && <div className="toast-banner">{toast}</div>}
+      {doorHover && doorTip && (
+        <div className="door-tooltip" style={{ left: doorTip.x + 14, top: doorTip.y - 34 }}>
+          {location.kind === "private" ? "Exit to Private Rooms" : "Exit to World Map"}
+        </div>
+      )}
 
       {/* Social Actions & Floating Emotes Bar */}
       {!modal && !placingItem && !movingFurn && (
         <div className="social-bar" role="toolbar" aria-label="Actions and Emotes">
           <button className={"social-btn" + (playerAction === "dance" ? " active" : "")} onClick={() => triggerAction("dance")} title="Dance">💃 Dance</button>
-          <button className={"social-btn" + (playerAction === "sit" ? " active" : "")} onClick={() => triggerAction("sit")} title="Sit">🪑 Sit</button>
           <button className={"social-btn" + (playerAction === "wave" ? " active" : "")} onClick={() => triggerAction("wave")} title="Wave">👋 Wave</button>
           <button className={"social-btn" + (playerAction === "hop" ? " active" : "")} onClick={() => triggerAction("hop")} title="Hop">🦘 Hop</button>
           <span className="social-divider" />

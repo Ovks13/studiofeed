@@ -9,7 +9,11 @@ import { tileKey } from "../engine/Pathfinding";
 
 export interface VenueProp {
   id: string;
-  kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "desk-pc" | "lamp" | "plant";
+  kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "desk-pc" | "lamp" | "plant" | "table";
+  /** Lounge seat style for venue seating (defaults to "booth"). */
+  seat?: "chair" | "couch" | "booth" | "lounger";
+  /** Table material theme. */
+  table?: "wood" | "glass" | "marble" | "teak";
   x: number;
   y: number;
   label?: string;
@@ -29,7 +33,7 @@ export interface WorldNpc {
   sitting?: boolean;
 }
 
-export type TileKind = "normal" | "stage" | "water" | "accent" | "dancefloor";
+export type TileKind = "normal" | "stage" | "water" | "accent" | "dancefloor" | "sand" | "deck" | "ocean";
 
 export interface SceneLayout {
   tiles: { x: number; y: number; kind?: TileKind }[];
@@ -38,6 +42,14 @@ export interface SceneLayout {
   props: VenueProp[];
   npcs: WorldNpc[];
   deskPcTile?: { x: number; y: number };
+  /** Tile directly inside the entrance door / beach gate (exit threshold). */
+  doorTile: { x: number; y: number };
+  /** Open-air beach venue (no enclosing walls). */
+  outdoor?: boolean;
+}
+
+function isMonacoLike(venueId: VenueId) {
+  return venueId === "monaco-beach" || venueId === "korea-loft";
 }
 
 export function buildVenueLayout(venueId: VenueId): SceneLayout {
@@ -73,10 +85,19 @@ export function buildVenueLayout(venueId: VenueId): SceneLayout {
         kind = "dancefloor";
       }
 
-      // Sunken poolside / coastal water terrace
-      if (isBeach && y >= 9 && x >= 1 && x <= 12) {
-        kind = "water";
-        blocked.add(tileKey(x, y));
+      // Outdoor beaches: open ocean surf along the front shoreline, golden sand, patio deck inland
+      if (isBeach) {
+        // Ocean lies directly BEHIND the stage (back rows), shoreline sand in front of it
+        if (y === 0 && !(x >= 4 && x <= 9)) {
+          kind = "ocean";
+          blocked.add(tileKey(x, y));
+        } else if (y <= 2 && x >= 4 && x <= 9) {
+          kind = "stage";
+        } else if (x >= 2 && x <= 11 && y >= 3 && y <= 7) {
+          kind = "deck";
+        } else {
+          kind = "sand";
+        }
       } else if (isLA && y >= 7 && y <= 10 && x >= 8 && x <= 12) {
         // Sunken infinity pool pit with central island lounge
         if (!(x === 10 && y === 8)) {
@@ -114,47 +135,80 @@ export function buildVenueLayout(venueId: VenueId): SceneLayout {
   }
 
   // Stage speakers flanking the booth
-  props.push({ id: "spk-left", kind: "speaker", x: 3, y: 1 });
-  props.push({ id: "spk-right", kind: "speaker", x: 10, y: 1 });
+  props.push({ id: "spk-left", kind: "speaker", x: 3, y: 1, facing: "SE" });
+  props.push({ id: "spk-right", kind: "speaker", x: 10, y: 1, facing: "SW" });
   blocked.add(tileKey(3, 1));
   blocked.add(tileKey(10, 1));
 
-  // Cozy sittable lounge booths & seating clusters
-  const lounges: [number, number, Direction8][] = isLA
-    ? [
-        [2, 5, "SE"],
-        [2, 7, "E"],
-        [5, 9, "NE"],
-        [11, 4, "SW"]
+  // Cohesive lounge seating groups: couches + chairs facing inward around a central table
+  type SeatStyle = "chair" | "couch" | "booth" | "lounger";
+  const tableMat: NonNullable<VenueProp["table"]> = isBeach
+    ? "teak"
+    : isLA || isSeattle
+    ? "wood"
+    : isMonacoLike(venueId)
+    ? "marble"
+    : "glass";
+  const couchStyle: SeatStyle = isBeach ? "couch" : "couch";
+  const chairStyle: SeatStyle = "chair";
+  const groups: { table: [number, number]; seats: [number, number, Direction8, SeatStyle][] }[] = [
+    // Left lounge group
+    {
+      table: [2, 6],
+      seats: [
+        [2, 5, "SW", couchStyle],
+        [2, 7, "NE", chairStyle],
+        [1, 6, "SE", chairStyle],
+        [3, 6, "NW", chairStyle]
       ]
-    : isKorea
-    ? [
-        [2, 4, "SE"],
-        [2, 7, "E"],
-        [11, 4, "SW"],
-        [11, 7, "W"],
-        [5, 9, "N"],
-        [8, 9, "N"]
-      ]
-    : isTokyo
-    ? [
-        [1, 5, "E"],
-        [1, 8, "NE"],
-        [11, 5, "W"],
-        [11, 8, "NW"],
-        [6, 10, "N"]
-      ]
-    : [
-        [2, 5, "SE"],
-        [2, 7, "E"],
-        [11, 5, "SW"],
-        [11, 7, "W"]
-      ];
-
-  lounges.forEach(([lx, ly, dir], i) => {
-    props.push({ id: "lounge-" + i, kind: "lounge", x: lx, y: ly, sittable: true, facing: dir });
-    // Leave lounge tiles walkable? Actually keep them blocked for pathing unless sitting, OR allow walking onto adjacent tile to sit!
-    blocked.add(tileKey(lx, ly));
+    },
+    // Right lounge group (kept clear of the LA infinity pool)
+    isLA
+      ? {
+          table: [11, 5],
+          seats: [
+            [11, 4, "SW", couchStyle],
+            [10, 5, "SE", chairStyle],
+            [12, 5, "NW", chairStyle],
+            [11, 6, "NE", chairStyle]
+          ]
+        }
+      : {
+          table: [11, 6],
+          seats: [
+            [11, 5, "SW", couchStyle],
+            [11, 7, "NE", chairStyle],
+            [10, 6, "SE", chairStyle],
+            [12, 6, "NW", chairStyle]
+          ]
+        },
+    // Front lounge group (on the sand for beaches, with loungers facing the ocean)
+    isBeach
+      ? {
+          table: [6, 8],
+          seats: [
+            [5, 8, "NE", "lounger"],
+            [7, 8, "NW", "lounger"],
+            [6, 7, "SW", couchStyle]
+          ]
+        }
+      : {
+          table: [7, 10],
+          seats: [
+            [7, 9, "SW", couchStyle],
+            [7, 11, "NE", chairStyle],
+            [6, 10, "SE", chairStyle],
+            [8, 10, "NW", chairStyle]
+          ]
+        }
+  ];
+  groups.forEach((g, gi) => {
+    props.push({ id: "table-" + gi, kind: "table", x: g.table[0], y: g.table[1], table: tableMat });
+    blocked.add(tileKey(g.table[0], g.table[1]));
+    g.seats.forEach(([sx, sy, dir, style], si) => {
+      props.push({ id: "lounge-" + gi + "-" + si, kind: "lounge", x: sx, y: sy, sittable: true, facing: dir, seat: style });
+      blocked.add(tileKey(sx, sy));
+    });
   });
 
   // Bar / listening counter
@@ -188,9 +242,11 @@ export function buildVenueLayout(venueId: VenueId): SceneLayout {
   return {
     tiles,
     walkableTiles,
-    spawn: { x: 6, y: 7 },
+    spawn: { x: 6, y: 6 },
     props,
-    npcs
+    npcs,
+    doorTile: { x: 0, y: 3 },
+    outdoor: isBeach
   };
 }
 
@@ -529,7 +585,7 @@ export function buildPrivateRoomLayout(
   // Every private room includes a personal Desk + Studio PC
   const deskPcTile = { x: 2, y: 1 };
   const props: VenueProp[] = [
-    { id: "studio-desk-pc", kind: "desk-pc", x: deskPcTile.x, y: deskPcTile.y, label: "Studio PC" }
+    { id: "studio-desk-pc", kind: "desk-pc", x: deskPcTile.x, y: deskPcTile.y, label: "Studio PC", facing: "SE" }
   ];
 
   const blocked = new Set<string>([tileKey(deskPcTile.x, deskPcTile.y)]);
@@ -551,6 +607,7 @@ export function buildPrivateRoomLayout(
     spawn: { x: 4, y: 4 },
     props,
     npcs: [],
-    deskPcTile
+    deskPcTile,
+    doorTile: { x: 0, y: 3 }
   };
 }
