@@ -141,7 +141,8 @@ import {
   Award,
   Crown,
   LogOut,
-  User
+  User,
+  Headphones
 } from "lucide-react";
 
 // ---------------------------------------------------------------- types & persistence
@@ -239,18 +240,18 @@ interface DoorbellReq {
 }
 
 // ---------------------------------------------------------------- small components
-function AvatarPreview({ avatar, facing = "S", className }: { avatar: AvatarConfig; facing?: Direction8; className?: string }) {
+function AvatarPreview({ avatar, facing = "S", className, studioPc = false }: { avatar: AvatarConfig; facing?: Direction8; className?: string; studioPc?: boolean }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
-    if (ref.current) drawAvatarPreview(ref.current, avatar, facing);
-  }, [avatar, facing]);
+    if (ref.current) drawAvatarPreview(ref.current, avatar, facing, studioPc);
+  }, [avatar, facing, studioPc]);
   return <canvas ref={ref} className={className ?? "avatar-preview"} />;
 }
 
-function Modal({ title, icon, onClose, children, tabs, phone, wide }: { title: React.ReactNode; icon?: React.ReactNode; onClose: () => void; children: React.ReactNode; tabs?: React.ReactNode; phone?: boolean; wide?: boolean }) {
+function Modal({ title, icon, onClose, children, tabs, phone, wide, studioDock }: { title: React.ReactNode; icon?: React.ReactNode; onClose: () => void; children: React.ReactNode; tabs?: React.ReactNode; phone?: boolean; wide?: boolean; studioDock?: boolean }) {
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={"modal-card" + (phone ? " phone-frame" : "") + (wide ? " modal-wide" : "")} role="dialog" aria-modal="true">
+    <div className={"modal-backdrop" + (studioDock ? " studio-dock-backdrop" : "")} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={"modal-card" + (phone ? " phone-frame" : "") + (wide ? " modal-wide" : "") + (studioDock ? " studio-dock-card" : "")} role="dialog" aria-modal="true">
         <div className="modal-header">
           <div className="modal-title">{icon}{title}</div>
           <button className="modal-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
@@ -1686,8 +1687,11 @@ function StudioFeedWorld({
           }
 
           // camera follow
-          camera.current.x += (p.x - camera.current.x) * Math.min(1, dt * 6);
-          camera.current.y += (p.y - camera.current.y) * Math.min(1, dt * 6);
+          // While the Studio PC is open on wide screens the Music Creator docks right, so shift the camera
+          // to keep the Aura (wearing studio headphones) visible on the left side of the room.
+          const studioShift = modalRef.current === "studio" && window.innerWidth >= 1100 ? 3.2 : 0;
+          camera.current.x += (p.x + studioShift - camera.current.x) * Math.min(1, dt * 6);
+          camera.current.y += (p.y - studioShift - camera.current.y) * Math.min(1, dt * 6);
 
           // desk proximity
           const desk = layoutRef.current.deskPcTile;
@@ -1742,7 +1746,8 @@ function StudioFeedWorld({
             beatPulse: liveBeat,
             bubble: pb && pb.until > now ? pb.text : undefined,
             emote: pe && pe.until > nowSec ? { id: pe.id, age: nowSec - pe.startedAt } : undefined,
-            voteBadge: pvb && pvb.until > nowSec ? { kind: pvb.kind, age: nowSec - pvb.startedAt } : undefined
+            voteBadge: pvb && pvb.until > nowSec ? { kind: pvb.kind, age: nowSec - pvb.startedAt } : undefined,
+            isAtStudioPc: modalRef.current === "studio"
           });
 
           const activeRoomObj = loc.kind === "private" ? findRoomById(loc.roomId, s) : null;
@@ -3261,7 +3266,14 @@ function StudioFeedWorld({
 
       {/* ---------------- Studio PC ---------------- */}
       {modal === "studio" && (
-        <Modal title="Studio PC · Music Creator" icon={<Monitor size={18} />} onClose={closeStudio}>
+        <Modal title="Studio PC · Music Creator" icon={<Monitor size={18} />} onClose={closeStudio} studioDock>
+          <div className="studio-pc-aura" data-testid="studio-pc-aura">
+            <AvatarPreview avatar={save.avatar} facing="S" className="studio-pc-aura-canvas" studioPc />
+            <div className="studio-pc-aura-copy">
+              <strong><Headphones size={13} /> Studio headphones on</strong>
+              <span>{save.avatar.displayName} is at the Studio PC creating music. Headphones come off automatically when you close the Studio PC.</span>
+            </div>
+          </div>
           <div className="chip-row">
             {MUSIC_PACKS.map((p) => (
               <button key={p.id} className={"chip" + (studioPack === p.id ? " active" : "")} style={studioPack === p.id ? { borderColor: p.accentColor } : undefined} onClick={() => selectPack(p.id)}>

@@ -9,7 +9,8 @@ import {
   STARTER_LIKES,
   StudioTrack,
   createStarterRoomFurniture,
-  resolveAvatarOutfit
+  resolveAvatarOutfit,
+  sanitizeWearableHat
 } from "@studiofeed/shared";
 import type { PhoneStyle } from "../components/PhoneFrameModal";
 
@@ -51,6 +52,8 @@ export interface AccountRecord {
   displayName: string;
   provider: AuthProvider;
   isFounder: boolean;
+  /** Present only on Chris's verified Founder account (must match the device Founder binding). */
+  founderToken?: string;
   needsCharacterSetup: boolean;
   createdAt: number;
   save: SaveData;
@@ -67,6 +70,61 @@ export type VenueOverridesMap = Record<string, Record<string, VenuePropOverride>
 export const ACCOUNTS_KEY = "studiofeed.accounts.v1";
 export const SESSION_KEY = "studiofeed.session.v1";
 export const VENUE_OVERRIDES_KEY = "studiofeed.venueOverrides.v1";
+export const FOUNDER_BINDING_KEY = "studiofeed.founderBinding.v1";
+
+/**
+ * Founder lock. Founder privileges belong ONLY to Chris's Founder account (Aura "Ovks").
+ * The Founder key is never shown in the UI; only its SHA-256 digest is stored here.
+ */
+const FOUNDER_KEY_SHA256 = "a3e10f24910365ec053ed758241b71735f73a361938205128eb470e843ea620e";
+
+interface FounderBinding {
+  email: string;
+  /** Random secret generated on Chris's device when Founder access is verified. */
+  token: string;
+}
+
+function readFounderBinding(): FounderBinding | null {
+  try {
+    const raw = localStorage.getItem(FOUNDER_BINDING_KEY);
+    if (!raw) return null;
+    const b = JSON.parse(raw) as FounderBinding;
+    return b && typeof b.email === "string" && typeof b.token === "string" ? b : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeFounderBinding(b: FounderBinding | null) {
+  try {
+    if (b) localStorage.setItem(FOUNDER_BINDING_KEY, JSON.stringify(b));
+    else localStorage.removeItem(FOUNDER_BINDING_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function randomToken(): string {
+  try {
+    const arr = new Uint8Array(16);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (x) => x.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+/** True only for the account bound to Chris's verified Founder identity on this device. */
+function isBoundFounder(rec: AccountRecord): boolean {
+  const b = readFounderBinding();
+  if (!b || !rec.founderToken) return false;
+  return normalizeEmail(b.email) === normalizeEmail(rec.email) && b.token === rec.founderToken;
+}
 
 export const DEFAULT_FRIENDS: Friend[] = [
   { id: "maya", name: "Maya", online: true, where: "Bangkok Sky Market" },
@@ -179,6 +237,8 @@ export function hydrateSave(parsed: Partial<SaveData> | undefined, ownerEmail: s
   const base = createInitialSave({ email: ownerEmail, displayName: fallbackName, isFounder });
   if (!parsed) return base;
   const mergedAvatar = { ...base.avatar, ...(parsed.avatar ?? {}) };
+  // Studio headphones are no longer a wearable accessory: strip legacy saved values.
+  if (mergedAvatar.hat !== undefined) mergedAvatar.hat = sanitizeWearableHat(mergedAvatar.hat as string);
   const avatar = parsed.avatar && !parsed.avatar.topStyle
     ? (() => {
         const r = resolveAvatarOutfit({ ...mergedAvatar, topStyle: undefined, topColor: undefined, bottomStyle: undefined, bottomColor: undefined, shoeStyle: undefined, shoeColor: undefined });
@@ -214,7 +274,7 @@ export function hydrateSave(parsed: Partial<SaveData> | undefined, ownerEmail: s
     avatar,
     likes: typeof parsed.likes === "number" ? Math.max(0, parsed.likes) : base.likes,
     earnedLikes: typeof parsed.earnedLikes === "number" ? Math.max(0, parsed.earnedLikes) : base.earnedLikes,
-    founderAllPlaques: isFounder || !!parsed.founderAllPlaques,
+    founderAllPlaques: isFounder,
     settings: { ...base.settings, ...(parsed.settings ?? {}) },
     friends: Array.isArray(parsed.friends) ? parsed.friends : base.friends,
     blockedIds: Array.isArray(parsed.blockedIds) ? parsed.blockedIds : [],
@@ -255,6 +315,70 @@ export function isFounderAvatarName(name: string): boolean {
   return n === RESERVED_FOUNDER_NAME || n === "chris robles";
 }
 
+/**
+ * Founder lock enforcement (runs on every account load):
+ * - Legacy Founder accounts created before the lock (isFounder, Aura named Ovks / Chris Robles,
+ *   no binding yet) are migrated into Chris's bound Founder account, so his existing Ovks session stays intact.
+ * - Any other account flagged isFounder (e.g. via the old public Founder checkbox) is demoted to a
+ *   standard account: founder flag, founder plaques and the 1,000,000-Like founder balance removed.
+ * - A non-founder can never keep the reserved Aura name "Ovks".
+ */
+function enforceFounderLock(all: Record<string, AccountRecord>): boolean {
+  let changed = false;
+  let binding = readFounderBinding();
+  const recs = Object.values(all).filter(Boolean);
+  if (!binding) {
+    const legacy = recs
+      .filter((r) => r.isFounder && (isFounderAvatarName(r.displayName) || isFounderAvatarName(r.save?.avatar?.displayName ?? "")))
+      .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0))[0];
+    if (legacy) {
+      const token = randomToken();
+      legacy.founderToken = token;
+      binding = { email: normalizeEmail(legacy.email), token };
+      writeFounderBinding(binding);
+      changed = true;
+    }
+  }
+  for (const rec of recs) {
+    const bound = isBoundFounder(rec);
+    if (rec.isFounder && !bound) {
+      rec.isFounder = false;
+      delete rec.founderToken;
+      if (rec.save) {
+        rec.save.founderAllPlaques = false;
+        if (typeof rec.save.likes === "number" && rec.save.likes > STARTER_LIKES * 10) rec.save.likes = STARTER_LIKES;
+        if (typeof rec.save.earnedLikes === "number" && rec.save.earnedLikes >= FOUNDER_EARNED_LIKES) rec.save.earnedLikes = 0;
+      }
+      changed = true;
+    } else if (!rec.isFounder && bound) {
+      rec.isFounder = true;
+      changed = true;
+    }
+    if (!rec.isFounder) {
+      if (rec.founderToken) { delete rec.founderToken; changed = true; }
+      if (rec.save && rec.save.founderAllPlaques) { rec.save.founderAllPlaques = false; changed = true; }
+      if (normalizeAvatarName(rec.displayName) === RESERVED_FOUNDER_NAME) {
+        rec.displayName = fallbackStandardName(rec, all);
+        changed = true;
+      }
+      if (rec.save?.avatar && normalizeAvatarName(rec.save.avatar.displayName) === RESERVED_FOUNDER_NAME) {
+        rec.save.avatar.displayName = rec.displayName;
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+function fallbackStandardName(rec: AccountRecord, all: Record<string, AccountRecord>): string {
+  const base = (rec.email.split("@")[0] || "Aura").slice(0, 20);
+  const taken = (n: string) => Object.values(all).some((a) => a !== rec && normalizeAvatarName(a.displayName) === normalizeAvatarName(n));
+  let name = base.length >= 2 ? base : "Aura";
+  let i = 2;
+  while (taken(name) || normalizeAvatarName(name) === RESERVED_FOUNDER_NAME) name = base.slice(0, 20) + i++;
+  return name;
+}
+
 function migrateFounder(rec: AccountRecord): boolean {
   if (!rec || !rec.isFounder) return false;
   let changed = false;
@@ -275,6 +399,12 @@ export function loadAllAccounts(): Record<string, AccountRecord> {
     if (!parsed || typeof parsed !== "object") return {};
     let migrated = false;
     for (const rec of Object.values(parsed)) if (migrateFounder(rec)) migrated = true;
+    // Studio headphones are no longer wearable: strip legacy saved values from stored accounts.
+    for (const rec of Object.values(parsed)) {
+      const av = rec?.save?.avatar as (AvatarConfig & { hat?: string }) | undefined;
+      if (av && av.hat && sanitizeWearableHat(av.hat) !== av.hat) { av.hat = "none"; migrated = true; }
+    }
+    if (enforceFounderLock(parsed)) migrated = true;
     if (migrated) {
       try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(parsed)); } catch { /* ignore */ }
     }
@@ -340,9 +470,11 @@ export function registerAccount(input: {
       error: "An account with this email already exists — sign in instead."
     };
   }
-  const isFounder = Boolean(input.isFounder) || isFounderAvatarName(input.displayName);
-  let displayName = input.displayName.trim() || (isFounder ? FOUNDER_AVATAR_NAME : email.split("@")[0].slice(0, 24));
-  if (isFounder && normalizeAvatarName(displayName) === "chris robles") displayName = FOUNDER_AVATAR_NAME;
+  // Public registration ALWAYS creates a standard non-Founder account. Founder status can only be
+  // granted by verifyFounderAccess() with Chris's Founder key.
+  void input.isFounder;
+  const isFounder = false;
+  const displayName = input.displayName.trim() || email.split("@")[0].slice(0, 24);
   const nameErr = validateAvatarName(displayName, { isFounder });
   if (nameErr) return { ok: false, error: nameErr };
   const account: AccountRecord = {
@@ -420,4 +552,63 @@ export function saveVenueOverrides(map: VenueOverridesMap) {
   } catch {
     // ignore
   }
+}
+
+/**
+ * Founder verification for Chris only. Requires the Founder key. If a Founder account is already
+ * bound on this device, the email must match that bound Founder email. On success the account
+ * (existing or newly created) becomes the Founder account with Aura name "Ovks".
+ */
+export async function verifyFounderAccess(input: {
+  email: string;
+  founderKey: string;
+  provider?: AuthProvider;
+}): Promise<{ ok: true; account: AccountRecord } | { ok: false; error: string }> {
+  const email = normalizeEmail(input.email);
+  if (!isValidEmail(email)) return { ok: false, error: "Please enter a valid email address." };
+  let digest = "";
+  try {
+    digest = await sha256Hex((input.founderKey ?? "").trim());
+  } catch {
+    return { ok: false, error: "Founder verification is unavailable in this browser." };
+  }
+  if (digest !== FOUNDER_KEY_SHA256) return { ok: false, error: "Founder verification failed." };
+  const all = loadAllAccounts();
+  const binding = readFounderBinding();
+  if (binding && normalizeEmail(binding.email) !== email && all[normalizeEmail(binding.email)]) {
+    return { ok: false, error: "Founder verification failed." };
+  }
+  const token = randomToken();
+  let rec = all[email];
+  if (rec) {
+    rec.isFounder = true;
+    rec.founderToken = token;
+    rec.displayName = FOUNDER_AVATAR_NAME;
+    if (rec.save) {
+      rec.save.avatar = { ...rec.save.avatar, displayName: FOUNDER_AVATAR_NAME };
+      rec.save.founderAllPlaques = true;
+      rec.save.likes = Math.max(rec.save.likes ?? 0, FOUNDER_STARTER_LIKES);
+      rec.save.earnedLikes = Math.max(rec.save.earnedLikes ?? 0, FOUNDER_EARNED_LIKES);
+      for (const room of rec.save.rooms ?? []) {
+        if (room.name === "My Studio Loft") room.name = FOUNDER_AVATAR_NAME + "'s Founder Loft";
+        room.ownerName = FOUNDER_AVATAR_NAME;
+      }
+    }
+  } else {
+    rec = {
+      email,
+      displayName: FOUNDER_AVATAR_NAME,
+      provider: input.provider ?? "email",
+      isFounder: true,
+      founderToken: token,
+      needsCharacterSetup: true,
+      createdAt: Date.now(),
+      save: createInitialSave({ email, displayName: FOUNDER_AVATAR_NAME, isFounder: true })
+    };
+  }
+  all[email] = rec;
+  writeAllAccounts(all);
+  writeFounderBinding({ email, token });
+  setCurrentSessionEmail(email);
+  return { ok: true, account: { ...rec, save: hydrateSave(rec.save, rec.email, rec.displayName, true) } };
 }

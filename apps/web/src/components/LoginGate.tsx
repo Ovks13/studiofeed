@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Award, Crown, Mail, Music, ShieldCheck, Sparkles, UserPlus, LogIn, ArrowLeft } from "lucide-react";
 import {
   AccountRecord,
@@ -6,8 +6,8 @@ import {
   listSavedAccounts,
   registerAccount,
   validateAvatarName,
-  isFounderAvatarName,
-  signInAccount
+  signInAccount,
+  verifyFounderAccess
 } from "../auth/accountStore";
 
 interface LoginGateProps {
@@ -19,15 +19,22 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
   const [provider, setProvider] = useState<AuthProvider | null>(null);
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [isFounder, setIsFounder] = useState(false);
+  // Founder verification is hidden: only reachable via the #founder URL fragment and requires the Founder key.
+  const [founderGate, setFounderGate] = useState(() => typeof window !== "undefined" && window.location.hash.toLowerCase() === "#founder");
+  const [founderKey, setFounderKey] = useState("");
+  const [founderBusy, setFounderBusy] = useState(false);
+  useEffect(() => {
+    const onHash = () => setFounderGate(window.location.hash.toLowerCase() === "#founder");
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [duplicateEmail, setDuplicateEmail] = useState(false);
   const [notFoundEmail, setNotFoundEmail] = useState(false);
 
   const savedAccounts = listSavedAccounts();
 
-  const effectiveFounder = isFounder || isFounderAvatarName(displayName);
-  const nameError = displayName.trim() ? validateAvatarName(displayName, { isFounder: effectiveFounder }) : null;
+  const nameError = displayName.trim() ? validateAvatarName(displayName, { isFounder: false }) : null;
 
   const resetFeedback = () => {
     setError(null);
@@ -52,8 +59,7 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
       const res = registerAccount({
         email,
         displayName,
-        provider: provider ?? "email",
-        isFounder: effectiveFounder
+        provider: provider ?? "email"
       });
       if (!res.ok) {
         setError(res.error);
@@ -128,7 +134,63 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
           </button>
         </div>
 
-        {!provider ? (
+        {founderGate ? (
+          <form
+            className="login-form founder-verify-form"
+            data-testid="founder-verify-form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              resetFeedback();
+              setFounderBusy(true);
+              const res = await verifyFounderAccess({ email, founderKey });
+              setFounderBusy(false);
+              if (!res.ok) {
+                setError(res.error);
+                return;
+              }
+              try {
+                history.replaceState(null, "", window.location.pathname + window.location.search);
+              } catch {
+                // ignore
+              }
+              onAuthenticated(res.account);
+            }}
+          >
+            <div className="login-form-header">
+              <button
+                type="button"
+                className="login-back-btn"
+                onClick={() => {
+                  setFounderGate(false);
+                  setFounderKey("");
+                  resetFeedback();
+                  try {
+                    history.replaceState(null, "", window.location.pathname + window.location.search);
+                  } catch {
+                    // ignore
+                  }
+                }}
+              >
+                <ArrowLeft size={14} /> Back
+              </button>
+              <span className="login-provider-pill"><Crown size={12} color="#fbbf24" /> Founder Verification</span>
+            </div>
+            <label className="field-label">
+              Founder Email
+              <input type="email" required autoFocus className="field-input" placeholder="Founder account email" value={email} onChange={(e) => { setEmail(e.target.value); resetFeedback(); }} />
+            </label>
+            <label className="field-label">
+              Founder Key
+              <input type="password" required className="field-input" placeholder="Founder key" value={founderKey} onChange={(e) => { setFounderKey(e.target.value); resetFeedback(); }} />
+            </label>
+            {error && (
+              <div className="login-error-box" role="alert"><span>{error}</span></div>
+            )}
+            <button type="submit" className="btn-primary login-submit" disabled={founderBusy}>
+              <ShieldCheck size={15} /> {founderBusy ? "Verifying…" : "Verify Founder Access"}
+            </button>
+          </form>
+        ) : !provider ? (
           <div className="login-provider-stack">
             <p className="login-intro">
               {mode === "signup"
@@ -243,7 +305,7 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
                     maxLength={24}
                     minLength={2}
                     className="field-input"
-                    placeholder="e.g. Ovks"
+                    placeholder="e.g. NeonBeats"
                     value={displayName}
                     onChange={(e) => {
                       setDisplayName(e.target.value);
@@ -257,26 +319,7 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
                   )}
                 </label>
 
-                <label className={"founder-toggle-card" + (effectiveFounder ? " active" : "")}>
-                  <input
-                    type="checkbox"
-                    checked={effectiveFounder}
-                    onChange={(e) => {
-                      setIsFounder(e.target.checked);
-                      if (e.target.checked && (!displayName.trim() || displayName.trim().toLowerCase() === "chris robles")) setDisplayName("Ovks");
-                      if (!e.target.checked && isFounderAvatarName(displayName)) setDisplayName("");
-                      resetFeedback();
-                    }}
-                  />
-                  <div className="founder-toggle-copy">
-                    <div className="founder-toggle-title">
-                      <Crown size={14} color="#fbbf24" /> Founder / Creator Account (Ovks)
-                    </div>
-                    <div className="founder-toggle-sub">
-                      Unlocks all 12 wall plaques, 1,000,000 Likes &amp; exclusive public-venue furniture editing.
-                    </div>
-                  </div>
-                </label>
+
               </>
             )}
 

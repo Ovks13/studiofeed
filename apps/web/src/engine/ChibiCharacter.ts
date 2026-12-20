@@ -1,5 +1,5 @@
 import type { EmoteId, VoteBadge } from "@studiofeed/shared";
-// Bold-outlined, cel-shaded chibi characters shared by the in-game renderer and avatar previews.
+// Smooth 64-bit isometric Auras (outline-free, soft-shaded) shared by the in-game renderer and avatar previews.
 import { AvatarConfig, BottomStyle, Direction8, FacialHairId, GlassesId, HatId, JewelryId, resolveAvatarOutfit, ShoeStyle, TopStyle } from "@studiofeed/shared";
 import type { RenderCharacter } from "./IsoRenderer";
 import { gridToWorld, shade } from "./IsoRenderer";
@@ -1368,13 +1368,13 @@ function drawGlasses(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: numbe
 // ---------- accessories: jewelry (neck & ear) ----------
 function drawJewelryNeck(ctx: Ctx, a: AvatarConfig, fx: number, back: boolean, shoulderY: number, torsoHalf: number) {
   const style: JewelryId = a.jewelry ?? "none";
-  if (style !== "gold-chain" && style !== "silver-chain" && style !== "pearl-necklace" && style !== "chain-watch") return;
+  if (style !== "gold-chain" && style !== "silver-chain" && style !== "pearl-necklace" && style !== "chain-watch" && style !== "layered-chain") return;
   const f = fx * 1.15;
 
   ctx.save();
   if (back) {
     // Subtle neck chain clasp on back of collar
-    const col = style === "pearl-necklace" ? "#f5f1e6" : style === "silver-chain" ? "#dbe4ee" : "#e5b84b";
+    const col = style === "pearl-necklace" ? "#f5f1e6" : style === "silver-chain" || style === "layered-chain" ? "#dbe4ee" : "#e5b84b";
     ctx.strokeStyle = col;
     ctx.lineWidth = style === "pearl-necklace" ? 1.8 : 1.5;
     ctx.lineCap = "round";
@@ -1442,6 +1442,18 @@ function drawJewelryNeck(ctx: Ctx, a: AvatarConfig, fx: number, back: boolean, s
       ctx.fill();
     }
 
+    if (style === "layered-chain") {
+      // second, longer layered chain with a small pendant
+      ctx.strokeStyle = "#e0b03b";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(f - span * 0.9, shoulderY + 0.6);
+      ctx.quadraticCurveTo(f, shoulderY + drop + 6.2, f + span * 0.9, shoulderY + 0.6);
+      ctx.stroke();
+      ell(ctx, f, shoulderY + drop * 0.5 + 3.4, 1.2, 1.6);
+      ctx.fillStyle = "#fde68a";
+      ctx.fill();
+    }
     // Sleek pendant bar for silver-chain
     if (isSilver) {
       rrect(ctx, f - 1.0, shoulderY + drop - 0.4, 2.0, 3.2, 0.6);
@@ -1493,11 +1505,10 @@ function drawJewelryEars(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: n
 // ---------- accessories: hats & studio headphones ----------
 function drawHat(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, fx: number, back: boolean, profile: boolean) {
   const style: HatId = a.hat ?? "none";
-  if (style === "none") return;
   const k = R / HR;
 
   ctx.save();
-  if (style === "snapback") {
+  if (style === "backwards-snapback") {
     const capCol = "#1f2937";
     const brimCol = "#111827";
     const accent = "#38bdf8";
@@ -1598,6 +1609,61 @@ function drawHat(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, f
         ctx.arc(kx + dx * k, hy - 7.25 * k, 0.55 * k, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+  } else if (style === "snapback" || style === "cap") {
+    // Forward-facing snapback / classic baseball cap: brim projects in the facing direction
+    const isClassic = style === "cap";
+    const capCol = isClassic ? "#1e3354" : "#7c2d3e";
+    const brimCol = isClassic ? "#16263f" : "#5b2030";
+    const accent = isClassic ? "#e7e2d6" : "#f1f5f9";
+    const drawForwardBrim = () => {
+      ctx.beginPath();
+      if (back) {
+        // brim hidden behind the crown when facing away
+        ctx.rect(0, 0, 0, 0);
+      } else if (profile) {
+        ctx.moveTo(hx + fx * 6 * k, hy - 8.6 * k);
+        ctx.quadraticCurveTo(hx + fx * 20 * k, hy - 9.6 * k, hx + fx * 27.5 * k, hy - 4.6 * k);
+        ctx.quadraticCurveTo(hx + fx * 18 * k, hy - 3.2 * k, hx + fx * 6 * k, hy - 5.6 * k);
+      } else {
+        const shift = fx * 3.0 * k;
+        ctx.moveTo(hx - 17.5 * k + shift, hy - 7.6 * k);
+        ctx.quadraticCurveTo(hx + shift, hy - 1.2 * k, hx + 17.5 * k + shift, hy - 7.6 * k);
+        ctx.quadraticCurveTo(hx + shift, hy + (isClassic ? 0.4 : -0.4) * k, hx - 17.5 * k + shift, hy - 7.6 * k);
+      }
+      ctx.closePath();
+    };
+    const crown = () => {
+      ctx.beginPath();
+      ctx.moveTo(hx - 18.6 * k, hy - 7.2 * k);
+      ctx.bezierCurveTo(hx - 19.2 * k, hy - (isClassic ? 22.5 : 24.5) * k, hx + 19.2 * k, hy - (isClassic ? 22.5 : 24.5) * k, hx + 18.6 * k, hy - 7.2 * k);
+      ctx.quadraticCurveTo(hx, hy - 5.0 * k, hx - 18.6 * k, hy - 7.2 * k);
+      ctx.closePath();
+    };
+    crown();
+    cel(ctx, crown, capCol, () => {
+      ctx.beginPath();
+      ctx.rect(hx + 3 * k, hy - 26 * k, 22 * k, 24 * k);
+    }, 2.0, -0.22);
+    strokeLine(ctx, "rgba(255,255,255,0.14)", 0.95 * k, [[hx - 9 * k, hy - 7.4 * k], [hx - 3 * k, hy - 20 * k]]);
+    strokeLine(ctx, "rgba(255,255,255,0.14)", 0.95 * k, [[hx + 9 * k, hy - 7.4 * k], [hx + 3 * k, hy - 20 * k]]);
+    ell(ctx, hx, hy - (isClassic ? 20.4 : 21.8) * k, 1.9 * k, 1.1 * k);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    if (back) {
+      // rear strap / buckle
+      rrect(ctx, hx - 3.4 * k, hy - 10.6 * k, 6.8 * k, 3.4 * k, 1.0 * k);
+      ctx.fillStyle = shade(capCol, -0.3);
+      ctx.fill();
+    } else {
+      if (!profile && !isClassic) {
+        // flat-brim snapback front panel emblem
+        rrect(ctx, hx - 3.2 * k + fx * 2.4 * k, hy - 15.6 * k, 6.4 * k, 4.6 * k, 1.0 * k);
+        ctx.fillStyle = accent;
+        ctx.fill();
+      }
+      drawForwardBrim();
+      cel(ctx, drawForwardBrim, brimCol, undefined, 1.6, -0.18);
     }
   } else if (style === "beanie") {
     const knit = "#7c2d3e";
@@ -1711,15 +1777,21 @@ function drawHat(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, f
     ctx.moveTo(hx - 15.8 * k, hy - 10.6 * k);
     ctx.quadraticCurveTo(hx, hy - 8.8 * k, hx + 15.8 * k, hy - 10.6 * k);
     ctx.stroke();
-  } else if (style === "headphones") {
-    drawHeadphones(ctx, hx, hy, R, fx, back, profile);
   }
+  // Studio headphones are never wearable: drawn only while the Aura is at the Studio PC.
+  ctx.restore();
+}
+
+/** Studio over-ear headphones, shown only while this Aura is at the Studio PC creating music. */
+function drawStudioPcHeadphones(ctx: Ctx, hx: number, hy: number, R: number, fx: number, back: boolean, profile: boolean) {
+  ctx.save();
+  drawHeadphones(ctx, hx, hy, R, fx, back, profile);
   ctx.restore();
 }
 
 // ---------- headwear helpers ----------
 function isCoveringHat(hat?: HatId): boolean {
-  return hat === "snapback" || hat === "beanie" || hat === "bucket-hat" || hat === "fedora";
+  return hat === "snapback" || hat === "backwards-snapback" || hat === "cap" || hat === "beanie" || hat === "bucket-hat" || hat === "fedora";
 }
 
 /**
@@ -2001,7 +2073,7 @@ function drawShoe(
   const isPlatform = style === "platform";
   const isRunner = style === "runners";
   const topY = isHigh ? sy - 3.6 : sy - 0.8;
-  const botY = isPlatform ? sy + 7.4 : isRunner ? sy + 6.9 : sy + 6.4;
+  const botY = isPlatform ? sy + 7.8 : isRunner ? sy + 7.4 : sy + 6.8;
 
   const upperPath = () => {
     ctx.beginPath();
@@ -2019,7 +2091,7 @@ function drawShoe(
     ctx.rect(lx - 12, botY - 1.6, 24, 5);
   }, 1.8, -0.18);
 
-  if (style === "sneakers" || style === "hightops" || style === "runners") {
+  if (style === "sneakers" || style === "hightops" || style === "runners" || style === "skate") {
     // Crisp contrast midsole + rubber outsole tread line + toe cap
     ctx.save();
     upperPath();
@@ -2037,6 +2109,13 @@ function drawShoe(
       // Padded ankle collar stripe
       ctx.fillStyle = trimColor(shoeCol);
       ctx.fillRect(lx - 10, topY + 0.8, 20, 1.6);
+    }
+    if (style === "skate") {
+      // Skate shoe: chunky flat vulcanized sole with contrast sidewall stripe
+      ctx.fillStyle = "#e7e2d6";
+      ctx.fillRect(lx - 12, botY - 2.6, 24, 2.0);
+      ctx.fillStyle = shade(shoeCol, 0.3);
+      ctx.fillRect(lx - 12, botY - 1.5, 24, 0.7);
     }
     if (isRunner) {
       // Sculpted midsole wave & heel air-pod accent
@@ -2411,9 +2490,9 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const hemY = -23;
   const longCoat = topStyle === "tech";
 
-  const R = 13.5;
+  const R = 14.6; // expressive stylized head ~36% of standing height
   const hx = fx * (profile ? 1.8 : 0.85);
-  const hy = -57;
+  const hy = -59.4;
   const hair: HairCtx = { hx, hy, R, color: a.hairColor, back, profile, fx, sway };
 
   // ---- back hair (behind body for front/side views) ----
@@ -2442,7 +2521,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
 
   // ---- legs, bottoms & shoes ----
   const legSpread = 4.5 * body.hip;
-  const baseLegW = bottomStyle === "wideleg" ? 6.8 : bottomStyle === "cargo" ? 6.1 : bottomStyle === "jeans" ? 5.1 : 5.5;
+  const baseLegW = bottomStyle === "wideleg" ? 6.8 : bottomStyle === "baggy" ? 7.0 : bottomStyle === "cargo" ? 6.3 : bottomStyle === "jeans" ? 5.3 : 5.5;
   const isSkirt = bottomStyle === "skirt";
   const isShorts = bottomStyle === "shorts";
 
@@ -2491,6 +2570,26 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
       }, 1.8);
       // Hem cuff stitch
       strokeLine(ctx, legSeam, 1.0, [[lx - 2.6, legTop + 7.2], [lx + 2.6, legTop + 7.2]]);
+    } else if (bottomStyle === "baggy") {
+      // Baggy / relaxed jeans: loose straight leg with stacked cuffed hem
+      const baggyPath = () => {
+        ctx.beginPath();
+        ctx.moveTo(lx - baseLegW * 0.5, legTop);
+        ctx.lineTo(lx + baseLegW * 0.5, legTop);
+        ctx.lineTo(lx + baseLegW * 0.48, legBot + 1.4);
+        ctx.quadraticCurveTo(lx, legBot + 2.2, lx - baseLegW * 0.48, legBot + 1.4);
+        ctx.closePath();
+      };
+      baggyPath();
+      cel(ctx, baggyPath, legColor, () => {
+        ctx.beginPath();
+        ctx.rect(lx + 1.4, legTop - 2, baseLegW, 30);
+      }, 1.8);
+      strokeLine(ctx, legSeam, 0.9, [[lx - baseLegW * 0.18, legTop + 1.5], [lx - baseLegW * 0.22, legBot - 3.2]]);
+      ctx.fillStyle = shade(legColor, -0.14);
+      rrect(ctx, lx - baseLegW * 0.5, legBot - 1.4, baseLegW * 0.98, 3.0, 0.9);
+      ctx.fill();
+      strokeLine(ctx, legSeam, 0.9, [[lx - baseLegW * 0.46, legBot - 1.3], [lx + baseLegW * 0.44, legBot - 1.3]]);
     } else if (bottomStyle === "wideleg") {
       // Wide-leg flared trouser silhouette
       const widePath = () => {
@@ -2529,9 +2628,12 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
         ctx.fillStyle = shade(legColor, -0.2);
         rrect(ctx, lx - baseLegW / 2 + 0.3, legBot - 1.2, baseLegW - 0.6, 2.4, 1.0);
         ctx.fill();
-      } else if (bottomStyle === "trousers" && !back) {
-        // Tailored center crease
-        strokeLine(ctx, legSeam, 0.9, [[lx + fx * 0.4, legTop + 2.5], [lx + fx * 0.4, legBot - 1.2]]);
+      } else if (bottomStyle === "trousers") {
+        // Slim chinos: center crease + cuffed hem
+        if (!back) strokeLine(ctx, legSeam, 0.9, [[lx + fx * 0.4, legTop + 2.5], [lx + fx * 0.4, legBot - 2.6]]);
+        ctx.fillStyle = shade(legColor, -0.16);
+        rrect(ctx, lx - baseLegW / 2 - 0.2, legBot - 1.6, baseLegW + 0.4, 2.4, 0.7);
+        ctx.fill();
       } else if (bottomStyle === "jeans") {
         // Subtle denim hem cuff
         strokeLine(ctx, legSeam, 1.0, [[lx - baseLegW / 2 + 0.6, legBot - 0.6], [lx + baseLegW / 2 - 0.6, legBot - 0.6]]);
@@ -2605,8 +2707,10 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const flareB = longCoat ? 2.2 : topStyle === "hoodie" || topStyle === "sweater" ? 0.6 : 0;
   const torsoPath = () => {
     ctx.beginPath();
-    ctx.moveTo(-torsoHalf + 1.5, shoulderY);
-    ctx.quadraticCurveTo(0, shoulderY - 2.4, torsoHalf - 1.5, shoulderY);
+    ctx.moveTo(-torsoHalf - 0.6, shoulderY + 2.6);
+    ctx.quadraticCurveTo(-torsoHalf + 1.2, shoulderY - 0.6, -torsoHalf * 0.42, shoulderY - 1.6);
+    ctx.quadraticCurveTo(0, shoulderY - 2.6, torsoHalf * 0.42, shoulderY - 1.6);
+    ctx.quadraticCurveTo(torsoHalf - 1.2, shoulderY - 0.6, torsoHalf + 0.6, shoulderY + 2.6);
     ctx.lineTo(torsoHalf + 0.4 + flareB, bottom - 3);
     ctx.quadraticCurveTo(torsoHalf + 0.4 + flareB, bottom, torsoHalf - 3 + flareB, bottom);
     ctx.lineTo(-torsoHalf + 3 - flareB, bottom);
@@ -2653,6 +2757,10 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
         ctx.stroke();
         ctx.restore();
         strokeLine(ctx, topSeam, 0.9, [[-torsoHalf + 1.8, hemY - 1.8], [torsoHalf - 1.8, hemY - 1.8]]);
+        ctx.save();
+        ctx.globalAlpha = 0.35;
+        strokeLine(ctx, topSeam, 0.9, [[-torsoHalf * 0.5, shoulderY + 7.5], [torsoHalf * 0.45, shoulderY + 8.2]]);
+        ctx.restore();
         break;
       }
       case "hoodie": {
@@ -2699,6 +2807,79 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
         // Diagonal side welt pockets
         strokeLine(ctx, topSeam, 1.15, [[-torsoHalf * 0.68, hemY - 5.2], [-torsoHalf * 0.38, hemY - 7.4]]);
         strokeLine(ctx, topSeam, 1.15, [[torsoHalf * 0.68, hemY - 5.2], [torsoHalf * 0.38, hemY - 7.4]]);
+        break;
+      }
+      case "tank": {
+        // Sleeveless scoop / athletic neckline + armhole curves + hem stitch
+        ctx.save();
+        ctx.strokeStyle = topSeam;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(f, shoulderY - 1.2, 4.0, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.lineWidth = 1.0;
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(-torsoHalf - 0.4, shoulderY + 2.8);
+        ctx.quadraticCurveTo(-torsoHalf + 3.2, shoulderY + 5.5, -torsoHalf + 2.6, shoulderY + 10.5);
+        ctx.moveTo(torsoHalf + 0.4, shoulderY + 2.8);
+        ctx.quadraticCurveTo(torsoHalf - 3.2, shoulderY + 5.5, torsoHalf - 2.6, shoulderY + 10.5);
+        ctx.stroke();
+        ctx.restore();
+        strokeLine(ctx, topSeam, 0.9, [[-torsoHalf + 1.8, hemY - 1.8], [torsoHalf - 1.8, hemY - 1.8]]);
+        break;
+      }
+      case "overshirt": {
+        // Open layered shirt over a contrasting crew tee
+        const under = hexLum(top) > 0.55 ? "#334155" : "#ebe6dc";
+        const vPath = () => poly(ctx, [[-3.6 + f, shoulderY - 0.8], [3.6 + f, shoulderY - 0.8], [2.2 + f, hemY], [-2.2 + f, hemY]]);
+        vPath();
+        ctx.fillStyle = under;
+        ctx.fill();
+        ctx.save();
+        ctx.strokeStyle = seamColor(under, 0.3);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(f, shoulderY - 0.6, 3.0, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.restore();
+        strokeLine(ctx, shade(top, -0.3), 1.6, [[-3.6 + f, shoulderY - 0.4], [-2.4 + f, hemY]]);
+        strokeLine(ctx, shade(top, -0.3), 1.6, [[3.6 + f, shoulderY - 0.4], [2.4 + f, hemY]]);
+        const lCol = () => poly(ctx, [[-3.6 + f, shoulderY - 0.6], [-7.2 + f, shoulderY + 1.2], [-4.6 + f, shoulderY + 5.2], [-2.6 + f, shoulderY + 2.4]]);
+        lCol();
+        cel(ctx, lCol, shade(top, 0.12), undefined, 1.0);
+        const rCol = () => poly(ctx, [[3.6 + f, shoulderY - 0.6], [7.2 + f, shoulderY + 1.2], [4.6 + f, shoulderY + 5.2], [2.6 + f, shoulderY + 2.4]]);
+        rCol();
+        cel(ctx, rCol, shade(top, 0.12), undefined, 1.0);
+        for (const by of [shoulderY + 8.5, shoulderY + 13.0]) {
+          ell(ctx, -3.9 + f, by, 0.75, 0.75);
+          ctx.fillStyle = shade(top, -0.35);
+          ctx.fill();
+        }
+        rrect(ctx, torsoHalf * 0.3 + f, shoulderY + 8.0, 4.0, 4.2, 0.7);
+        ctx.strokeStyle = topSeam;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        break;
+      }
+      case "buttondown": {
+        // Crisp pointed collar + button placket
+        strokeLine(ctx, shade(top, -0.28), 1.9, [[f, shoulderY + 3.6], [f, hemY - 1.2]]);
+        const blCol = () => poly(ctx, [[-0.4 + f, shoulderY - 0.6], [-5.4 + f, shoulderY - 0.2], [-2.2 + f, shoulderY + 4.6], [f, shoulderY + 3.4]]);
+        blCol();
+        cel(ctx, blCol, shade(top, 0.16), undefined, 1.0);
+        const brCol = () => poly(ctx, [[0.4 + f, shoulderY - 0.6], [5.4 + f, shoulderY - 0.2], [2.2 + f, shoulderY + 4.6], [f, shoulderY + 3.4]]);
+        brCol();
+        cel(ctx, brCol, shade(top, 0.16), undefined, 1.0);
+        for (const by of [shoulderY + 6.4, shoulderY + 10.2, shoulderY + 14.0, shoulderY + 17.6]) {
+          ell(ctx, f + 1.3, by, 0.75, 0.75);
+          ctx.fillStyle = "#f4efe6";
+          ctx.fill();
+        }
+        rrect(ctx, -torsoHalf * 0.74 + f, shoulderY + 7.4, 4.0, 4.2, 0.7);
+        ctx.strokeStyle = topSeam;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
         break;
       }
       case "linen": {
@@ -2825,6 +3006,8 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     } else if (topStyle === "sweater") {
       ctx.fillStyle = shade(top, -0.2);
       ctx.fillRect(-torsoHalf + 0.5, hemY - 2.8, torsoHalf * 2 - 1, 2.6);
+    } else if (topStyle === "buttondown" || topStyle === "overshirt") {
+      strokeLine(ctx, topSeam, 1.2, [[-torsoHalf * 0.6, shoulderY + 1.2], [0, shoulderY + 3.4], [torsoHalf * 0.6, shoulderY + 1.2]]);
     }
   }
 
@@ -2832,12 +3015,13 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   drawJewelryNeck(ctx, a, fx, back, shoulderY, torsoHalf);
 
   // ---- arms ----
-  const sleeveShort = topStyle === "tee" || topStyle === "linen" || topStyle === "cropped";
+  const sleeveShort = topStyle === "tee" || topStyle === "linen" || topStyle === "cropped" || topStyle === "tank" || topStyle === "overshirt";
+  const sleeveless = topStyle === "tank";
   const armSwing = swing * 3.2;
   const armW = 4.6;
   const fullArmLen = 15.2;
-  const sleeveLen = sleeveShort ? 6.8 : fullArmLen;
-  const hasWatch = a.jewelry === "chain-watch";
+  const sleeveLen = sleeveless ? 1.6 : sleeveShort ? 6.8 : fullArmLen;
+  const hasWatch = a.jewelry === "chain-watch" || a.jewelry === "watch";
   const drawArm = (side: -1 | 1) => {
     const ax = side * (torsoHalf + armW * 0.42);
     const ay = shoulderY + 1.5 + side * armSwing * 0.5 - (isHopping ? hopWave * 1.8 : 0);
@@ -2876,13 +3060,15 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
 
     const sleevePath = () => rrect(ctx, -armW / 2, 0, armW, sleeveLen, armW / 2);
     sleevePath();
-    cel(ctx, sleevePath, top, () => {
+    cel(ctx, sleevePath, sleeveless ? skin : top, () => {
       ctx.beginPath();
       ctx.rect(side > 0 ? 0.6 : -armW, -2, armW, sleeveLen + 4);
     }, 1.9);
 
     // Sleeve cuff / rib transition
-    if (topStyle === "bomber" || topStyle === "moto" || topStyle === "hoodie" || topStyle === "sweater") {
+    if (sleeveless) {
+      // bare shoulders
+    } else if (topStyle === "bomber" || topStyle === "moto" || topStyle === "hoodie" || topStyle === "sweater") {
       ctx.fillStyle = shade(top, -0.26);
       ctx.fillRect(-armW / 2 + 0.5, sleeveLen - 2.7, armW - 1.0, 2.2);
     } else {
@@ -2907,7 +3093,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   }
 
   // ---- neck & head ----
-  rrect(ctx, -3.0, shoulderY - 6.5, 6, 8.5, 2.2);
+  rrect(ctx, -3.1, shoulderY - 8.6, 6.2, 10.6, 2.4);
   ctx.fillStyle = shade(skin, -0.12);
   ctx.fill();
 
@@ -2960,6 +3146,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   // ---- eyewear & headwear accessories ----
   drawGlasses(ctx, a, hx, hy, R, fx, back, profile);
   drawHat(ctx, a, hx, hy, R, fx, back, profile);
+  if (ch.isAtStudioPc) drawStudioPcHeadphones(ctx, hx, hy, R, fx, back, profile);
   if (coveringHat) drawHatContactShadow(ctx, a, hx, hy, R, fx, back, profile);
 
   // near arm for profile

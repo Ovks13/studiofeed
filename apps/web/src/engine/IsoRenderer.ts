@@ -41,6 +41,8 @@ export interface RenderCharacter {
   beatPulse?: number;
   emote?: { id: EmoteId; age: number };
   voteBadge?: { kind: VoteBadge; age: number };
+  /** True only while this Aura is at the Studio PC creating music: shows studio headphones. */
+  isAtStudioPc?: boolean;
 }
 
 export interface RenderOptions {
@@ -3340,7 +3342,7 @@ export function drawCharacter(ctx: CanvasRenderingContext2D, ch: RenderCharacter
   drawChibiCharacter(ctx, ch, scale);
 }
 
-export function drawAvatarPreview(canvas: HTMLCanvasElement, avatar: AvatarConfig, facing: Direction8 = "S") {
+export function drawAvatarPreview(canvas: HTMLCanvasElement, avatar: AvatarConfig, facing: Direction8 = "S", isAtStudioPc = false) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -3361,7 +3363,7 @@ export function drawAvatarPreview(canvas: HTMLCanvasElement, avatar: AvatarConfi
   ctx.translate(w / 2, h * 0.8);
   drawCharacter(
     ctx,
-    { id: "preview", x: 0, y: 0, facing, avatar: { ...avatar, displayName: "" }, isPlayer: false, moving: false, walkPhase: 0 },
+    { id: "preview", x: 0, y: 0, facing, avatar: { ...avatar, displayName: "" }, isPlayer: false, moving: false, walkPhase: 0, isAtStudioPc },
     1.55
   );
   ctx.restore();

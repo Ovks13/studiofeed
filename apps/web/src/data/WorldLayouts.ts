@@ -4,6 +4,7 @@ import {
   PlacedFurniture,
   RoomShapeId,
   VenueId,
+  VENUES,
   resolveVenueId
 } from "@studiofeed/shared";
 import { tileKey } from "../engine/Pathfinding";
@@ -350,6 +351,7 @@ export function buildVenueLayout(rawVenueId: VenueId | string, propOverrides?: R
 }
 
 function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
+  const venueIdx = Math.max(0, VENUES.findIndex((v) => v.id === venueId));
   interface CityNpcSpec {
     names: [string, string, string, string];
     lines: [string[], string[], string[], string[]];
@@ -373,7 +375,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["ponytail", "fade", "long", "slick"],
       hairCol: ["#18181b", "#1c1917", "#3b1d14", "#27272a"],
       tops: ["#ec4899", "#f59e0b", "#a855f7", "#06b6d4"],
-      hats: ["headphones", "none", "bucket-hat", "snapback"]
+      hats: ["beanie", "none", "bucket-hat", "snapback"]
     },
     "berlin-underground": {
       names: ["Lukas", "Freya", "Milo", "Kira"],
@@ -387,7 +389,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["slick", "bob", "afro", "wavy"],
       hairCol: ["#18181b", "#d4b483", "#18181b", "#5c341f"],
       tops: ["#1e293b", "#334155", "#0f172a", "#475569"],
-      hats: ["headphones", "beanie", "none", "none"]
+      hats: ["cap", "beanie", "none", "none"]
     },
     "ibiza-superclub": {
       names: ["Mateo", "Sofia", "Luca", "Elena"],
@@ -401,7 +403,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["wavy", "long", "fade", "ponytail"],
       hairCol: ["#3b2314", "#18181b", "#452414", "#a8793e"],
       tops: ["#f8fafc", "#fb923c", "#38bdf8", "#f43f5e"],
-      hats: ["headphones", "none", "none", "bucket-hat"]
+      hats: ["backwards-snapback", "none", "none", "bucket-hat"]
     },
     "rio-carnival": {
       names: ["Thiago", "Camila", "Rafael", "Bia"],
@@ -415,7 +417,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["afro", "buns", "fade", "long"],
       hairCol: ["#18181b", "#18181b", "#18181b", "#3b2314"],
       tops: ["#10b981", "#facc15", "#06b6d4", "#f97316"],
-      hats: ["headphones", "none", "snapback", "none"]
+      hats: ["snapback", "none", "cap", "none"]
     },
     "nyc-boroughs": {
       names: ["Devon", "Maya", "Tariq", "Zoe"],
@@ -429,7 +431,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["afro", "ponytail", "fade", "bob"],
       hairCol: ["#18181b", "#3b1d14", "#18181b", "#7c2d12"],
       tops: ["#b45309", "#1d4ed8", "#1f2937", "#be123c"],
-      hats: ["headphones", "beanie", "fedora", "none"]
+      hats: ["beanie", "beanie", "fedora", "none"]
     },
     "las-vegas-strip": {
       names: ["Jaxon", "Chloe", "Andre", "Tessa"],
@@ -443,7 +445,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["slick", "long", "fade", "wavy"],
       hairCol: ["#3b2314", "#d9a05b", "#18181b", "#452414"],
       tops: ["#d946ef", "#06b6d4", "#f8fafc", "#eab308"],
-      hats: ["headphones", "none", "snapback", "none"]
+      hats: ["backwards-snapback", "none", "snapback", "none"]
     },
     "amsterdam-canals": {
       names: ["Bram", "Lotte", "Sven", "Nora"],
@@ -457,7 +459,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["wavy", "bob", "slick", "ponytail"],
       hairCol: ["#b5843f", "#c99748", "#452414", "#6b3e26"],
       tops: ["#f97316", "#0ea5e9", "#1e293b", "#f59e0b"],
-      hats: ["headphones", "beanie", "none", "bucket-hat"]
+      hats: ["cap", "beanie", "none", "bucket-hat"]
     },
     "miami-wynwood": {
       names: ["Carlos", "Valeria", "Dante", "Isabella"],
@@ -471,7 +473,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["fade", "long", "wavy", "buns"],
       hairCol: ["#18181b", "#291810", "#18181b", "#3b2314"],
       tops: ["#ec4899", "#06b6d4", "#f8fafc", "#facc15"],
-      hats: ["headphones", "none", "snapback", "none"]
+      hats: ["snapback", "none", "backwards-snapback", "none"]
     },
     "barcelona-mediterranean": {
       names: ["Marc", "Laia", "Pau", "Clara"],
@@ -485,7 +487,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["wavy", "ponytail", "slick", "bob"],
       hairCol: ["#291810", "#452414", "#18181b", "#5c341f"],
       tops: ["#38bdf8", "#f59e0b", "#1e293b", "#f43f5e"],
-      hats: ["headphones", "none", "fedora", "none"]
+      hats: ["none", "none", "fedora", "cap"]
     },
     "budapest-ruin-sparty": {
       names: ["Bence", "Eszter", "Zoltan", "Hanna"],
@@ -499,7 +501,7 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hair: ["slick", "long", "fade", "afro"],
       hairCol: ["#3b2314", "#6b3e26", "#18181b", "#291810"],
       tops: ["#2dd4bf", "#f59e0b", "#475569", "#a855f7"],
-      hats: ["headphones", "beanie", "none", "none"]
+      hats: ["beanie", "beanie", "none", "none"]
     }
   };
 
@@ -508,11 +510,11 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
     displayName: s.names[i],
     gender,
     clothingId: gender === "female" ? "f-cropped-neon" : "m-street-hoodie",
-    topStyle: i === 0 ? "bomber" : i === 1 ? "hoodie" : i === 2 ? "cropped" : "tee",
+    topStyle: (["bomber", "hoodie", "cropped", "tee", "tank", "overshirt", "buttondown", "sweater"] as const)[(i + venueIdx) % 8],
     topColor: s.tops[i],
-    bottomStyle: i % 2 === 0 ? "joggers" : "jeans",
+    bottomStyle: (["baggy", "cargo", "jeans", "shorts", "trousers", "skirt", "joggers"] as const)[(i * 2 + venueIdx) % 7],
     bottomColor: "#1f2937",
-    shoeStyle: "runners",
+    shoeStyle: (["runners", "hightops", "skate", "chelsea", "sneakers", "loafers"] as const)[(i + venueIdx) % 6],
     shoeColor: "#f1f5f9",
     hairStyle: s.hair[i],
     hairColor: s.hairCol[i],
@@ -520,8 +522,8 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
     faceStyle: i === 0 ? "cool" : i === 1 ? "expressive" : i === 2 ? "friendly" : "classic",
     skinTone: s.skin[i],
     hat: s.hats[i],
-    jewelry: i === 0 ? "gold-chain" : i === 2 ? "hoop-earrings" : "none",
-    glasses: i === 0 ? "aviators" : "none"
+    jewelry: (["gold-chain", "watch", "hoop-earrings", "layered-chain", "silver-chain", "none"] as const)[(i + venueIdx) % 6],
+    glasses: (["aviators", "none", "round-wire", "none", "wayfarers", "rimless"] as const)[(i * 3 + venueIdx) % 6]
   });
 
   return [

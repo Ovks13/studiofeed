@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import { Server } from "colyseus";
 import { WebSocketTransport } from "@colyseus/ws-transport";
+import { createHash, timingSafeEqual } from "crypto";
 import { VENUES, ROOM_SHAPES, PROXIMITY_MAX_UNITS, DOWNVOTE_CUTOFF } from "@studiofeed/shared";
 import { StudioRoom } from "./rooms/StudioRoom.js";
 
@@ -20,6 +21,16 @@ interface ServerAccount {
   isFounder: boolean;
   createdAt: number;
 }
+/** Server-side founder secret (set FOUNDER_KEY in the server environment). Never exposed publicly. */
+const FOUNDER_KEY = process.env.FOUNDER_KEY || "";
+function founderKeyMatches(candidate: unknown): boolean {
+  if (!FOUNDER_KEY || typeof candidate !== "string" || !candidate) return false;
+  const a = createHash("sha256").update(candidate.trim()).digest();
+  const b = createHash("sha256").update(FOUNDER_KEY).digest();
+  return timingSafeEqual(a, b);
+}
+/** The single Founder email bound on first verified founder registration (optional FOUNDER_EMAIL pins it). */
+let boundFounderEmail: string | null = process.env.FOUNDER_EMAIL ? process.env.FOUNDER_EMAIL.trim().toLowerCase() : null;
 const accountsByEmail = new Map<string, ServerAccount>();
 
 function normalizeEmail(raw: unknown): string {
@@ -47,8 +58,16 @@ app.post("/api/auth/register", (req, res) => {
   const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim().slice(0, 24) : "";
   const provider = req.body?.provider === "apple" || req.body?.provider === "gmail" ? req.body.provider : "email";
   const normName = displayName.toLowerCase();
-  const isFounder = Boolean(req.body?.isFounder) || normName === "chris robles" || normName === "ovks";
-  const finalName = isFounder && (!displayName || normName === "chris robles") ? "Ovks" : displayName || email.split("@")[0];
+  // Founder status is NEVER taken from the client isFounder flag or from the Aura name.
+  // Only a valid Founder key (plus the bound Founder email, once bound) grants it.
+  const wantsFounder = typeof req.body?.founderKey === "string" && req.body.founderKey.length > 0;
+  const isFounder = wantsFounder && founderKeyMatches(req.body.founderKey) && (!boundFounderEmail || boundFounderEmail === email);
+  if (wantsFounder && !isFounder) {
+    res.status(403).json({ ok: false, error: "Founder verification failed." });
+    return;
+  }
+  if (isFounder) boundFounderEmail = email;
+  const finalName = isFounder ? "Ovks" : displayName || email.split("@")[0];
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({ ok: false, error: "Please enter a valid email address." });
@@ -91,7 +110,9 @@ app.post("/api/auth/login", (req, res) => {
     res.status(404).json({ ok: false, error: "No account found for that email — create an account instead." });
     return;
   }
-  res.json({ ok: true, account });
+  // Never report founder privileges for an account that is not the bound Founder account.
+  const safeAccount = { ...account, isFounder: account.isFounder && boundFounderEmail === email };
+  res.json({ ok: true, account: safeAccount });
 });
 
 app.get("/api/auth/oauth/apple", (_req, res) => {
