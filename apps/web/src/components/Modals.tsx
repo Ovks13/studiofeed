@@ -310,7 +310,7 @@ export function styleLabel(s: FurnitureStyle) {
   return s === "retro" ? "Retro" : s === "mid-century" ? "Mid-Century" : "Modern";
 }
 export function categoryLabel(c: FurnitureCategory) {
-  return { "desk-pc": "Studio PC", chair: "Chair", couch: "Couch", speaker: "Speaker", divider: "Room Divider", "full-fridge": "Full Fridge", "mini-fridge": "Mini Fridge", rug: "Rug", poster: "Poster", lamp: "Lamp", plant: "Plant" }[c];
+  return { "desk-pc": "Studio PC", chair: "Chair", couch: "Couch", speaker: "Speaker", divider: "Room Divider", "full-fridge": "Full Fridge", "mini-fridge": "Mini Fridge", rug: "Rug", poster: "Poster", lamp: "Lamp", plant: "Plant", stool: "Stool", "side-table": "Side Table", "coffee-table": "Coffee Table" }[c];
 }
 
 // ---------------- Backpack ----------------

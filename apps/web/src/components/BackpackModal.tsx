@@ -24,7 +24,10 @@ const CATEGORY_LABELS: Record<FurnitureCategory, string> = {
   rug: "Rugs",
   poster: "Posters",
   lamp: "Lamps",
-  plant: "Plants"
+  plant: "Plants",
+  stool: "Stools",
+  "side-table": "Side Tables",
+  "coffee-table": "Coffee Tables"
 };
 
 function SlotThumb({ item, size = 48 }: { item: FurnitureItem; size?: number }) {

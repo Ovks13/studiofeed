@@ -10,65 +10,87 @@ export interface FurnitureCollection {
 
 /**
  * Themed catalogue pages. Every purchasable item in FURNITURE_CATALOG appears on
- * exactly one page; eras with more than 8 pieces are split into balanced pages.
+ * exactly one page; each style theme (Retro, Mid-Century, Modern) gets its own page with the complete 9-piece matching set; decor, studio gear and dividers follow.
  */
 export const FURNITURE_COLLECTIONS: FurnitureCollection[] = [
   {
-    id: "retro-lounge",
+    id: "retro",
     title: "RETRO COLLECTION",
     blurb:
-      "Warm velvet seating, glowing cube lamps, sunburst weaves, and throwback lounge pieces built for late-night sessions.",
+      "The complete 9-piece Retro set: shag velvet couch, corduroy sofa, lounge chair, chrome diner stool, record side table, kidney coffee table, pastel fridge, mini fridge, and wood-grain hi-fi speaker.",
     accent: "#f59e0b",
-    itemIds: ["chair-retro", "couch-retro", "lamp-cube", "rug-retro", "plant-retro"]
+    itemIds: [
+      "couch-retro-velvet",
+      "couch-retro",
+      "chair-retro",
+      "stool-retro",
+      "sidetable-retro",
+      "coffeetable-retro",
+      "fridge-retro",
+      "minifridge-retro",
+      "speaker-retro"
+    ]
   },
   {
-    id: "retro-studio",
-    title: "RETRO STUDIO COLLECTION",
+    id: "mid-century",
+    title: "MID-CENTURY COLLECTION",
     blurb:
-      "Vintage hi-fi monitors, pastel chrome fridges, and framed soundwave prints for a classic studio corner.",
-    accent: "#fb923c",
-    itemIds: ["speaker-retro", "fridge-retro", "minifridge-retro", "poster-retro"]
-  },
-  {
-    id: "mid-century-lounge",
-    title: "MID-CENTURY LOUNGE COLLECTION",
-    blurb:
-      "Sculpted walnut shells, clean tapered legs, and warm architectural lines for a relaxed listening lounge.",
+      "The complete 9-piece Mid-Century set: tufted couch, walnut frame sofa, shell chair, walnut counter stool, tapered side table, walnut slab coffee table, brass-trim fridge, mini fridge, and woven-grille speaker.",
     accent: "#14b8a6",
-    itemIds: ["chair-mid", "couch-mid", "couch-booth", "lamp-mid", "plant-mid"]
-  },
-  {
-    id: "mid-century-studio",
-    title: "MID-CENTURY STUDIO COLLECTION",
-    blurb:
-      "Sculptural pod speakers, walnut-and-brass appliances, Bauhaus weaves, and Swiss-grid jazz prints.",
-    accent: "#d4a359",
-    itemIds: ["speaker-mid", "fridge-mid", "minifridge-mid", "rug-mid", "poster-mid"]
+    itemIds: [
+      "couch-mid",
+      "couch-booth",
+      "chair-mid",
+      "stool-mid",
+      "sidetable-mid",
+      "coffeetable-mid",
+      "fridge-mid",
+      "minifridge-mid",
+      "speaker-mid"
+    ]
   },
   {
     id: "modern",
     title: "MODERN COLLECTION",
     blurb:
-      "Sleek chrome, matte slate, neon accents, and contemporary lounge builds for a polished studio loft.",
+      "The complete 9-piece Modern set: modular couch, low-profile sectional sofa, sculpted accent chair, studio stool, glass & chrome side table, matte-slate coffee table, smart fridge, LED mini fridge, and monolith studio monitor.",
     accent: "#38bdf8",
     itemIds: [
-      "chair-modern",
       "couch-modern",
+      "sofa-modern",
+      "chair-modern",
+      "stool-modern",
+      "sidetable-modern",
+      "coffeetable-modern",
       "fridge-modern",
       "minifridge-modern",
-      "rug-modern",
-      "poster-modern",
-      "lamp-uplight",
-      "plant-modern"
+      "speaker-modern"
     ]
   },
   {
-    id: "studio-dividers",
-    title: "STUDIO & DIVIDERS COLLECTION",
+    id: "retro-mid-decor",
+    title: "RETRO & MID-CENTURY DECOR",
     blurb:
-      "Partition your loft with rotatable room dividers and set up your beat-making station with the Studio PC and pro audio towers.",
+      "Glowing cube lamps, brass arch lamps, sunburst and Bauhaus weaves, studio palms, and framed soundwave and jazz prints to finish a warm lounge.",
+    accent: "#fb923c",
+    itemIds: ["lamp-cube", "rug-retro", "plant-retro", "poster-retro", "lamp-mid", "rug-mid", "plant-mid", "poster-mid"]
+  },
+  {
+    id: "studio-dividers",
+    title: "MODERN DECOR & STUDIO",
+    blurb:
+      "Modern rugs, holo posters, uplights and planters, plus rotatable room dividers, the Studio PC beat-making desk, and the turntable & amp rack.",
     accent: "#a855f7",
-    itemIds: ["studio-desk-pc", "divider-half", "divider-full", "speaker-rack", "speaker-modern"]
+    itemIds: [
+      "rug-modern",
+      "poster-modern",
+      "lamp-uplight",
+      "plant-modern",
+      "studio-desk-pc",
+      "divider-half",
+      "divider-full",
+      "speaker-rack"
+    ]
   }
 ];
 

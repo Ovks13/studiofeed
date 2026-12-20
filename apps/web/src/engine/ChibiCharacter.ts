@@ -886,6 +886,179 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
 }
 
 // ---------- face ----------
+/** Authentic side-profile face for pure E/W facings: single side-view eye + brow near the front edge, nostril, lips & chin shading, profile facial hair. */
+function drawProfileFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, fx: number, skin: string) {
+  const d = fx >= 0 ? 1 : -1;
+  const X = (x: number) => hx + d * x * R;
+  const Y = (y: number) => hy + y * R;
+  const style = a.faceStyle;
+  const lashCol = "#1a1412";
+  const browCol = shade(a.hairColor || "#2c221e", -0.22);
+  const hair: FacialHairId = a.facialHair ?? "none";
+  const beardCol = shade(a.hairColor || "#2c221e", -0.06);
+
+  // soft cheek contour shadow under the cheekbone, behind the eye
+  ctx.save();
+  ctx.strokeStyle = shade(skin, -0.22);
+  ctx.globalAlpha = 0.28;
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(X(0.2), Y(0.42));
+  ctx.quadraticCurveTo(X(0.42), Y(0.5), X(0.62), Y(0.46));
+  ctx.stroke();
+  ctx.restore();
+
+  // nostril hint on the underside of the nose
+  ctx.fillStyle = shade(skin, -0.38);
+  ell(ctx, X(0.9), Y(0.37), R * 0.045, R * 0.03);
+  ctx.fill();
+
+  if (hair !== "none") {
+    ctx.save();
+    if (hair === "stubble" || hair === "full-beard") {
+      const stubble = hair === "stubble";
+      ctx.beginPath();
+      // sideburn in front of the ear, down the jaw, around the chin, up to the lower lip
+      ctx.moveTo(X(-0.02), Y(-0.02));
+      ctx.quadraticCurveTo(X(-0.06), Y(0.6), X(0.1), Y(0.92));
+      ctx.quadraticCurveTo(X(0.4), Y(1.1), X(0.72), Y(0.95));
+      ctx.quadraticCurveTo(X(0.9), Y(0.82), X(0.86), Y(0.66));
+      ctx.lineTo(X(0.7), Y(0.64));
+      ctx.quadraticCurveTo(X(0.62), Y(0.8), X(0.4), Y(0.78));
+      ctx.quadraticCurveTo(X(0.26), Y(0.5), X(0.24), Y(0.2));
+      ctx.quadraticCurveTo(X(0.12), Y(0.02), X(-0.02), Y(-0.02));
+      ctx.closePath();
+      if (stubble) {
+        ctx.fillStyle = beardCol;
+        ctx.globalAlpha = 0.26;
+        ctx.fill();
+      } else {
+        ctx.fillStyle = beardCol;
+        ctx.fill();
+        ctx.strokeStyle = shade(beardCol, -0.25);
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
+    } else if (hair === "goatee" || hair === "van-dyke") {
+      ctx.beginPath();
+      ctx.moveTo(X(0.62), Y(0.7));
+      ctx.quadraticCurveTo(X(0.92), Y(0.78), X(0.74), Y(0.96));
+      ctx.quadraticCurveTo(X(0.5), Y(1.06), X(0.42), Y(0.92));
+      ctx.quadraticCurveTo(X(0.5), Y(0.78), X(0.62), Y(0.7));
+      ctx.closePath();
+      ctx.fillStyle = beardCol;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // lips: subtle profile mouth line tucked under the nose
+  ctx.strokeStyle = shade(skin, -0.4);
+  ctx.lineWidth = 1.15;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  if (style === "expressive" || style === "friendly") {
+    ctx.moveTo(X(0.66), Y(0.61));
+    ctx.quadraticCurveTo(X(0.76), Y(0.64), X(0.84), Y(0.59));
+  } else {
+    ctx.moveTo(X(0.68), Y(0.6));
+    ctx.lineTo(X(0.83), Y(0.6));
+  }
+  ctx.stroke();
+  // chin crease under the lower lip
+  ctx.strokeStyle = shade(skin, -0.25);
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(X(0.72), Y(0.72));
+  ctx.quadraticCurveTo(X(0.8), Y(0.73), X(0.84), Y(0.71));
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  if (hair === "mustache" || hair === "goatee" || hair === "van-dyke" || hair === "full-beard") {
+    ctx.beginPath();
+    ctx.moveTo(X(0.62), Y(0.45));
+    ctx.quadraticCurveTo(X(0.78), Y(0.41), X(0.88), Y(0.47));
+    ctx.quadraticCurveTo(X(0.84), Y(0.55), X(0.64), Y(0.53));
+    ctx.closePath();
+    ctx.fillStyle = shade(a.hairColor || "#2c221e", -0.1);
+    ctx.fill();
+  }
+
+  // blush
+  const bg = ctx.createRadialGradient(X(0.5), Y(0.36), 0.4, X(0.5), Y(0.36), R * 0.24);
+  bg.addColorStop(0, "rgba(210,108,105,0.22)");
+  bg.addColorStop(1, "rgba(210,108,105,0)");
+  ctx.fillStyle = bg;
+  ell(ctx, X(0.5), Y(0.36), R * 0.24, R * 0.14);
+  ctx.fill();
+
+  // single side-view eye near the front edge of the profile
+  const ex = X(0.56);
+  const ey = Y(0.1);
+  const hasShades = style === "cool" && !(a.glasses && a.glasses !== "none");
+  if (hasShades) {
+    ctx.beginPath();
+    ctx.moveTo(X(0.34), Y(-0.02));
+    ctx.lineTo(X(0.8), Y(-0.04));
+    ctx.lineTo(X(0.78), Y(0.2));
+    ctx.quadraticCurveTo(X(0.56), Y(0.27), X(0.36), Y(0.18));
+    ctx.closePath();
+    ctx.fillStyle = "#14161f";
+    ctx.fill();
+    strokeLine(ctx, "#2b2f3d", 1.2, [[X(0.34), Y(0.02)], [X(-0.05), Y(0.04)], [X(-0.2), Y(0.14)]]);
+  } else if (style === "dreamy") {
+    ctx.strokeStyle = lashCol;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(X(0.44), Y(0.1));
+    ctx.quadraticCurveTo(X(0.57), Y(0.02), X(0.7), Y(0.1));
+    ctx.stroke();
+  } else {
+    // almond side-view eye: pointed toward the nose (front), rounded at the back
+    ctx.beginPath();
+    ctx.moveTo(X(0.42), Y(0.1));
+    ctx.quadraticCurveTo(X(0.55), Y(-0.03), X(0.71), Y(0.08));
+    ctx.quadraticCurveTo(X(0.56), Y(0.22), X(0.42), Y(0.1));
+    ctx.closePath();
+    ctx.fillStyle = "#f2efe9";
+    ctx.fill();
+    // iris looking forward
+    ell(ctx, X(0.61), ey + R * 0.0, R * 0.075, R * (style === "fierce" ? 0.08 : 0.1));
+    ctx.fillStyle = "#3a2a22";
+    ctx.fill();
+    ell(ctx, X(0.625), ey, R * 0.04, R * 0.055);
+    ctx.fillStyle = "#110d0b";
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.88)";
+    ell(ctx, X(0.6), ey - R * 0.04, R * 0.025, R * 0.025);
+    ctx.fill();
+    // upper lash line
+    ctx.strokeStyle = lashCol;
+    ctx.lineWidth = 1.35;
+    ctx.beginPath();
+    ctx.moveTo(X(0.41), Y(0.1));
+    ctx.quadraticCurveTo(X(0.55), Y(-0.04), X(0.72), Y(0.07));
+    ctx.stroke();
+  }
+
+  // single eyebrow above the eye, angled toward the brow ridge
+  if (!hasShades) {
+    ctx.strokeStyle = browCol;
+    ctx.lineWidth = 1.45;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    if (style === "fierce") {
+      ctx.moveTo(X(0.4), Y(-0.08));
+      ctx.lineTo(X(0.74), Y(-0.17));
+    } else {
+      ctx.moveTo(X(0.4), Y(-0.12));
+      ctx.quadraticCurveTo(X(0.58), Y(-0.22), X(0.75), Y(-0.15));
+    }
+    ctx.stroke();
+  }
+}
+
 function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, fx: number, profile: boolean, skin: string) {
   const k = R / HR;
   const look = profile ? fx * 5.8 : fx * 2.2;
@@ -2484,8 +2657,9 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   else if (isWaving) ctx.rotate(-0.04 + Math.sin(actT * 4.5) * 0.025);
 
   const bw = body.w;
-  const torsoHalf = 10.6 * bw;
-  const hipHalf = 10.0 * body.hip;
+  // Side profile (E/W): slimmer torso depth seen edge-on, with chest/back contour
+  const torsoHalf = 10.6 * bw * (profile ? 0.74 : 1);
+  const hipHalf = 10.0 * body.hip * (profile ? 0.78 : 1);
   const shoulderY = -42;
   const hemY = -23;
   const longCoat = topStyle === "tech";
@@ -3104,17 +3278,50 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
       earPath();
       cel(ctx, earPath, skin, undefined, 1.8, -0.1);
     }
-  } else {
-    const earPath = () => ell(ctx, hx - fx * R * 0.25, hy + 2.5, 2.2, 3.0);
-    earPath();
-    cel(ctx, earPath, shade(skin, -0.06), undefined, 1.8);
   }
-  drawJewelryEars(ctx, a, hx, hy, R, fx, profile);
+  if (!profile) drawJewelryEars(ctx, a, hx, hy, R, fx, profile);
 
   // sculpted head
   const hrx = R * (profile ? 0.9 : 0.94);
   const hry = R * 1.05;
-  const headPath = () => {
+  const profileHeadPath = () => {
+    // Authored facing right (+x); mirrored for W. Units are fractions of R.
+    const d = fx >= 0 ? 1 : -1;
+    const P = (x: number, y: number): [number, number] => [hx + d * x * R, hy + y * R];
+    const C = (x1: number, y1: number, x2: number, y2: number, x: number, y: number) => {
+      const a = P(x1, y1), b = P(x2, y2), c = P(x, y);
+      ctx.bezierCurveTo(a[0], a[1], b[0], b[1], c[0], c[1]);
+    };
+    const Q = (x1: number, y1: number, x: number, y: number) => {
+      const a = P(x1, y1), c = P(x, y);
+      ctx.quadraticCurveTo(a[0], a[1], c[0], c[1]);
+    };
+    const st = P(-0.9, -0.12);
+    ctx.beginPath();
+    ctx.moveTo(st[0], st[1]);
+    // rounded cranium over the crown to the forehead
+    C(-0.98, -0.95, -0.5, -1.36, 0.08, -1.32);
+    C(0.52, -1.28, 0.8, -0.98, 0.8, -0.6);
+    // subtle forehead slope down to the brow ridge
+    Q(0.8, -0.4, 0.78, -0.26);
+    // brow ridge, nose bridge sloping out to the protruding nose tip
+    Q(0.8, -0.12, 0.86, 0.0);
+    Q(0.98, 0.16, 1.12, 0.3);
+    // underside of the nose to the nostril / philtrum
+    Q(1.02, 0.4, 0.84, 0.4);
+    // upper lip, mouth notch, lower lip
+    Q(0.92, 0.48, 0.88, 0.55);
+    Q(0.82, 0.6, 0.88, 0.65);
+    // chin contour
+    Q(0.9, 0.8, 0.72, 0.93);
+    // jaw sweeping back to the neck
+    Q(0.42, 1.08, 0.02, 1.07);
+    Q(-0.45, 1.04, -0.76, 0.66);
+    // back of skull
+    Q(-0.92, 0.3, -0.9, -0.12);
+    ctx.closePath();
+  };
+  const headPath = profile ? profileHeadPath : () => {
     ctx.beginPath();
     ctx.moveTo(hx - hrx, hy - 1);
     ctx.bezierCurveTo(hx - hrx, hy - hry * 1.25, hx + hrx, hy - hry * 1.25, hx + hrx, hy - 1);
@@ -3128,7 +3335,25 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     ctx.ellipse(hx + hrx * 0.85, hy + hry * 0.75, hrx * 0.8, hry * 0.85, 0, 0, Math.PI * 2);
   }, 2.2, -0.13);
 
-  if (!back) drawFace(ctx, a, hx, hy, R, fx, profile, skin);
+  if (profile) {
+    // visible side-profile ear on the side of the head (slightly behind centre, toward the back)
+    const ex = hx - fx * R * 0.2;
+    const ey = hy + R * 0.2;
+    const earPath = () => ell(ctx, ex, ey, R * 0.19, R * 0.27);
+    earPath();
+    cel(ctx, earPath, shade(skin, -0.04), undefined, 1.5, -0.1);
+    ctx.strokeStyle = shade(skin, -0.3);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.ellipse(ex + fx * R * 0.02, ey + R * 0.02, R * 0.09, R * 0.15, 0, -Math.PI * 0.5, Math.PI * 0.6);
+    ctx.stroke();
+    drawJewelryEars(ctx, a, hx, hy, R, fx, profile);
+  }
+
+  if (!back) {
+    if (profile) drawProfileFace(ctx, a, hx, hy, R, fx, skin);
+    else drawFace(ctx, a, hx, hy, R, fx, profile, skin);
+  }
 
   // ---- top & back-of-head hair ----
   if (coveringHat) beginHatHairClip(ctx, hx, hy, R);

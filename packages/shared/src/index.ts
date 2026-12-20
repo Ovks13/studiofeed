@@ -413,7 +413,10 @@ export type FurnitureCategory =
   | 'rug'
   | 'poster'
   | 'lamp'
-  | 'plant';
+  | 'plant'
+  | 'stool'
+  | 'side-table'
+  | 'coffee-table';
 
 export interface FurnitureItem {
   id: string;
@@ -441,19 +444,35 @@ export const FURNITURE_CATALOG: FurnitureItem[] = [
 
   // Couches & Lounge Booths (multi-seat: 2-3 people)
   { id: 'couch-retro', name: 'Groove Corduroy Sofa', style: 'retro', category: 'couch', priceLikes: 18, primaryColor: '#b45309', accentColor: '#fde68a', isSittable: true, seatCapacity: 3, description: 'Plush mustard-ochre corduroy 3-seater.' },
-  { id: 'couch-mid', name: 'Teak Tufted Loveseat', style: 'mid-century', category: 'couch', priceLikes: 22, primaryColor: '#0f766e', accentColor: '#92400e', isSittable: true, seatCapacity: 2, description: 'Teal button-tufted 2-seat loveseat on tapered teak legs.' },
-  { id: 'couch-booth', name: 'Wraparound Velvet Booth', style: 'mid-century', category: 'couch', priceLikes: 26, primaryColor: '#1e3a5f', accentColor: '#fbbf24', isSittable: true, seatCapacity: 3, description: 'Curved studio lounge booth with brass trim (3 seats).' },
-  { id: 'couch-modern', name: 'Cloud Modular Sectional', style: 'modern', category: 'couch', priceLikes: 28, primaryColor: '#334155', accentColor: '#a855f7', isSittable: true, seatCapacity: 3, description: 'Low-profile slate sectional with violet underglow (3 seats).' },
+  { id: 'couch-mid', name: 'Mid-Century Tufted Couch', style: 'mid-century', category: 'couch', priceLikes: 22, primaryColor: '#0f766e', accentColor: '#92400e', isSittable: true, seatCapacity: 2, description: 'Teal button-tufted 2-seat loveseat on tapered teak legs.' },
+  { id: 'couch-booth', name: 'Mid-Century Walnut Frame Sofa', style: 'mid-century', category: 'couch', priceLikes: 26, primaryColor: '#1e3a5f', accentColor: '#fbbf24', isSittable: true, seatCapacity: 3, description: 'Curved studio lounge booth with brass trim (3 seats).' },
+  { id: 'couch-modern', name: 'Modern Modular Couch', style: 'modern', category: 'couch', priceLikes: 28, primaryColor: '#334155', accentColor: '#a855f7', isSittable: true, seatCapacity: 3, description: 'Low-profile slate sectional with violet underglow (3 seats).' },
+
+  // ---- Complete themed matching sets: Couch / Sofa / Stool / Side Table / Coffee Table (LUM-18) ----
+  // Retro
+  { id: 'couch-retro-velvet', name: 'Retro Velvet Shag Couch', style: 'retro', category: 'couch', priceLikes: 21, primaryColor: '#c2410c', accentColor: '#fbbf24', isSittable: true, seatCapacity: 3, description: 'Deep burnt-orange shag velvet 3-seater with rolled arms & walnut plinth.' },
+  { id: 'stool-retro', name: 'Retro Chrome Diner Stool', style: 'retro', category: 'stool', priceLikes: 7, primaryColor: '#dc2626', accentColor: '#e2e8f0', isSittable: true, seatCapacity: 1, description: 'Cherry-red vinyl swivel seat on a polished chrome pedestal with footring (1 seat).' },
+  { id: 'sidetable-retro', name: 'Retro Record Side Table', style: 'retro', category: 'side-table', priceLikes: 9, primaryColor: '#92400e', accentColor: '#f59e0b', description: 'Walnut record-cabinet side table with stacked vinyl and a tiny globe lamp.' },
+  { id: 'coffeetable-retro', name: 'Retro Kidney Coffee Table', style: 'retro', category: 'coffee-table', priceLikes: 12, primaryColor: '#b45309', accentColor: '#fde68a', description: 'Boomerang kidney-shaped teak coffee table on splayed peg legs.' },
+  // Mid-Century
+  { id: 'stool-mid', name: 'Mid-Century Walnut Counter Stool', style: 'mid-century', category: 'stool', priceLikes: 9, primaryColor: '#78350f', accentColor: '#d4a359', isSittable: true, seatCapacity: 1, description: 'Round walnut seat on splayed tapered legs with a brass footrest (1 seat).' },
+  { id: 'sidetable-mid', name: 'Mid-Century Tapered Side Table', style: 'mid-century', category: 'side-table', priceLikes: 10, primaryColor: '#92400e', accentColor: '#0f766e', description: 'Round teak side table on three splayed tapered legs.' },
+  { id: 'coffeetable-mid', name: 'Mid-Century Walnut Slab Coffee Table', style: 'mid-century', category: 'coffee-table', priceLikes: 14, primaryColor: '#6b3e1e', accentColor: '#d4a359', description: 'Low solid walnut slab coffee table with angled tapered legs.' },
+  // Modern
+  { id: 'sofa-modern', name: 'Modern Low-Profile Sectional Sofa', style: 'modern', category: 'couch', priceLikes: 26, primaryColor: '#64748b', accentColor: '#22d3ee', isSittable: true, seatCapacity: 3, description: 'Low-slung slate-grey sectional sofa with slim chrome sled base (3 seats).' },
+  { id: 'stool-modern', name: 'Modern Minimalist Studio Stool', style: 'modern', category: 'stool', priceLikes: 10, primaryColor: '#1e293b', accentColor: '#38bdf8', isSittable: true, seatCapacity: 1, description: 'Matte-black round studio stool on a slim steel column with cyan LED base ring (1 seat).' },
+  { id: 'sidetable-modern', name: 'Modern Glass & Chrome Side Table', style: 'modern', category: 'side-table', priceLikes: 12, primaryColor: '#334155', accentColor: '#cbd5e1', description: 'Smoked-glass round top on a polished chrome pedestal.' },
+  { id: 'coffeetable-modern', name: 'Modern Matte-Slate Coffee Table', style: 'modern', category: 'coffee-table', priceLikes: 16, primaryColor: '#1f2937', accentColor: '#38bdf8', description: 'Low matte-slate rectangular coffee table with a cyan edge light.' },
 
   // Architectural Room Dividers (Moveable & Rotatable)
   { id: 'divider-half', name: 'Half-Height Room Divider', style: 'modern', category: 'divider', priceLikes: 14, primaryColor: '#7a563b', accentColor: '#94a3b8', description: 'Waist-high architectural wood-slat & frosted glass partition. Rotatable.' },
   { id: 'divider-full', name: 'Full-Height Room Divider', style: 'modern', category: 'divider', priceLikes: 22, primaryColor: '#2d3748', accentColor: '#cbd5e1', description: 'Full-height architectural studio partition with acoustic slats & steel frame.' },
 
   // Speakers & Studio Gear
-  { id: 'speaker-retro', name: 'Studio Monitor on Stand', style: 'retro', category: 'speaker', priceLikes: 16, primaryColor: '#92400e', accentColor: '#fbbf24', description: 'Warm oak studio monitor mounted on an acoustic pedestal.' },
-  { id: 'speaker-mid', name: 'Globe Pod Speaker', style: 'mid-century', category: 'speaker', priceLikes: 20, primaryColor: '#d4a359', accentColor: '#1e293b', description: 'Sculptural spherical pod speaker on tapered stand.' },
+  { id: 'speaker-retro', name: 'Retro Wood-Grain Hi-Fi Speaker', style: 'retro', category: 'speaker', priceLikes: 16, primaryColor: '#92400e', accentColor: '#fbbf24', description: 'Warm oak studio monitor mounted on an acoustic pedestal.' },
+  { id: 'speaker-mid', name: 'Mid-Century Woven-Grille Floor Speaker', style: 'mid-century', category: 'speaker', priceLikes: 20, primaryColor: '#d4a359', accentColor: '#1e293b', description: 'Sculptural spherical pod speaker on tapered stand.' },
   { id: 'speaker-rack', name: 'Turntable & Amp Rack', style: 'modern', category: 'speaker', priceLikes: 26, primaryColor: '#1e293b', accentColor: '#22d3ee', description: 'Stacked studio amp & vinyl turntable tower with live EQ.' },
-  { id: 'speaker-modern', name: 'Neon Pulse Sub Tower', style: 'modern', category: 'speaker', priceLikes: 25, primaryColor: '#0f172a', accentColor: '#06b6d4', description: 'Dual-driver active tower with beat-synced cyan ring.' },
+  { id: 'speaker-modern', name: 'Modern Monolith Studio Monitor', style: 'modern', category: 'speaker', priceLikes: 25, primaryColor: '#0f172a', accentColor: '#06b6d4', description: 'Dual-driver active tower with beat-synced cyan ring.' },
 
   // Full Fridges
   { id: 'fridge-retro', name: 'Mint Chrome Full Fridge', style: 'retro', category: 'full-fridge', priceLikes: 20, primaryColor: '#34d399', accentColor: '#f8fafc', description: 'Rounded pastel mint refrigerator with brushed chrome handle.' },

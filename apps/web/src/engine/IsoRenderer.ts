@@ -2721,6 +2721,548 @@ function seatNeedsFrontBackrest(x: number, y: number, opts: RenderOptions): bool
   );
 }
 
+
+// ---------- LUM-18: themed matching-set pieces (sofas, stools, side tables, coffee tables) ----------
+interface OriAxes {
+  side: { x: number; y: number };
+  back: { x: number; y: number };
+}
+function oriAxes(face: IsoFace): OriAxes {
+  return {
+    back: faceVec(((face + 2) % 4) as IsoFace, 1),
+    side: faceVec(((face + 1) % 4) as IsoFace, 1)
+  };
+}
+function oriPt(cx: number, cy: number, ax: OriAxes, s: number, d: number, z: number) {
+  return { x: cx + ax.side.x * s + ax.back.x * d, y: cy + ax.side.y * s + ax.back.y * d - z };
+}
+
+/** Solid oriented isometric box (footprint aligned to the furniture's facing). */
+function oriBox(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  ax: OriAxes,
+  s0: number,
+  s1: number,
+  d0: number,
+  d1: number,
+  z0: number,
+  z1: number,
+  col: string,
+  topCol?: string
+) {
+  const P = (s: number, d: number, z: number) => oriPt(cx, cy, ax, s, d, z);
+  const walls: { pts: { x: number; y: number }[]; depth: number; shadeAmt: number }[] = [];
+  const addWall = (a: [number, number], b: [number, number]) => {
+    const pa = P(a[0], a[1], 0);
+    const pb = P(b[0], b[1], 0);
+    const midY = (pa.y + pb.y) / 2;
+    walls.push({
+      pts: [P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1)],
+      depth: midY,
+      shadeAmt: 0
+    });
+  };
+  addWall([s0, d0], [s1, d0]);
+  addWall([s1, d0], [s1, d1]);
+  addWall([s1, d1], [s0, d1]);
+  addWall([s0, d1], [s0, d0]);
+  walls.sort((a, b) => a.depth - b.depth);
+  // back two walls hidden; draw the two front walls
+  walls.slice(2).forEach((w, i) => {
+    const topY = Math.min(...w.pts.map((p) => p.y));
+    const botY = Math.max(...w.pts.map((p) => p.y));
+    const g = ctx.createLinearGradient(0, topY, 0, botY);
+    const base = i === 0 ? shade(col, -0.08) : shade(col, -0.24);
+    g.addColorStop(0, shade(base, 0.1));
+    g.addColorStop(1, shade(base, -0.12));
+    ctx.beginPath();
+    ctx.moveTo(w.pts[0].x, w.pts[0].y);
+    for (let k = 1; k < 4; k++) ctx.lineTo(w.pts[k].x, w.pts[k].y);
+    ctx.closePath();
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.18)";
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  });
+  const tc = topCol ?? col;
+  const t = [P(s0, d0, z1), P(s1, d0, z1), P(s1, d1, z1), P(s0, d1, z1)];
+  const tg = ctx.createLinearGradient(t[0].x, t[0].y, t[2].x, t[2].y);
+  tg.addColorStop(0, shade(tc, 0.2));
+  tg.addColorStop(0.55, tc);
+  tg.addColorStop(1, shade(tc, -0.06));
+  ctx.beginPath();
+  ctx.moveTo(t[0].x, t[0].y);
+  for (let k = 1; k < 4; k++) ctx.lineTo(t[k].x, t[k].y);
+  ctx.closePath();
+  ctx.fillStyle = tg;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.14)";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+}
+
+/** Tapered leg from (s,d) on the floor up to height z. */
+function oriLeg(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  ax: OriAxes,
+  s: number,
+  d: number,
+  z: number,
+  col: string,
+  lw = 2.8,
+  splay = 0.06
+) {
+  const top = oriPt(cx, cy, ax, s, d, z);
+  const bot = oriPt(cx, cy, ax, s * (1 + splay * 3), d * (1 + splay * 3), 0);
+  ctx.strokeStyle = col;
+  ctx.lineWidth = lw;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(bot.x, bot.y + 1);
+  ctx.lineTo(top.x, top.y);
+  ctx.stroke();
+}
+
+/** Vertical line detail on an oriented box's viewer-facing front face (d = d1 side). */
+function oriFrontLine(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  ax: OriAxes,
+  s: number,
+  d: number,
+  z0: number,
+  z1: number,
+  col: string,
+  lw = 0.9
+) {
+  const a = oriPt(cx, cy, ax, s, d, z0);
+  const b = oriPt(cx, cy, ax, s, d, z1);
+  ctx.strokeStyle = col;
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+}
+
+/**
+ * Distinct multi-seat SOFAS per theme (separate silhouettes from the plush couches):
+ *  - couch-retro  : Groove Corduroy Sofa — boxy channel-corduroy bench sofa on a walnut sled
+ *  - couch-booth  : Mid-Century Walnut Frame Sofa — exposed walnut frame, slim cushions
+ *  - sofa-modern  : Modern Low-Profile Sectional Sofa — low slab cushions on a chrome sled base
+ */
+function drawThemedSofa(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  face: IsoFace,
+  item: FurnitureItem,
+  part: "all" | "base" | "backrest"
+) {
+  const ax = oriAxes(face);
+  const P = item.primaryColor;
+  const A = item.accentColor;
+  const kind = item.id;
+  const hs = 0.5;
+  const hd = 0.3;
+
+  const base = () => {
+    if (kind === "couch-retro") {
+      // Walnut sled base + boxy corduroy body
+      oriBox(ctx, cx, cy, ax, -hs * 0.96, hs * 0.96, -hd * 0.96, hd * 0.96, 0, 4.5, "#6b3e1e");
+      oriBox(ctx, cx, cy, ax, -hs, hs, -hd, hd, 4.5, 14.5, shade(P, -0.12));
+      // seat cushion
+      oriBox(ctx, cx, cy, ax, -hs * 0.78, hs * 0.78, -hd * 0.72, hd * 0.92, 14.5, 18.5, P);
+      // corduroy channel ribs on the front face
+      for (let i = -6; i <= 6; i++) {
+        oriFrontLine(ctx, cx, cy, ax, (i / 7) * hs * 0.72, hd * 0.925, 15.2, 17.8, "rgba(0,0,0,0.16)", 0.8);
+      }
+      // square boxy arms
+      for (const s of [-1, 1]) {
+        oriBox(ctx, cx, cy, ax, s * hs * 0.78, s * hs, -hd, hd, 14.5, 23, shade(P, -0.04));
+      }
+    } else if (kind === "couch-booth") {
+      // Exposed walnut frame: legs + wooden side panels & rails
+      for (const s of [-hs * 0.9, hs * 0.9]) for (const d of [-hd * 0.85, hd * 0.85]) oriLeg(ctx, cx, cy, ax, s, d, 7, "#7a4a22", 3.0, 0.05);
+      oriBox(ctx, cx, cy, ax, -hs, hs, -hd, hd, 6, 10, "#8a5528");
+      // two slim seat cushions
+      oriBox(ctx, cx, cy, ax, -hs * 0.86, -0.01, -hd * 0.8, hd * 0.86, 10, 15, P);
+      oriBox(ctx, cx, cy, ax, 0.01, hs * 0.86, -hd * 0.8, hd * 0.86, 10, 15, shade(P, 0.04));
+      // wooden arm caps
+      for (const s of [-1, 1]) {
+        oriBox(ctx, cx, cy, ax, s * hs * 0.86, s * hs, -hd, hd, 10, 19, "#8a5528", "#a86a34");
+      }
+    } else {
+      // Modern low-profile sectional: chrome sled base, low slab
+      for (const s of [-hs * 0.92, hs * 0.92]) {
+        const a = oriPt(cx, cy, ax, s, -hd * 0.9, 3.2);
+        const b = oriPt(cx, cy, ax, s, hd * 0.9, 3.2);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y + 3);
+        ctx.lineTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(b.x, b.y + 3);
+        ctx.stroke();
+      }
+      oriBox(ctx, cx, cy, ax, -hs, hs, -hd, hd, 3, 10.5, shade(P, -0.18));
+      // three low seat slabs + chaise extension hint on right
+      for (let i = 0; i < 3; i++) {
+        const s0 = -hs + (i * (2 * hs)) / 3 + 0.012;
+        const s1 = -hs + ((i + 1) * (2 * hs)) / 3 - 0.012;
+        oriBox(ctx, cx, cy, ax, s0, s1, -hd * 0.7, hd * 0.94, 10.5, 14, P);
+      }
+      // thin slab armrests
+      for (const s of [-1, 1]) {
+        oriBox(ctx, cx, cy, ax, s * hs, s * (hs + 0.05), -hd, hd, 3, 16.5, shade(P, -0.08));
+      }
+      // cyan accent piping along front base
+      const a = oriPt(cx, cy, ax, -hs, hd, 3.6);
+      const b = oriPt(cx, cy, ax, hs, hd, 3.6);
+      ctx.strokeStyle = A;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  };
+
+  const backrest = () => {
+    if (kind === "couch-retro") {
+      oriBox(ctx, cx, cy, ax, -hs, hs, -hd, -hd * 0.25, 14.5, 31, shade(P, 0.02));
+      // corduroy channels on backrest front
+      for (let i = -6; i <= 6; i++) {
+        oriFrontLine(ctx, cx, cy, ax, (i / 7) * hs * 0.92, -hd * 0.25, 17, 29.5, "rgba(0,0,0,0.15)", 0.8);
+      }
+      // accent piping on top rail
+      const a = oriPt(cx, cy, ax, -hs * 0.96, -hd * 0.25, 30.2);
+      const b = oriPt(cx, cy, ax, hs * 0.96, -hd * 0.25, 30.2);
+      ctx.strokeStyle = A;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    } else if (kind === "couch-booth") {
+      // walnut back frame with two loose back cushions
+      oriBox(ctx, cx, cy, ax, -hs, hs, -hd, -hd * 0.55, 10, 31, "#8a5528", "#a86a34");
+      oriBox(ctx, cx, cy, ax, -hs * 0.84, -0.012, -hd * 0.55, -hd * 0.2, 14.5, 28.5, shade(P, 0.06));
+      oriBox(ctx, cx, cy, ax, 0.012, hs * 0.84, -hd * 0.55, -hd * 0.2, 14.5, 28.5, shade(P, 0.1));
+      // brass button accents
+      for (const s of [-hs * 0.42, hs * 0.42]) {
+        const p = oriPt(cx, cy, ax, s, -hd * 0.2, 22);
+        ctx.fillStyle = A;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // low modern back slab, three panels
+      oriBox(ctx, cx, cy, ax, -hs, hs, -hd, -hd * 0.4, 10.5, 24, shade(P, -0.05));
+      for (const s of [-hs / 3, hs / 3]) oriFrontLine(ctx, cx, cy, ax, s, -hd * 0.4, 12, 23, "rgba(0,0,0,0.22)", 0.9);
+    }
+  };
+
+  if (part === "all") contactShadow(ctx, cx, cy + 4, 36, 18, 0.44);
+  if (part === "base") {
+    base();
+    return;
+  }
+  if (part === "backrest") {
+    backrest();
+    return;
+  }
+  if (facesViewer(face)) {
+    backrest();
+    base();
+  } else {
+    base();
+    backrest();
+  }
+}
+
+/** Retro Velvet Shag Couch: rolled arm piping + tufted buttons to read as deep shag velvet. */
+function drawRetroVelvetCouchTrim(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  face: IsoFace,
+  P: string,
+  A: string
+) {
+  const ax = oriAxes(face);
+  const hs = 0.45;
+  const hd = 0.29;
+  // button tufts on the backrest
+  for (const s of [-hs * 0.55, 0, hs * 0.55]) {
+    for (const z of [21, 26.5]) {
+      const p = oriPt(cx, cy, ax, s, hd * 0.56, z);
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = A;
+      ctx.beginPath();
+      ctx.arc(p.x - 0.3, p.y - 0.3, 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // gold piping along the front seat lip
+  const a = oriPt(cx, cy, ax, -hs * 0.8, hd, 15.6);
+  const b = oriPt(cx, cy, ax, hs * 0.8, hd, 15.6);
+  ctx.strokeStyle = shade(A, -0.05);
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  void P;
+}
+
+function drawThemedStool(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  item: FurnitureItem,
+  beatPulse: number
+) {
+  const P = item.primaryColor;
+  const A = item.accentColor;
+  contactShadow(ctx, cx, cy + 3, 16, 8, 0.42);
+  if (item.style === "retro") {
+    // Chrome pedestal diner stool with footring and cherry vinyl seat
+    isoCylinder(ctx, cx, cy, 11, 5.5, 2.6, "#e2e8f0", "#94a3b8", "#f8fafc");
+    isoCylinder(ctx, cx, cy - 2.6, 3.2, 1.7, 14.5, "#f1f5f9", "#9aa6b8", "#f8fafc");
+    // footring
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 9, 8.2, 4.1, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    isoCylinder(ctx, cx, cy - 16.5, 11.5, 5.8, 5.2, shade(P, 0.12), P, shade(A, 0.1));
+    // button dimple
+    ellipse(ctx, cx, cy - 21.7, 2.2, 1.1);
+    ctx.fillStyle = shade(P, -0.3);
+    ctx.fill();
+  } else if (item.style === "mid-century") {
+    // Walnut counter stool: splayed tapered legs, brass footrest stretchers, round walnut seat
+    const ax = oriAxes(0);
+    for (const [s, d] of [[-0.2, -0.14], [0.2, -0.14], [0.2, 0.14], [-0.2, 0.14]] as [number, number][]) {
+      oriLeg(ctx, cx, cy, ax, s, d, 18, shade(P, -0.05), 2.6, 0.12);
+    }
+    // brass footrest ring
+    ctx.strokeStyle = A;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 7, 10.5, 5.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    isoCylinder(ctx, cx, cy - 18, 11, 5.6, 4.2, shade(P, 0.18), P, shade(A, -0.1));
+    ellipse(ctx, cx, cy - 22.2, 6.5, 3.2);
+    ctx.strokeStyle = "rgba(0,0,0,0.18)";
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  } else {
+    // Modern minimalist studio stool: matte column, cyan LED base ring
+    isoCylinder(ctx, cx, cy, 10.5, 5.2, 2.4, "#334155", "#0f172a");
+    ctx.strokeStyle = A;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - 1.2, 10.6, 5.3, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    glow(ctx, cx, cy - 1, 14, A, 0.18 + beatPulse * 0.1);
+    isoCylinder(ctx, cx, cy - 2.4, 2.6, 1.4, 16.5, "#64748b", "#334155");
+    isoCylinder(ctx, cx, cy - 18.5, 10.5, 5.3, 4.4, shade(P, 0.22), P, "#475569");
+  }
+}
+
+function drawThemedSideTable(ctx: CanvasRenderingContext2D, cx: number, cy: number, item: FurnitureItem) {
+  const P = item.primaryColor;
+  const A = item.accentColor;
+  contactShadow(ctx, cx, cy + 3, 17, 8.5, 0.4);
+  if (item.style === "retro") {
+    // Walnut record-cabinet side table: short legs, cabinet body with record slots, globe lamp on top
+    for (const [x, y] of [[-9, 1], [9, 1], [0, 4.5]] as [number, number][]) {
+      ctx.strokeStyle = "#5b3416";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + x, cy + y);
+      ctx.lineTo(cx + x, cy + y - 5);
+      ctx.stroke();
+    }
+    isoBeveledBox(ctx, cx, cy - 4.5, 26, 16, 15, shade(P, 0.16), P, shade(P, -0.22), 1.4);
+    // record storage slots on both visible faces
+    for (const f of [0, 1] as IsoFace[]) {
+      drawFaceQuad(ctx, cx, cy - 4.5, 26, 16, f, -0.8, 0.8, 2.5, 12.5, shade(P, -0.35));
+      for (let i = 0; i < 5; i++) {
+        const u = -0.66 + i * 0.3;
+        drawFaceQuad(ctx, cx, cy - 4.5, 26, 16, f, u, u + 0.16, 3.2, 11.8, i % 2 ? "#1f2937" : shade(A, -0.25));
+      }
+    }
+    // stacked vinyl on top + tiny globe lamp
+    isoBeveledBox(ctx, cx - 6, cy - 19.5, 11, 7, 2.2, "#111827", "#0b0f17", "#080b11", 0.5);
+    ellipse(ctx, cx - 6, cy - 21.8, 3.2, 1.6);
+    ctx.fillStyle = A;
+    ctx.fill();
+    isoCylinder(ctx, cx + 7, cy - 19.5, 2.2, 1.2, 2.5, "#cbd5e1", "#94a3b8");
+    const g = ctx.createRadialGradient(cx + 5.5, cy - 25.5, 0.5, cx + 7, cy - 24, 5);
+    g.addColorStop(0, "#fffbeb");
+    g.addColorStop(0.6, "#fde68a");
+    g.addColorStop(1, "#f59e0b");
+    ctx.beginPath();
+    ctx.arc(cx + 7, cy - 24, 4.6, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    glow(ctx, cx + 7, cy - 24, 12, "#fbbf24", 0.28);
+  } else if (item.style === "mid-century") {
+    // Round teak top on three splayed tapered legs
+    for (const [x, y, tx] of [[-8, 2, -11], [8, 2, 11], [0, 5.5, 0]] as [number, number, number][]) {
+      ctx.strokeStyle = shade(P, -0.12);
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx + tx, cy + y + 1);
+      ctx.lineTo(cx + x * 0.7, cy - 19);
+      ctx.stroke();
+    }
+    isoCylinder(ctx, cx, cy - 18.5, 14, 7.2, 3.2, shade(P, 0.2), P, shade(P, 0.3));
+    // teal ceramic dish + small book on top
+    isoCylinder(ctx, cx - 4, cy - 21.7, 4.2, 2.2, 1.6, shade(A, 0.2), A);
+    isoBeveledBox(ctx, cx + 5, cy - 21.7, 7, 4.5, 1.8, "#f5efe2", "#d6cdb9", "#c2b7a0", 0.4);
+  } else {
+    // Smoked-glass round top on polished chrome pedestal
+    isoCylinder(ctx, cx, cy, 8.5, 4.3, 2.2, "#e2e8f0", "#94a3b8", "#f8fafc");
+    isoCylinder(ctx, cx, cy - 2.2, 2.4, 1.3, 17.5, "#f1f5f9", "#a8b4c4");
+    // smoked glass: solid opaque dark tinted disc with chrome rim (reads solid, not translucent)
+    isoCylinder(ctx, cx, cy - 19.5, 14.5, 7.4, 2.4, shade(P, 0.2), shade(P, -0.1), "#e2e8f0");
+    ellipse(ctx, cx - 3, cy - 21.9, 6, 2.4);
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
+    ctx.fill();
+    // chrome rim highlight
+    ellipse(ctx, cx, cy - 21.9, 14.5, 7.4);
+    ctx.strokeStyle = A;
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+  }
+}
+
+function drawThemedCoffeeTable(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  face: IsoFace,
+  item: FurnitureItem
+) {
+  const P = item.primaryColor;
+  const A = item.accentColor;
+  const ax = oriAxes(face);
+  contactShadow(ctx, cx, cy + 3, 28, 13, 0.4);
+  if (item.style === "retro") {
+    // Kidney / boomerang teak table on splayed peg legs
+    for (const [s, d] of [[-0.42, -0.12], [0.42, -0.12], [0.3, 0.16], [-0.3, 0.16]] as [number, number][]) {
+      oriLeg(ctx, cx, cy, ax, s, d, 9.5, "#5b3416", 2.4, 0.1);
+    }
+    const k = (s: number, d: number, z: number) => oriPt(cx, cy, ax, s, d, z);
+    const outline = (z: number) => {
+      const p0 = k(-0.56, -0.1, z);
+      const p1 = k(0.56, -0.1, z);
+      const p2 = k(0.5, 0.2, z);
+      const pm = k(0, 0.06, z);
+      const p3 = k(-0.5, 0.2, z);
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.quadraticCurveTo(k(0, -0.34, z).x, k(0, -0.34, z).y, p1.x, p1.y);
+      ctx.quadraticCurveTo(k(0.62, 0.08, z).x, k(0.62, 0.08, z).y, p2.x, p2.y);
+      ctx.quadraticCurveTo(k(0.25, 0.3, z).x, k(0.25, 0.3, z).y, pm.x, pm.y);
+      ctx.quadraticCurveTo(k(-0.25, 0.3, z).x, k(-0.25, 0.3, z).y, p3.x, p3.y);
+      ctx.quadraticCurveTo(k(-0.62, 0.08, z).x, k(-0.62, 0.08, z).y, p0.x, p0.y);
+      ctx.closePath();
+    };
+    // thickness
+    outline(6.5);
+    ctx.fillStyle = shade(P, -0.3);
+    ctx.fill();
+    const dz = 3.2;
+    ctx.beginPath();
+    // side band
+    ctx.save();
+    ctx.translate(0, dz);
+    outline(6.5);
+    ctx.restore();
+    ctx.fillStyle = shade(P, -0.22);
+    ctx.fill();
+    outline(6.5 + dz);
+    const tg = ctx.createLinearGradient(cx - 30, cy - 14, cx + 30, cy - 4);
+    tg.addColorStop(0, shade(P, 0.22));
+    tg.addColorStop(1, shade(P, -0.02));
+    ctx.fillStyle = tg;
+    ctx.fill();
+    ctx.strokeStyle = shade(A, -0.2);
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    // vinyl record & cup on top
+    const rp = k(-0.18, -0.08, 9.8);
+    ellipse(ctx, rp.x, rp.y, 6, 3);
+    ctx.fillStyle = "#111827";
+    ctx.fill();
+    ellipse(ctx, rp.x, rp.y, 1.8, 0.9);
+    ctx.fillStyle = A;
+    ctx.fill();
+    const cp = k(0.22, -0.06, 9.8);
+    isoCylinder(ctx, cp.x, cp.y, 2.4, 1.3, 4, "#fef3c7", "#f8fafc");
+  } else if (item.style === "mid-century") {
+    // Low walnut slab on angled tapered legs
+    for (const [s, d] of [[-0.46, -0.18], [0.46, -0.18], [0.46, 0.18], [-0.46, 0.18]] as [number, number][]) {
+      oriLeg(ctx, cx, cy, ax, s, d, 8.5, shade(P, -0.18), 2.8, 0.1);
+    }
+    oriBox(ctx, cx, cy, ax, -0.6, 0.6, -0.27, 0.27, 8.5, 12, shade(P, 0.08), shade(P, 0.16));
+    // wood grain lines
+    for (const d of [-0.14, 0, 0.14]) {
+      const a = oriPt(cx, cy, ax, -0.54, d, 12);
+      const b = oriPt(cx, cy, ax, 0.54, d + 0.02, 12);
+      ctx.strokeStyle = "rgba(0,0,0,0.14)";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    // books + brass bowl
+    const bp = oriPt(cx, cy, ax, -0.25, 0, 12);
+    isoBeveledBox(ctx, bp.x, bp.y, 12, 7, 2, "#0f766e", "#0b5a55", "#084743", 0.4);
+    isoBeveledBox(ctx, bp.x, bp.y - 2, 10, 6, 1.8, "#f5efe2", "#d6cdb9", "#c2b7a0", 0.4);
+    const wp = oriPt(cx, cy, ax, 0.26, 0.02, 12);
+    isoCylinder(ctx, wp.x, wp.y, 4.4, 2.3, 2.6, shade(A, 0.25), A);
+  } else {
+    // Modern matte-slate coffee table: block plinth base with cyan edge light
+    oriBox(ctx, cx, cy, ax, -0.4, 0.4, -0.16, 0.16, 0, 7.5, "#0f172a");
+    oriBox(ctx, cx, cy, ax, -0.62, 0.62, -0.28, 0.28, 7.5, 11.5, P, shade(P, 0.14));
+    const a = oriPt(cx, cy, ax, -0.62, 0.28, 8.2);
+    const b = oriPt(cx, cy, ax, 0.62, 0.28, 8.2);
+    const c = oriPt(cx, cy, ax, 0.62, -0.28, 8.2);
+    ctx.strokeStyle = A;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(a.x, a.y);
+    ctx.moveTo(b.x, b.y);
+    ctx.lineTo(c.x, c.y);
+    ctx.stroke();
+    // low tray with candle
+    const tp = oriPt(cx, cy, ax, -0.2, 0, 11.5);
+    isoBeveledBox(ctx, tp.x, tp.y, 13, 7, 1.4, "#475569", "#334155", "#1e293b", 0.4);
+    const kp = oriPt(cx, cy, ax, 0.24, 0, 11.5);
+    isoCylinder(ctx, kp.x, kp.y, 2.6, 1.4, 4.5, "#f8fafc", "#e2e8f0");
+  }
+}
+
 function drawFurnitureCore(
   ctx: CanvasRenderingContext2D,
   item: FurnitureItem,
@@ -2975,20 +3517,45 @@ function drawFurnitureCore(
     case "chair":
     case "couch": {
       const style = item.category === "chair" ? "chair" : item.id === "couch-booth" ? "booth" : "couch";
-      drawOrientedSeat(
-        ctx,
-        cx,
-        cy,
-        faceFromRotation(rotation),
-        style,
-        {
-          base: shade(P, -0.3),
-          cushion: P,
-          back: shade(P, 0.08),
-          accent: A
-        },
-        seatPartOverride ?? "all"
-      );
+      const sofaIds = new Set(["couch-retro", "couch-booth", "sofa-modern"]);
+      const isSofa = sofaIds.has(item.id);
+      const part = seatPartOverride ?? "all";
+      if (isSofa) {
+        drawThemedSofa(ctx, cx, cy, faceFromRotation(rotation), item, part);
+      } else {
+        drawOrientedSeat(
+          ctx,
+          cx,
+          cy,
+          faceFromRotation(rotation),
+          style,
+          {
+            base: shade(P, -0.3),
+            cushion: item.id === "couch-retro-velvet" ? shade(P, 0.04) : P,
+            back: shade(P, 0.08),
+            accent: A
+          },
+          part
+        );
+        if (item.id === "couch-retro-velvet" && part !== "base") {
+          drawRetroVelvetCouchTrim(ctx, cx, cy, faceFromRotation(rotation), P, A);
+        }
+      }
+      break;
+    }
+
+    case "stool": {
+      drawThemedStool(ctx, cx, cy, item, beatPulse);
+      break;
+    }
+
+    case "side-table": {
+      drawThemedSideTable(ctx, cx, cy, item);
+      break;
+    }
+
+    case "coffee-table": {
+      drawThemedCoffeeTable(ctx, cx, cy, faceFromRotation(rotation), item);
       break;
     }
 
@@ -3509,7 +4076,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
   for (const f of opts.furniture) {
     const item = FURNITURE_BY_ID.get(f.itemId);
     if (item?.isFloorDecal) continue;
-    const isSeatFurn = item?.category === "chair" || item?.category === "couch";
+    const isSeatFurn = item?.category === "chair" || item?.category === "couch" || item?.category === "stool";
     const splitSeat = isSeatFurn && seatNeedsFrontBackrest(f.x, f.y, opts);
     drawables.push({
       depth: f.x + f.y + 0.12,
