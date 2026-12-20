@@ -11,19 +11,24 @@ export type EmoteId = 'heart' | 'heartbreak' | 'laugh';
 export type VoteBadge = 'up' | 'down';
 
 export type VenueId =
-  | 'ny-rooftop'
-  | 'la-rooftop'
-  | 'miami-beach'
-  | 'monaco-beach'
-  | 'germany-underground'
-  | 'seattle-underground'
-  | 'tokyo-lounge'
-  | 'korea-loft';
+  | 'bangkok-nightlife'
+  | 'berlin-underground'
+  | 'ibiza-superclub'
+  | 'rio-carnival'
+  | 'nyc-boroughs'
+  | 'las-vegas-strip'
+  | 'amsterdam-canals'
+  | 'miami-wynwood'
+  | 'barcelona-mediterranean'
+  | 'budapest-ruin-sparty';
+
+export const DEFAULT_VENUE_ID: VenueId = 'bangkok-nightlife';
 
 export interface VenueInfo {
   id: VenueId;
   name: string;
   city: string;
+  country: string;
   tagline: string;
   vibe: 'rooftop' | 'beach' | 'underground' | 'lounge';
   accentColor: string;
@@ -34,130 +39,199 @@ export interface VenueInfo {
   floorSecondary: string;
   stageAccent: string;
   baseCrowd: number;
+  signage: [string, string];
+  themeTags: string[];
 }
 
 export const VENUES: VenueInfo[] = [
   {
-    id: 'ny-rooftop',
-    name: 'New York Rooftop',
-    city: 'Manhattan, NY',
-    tagline: 'Skyline twilight lounge with panoramic skyline windows & elevated DJ booth.',
+    id: 'bangkok-nightlife',
+    name: 'Bangkok Sky Market',
+    city: 'Bangkok, Thailand',
+    country: 'Thailand',
+    tagline: 'Silom & Thonglor rooftop club perched above glowing night-market lanterns, temple-spire skyline & Songkran mist.',
     vibe: 'rooftop',
-    accentColor: '#38bdf8',
-    secondaryColor: '#f59e0b',
-    skyTop: '#0b132b',
-    skyBottom: '#2d225a',
-    floorPrimary: '#2c3244',
-    floorSecondary: '#242938',
-    stageAccent: '#38bdf8',
-    baseCrowd: 42
-  },
-  {
-    id: 'la-rooftop',
-    name: 'Los Angeles Rooftop',
-    city: 'West Hollywood, CA',
-    tagline: 'Golden-hour infinity deck, palm silhouettes & sunset poolside stage.',
-    vibe: 'rooftop',
-    accentColor: '#fb923c',
-    secondaryColor: '#c084fc',
-    skyTop: '#1e1b4b',
-    skyBottom: '#7c2d12',
-    floorPrimary: '#352f44',
-    floorSecondary: '#2c263a',
-    stageAccent: '#fdba74',
-    baseCrowd: 38
-  },
-  {
-    id: 'miami-beach',
-    name: 'Miami Beach',
-    city: 'South Beach, FL',
-    tagline: 'Turquoise surf, warm sand, neon palms & oceanfront boardwalk stage.',
-    vibe: 'beach',
-    accentColor: '#06b6d4',
+    accentColor: '#f59e0b',
     secondaryColor: '#ec4899',
-    skyTop: '#0c4a6e',
-    skyBottom: '#0891b2',
-    floorPrimary: '#e7c99b',
-    floorSecondary: '#dec08e',
-    stageAccent: '#22d3ee',
-    baseCrowd: 51
+    skyTop: '#0d0921',
+    skyBottom: '#3b1544',
+    floorPrimary: '#2c2438',
+    floorSecondary: '#241d30',
+    stageAccent: '#fbbf24',
+    baseCrowd: 74,
+    signage: ['SILOM SKYLINE · THONGLOR NIGHTS', 'NIGHT MARKET BEATS'],
+    themeTags: ['Rooftop Club', 'Night Market', 'Songkran Glow']
   },
   {
-    id: 'monaco-beach',
-    name: 'Monaco Beach',
-    city: 'Monte Carlo, MC',
-    tagline: 'Azure Riviera terrace, limestone decks & luxury yacht-club soundstage.',
-    vibe: 'beach',
-    accentColor: '#eab308',
-    secondaryColor: '#38bdf8',
-    skyTop: '#0f294a',
-    skyBottom: '#1d6fa5',
-    floorPrimary: '#d9d4c7',
-    floorSecondary: '#cfc9ba',
-    stageAccent: '#facc15',
-    baseCrowd: 29
-  },
-  {
-    id: 'germany-underground',
-    name: 'Germany Underground Venue',
-    city: 'Berlin, DE',
-    tagline: 'Industrial concrete arches, cyan & violet neon strips, glowing dancefloor & DJ balcony.',
+    id: 'berlin-underground',
+    name: 'Berlin Concrete Basement',
+    city: 'Berlin, Germany',
+    country: 'Germany',
+    tagline: 'Raw monolithic concrete warehouse rave with steel catwalks, deep sub-bass sound system & 48H marathon energy.',
     vibe: 'underground',
     accentColor: '#22d3ee',
-    secondaryColor: '#a855f7',
-    skyTop: '#05070b',
-    skyBottom: '#111827',
-    floorPrimary: '#1c2028',
-    floorSecondary: '#161920',
-    stageAccent: '#06b6d4',
-    baseCrowd: 64
-  },
-  {
-    id: 'seattle-underground',
-    name: 'Seattle Underground Venue',
-    city: 'Pioneer Square, WA',
-    tagline: 'Brick & timber indie cellar, warm amber amps & intimate live stage.',
-    vibe: 'underground',
-    accentColor: '#10b981',
     secondaryColor: '#f59e0b',
-    skyTop: '#0b1412',
-    skyBottom: '#1f2923',
-    floorPrimary: '#2c2520',
-    floorSecondary: '#241e1a',
+    skyTop: '#05070b',
+    skyBottom: '#111622',
+    floorPrimary: '#1d2129',
+    floorSecondary: '#171a21',
+    stageAccent: '#22d3ee',
+    baseCrowd: 68,
+    signage: ['KRAFTWERK BASEMENT · 48H MARATHON', 'BERLIN RAW SOUND'],
+    themeTags: ['Warehouse Rave', '48H Marathon', 'Deep Sub-Bass']
+  },
+  {
+    id: 'ibiza-superclub',
+    name: 'Ibiza Sunset Terrace',
+    city: 'Ibiza, Spain',
+    country: 'Spain',
+    tagline: 'Whitewashed Mediterranean beachside superclub terrace, palm VIP cabanas & Balearic house/techno residency stage.',
+    vibe: 'beach',
+    accentColor: '#fb923c',
+    secondaryColor: '#38bdf8',
+    skyTop: '#172554',
+    skyBottom: '#c2410c',
+    floorPrimary: '#e8dfd1',
+    floorSecondary: '#ddd3c2',
+    stageAccent: '#fb923c',
+    baseCrowd: 65,
+    signage: ['SUNSET RESIDENCY · IBIZA TERRACE', 'HOUSE & TECHNO ALL NIGHT'],
+    themeTags: ['Superclub Terrace', 'House & Techno', 'VIP Cabanas']
+  },
+  {
+    id: 'rio-carnival',
+    name: 'Rio Botafogo Baile',
+    city: 'Rio de Janeiro, Brazil',
+    country: 'Brazil',
+    tagline: 'Open-air beachfront mosaic promenade overlooking Sugarloaf bay with Carnival banners & baile funk sound system.',
+    vibe: 'beach',
+    accentColor: '#10b981',
+    secondaryColor: '#facc15',
+    skyTop: '#0b2545',
+    skyBottom: '#1e5b70',
+    floorPrimary: '#dfd7c8',
+    floorSecondary: '#2d3138',
     stageAccent: '#34d399',
-    baseCrowd: 33
+    baseCrowd: 71,
+    signage: ['BOTAFOGO BAILE · RIO NIGHTS', 'CARNIVAL SOUND SYSTEM'],
+    themeTags: ['Carnival Energy', 'Baile Funk', 'Bay Promenade']
   },
   {
-    id: 'tokyo-lounge',
-    name: 'Tokyo Electric Lounge',
-    city: 'Shibuya, JP',
-    tagline: 'Late-night neon music lounge with illuminated grid dancefloor & elevated balcony DJ booth.',
-    vibe: 'lounge',
-    accentColor: '#22d3ee',
-    secondaryColor: '#d946ef',
-    skyTop: '#070b1a',
-    skyBottom: '#221445',
-    floorPrimary: '#1d2738',
-    floorSecondary: '#161f2e',
-    stageAccent: '#d946ef',
-    baseCrowd: 58
-  },
-  {
-    id: 'korea-loft',
-    name: 'Korea Sound Loft',
-    city: 'Hongdae, Seoul',
-    tagline: 'Warm arched gallery windows, sunlit floor beams, velvet lounge clusters & marble listening bar.',
+    id: 'nyc-boroughs',
+    name: 'NYC Borough Listening Room',
+    city: 'New York City, USA',
+    country: 'USA',
+    tagline: 'Acoustic wood & brick listening bar, vinyl-record wall shelving, velvet booths & all-night borough DJ stage.',
     vibe: 'lounge',
     accentColor: '#f59e0b',
-    secondaryColor: '#14b8a6',
-    skyTop: '#161e35',
-    skyBottom: '#4a3423',
-    floorPrimary: '#30394a',
-    floorSecondary: '#273040',
+    secondaryColor: '#38bdf8',
+    skyTop: '#0b132b',
+    skyBottom: '#1e2948',
+    floorPrimary: '#3a2c24',
+    floorSecondary: '#31251e',
     stageAccent: '#fbbf24',
-    baseCrowd: 49
+    baseCrowd: 62,
+    signage: ['BOROUGH LISTENING ROOM', 'ALL-NIGHT VINYL & LIVE'],
+    themeTags: ['Listening Bar', 'Speakeasy Loft', 'All-Night DJs']
+  },
+  {
+    id: 'las-vegas-strip',
+    name: 'Las Vegas Strip Mega-Club',
+    city: 'Las Vegas, USA',
+    country: 'USA',
+    tagline: 'High-production Strip rooftop mega-club with glowing turquoise pool centerpiece, LED pillars & VIP bottle-service booths.',
+    vibe: 'rooftop',
+    accentColor: '#06b6d4',
+    secondaryColor: '#d946ef',
+    skyTop: '#0f0826',
+    skyBottom: '#3b0764',
+    floorPrimary: '#24293d',
+    floorSecondary: '#1c2033',
+    stageAccent: '#22d3ee',
+    baseCrowd: 76,
+    signage: ['STRIP RESIDENCY · MAIN STAGE', 'VIP POOL & MEGA-CLUB'],
+    themeTags: ['Mega-Club', 'Pool Party', 'VIP Bottle Service']
+  },
+  {
+    id: 'amsterdam-canals',
+    name: 'Amsterdam Canal Sound',
+    city: 'Amsterdam, Netherlands',
+    country: 'Netherlands',
+    tagline: 'Cobblestone canal-side club along gabled Dutch houses, glowing arched bridge & festive orange electronic deck.',
+    vibe: 'rooftop',
+    accentColor: '#f97316',
+    secondaryColor: '#38bdf8',
+    skyTop: '#0c182c',
+    skyBottom: '#2b3d59',
+    floorPrimary: '#393d47',
+    floorSecondary: '#30343d',
+    stageAccent: '#fb923c',
+    baseCrowd: 59,
+    signage: ['CANAL SOUND · ELECTRONIC NIGHTS', 'ORANGE FESTIVAL DECK'],
+    themeTags: ['Canal-Side Club', 'Electronic Season', 'Street Energy']
+  },
+  {
+    id: 'miami-wynwood',
+    name: 'Miami Wynwood Pool Club',
+    city: 'Miami, USA',
+    country: 'USA',
+    tagline: 'Open-air Wynwood street-art mural courtyard & South Beach glowing pool deck with neon palms & Latin rhythms.',
+    vibe: 'beach',
+    accentColor: '#ec4899',
+    secondaryColor: '#06b6d4',
+    skyTop: '#161b40',
+    skyBottom: '#0e7490',
+    floorPrimary: '#d8cfc4',
+    floorSecondary: '#cabfb2',
+    stageAccent: '#f472b6',
+    baseCrowd: 67,
+    signage: ['WYNWOOD OPEN-AIR · SOUTH BEACH', 'LATIN RHYTHMS & POOL CLUB'],
+    themeTags: ['Mural Courtyard', 'Latin Rhythms', 'Pool Club']
+  },
+  {
+    id: 'barcelona-mediterranean',
+    name: 'Barcelona Coastal Plaza',
+    city: 'Barcelona, Spain',
+    country: 'Spain',
+    tagline: 'Late-starting Mediterranean beachfront plaza with sandstone arches, sea-breeze boardwalk & indie/electronic stage.',
+    vibe: 'beach',
+    accentColor: '#38bdf8',
+    secondaryColor: '#f59e0b',
+    skyTop: '#0f172a',
+    skyBottom: '#1e4e6e',
+    floorPrimary: '#d4c3a8',
+    floorSecondary: '#c7b598',
+    stageAccent: '#38bdf8',
+    baseCrowd: 61,
+    signage: ['MEDITERRANEAN NIGHTS · COASTAL STAGE', 'INDIE & ELECTRONIC PLAZA'],
+    themeTags: ['Beachfront Club', 'Coastal Festival', 'Late Nights']
+  },
+  {
+    id: 'budapest-ruin-sparty',
+    name: 'Budapest Ruin & Sparty',
+    city: 'Budapest, Hungary',
+    country: 'Hungary',
+    tagline: 'Weathered brick ruin-bar courtyard draped in warm string lights with a steaming aqua thermal-bath party deck.',
+    vibe: 'lounge',
+    accentColor: '#2dd4bf',
+    secondaryColor: '#f59e0b',
+    skyTop: '#12101a',
+    skyBottom: '#2d232e',
+    floorPrimary: '#3e322c',
+    floorSecondary: '#342924',
+    stageAccent: '#2dd4bf',
+    baseCrowd: 63,
+    signage: ['COURTYARD RUIN · THERMAL SPARTY', 'BUDAPEST LATE NIGHT'],
+    themeTags: ['Ruin Bar', 'Thermal Sparty', 'Courtyard Lights']
   }
 ];
+
+export const VENUE_IDS = new Set<string>(VENUES.map((v) => v.id));
+
+export function resolveVenueId(id: string | null | undefined): VenueId {
+  if (id && VENUE_IDS.has(id)) return id as VenueId;
+  return DEFAULT_VENUE_ID;
+}
 
 export type RoomShapeId = 'square' | 'medium-rect' | 'large-v';
 

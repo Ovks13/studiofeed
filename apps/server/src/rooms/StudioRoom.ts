@@ -42,7 +42,7 @@ export class StudioRoom extends Room<StudioRoomState> {
   onCreate(options: RoomOptions) {
     this.setState(new StudioRoomState());
     this.state.roomKind = options.roomKind ?? "venue";
-    this.state.venueOrShapeId = options.venueOrShapeId ?? "ny-rooftop";
+    this.state.venueOrShapeId = options.venueOrShapeId ?? "bangkok-nightlife";
     this.state.ownerId = options.ownerId ?? "";
     this.state.accessMode = options.accessMode ?? "open";
     this.state.capacityLimit = options.capacityLimit ?? 25;

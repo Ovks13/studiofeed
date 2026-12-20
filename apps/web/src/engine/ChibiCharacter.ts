@@ -810,9 +810,33 @@ function drawHairTop(ctx: Ctx, h: HairCtx, style: string) {
       case "wavy":
         hairSmooth(ctx, hh, [[-20, 4], [-22, -5], [-19, -13], [-21, -18], [-13, -19], [-10, -24], [-3, -21], [3, -25], [8, -20], [15, -21], [16, -15], [22, -11], [19, -5], [21, 2], [16, 6], [13, -2], [8, -6], [3, -1], [-2, -6], [-9, -3], [-13, 3], [-16, 8]]);
         break;
-      case "afro":
-        puff(ctx, hh.hx, hy - 7 * k, R * 1.48, R * 1.32, 12);
+      case "afro": {
+        const cx = hh.hx;
+        if (profile) {
+          const d = fx >= 0 ? 1 : -1;
+          ctx.beginPath();
+          ctx.moveTo(cx - d * 22 * k, hy - 2 * k);
+          ctx.quadraticCurveTo(cx - d * 24 * k, hy - 18 * k, cx - d * 10 * k, hy - 25 * k);
+          ctx.quadraticCurveTo(cx + d * 4 * k, hy - 28 * k, cx + d * 15 * k, hy - 18 * k);
+          ctx.quadraticCurveTo(cx + d * 19 * k, hy - 12 * k, cx + d * 14 * k, hy - 8.5 * k);
+          ctx.quadraticCurveTo(cx + d * 6 * k, hy - 11.5 * k, cx - d * 3 * k, hy - 8.5 * k);
+          ctx.quadraticCurveTo(cx - d * 11 * k, hy - 4 * k, cx - d * 13 * k, hy + 4 * k);
+          ctx.quadraticCurveTo(cx - d * 20 * k, hy + 4 * k, cx - d * 22 * k, hy - 2 * k);
+          ctx.closePath();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(cx - 19 * k, hy - 7.5 * k);
+          ctx.quadraticCurveTo(cx - 23 * k, hy - 18 * k, cx - 12 * k, hy - 24.5 * k);
+          ctx.quadraticCurveTo(cx, hy - 29 * k, cx + 12 * k, hy - 24.5 * k);
+          ctx.quadraticCurveTo(cx + 23 * k, hy - 18 * k, cx + 19 * k, hy - 7.5 * k);
+          ctx.quadraticCurveTo(cx + 14 * k, hy - 11.5 * k, cx + 8 * k, hy - 10 * k);
+          ctx.quadraticCurveTo(cx + 3 * k, hy - 13 * k, cx, hy - 10.5 * k);
+          ctx.quadraticCurveTo(cx - 3 * k, hy - 13 * k, cx - 8 * k, hy - 10 * k);
+          ctx.quadraticCurveTo(cx - 14 * k, hy - 11.5 * k, cx - 19 * k, hy - 7.5 * k);
+          ctx.closePath();
+        }
         break;
+      }
       case "buns":
         hairPath(ctx, hh, [[-20, 3], [-20, -8], [-15, -17], [-7, -21], [0, -22], [7, -21], [15, -17], [20, -8], [20, 3], [15, -3], [10, -7], [4, -3], [-2, -8], [-8, -4], [-14, -6]], mirror);
         break;

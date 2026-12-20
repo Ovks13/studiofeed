@@ -409,7 +409,7 @@ export function WorldMapModal({
       onClose={onClose}
       tabs={
         <div className="tabs-row">
-          <button className={"tab-btn" + (tab === "venues" ? " active" : "")} onClick={() => setTab("venues")}>6 Global Venues</button>
+          <button className={"tab-btn" + (tab === "venues" ? " active" : "")} onClick={() => setTab("venues")}>10 Nightlife Venues</button>
           <button className={"tab-btn" + (tab === "rooms" ? " active" : "")} onClick={() => setTab("rooms")}>Private Rooms ({rooms.length}/{roomSlots})</button>
         </div>
       }

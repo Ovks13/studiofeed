@@ -38,8 +38,10 @@ import {
   SKIN_TONES,
   StudioTrack,
   TRACK_MAX_SECONDS,
+  DEFAULT_VENUE_ID,
   VENUES,
   VenueId,
+  resolveVenueId,
   gridDistance,
   isWithinProximity,
   vectorToDirection8
@@ -160,11 +162,11 @@ const DEFAULT_SAVE: SaveData = {
   tracks: [],
   settings: { controlMode: "tap", showProximity: true, muted: false, phoneStyle: "iphone" },
   friends: [
-    { id: "maya", name: "Maya", online: true, where: "New York Rooftop" },
-    { id: "devon", name: "Devon", online: true, where: "Germany Underground Venue" },
-    { id: "sora", name: "Sora", online: true, where: "Tokyo Electric Lounge" },
+    { id: "maya", name: "Maya", online: true, where: "Bangkok Sky Market" },
+    { id: "devon", name: "Devon", online: true, where: "Berlin Concrete Basement" },
+    { id: "sora", name: "Sora", online: true, where: "Ibiza Sunset Terrace" },
     { id: "leo", name: "Leo", online: false, where: "Offline" },
-    { id: "priya", name: "Priya", online: true, where: "Korea Sound Loft" },
+    { id: "priya", name: "Priya", online: true, where: "Budapest Ruin & Sparty" },
     { id: "kai", name: "Kai", online: false, where: "Offline" }
   ],
   blockedIds: [],
@@ -286,7 +288,7 @@ export default function App() {
   const saveRef = useRef(save);
   saveRef.current = save;
 
-  const [location, setLocation] = useState<Location>({ kind: "venue", venueId: "ny-rooftop" });
+  const [location, setLocation] = useState<Location>({ kind: "venue", venueId: DEFAULT_VENUE_ID });
   const locationRef = useRef(location);
   locationRef.current = location;
 
@@ -304,6 +306,28 @@ export default function App() {
   const [doorHover, setDoorHover] = useState(false);
   const doorHoverRef = useRef(false);
   const [doorTip, setDoorTip] = useState<{ x: number; y: number } | null>(null);
+
+  // ------------- single-performer stage & auto-advancing queue line
+  interface StageEntry { id: string; name: string; isNpc: boolean; endsAt?: number; trackTitle?: string }
+  const stagePerformerRef = useRef<StageEntry | null>(null);
+  const stageQueueRef = useRef<StageEntry[]>([]);
+  const [stageHud, setStageHud] = useState<{
+    performerId: string | null;
+    performerName: string | null;
+    queueIds: string[];
+    playerQueuePos: number;
+  }>({ performerId: null, performerName: null, queueIds: [], playerQueuePos: -1 });
+
+  const syncStageHud = useCallback(() => {
+    const perf = stagePerformerRef.current;
+    const q = stageQueueRef.current;
+    setStageHud({
+      performerId: perf?.id ?? null,
+      performerName: perf?.name ?? null,
+      queueIds: q.map((e) => e.id),
+      playerQueuePos: q.findIndex((e) => e.id === "player")
+    });
+  }, []);
 
   const setAction = useCallback((next: CharacterAction) => {
     playerActionRef.current = next;
@@ -370,8 +394,8 @@ export default function App() {
 
   // ------------- simulation refs (mutated by game loop)
   const player = useRef({ x: 6, y: 8, facing: "S" as Direction8, path: [] as { x: number; y: number }[], moving: false, walkPhase: 0, pendingDesk: false });
-  const npcs = useRef<(WorldNpc & { homeX: number; homeY: number; phase: number; bubbleUntil: number; bubbleText: string })[]>([]);
-  const layoutRef = useRef<SceneLayout>(buildVenueLayout("ny-rooftop"));
+  const npcs = useRef<(WorldNpc & { homeX: number; homeY: number; targetX: number; targetY: number; phase: number; bubbleUntil: number; bubbleText: string })[]>([]);
+  const layoutRef = useRef<SceneLayout>(buildVenueLayout(DEFAULT_VENUE_ID));
   const keys = useRef(new Set<string>());
   const joy = useRef({ x: 0, y: 0, active: false, id: -1 });
   const camera = useRef({ x: 6, y: 8 });
@@ -418,25 +442,44 @@ export default function App() {
     const loc = locationRef.current;
     const s = saveRef.current;
     if (loc.kind === "venue") {
-      layoutRef.current = buildVenueLayout(loc.venueId);
+      layoutRef.current = buildVenueLayout(resolveVenueId(loc.venueId));
     } else {
       const room = s.rooms.find((r) => r.id === loc.roomId);
       if (!room) {
-        layoutRef.current = buildVenueLayout("ny-rooftop");
+        layoutRef.current = buildVenueLayout(DEFAULT_VENUE_ID);
       } else {
         layoutRef.current = buildPrivateRoomLayout(room.shape, room.furniture, FLOOR_DECALS);
       }
     }
-    // keep NPCs inside walkable area
-    npcs.current = layoutRef.current.npcs.map((n, i) => {
+    // Initialize NPCs cleanly: preserve seated, stage, and queue roles
+    const layout = layoutRef.current;
+    stagePerformerRef.current = null;
+    stageQueueRef.current = [];
+    const nowMs = performance.now();
+    npcs.current = layout.npcs.map((n, i) => {
       let x = n.x;
       let y = n.y;
-      if (!layoutRef.current.walkableTiles.has(tileKey(x, y))) {
-        const alt = [...layoutRef.current.walkableTiles][i] ?? "6,8";
+      if (n.initialRole === "stage" && layout.stageSpot) {
+        x = layout.stageSpot.x;
+        y = layout.stageSpot.y;
+        stagePerformerRef.current = {
+          id: n.id,
+          name: n.avatar.displayName,
+          isNpc: true,
+          endsAt: nowMs + 22000,
+          trackTitle: n.avatar.displayName + " Live Set"
+        };
+      } else if (n.initialRole === "queue" && layout.queueSpots?.[0]) {
+        x = layout.queueSpots[0].x;
+        y = layout.queueSpots[0].y;
+        stageQueueRef.current.push({ id: n.id, name: n.avatar.displayName, isNpc: true });
+      } else if (!n.sitting && !layout.walkableTiles.has(tileKey(x, y))) {
+        const alt = [...layout.walkableTiles][i] ?? "8,8";
         [x, y] = alt.split(",").map(Number);
       }
-      return { ...n, x, y, homeX: x, homeY: y, phase: i * 1.7, bubbleUntil: 0, bubbleText: "" };
+      return { ...n, x, y, homeX: n.homeX, homeY: n.homeY, targetX: x, targetY: y, phase: i * 1.7, bubbleUntil: 0, bubbleText: "" };
     });
+    syncStageHud();
   }, []);
 
   useEffect(() => {
@@ -449,8 +492,16 @@ export default function App() {
         location: locationRef.current,
         door: layoutRef.current.doorTile,
         seats: listSeats(),
-        camera: camera.current
+        camera: camera.current,
+        stagePerformer: stagePerformerRef.current,
+        stageQueue: stageQueueRef.current
       }),
+      travelVenue: (venueId: VenueId) => travel({ kind: "venue", venueId }, false),
+      openWorldMap: () => {
+        setWorldTab("venues");
+        setModal("world");
+      },
+      closeModal: () => setModal(null),
       project: (gx: number, gy: number) => {
         const canvas = canvasRef.current!;
         const rect = canvas.getBoundingClientRect();
@@ -519,7 +570,7 @@ export default function App() {
     if (location.kind === "private") {
       const room = save.rooms.find((r) => r.id === location.roomId);
       if (!room) {
-        travel({ kind: "venue", venueId: "ny-rooftop" }, false);
+        travel({ kind: "venue", venueId: DEFAULT_VENUE_ID }, false);
         return;
       }
       layoutRef.current = buildPrivateRoomLayout(room.shape, room.furniture, FLOOR_DECALS);
@@ -621,12 +672,14 @@ export default function App() {
   // ------------- seating & exit door helpers
   const seatFacingFromRotation = (rot: number): Direction8 => (["SE", "SW", "NW", "NE"] as Direction8[])[((rot % 4) + 4) % 4];
 
-  interface SeatHit { x: number; y: number; facing: Direction8 }
+  interface SeatHit { x: number; y: number; facing: Direction8; seatGroupId?: string }
 
   const listSeats = (): SeatHit[] => {
     const loc = locationRef.current;
     if (loc.kind === "venue") {
-      return layoutRef.current.props.filter((pr) => pr.sittable).map((pr) => ({ x: pr.x, y: pr.y, facing: pr.facing ?? "SE" }));
+      return layoutRef.current.props
+        .filter((pr) => pr.sittable)
+        .map((pr) => ({ x: pr.x, y: pr.y, facing: pr.facing ?? "SE", seatGroupId: pr.seatGroupId }));
     }
     return currentRoomFurniture()
       .filter((f) => FURN_BY_ID.get(f.itemId)?.isSittable)
@@ -676,7 +729,21 @@ export default function App() {
   };
 
   /** Walk onto a seat tile (seat tiles are allowed as the path goal) and sit on arrival. */
-  const goSit = (seat: SeatHit) => {
+  const goSit = (rawSeat: SeatHit) => {
+    // If an NPC is sitting on this exact slot, automatically pick an open slot on the same multi-seat sofa/booth!
+    const isOccupiedByNpc = (sx: number, sy: number) =>
+      npcs.current.some((n) => n.sitting && Math.round(n.x) === sx && Math.round(n.y) === sy);
+    let seat = rawSeat;
+    if (isOccupiedByNpc(seat.x, seat.y)) {
+      const sibling = seat.seatGroupId
+        ? listSeats().find((s) => s.seatGroupId === seat.seatGroupId && !isOccupiedByNpc(s.x, s.y))
+        : undefined;
+      if (!sibling) {
+        showToast("That seat is taken.");
+        return;
+      }
+      seat = sibling;
+    }
     const p = player.current;
     pendingDoorRef.current = false;
     if (Math.hypot(p.x - seat.x, p.y - seat.y) < 0.15) {
@@ -748,7 +815,11 @@ export default function App() {
   };
 
   // ------------- screen <-> grid
-  const zoomFor = (w: number, h: number) => Math.max(0.55, Math.min(1.25, Math.min(w / 900, h / 620) * 1.05 + 0.25));
+  const zoomFor = (w: number, h: number) => {
+    const isVenue = locationRef.current.kind === "venue";
+    const base = Math.min(w / (isVenue ? 1120 : 900), h / (isVenue ? 720 : 620));
+    return Math.max(0.52, Math.min(1.18, base * 0.98 + 0.16));
+  };
 
   const screenToGrid = (sx: number, sy: number) => {
     const canvas = canvasRef.current!;
@@ -824,6 +895,140 @@ export default function App() {
     setMovingFurn(null);
   };
 
+  // ------------- single-performer stage & auto-advancing queue helpers
+  const walkPlayerToSpot = (gx: number, gy: number, facing: Direction8) => {
+    const p = player.current;
+    const walk = new Set(layoutRef.current.walkableTiles);
+    walk.add(tileKey(gx, gy));
+    walk.add(tileKey(Math.round(p.x), Math.round(p.y)));
+    const path = findPath8({ x: p.x, y: p.y }, { x: gx, y: gy }, walk);
+    p.path = path;
+    p.pendingDesk = false;
+    pendingSeatRef.current = null;
+    pendingDoorRef.current = false;
+    if (path.length === 0) {
+      p.x = gx;
+      p.y = gy;
+      p.facing = facing;
+    }
+    target.current = { x: gx, y: gy, t: performance.now() / 1000 };
+  };
+
+  const positionQueueMembers = () => {
+    const spots = layoutRef.current.queueSpots ?? [];
+    stageQueueRef.current.forEach((entry, idx) => {
+      const sp = spots[idx];
+      if (!sp) return;
+      if (entry.id === "player") {
+        walkPlayerToSpot(sp.x, sp.y, sp.facing);
+      } else {
+        const npc = npcs.current.find((n) => n.id === entry.id);
+        if (npc) {
+          npc.targetX = sp.x;
+          npc.targetY = sp.y;
+          npc.facing = sp.facing;
+        }
+      }
+    });
+  };
+
+  const advanceStageQueue = () => {
+    const layout = layoutRef.current;
+    const prev = stagePerformerRef.current;
+    if (prev && prev.isNpc) {
+      const oldNpc = npcs.current.find((n) => n.id === prev.id);
+      if (oldNpc) {
+        oldNpc.targetX = oldNpc.homeX;
+        oldNpc.targetY = oldNpc.homeY;
+        oldNpc.facing = "SW";
+      }
+    }
+    stagePerformerRef.current = null;
+
+    const next = stageQueueRef.current.shift() ?? null;
+    if (next && layout.stageSpot) {
+      if (next.id === "player") {
+        stagePerformerRef.current = { id: "player", name: next.name, isNpc: false };
+        walkPlayerToSpot(layout.stageSpot.x, layout.stageSpot.y, layout.stageSpot.facing);
+        showToast("Your turn on stage! Pick a track from your Phone Music Catalog.");
+        setPhoneTab("music");
+        setModal("phone");
+      } else {
+        stagePerformerRef.current = {
+          id: next.id,
+          name: next.name,
+          isNpc: true,
+          endsAt: performance.now() + 22000,
+          trackTitle: next.name + " Live Set"
+        };
+        const npc = npcs.current.find((n) => n.id === next.id);
+        if (npc) {
+          npc.targetX = layout.stageSpot.x;
+          npc.targetY = layout.stageSpot.y;
+          npc.facing = layout.stageSpot.facing;
+        }
+      }
+    }
+    positionQueueMembers();
+    syncStageHud();
+  };
+
+  const joinStageQueue = () => {
+    if (locationRef.current.kind !== "venue") return;
+    const layout = layoutRef.current;
+    if (!layout.stageSpot || !layout.queueSpots) return;
+    standUp();
+    const me = saveRef.current.avatar.displayName || "You";
+
+    if (stagePerformerRef.current?.id === "player") {
+      setPhoneTab("music");
+      setModal("phone");
+      return;
+    }
+    const existingIdx = stageQueueRef.current.findIndex((e) => e.id === "player");
+    if (existingIdx >= 0) {
+      showToast("You're #" + (existingIdx + 1) + " in the stage queue.");
+      return;
+    }
+    // If stage & queue are empty, step straight onto the stage!
+    if (!stagePerformerRef.current && stageQueueRef.current.length === 0) {
+      stagePerformerRef.current = { id: "player", name: me, isNpc: false };
+      walkPlayerToSpot(layout.stageSpot.x, layout.stageSpot.y, layout.stageSpot.facing);
+      syncStageHud();
+      showToast("Your turn on stage! Pick a track to play.");
+      setPhoneTab("music");
+      setModal("phone");
+      return;
+    }
+    if (stageQueueRef.current.length >= layout.queueSpots.length) {
+      showToast("Stage queue is full right now — try again in a moment!");
+      return;
+    }
+    stageQueueRef.current.push({ id: "player", name: me, isNpc: false });
+    const pos = stageQueueRef.current.length - 1;
+    const sp = layout.queueSpots[pos];
+    walkPlayerToSpot(sp.x, sp.y, sp.facing);
+    syncStageHud();
+    showToast("Joined stage queue (#" + (pos + 1) + "). Click anywhere to leave.");
+  };
+
+  const leaveStageOrQueue = (silent = false) => {
+    if (locationRef.current.kind !== "venue") return;
+    if (stagePerformerRef.current?.id === "player") {
+      if (liveRef.current) stopLive("left");
+      advanceStageQueue();
+      if (!silent) showToast("Stepped off stage — queue advanced.");
+      return;
+    }
+    const idx = stageQueueRef.current.findIndex((e) => e.id === "player");
+    if (idx >= 0) {
+      stageQueueRef.current.splice(idx, 1);
+      positionQueueMembers();
+      syncStageHud();
+      if (!silent) showToast("Left the stage queue.");
+    }
+  };
+
   // ------------- pointer on canvas
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     pointerDown.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
@@ -876,6 +1081,7 @@ export default function App() {
     // Click the entrance door / beach gate / rooftop penthouse door to leave
     if (hitDoorAt(wpt.x, wpt.y)) {
       if (selectedRef.current) setSelectedFurn(null);
+      leaveStageOrQueue(true);
       goToDoor();
       return;
     }
@@ -920,15 +1126,25 @@ export default function App() {
         return;
       }
     } else {
+      // Tap the venue stage or stage queue line to join the auto-advancing queue
+      const onStageArea = tx >= 6 && tx <= 11 && ty >= 0 && ty <= 2;
+      const onQueueArea = (layoutRef.current.queueSpots ?? []).some((qs) => Math.hypot(g.x - qs.x, g.y - qs.y) <= 0.72);
+      if (onStageArea || onQueueArea) {
+        joinStageQueue();
+        return;
+      }
+
       // Tap a venue lounge seat / couch / chair / lounger to walk over & sit
       const seat = hitSeatAt(wpt.x, wpt.y);
       if (seat) {
+        leaveStageOrQueue(true);
         goSit(seat);
         return;
       }
     }
 
-    // Click off the chair: stand up and move to the tapped floor tile
+    // Click off the chair / stage / queue: immediately leave stage or queue and walk to tapped tile
+    leaveStageOrQueue(true);
     const wasSitting = playerActionRef.current === "sit";
     standUp();
     pendingDoorRef.current = false;
@@ -1029,6 +1245,9 @@ export default function App() {
       pushChat({ senderId: "system", senderName: "Stage", text: "“" + cur.track.title + "” ended early — more than " + DOWNVOTE_CUTOFF + " downvotes (" + downvotes + ").", isSystem: true });
     } else if (reason === "completed") {
       showToast("“" + cur.track.title + "” finished · " + cur.upvotes + " upvotes · " + cur.downvotes + " downvotes");
+    }
+    if ((reason === "completed" || reason === "downvotes") && locationRef.current.kind === "venue" && stagePerformerRef.current?.id === "player") {
+      advanceStageQueue();
     }
   }, [pushChat, showToast]);
 
@@ -1141,6 +1360,7 @@ export default function App() {
           }
           const manual = sx !== 0 || sy !== 0;
           if (manual) {
+            leaveStageOrQueue(true);
             pendingSeatRef.current = null;
             pendingDoorRef.current = false;
             const g = screenDirToGrid(sx, sy);
@@ -1196,6 +1416,8 @@ export default function App() {
               // seats can be walked onto when going to sit, and left when standing up
               const ps = pendingSeatRef.current;
               if (ps && ps.x === rx && ps.y === ry) return true;
+              const ss = layoutRef.current.stageSpot;
+              if (ss && ss.x === rx && ss.y === ry && stagePerformerRef.current?.id === "player") return true;
               if (seatTilesRef.current.has(tileKey(rx, ry)) && rx === Math.round(p.x) && ry === Math.round(p.y)) return true;
               return false;
             };
@@ -1217,10 +1439,21 @@ export default function App() {
             p.walkPhase += dt * 2;
           }
 
-          // NPCs: gentle idle sway around home spots + occasional ambient lines (handled by bubbles expiry)
+          // NPCs: smooth movement between home / queue / stage + auto-advancing NPC stage sets
           const t = now / 1000;
+          if (locationRef.current.kind === "venue" && stagePerformerRef.current?.isNpc && stagePerformerRef.current.endsAt && now >= stagePerformerRef.current.endsAt) {
+            advanceStageQueue();
+          }
           for (const n of npcs.current) {
             n.phase += dt;
+            const dx = n.targetX - n.x;
+            const dy = n.targetY - n.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0.04) {
+              const step = Math.min(dist, 2.8 * dt);
+              n.x += (dx / dist) * step;
+              n.y += (dy / dist) * step;
+            }
           }
 
           // camera follow
@@ -1256,7 +1489,7 @@ export default function App() {
               isPlayer: false,
               moving: false,
               walkPhase: n.phase * 2,
-              action: liveRef.current ? "dance" : "idle",
+              action: n.sitting ? "sit" : stagePerformerRef.current?.id === n.id || liveRef.current ? "dance" : "idle",
               actionTime: n.phase,
               beatPulse: liveBeat,
               bubble: n.bubbleUntil > now ? n.bubbleText : undefined,
@@ -1318,7 +1551,9 @@ export default function App() {
             selectedFurnitureId: selectedRef.current,
             highlightDesk: nd,
             doorHover: doorHoverRef.current,
-            liveTrackTitle: liveRef.current?.track.title ?? null
+            liveTrackTitle: liveRef.current?.track.title ?? (stagePerformerRef.current?.isNpc ? stagePerformerRef.current.trackTitle ?? null : null),
+            stageQueueIds: stageQueueRef.current.map((e) => e.id),
+            stagePerformerId: stagePerformerRef.current?.id ?? null
           });
         }
       }
@@ -1413,7 +1648,7 @@ export default function App() {
       for (const f of room.furniture) bp[f.itemId] = (bp[f.itemId] ?? 0) + 1;
       return { ...s, backpack: bp, rooms: s.rooms.filter((r) => r.id !== roomId) };
     });
-    if (locationRef.current.kind === "private" && locationRef.current.roomId === roomId) travel({ kind: "venue", venueId: "ny-rooftop" });
+    if (locationRef.current.kind === "private" && locationRef.current.roomId === roomId) travel({ kind: "venue", venueId: DEFAULT_VENUE_ID });
     showToast("Room deleted; furniture returned to Backpack.");
   };
 
@@ -1615,6 +1850,37 @@ export default function App() {
           </button>
           <button className="glass-pill icon-only" onClick={() => setModal("settings")} aria-label="Settings"><Settings size={15} /></button>
         </div>
+
+        {location.kind === "venue" && (
+          <div className="hud-pill-group" style={{ marginTop: "6px" }}>
+            <span className="glass-pill" style={{ fontSize: "12px", gap: "8px" }}>
+              <Music size={13} color={locationAccent} />
+              {stageHud.performerId === "player" ? (
+                <strong style={{ color: "#fde68a" }}>Your turn on stage!</strong>
+              ) : stageHud.performerName ? (
+                <>
+                  <span>On Stage: <strong>{stageHud.performerName}</strong></span>
+                  <span style={{ opacity: 0.5 }}>·</span>
+                  <span>Queue: <strong>{stageHud.queueIds.length}</strong></span>
+                </>
+              ) : (
+                <span>Stage Open</span>
+              )}
+              {stageHud.playerQueuePos >= 0 && (
+                <span style={{ color: "#38bdf8", fontWeight: 700 }}>· You: #{stageHud.playerQueuePos + 1}</span>
+              )}
+            </span>
+            {stageHud.performerId === "player" || stageHud.playerQueuePos >= 0 ? (
+              <button className="glass-pill" style={{ fontSize: "12px" }} onClick={() => leaveStageOrQueue(false)}>
+                Leave {stageHud.performerId === "player" ? "Stage" : "Queue"}
+              </button>
+            ) : (
+              <button className="glass-pill" style={{ fontSize: "12px", borderColor: locationAccent + "88" }} onClick={joinStageQueue}>
+                Join Stage Queue
+              </button>
+            )}
+          </div>
+        )}
 
         {live && (
           <div className="stage-card">

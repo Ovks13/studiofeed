@@ -52,7 +52,7 @@ export class ActiveTrackState extends Schema {
 
 export class StudioRoomState extends Schema {
   @type("string") roomKind: string = "venue"; // "venue" | "private"
-  @type("string") venueOrShapeId: string = "ny-rooftop";
+  @type("string") venueOrShapeId: string = "bangkok-nightlife";
   @type("string") ownerId: string = "";
   @type("string") accessMode: string = "open"; // open | friends | passcode | doorbell | vip
   @type("number") capacityLimit: number = 25;

@@ -59,6 +59,8 @@ export interface RenderOptions {
   /** Pointer is hovering the exit door / gate. */
   doorHover?: boolean;
   liveTrackTitle?: string | null;
+  stageQueueIds?: string[];
+  stagePerformerId?: string | null;
 }
 
 const FURNITURE_BY_ID = new Map<string, FurnitureItem>(FURNITURE_CATALOG.map((f) => [f.id, f]));
@@ -336,11 +338,15 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
 function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, opts: RenderOptions) {
   const v0 = opts.scene.type === "venue" ? opts.scene.venue : null;
   if (v0 && v0.vibe === "rooftop") {
-    drawCelCity(ctx, w, h, opts.time, v0.id === "la-rooftop" ? "la" : "ny");
+    const kind = v0.id === "bangkok-nightlife" ? "la" : "ny";
+    drawCelCity(ctx, w, h, opts.time, kind);
+    drawCityBackdropAccents(ctx, w, h, opts.time, v0.id);
     return;
   }
   if (v0 && v0.vibe === "beach") {
-    drawCelBeachBackdrop(ctx, w, h, opts.time, v0.id === "monaco-beach");
+    const warmMed = v0.id === "ibiza-superclub" || v0.id === "barcelona-mediterranean";
+    drawCelBeachBackdrop(ctx, w, h, opts.time, warmMed);
+    drawCityBackdropAccents(ctx, w, h, opts.time, v0.id);
     return;
   }
   drawCelIndoorBackdrop(ctx, w, h, opts);
@@ -364,7 +370,7 @@ function drawBackdropLegacy(ctx: CanvasRenderingContext2D, w: number, h: number,
 
   // Surrounding distant city skyline extending beneath & around rooftop venues
   if (venue && venue.vibe === "rooftop") {
-    const isLA = venue.id === "la-rooftop";
+    const isLA = venue.id === "bangkok-nightlife";
     const baseY = h * 0.88;
     // Distant haze horizon
     const haze = ctx.createLinearGradient(0, h * 0.42, 0, h);
@@ -430,7 +436,18 @@ interface DioramaTheme {
   windowSkyBot: string;
   neonA: string;
   neonB: string;
-  style: "ny" | "la" | "miami" | "monaco" | "berlin" | "seattle" | "tokyo" | "korea" | "private";
+  style:
+    | "bangkok"
+    | "berlin"
+    | "ibiza"
+    | "rio"
+    | "nyc"
+    | "vegas"
+    | "amsterdam"
+    | "miami"
+    | "barcelona"
+    | "budapest"
+    | "private";
 }
 
 function getTheme(opts: RenderOptions): DioramaTheme {
@@ -454,142 +471,176 @@ function getTheme(opts: RenderOptions): DioramaTheme {
   }
   const v = opts.scene.venue;
   switch (v.id) {
-    case "tokyo-lounge":
+    case "bangkok-nightlife":
       return {
-        wallLeft: "#1f1d33",
-        wallRight: "#161426",
-        wallCap: "#363154",
-        baseboard: "#38bdf8",
-        slabLeft: "#141826",
-        slabRight: "#0d101b",
-        floorA: "#242e3f",
-        floorB: "#212a3a",
-        accentFloor: "#293548",
-        windowSkyTop: "#070b1a",
-        windowSkyBot: "#1e1a42",
-        neonA: "#38bdf8",
-        neonB: "#c084fc",
-        style: "tokyo"
+        wallLeft: "#322246",
+        wallRight: "#251836",
+        wallCap: "#5c3b6e",
+        baseboard: "#f59e0b",
+        slabLeft: "#1f152e",
+        slabRight: "#140d1f",
+        floorA: "#332842",
+        floorB: "#2d233b",
+        accentFloor: "#422b4d",
+        windowSkyTop: "#0d0921",
+        windowSkyBot: "#4c1d59",
+        neonA: "#f59e0b",
+        neonB: "#ec4899",
+        style: "bangkok"
       };
-    case "korea-loft":
+    case "berlin-underground":
       return {
-        wallLeft: "#3f4654",
-        wallRight: "#313744",
-        wallCap: "#636c7e",
-        baseboard: "#c49a62",
-        slabLeft: "#252933",
-        slabRight: "#191c24",
-        floorA: "#5c4a3a",
-        floorB: "#564536",
-        accentFloor: "#4a5568",
-        windowSkyTop: "#2c3452",
-        windowSkyBot: "#d4945a",
-        neonA: "#e5b869",
-        neonB: "#2dd4bf",
-        style: "korea"
-      };
-    case "ny-rooftop":
-      return {
-        wallLeft: "#2c3342",
-        wallRight: "#212733",
-        wallCap: "#4a5468",
-        baseboard: "#8694ab",
-        slabLeft: "#1e2430",
-        slabRight: "#151a24",
-        floorA: "#313846",
-        floorB: "#2e3441",
-        accentFloor: "#3d4657",
-        windowSkyTop: "#070c1a",
-        windowSkyBot: "#1e2948",
-        neonA: "#38bdf8",
-        neonB: "#e5a955",
-        style: "ny"
-      };
-    case "la-rooftop":
-      return {
-        wallLeft: "#6e4e3a",
-        wallRight: "#583d2d",
-        wallCap: "#967056",
-        baseboard: "#c79e76",
-        slabLeft: "#3c2c24",
-        slabRight: "#2b1f19",
-        floorA: "#7d6046",
-        floorB: "#765a42",
-        accentFloor: "#917357",
-        windowSkyTop: "#252348",
-        windowSkyBot: "#d97b54",
-        neonA: "#e8985e",
-        neonB: "#5ea8cc",
-        style: "la"
-      };
-    case "miami-beach":
-      return {
-        wallLeft: "#255e6e",
-        wallRight: "#1b4856",
-        wallCap: "#4b95a6",
-        baseboard: "#dfc59d",
-        slabLeft: "#856a49",
-        slabRight: "#695338",
-        floorA: "#d8be92",
-        floorB: "#d3b88c",
-        accentFloor: "#9c754d",
-        windowSkyTop: "#081229",
-        windowSkyBot: "#1d3e5e",
-        neonA: "#38bdf8",
-        neonB: "#eab665",
-        style: "miami"
-      };
-    case "monaco-beach":
-      return {
-        wallLeft: "#7d7a70",
-        wallRight: "#646159",
-        wallCap: "#b5b1a4",
-        baseboard: "#c7a85c",
-        slabLeft: "#524f47",
-        slabRight: "#3d3b35",
-        floorA: "#d8d1c2",
-        floorB: "#d2cbb9",
-        accentFloor: "#b29c78",
-        windowSkyTop: "#1a4e7a",
-        windowSkyBot: "#85b9d9",
-        neonA: "#d4af55",
-        neonB: "#4ea3cc",
-        style: "monaco"
-      };
-    case "germany-underground":
-      return {
-        wallLeft: "#4c4f5a",
-        wallRight: "#3b3e48",
-        wallCap: "#696d7a",
-        baseboard: "#38bdf8",
-        floorA: "#3e414c",
-        floorB: "#3a3d47",
-        accentFloor: "#464552",
-        slabLeft: "#292b33",
-        slabRight: "#1e2027",
+        wallLeft: "#484c57",
+        wallRight: "#383b45",
+        wallCap: "#646978",
+        baseboard: "#22d3ee",
+        floorA: "#3c404a",
+        floorB: "#373b44",
+        accentFloor: "#454854",
+        slabLeft: "#262930",
+        slabRight: "#1b1d24",
         windowSkyTop: "#05070b",
-        windowSkyBot: "#15162b",
-        neonA: "#38bdf8",
-        neonB: "#a78bfa",
+        windowSkyBot: "#111827",
+        neonA: "#22d3ee",
+        neonB: "#f59e0b",
         style: "berlin"
       };
-    case "seattle-underground":
+    case "ibiza-superclub":
+      return {
+        wallLeft: "#dcd4c6",
+        wallRight: "#c7beb0",
+        wallCap: "#f2ece1",
+        baseboard: "#fb923c",
+        slabLeft: "#7a7063",
+        slabRight: "#5e554b",
+        floorA: "#e4dbcc",
+        floorB: "#ddd3c3",
+        accentFloor: "#cfa97e",
+        windowSkyTop: "#172554",
+        windowSkyBot: "#ea580c",
+        neonA: "#fb923c",
+        neonB: "#38bdf8",
+        style: "ibiza"
+      };
+    case "rio-carnival":
+      return {
+        wallLeft: "#225c54",
+        wallRight: "#184741",
+        wallCap: "#3c8f80",
+        baseboard: "#facc15",
+        slabLeft: "#5c4e38",
+        slabRight: "#453928",
+        floorA: "#dfd5c3",
+        floorB: "#d4c8b4",
+        accentFloor: "#2f3542",
+        windowSkyTop: "#0b2545",
+        windowSkyBot: "#1e5b70",
+        neonA: "#10b981",
+        neonB: "#facc15",
+        style: "rio"
+      };
+    case "nyc-boroughs":
+      return {
+        wallLeft: "#4d352a",
+        wallRight: "#3c2820",
+        wallCap: "#6e4d3d",
+        baseboard: "#c49a62",
+        slabLeft: "#261b17",
+        slabRight: "#1c1310",
+        floorA: "#4f3d30",
+        floorB: "#48372b",
+        accentFloor: "#5c3e32",
+        windowSkyTop: "#0b132b",
+        windowSkyBot: "#243459",
+        neonA: "#f59e0b",
+        neonB: "#38bdf8",
+        style: "nyc"
+      };
+    case "las-vegas-strip":
+      return {
+        wallLeft: "#242842",
+        wallRight: "#1a1d33",
+        wallCap: "#3f466e",
+        baseboard: "#06b6d4",
+        slabLeft: "#16192b",
+        slabRight: "#0f1120",
+        floorA: "#2c314a",
+        floorB: "#262b42",
+        accentFloor: "#363e5e",
+        windowSkyTop: "#0f0826",
+        windowSkyBot: "#4a106e",
+        neonA: "#06b6d4",
+        neonB: "#d946ef",
+        style: "vegas"
+      };
+    case "amsterdam-canals":
+      return {
+        wallLeft: "#4a3833",
+        wallRight: "#3a2b27",
+        wallCap: "#6e564e",
+        baseboard: "#f97316",
+        slabLeft: "#282b33",
+        slabRight: "#1d1f26",
+        floorA: "#434752",
+        floorB: "#3c404a",
+        accentFloor: "#664937",
+        windowSkyTop: "#0c182c",
+        windowSkyBot: "#2f4466",
+        neonA: "#f97316",
+        neonB: "#38bdf8",
+        style: "amsterdam"
+      };
+    case "miami-wynwood":
+      return {
+        wallLeft: "#244c63",
+        wallRight: "#1a394d",
+        wallCap: "#3f7b96",
+        baseboard: "#ec4899",
+        slabLeft: "#6e5a46",
+        slabRight: "#544434",
+        floorA: "#d8cfc2",
+        floorB: "#cfc5b6",
+        accentFloor: "#9c6d7a",
+        windowSkyTop: "#161b40",
+        windowSkyBot: "#0e7490",
+        neonA: "#ec4899",
+        neonB: "#06b6d4",
+        style: "miami"
+      };
+    case "barcelona-mediterranean":
+      return {
+        wallLeft: "#8c7456",
+        wallRight: "#735e44",
+        wallCap: "#b59b78",
+        baseboard: "#38bdf8",
+        slabLeft: "#574837",
+        slabRight: "#423629",
+        floorA: "#d6c5ab",
+        floorB: "#ccba9e",
+        accentFloor: "#a88f6d",
+        windowSkyTop: "#0f172a",
+        windowSkyBot: "#1e4e6e",
+        neonA: "#38bdf8",
+        neonB: "#f59e0b",
+        style: "barcelona"
+      };
+    case "budapest-ruin-sparty":
     default:
       return {
-        wallLeft: "#5e5750",
-        wallRight: "#4a443e",
-        wallCap: "#787067",
-        baseboard: "#47413b",
-        slabLeft: "#332f2b",
-        slabRight: "#262320",
-        floorA: "#524b45",
-        floorB: "#4d4741",
-        accentFloor: "#5e5246",
-        windowSkyTop: "#09100e",
-        windowSkyBot: "#182c27",
-        neonA: "#34d399",
-        neonB: "#d99b4e",
-        style: "seattle"
+        wallLeft: "#5c3f34",
+        wallRight: "#473027",
+        wallCap: "#7d5849",
+        baseboard: "#2dd4bf",
+        slabLeft: "#2e221d",
+        slabRight: "#211814",
+        floorA: "#473b34",
+        floorB: "#40352f",
+        accentFloor: "#574a42",
+        windowSkyTop: "#12101a",
+        windowSkyBot: "#362738",
+        neonA: "#2dd4bf",
+        neonB: "#f59e0b",
+        style: "budapest"
       };
   }
 }
@@ -811,7 +862,7 @@ function drawEntranceDoor(
 
   // Solid hardwood / brushed-steel architectural door leaf
   const pm = lerp(0.5);
-  const darkDoor = theme.style === "tokyo" || theme.style === "berlin";
+  const darkDoor = theme.style === "berlin" || theme.style === "vegas";
   wallQuad(0.21, 0.79, 1, 68);
   ctx.fillStyle = vGrad(ctx, pm.y - 68, pm.y - 1, [
     [0, darkDoor ? "#3a4558" : "#7c4a26"],
@@ -901,7 +952,7 @@ function drawWallDetail(
     ctx.closePath();
   };
 
-  if (theme.style === "tokyo" || theme.style === "berlin") {
+  if (theme.style === "berlin") {
     // Sleek neon horizontal light strips at top & mid wall
     wallQuad(0, 1, WALL_H - 12, WALL_H - 8);
     ctx.fillStyle = alpha(theme.neonA, 0.78 + beatPulse * 0.22);
@@ -925,7 +976,7 @@ function drawWallDetail(
       ctx.stroke();
 
       // Subtle glowing EQ/shutter bars inside Tokyo panels
-      if (theme.style === "tokyo") {
+      if (false) {
         for (let b = 0; b < 4; b++) {
           const bh = 24 + b * 13;
           wallQuad(0.24, 0.76, bh, bh + 3);
@@ -937,7 +988,7 @@ function drawWallDetail(
     return;
   }
 
-  if (theme.style === "korea") {
+  if (theme.style === "nyc") {
     // Tall arched warm gallery windows casting golden hour sunset glow!
     if (idx % 2 === 1 && idx >= 1 && idx <= 11) {
       const p0 = lerp(0.14);
@@ -1039,7 +1090,7 @@ function drawWallDetail(
 
   // NY, LA, Miami, Monaco, Seattle: panoramic windows + warm trim
   if (idx % 3 === 1 || idx % 3 === 2) {
-    if (theme.style === "seattle") {
+    if (theme.style === "budapest") {
       // Exposed brick lines + warm sconce lamp every 3rd tile
       if (idx % 3 === 1) {
         for (let row = 0; row < 6; row++) {
@@ -1071,7 +1122,7 @@ function drawWallDetail(
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      if (theme.style === "ny") {
+      if (theme.style === "vegas" || theme.style === "amsterdam") {
         // Manhattan skyline towers inside window
         wallQuad(0.2, 0.38, 24, 58);
         ctx.fillStyle = "#0f172a";
@@ -1085,12 +1136,12 @@ function drawWallDetail(
         wallQuad(0.26, 0.32, 42, 46);
         ctx.fillStyle = "#fbbf24";
         ctx.fill();
-      } else if (theme.style === "miami" || theme.style === "monaco") {
+      } else if (theme.style === "miami" || theme.style === "ibiza" || theme.style === "rio" || theme.style === "barcelona") {
         // Turquoise ocean horizon line inside window
         wallQuad(0.12, 0.88, 24, 42);
-        ctx.fillStyle = theme.style === "miami" ? "#06b6d4" : "#0284c7";
+        ctx.fillStyle = theme.style === "miami" ? "#ec4899" : theme.style === "rio" ? "#10b981" : "#38bdf8";
         ctx.fill();
-      } else if (theme.style === "la") {
+      } else if (theme.style === "bangkok") {
         // Warm sunset sun disc
         ctx.beginPath();
         ctx.arc(pm.x, pm.y - 44, 8, 0, Math.PI * 2);
@@ -1113,7 +1164,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
   const hh = TILE_H / 2;
 
   const sorted = [...layout.tiles].sort((a, b) => a.x + a.y - (b.x + b.y));
-  const isBeach = theme.style === "miami" || theme.style === "monaco";
+  const isBeach = theme.style === "ibiza" || theme.style === "rio" || theme.style === "miami" || theme.style === "barcelona";
   const stageSet = new Set<string>(layout.tiles.filter((t) => t.kind === "stage").map((t) => t.x + "," + t.y));
 
   for (const t of sorted) {
@@ -1128,7 +1179,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
     const hasSW = tileSet.has(t.x + "," + (t.y + 1));
     const hasSE = tileSet.has((t.x + 1) + "," + t.y);
 
-    const isRooftop = theme.style === "ny" || theme.style === "la";
+    const isRooftop = theme.style === "bangkok" || theme.style === "vegas" || theme.style === "amsterdam";
     const dropH = isRooftop ? 172 : SLAB_H;
 
     if (!hasSW && !isBeach) {
@@ -1182,7 +1233,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
             ctx.closePath();
             if (wh > 0.72) {
               const wg = ctx.createLinearGradient(x0, y0, x0, y0 + winH);
-              wg.addColorStop(0, theme.style === "la" ? "rgba(255,205,135,0.44)" : "rgba(253,218,145,0.38)");
+              wg.addColorStop(0, theme.style === "bangkok" ? "rgba(255,205,135,0.44)" : "rgba(253,218,145,0.38)");
               wg.addColorStop(1, "rgba(245,168,85,0.14)");
               ctx.fillStyle = wg;
             } else if (wh > 0.52) {
@@ -1272,7 +1323,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
             ctx.closePath();
             if (wh > 0.74) {
               const wg = ctx.createLinearGradient(x0, y0, x0, y0 + winH);
-              wg.addColorStop(0, theme.style === "la" ? "rgba(255,195,120,0.36)" : "rgba(251,210,130,0.30)");
+              wg.addColorStop(0, theme.style === "bangkok" ? "rgba(255,195,120,0.36)" : "rgba(251,210,130,0.30)");
               wg.addColorStop(1, "rgba(230,150,70,0.10)");
               ctx.fillStyle = wg;
             } else if (wh > 0.56) {
@@ -1314,7 +1365,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
       const wave = 0.5 + 0.5 * Math.sin(time * 1.4 + t.x * 0.65 + t.y * 0.45);
       const foam = t.y === 10;
       diamond(ctx, c.x, c.y, TILE_W + 0.8, TILE_H + 0.8);
-      const baseWater = theme.style === "monaco" ? "#1e6794" : "#113854";
+      const baseWater = theme.style === "ibiza" || theme.style === "barcelona" ? "#1e6794" : "#113854";
       ctx.fillStyle = shade(baseWater, (wave - 0.5) * 0.08 + (hVal - 0.5) * 0.03);
       ctx.fill();
       if (foam) {
@@ -1336,14 +1387,14 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
     if (t.kind === "sand" || t.kind === "deck") {
       diamond(ctx, c.x, c.y, TILE_W + 0.6, TILE_H + 0.6);
       if (t.kind === "sand") {
-        const sandBase = theme.style === "monaco" ? "#ded3be" : "#cbb38a";
+        const sandBase = theme.style === "ibiza" ? "#e5dccb" : theme.style === "barcelona" ? "#d6c4a5" : "#cbb38a";
         const delta = (hVal - 0.5) * 0.065 + Math.sin(t.x * 0.45 + t.y * 0.35) * 0.025;
         ctx.fillStyle = shade(sandBase, delta);
         ctx.fill();
         ctx.fillStyle = "rgba(120,88,48,0.12)";
         ctx.fillRect(c.x - 9 + Math.floor(hVal * 12), c.y - 2 + Math.floor((hVal * 7) % 5), 1.5, 1.2);
         ctx.fillRect(c.x + 5 - Math.floor(hVal * 9), c.y + 3, 1.4, 1.1);
-      } else if (theme.style === "monaco") {
+      } else if (theme.style === "ibiza" || theme.style === "barcelona") {
         const teakBase = "#c8b392";
         ctx.fillStyle = shade(teakBase, (hVal - 0.5) * 0.05);
         ctx.fill();
@@ -1396,7 +1447,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
 
     if (isStage) {
       const stageH = 12;
-      const woodStage = isBeach || theme.style === "la" || theme.style === "korea";
+      const woodStage = isBeach || theme.style === "nyc" || theme.style === "budapest" || theme.style === "amsterdam";
       const deckBase = woodStage ? "#543b27" : "#252c38";
       const riserLeft = woodStage ? "#362518" : "#151a24";
       const riserRight = woodStage ? "#2a1c12" : "#10141d";
@@ -1543,7 +1594,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
     ctx.lineWidth = 0.75;
     ctx.stroke();
 
-    if (theme.style === "ny" || theme.style === "berlin") {
+    if (theme.style === "berlin" || theme.style === "vegas") {
       if (hVal > 0.62) {
         ctx.fillStyle = "rgba(255,255,255,0.025)";
         diamond(ctx, c.x, c.y, TILE_W - 6, TILE_H - 3);
@@ -1554,7 +1605,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
         diamond(ctx, c.x, c.y, TILE_W, TILE_H);
         ctx.fill();
       }
-    } else if (theme.style === "la" || theme.style === "seattle" || theme.style === "private" || theme.style === "korea") {
+    } else if (theme.style === "bangkok" || theme.style === "nyc" || theme.style === "budapest" || theme.style === "amsterdam" || theme.style === "private") {
       ctx.strokeStyle = "rgba(0,0,0,0.12)";
       ctx.lineWidth = 0.7;
       for (const o of [-5, 4]) {
@@ -1563,7 +1614,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
         ctx.lineTo(c.x + 16, c.y + o + 4);
         ctx.stroke();
       }
-    } else if (theme.style === "tokyo") {
+    } else if (theme.style === "rio") {
       if (hVal > 0.55) {
         ctx.fillStyle = "rgba(186,230,253,0.03)";
         diamond(ctx, c.x, c.y, TILE_W - 8, TILE_H - 4);
@@ -1579,7 +1630,7 @@ function drawStage(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOpti
   const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
   const accent = venue ? venue.stageAccent : "#38bdf8";
   const secondary = venue ? venue.secondaryColor : "#e5b869";
-  const woodStage = venue?.vibe === "beach" || venue?.id === "la-rooftop" || venue?.id === "korea-loft";
+  const woodStage = venue?.vibe === "beach" || venue?.id === "nyc-boroughs" || venue?.id === "budapest-ruin-sparty" || venue?.id === "amsterdam-canals";
   const pulse = opts.audioPulse;
 
   // Very subtle, tasteful overhead stage wash (never washes out solid stage below)
@@ -1730,7 +1781,9 @@ function drawStage(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOpti
   ctx.save();
   ctx.font = "700 10.5px -apple-system, Segoe UI, Roboto, sans-serif";
   const tw = ctx.measureText(label).width;
-  rr(ctx, c.x - tw / 2 - 12, c.y - 88, tw + 24, 21, 10);
+  const pillX = c.x + 26;
+  const pillY = c.y - 68;
+  rr(ctx, pillX - tw / 2 - 12, pillY - 10.5, tw + 24, 21, 10);
   ctx.fillStyle = "rgba(15,20,30,0.92)";
   ctx.fill();
   ctx.strokeStyle = "rgba(203,213,225,0.34)";
@@ -1739,14 +1792,14 @@ function drawStage(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOpti
   ctx.fillStyle = "#f8fafc";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, c.x, c.y - 77.5);
+  ctx.fillText(label, pillX, pillY);
   ctx.restore();
 }
 
 function drawVenueSpeaker(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions) {
   const c = gridToWorld(p.x, p.y);
   const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
-  const wood = venue?.vibe === "beach" || venue?.id === "la-rooftop" || venue?.id === "korea-loft";
+  const wood = venue?.vibe === "beach" || venue?.id === "nyc-boroughs" || venue?.id === "budapest-ruin-sparty" || venue?.id === "amsterdam-canals";
   contactShadow(ctx, c.x, c.y + 3, 24, 12, 0.48);
 
   // Isolation plinth feet
@@ -1777,45 +1830,47 @@ function drawVenueSpeaker(ctx: CanvasRenderingContext2D, p: VenueProp, opts: Ren
   }
 }
 
+function getVenueSeatPalette(venue: VenueInfo | null, style: "chair" | "couch" | "booth" | "lounger"): SeatPalette {
+  if (style === "lounger") return { base: "#6e4c2e", cushion: "#ede5d7", back: "#dfd5c3", accent: "#c7a368" };
+  switch (venue?.id) {
+    case "bangkok-nightlife":
+      return { base: "#40284d", cushion: "#b0487c", back: "#943a67", accent: "#fbbf24" };
+    case "berlin-underground":
+      return { base: "#242833", cushion: "#4d5669", back: "#3f4757", accent: "#22d3ee" };
+    case "ibiza-superclub":
+      return { base: "#8c6d4d", cushion: "#f0eae0", back: "#e3dacb", accent: "#fb923c" };
+    case "rio-carnival":
+      return { base: "#5e442b", cushion: "#1f7a62", back: "#17634f", accent: "#facc15" };
+    case "nyc-boroughs":
+      return { base: "#452a1e", cushion: "#8f3444", back: "#752936", accent: "#e5b869" };
+    case "las-vegas-strip":
+      return { base: "#20243b", cushion: "#6b388f", back: "#562c75", accent: "#22d3ee" };
+    case "amsterdam-canals":
+      return { base: "#4d3629", cushion: "#c4622b", back: "#a65122", accent: "#e5c391" };
+    case "miami-wynwood":
+      return { base: "#63462f", cushion: "#2b7e91", back: "#226778", accent: "#f472b6" };
+    case "barcelona-mediterranean":
+      return { base: "#6e5339", cushion: "#3b6e8c", back: "#305b75", accent: "#f59e0b" };
+    case "budapest-ruin-sparty":
+      return { base: "#4a3228", cushion: "#2d7a73", back: "#23635d", accent: "#f59e0b" };
+    default:
+      return { base: "#59412e", cushion: "#4f6a87", back: "#415973", accent: "#cbb38a" };
+  }
+}
+
 function drawLoungeBackrestOnly(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions, cx: number, cy: number) {
   const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
   const style = p.seat ?? "booth";
-  const beach = venue?.id === "miami-beach" || venue?.id === "monaco-beach";
-  const pal: SeatPalette = style === "lounger"
-    ? { base: "#6e4c2e", cushion: "#e8e0d2", back: "#ddd3c2", accent: "#c7a368" }
-    : beach
-    ? venue?.id === "monaco-beach"
-      ? { base: "#785738", cushion: "#ece5d8", back: "#dfd5c3", accent: "#c9a861" }
-      : { base: "#6b4a2f", cushion: "#366c7c", back: "#2c5b69", accent: "#d4b483" }
-    : venue?.id === "germany-underground"
-    ? { base: "#282c38", cushion: "#69557d", back: "#58466b", accent: "#b096c7" }
-    : venue?.id === "seattle-underground"
-    ? { base: "#3d2b1f", cushion: "#8c5734", back: "#754729", accent: "#d1a777" }
-    : venue?.id === "la-rooftop"
-    ? { base: "#5e412b", cushion: "#c47d58", back: "#ad6b48", accent: "#e3c5a8" }
-    : { base: "#59412e", cushion: "#4f6a87", back: "#415973", accent: "#cbb38a" };
-  drawOrientedSeat(ctx, cx, cy, faceFromDirection(p.facing), style, pal, "backrest");
+  const pal = getVenueSeatPalette(venue, style);
+  drawOrientedSeat(ctx, cx, cy, faceFromDirection(p.facing), style, pal, "backrest", p.multiSlot);
 }
 
 function drawLounge(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions) {
   const c = gridToWorld(p.x, p.y);
   const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
   const style = p.seat ?? "booth";
-  const beach = venue?.id === "miami-beach" || venue?.id === "monaco-beach";
-  const pal: SeatPalette = style === "lounger"
-    ? { base: "#6e4c2e", cushion: "#e8e0d2", back: "#ddd3c2", accent: "#c7a368" }
-    : beach
-    ? venue?.id === "monaco-beach"
-      ? { base: "#785738", cushion: "#ece5d8", back: "#dfd5c3", accent: "#c9a861" }
-      : { base: "#6b4a2f", cushion: "#366c7c", back: "#2c5b69", accent: "#d4b483" }
-    : venue?.id === "germany-underground"
-    ? { base: "#282c38", cushion: "#69557d", back: "#58466b", accent: "#b096c7" }
-    : venue?.id === "seattle-underground"
-    ? { base: "#3d2b1f", cushion: "#8c5734", back: "#754729", accent: "#d1a777" }
-    : venue?.id === "la-rooftop"
-    ? { base: "#5e412b", cushion: "#c47d58", back: "#ad6b48", accent: "#e3c5a8" }
-    : { base: "#59412e", cushion: "#4f6a87", back: "#415973", accent: "#cbb38a" };
-  drawOrientedSeat(ctx, c.x, c.y, faceFromDirection(p.facing), style, pal, seatPartFor(p.x, p.y, opts));
+  const pal = getVenueSeatPalette(venue, style);
+  drawOrientedSeat(ctx, c.x, c.y, faceFromDirection(p.facing), style, pal, seatPartFor(p.x, p.y, opts), p.multiSlot);
 }
 
 function drawBar(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions) {
@@ -1873,7 +1928,7 @@ function drawBar(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOption
 
 function drawPalm(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions, inSand = false) {
   const c = gridToWorld(p.x, p.y);
-  const onBeach = inSand || (opts.scene?.type === "venue" && (opts.scene.venue.id === "miami-beach" || opts.scene.venue.id === "monaco-beach"));
+  const onBeach = inSand || (opts.scene?.type === "venue" && opts.scene.venue.vibe === "beach");
   const sway = Math.sin(opts.time * 1.15 + p.x * 0.9 + p.y * 0.4) * 2.4;
   const lean = (Math.sin(p.x * 3.1 + p.y * 1.7) * 0.5) * 14;
   const height = 78 + Math.abs(Math.sin(p.x * 2.3 + p.y)) * 16;
@@ -2622,8 +2677,8 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
   ctx.scale(zoom, zoom);
   ctx.translate(-camScreen.x, -camScreen.y);
 
-  const isRooftopScene = theme.style === "ny" || theme.style === "la";
-  const isBeachScene = theme.style === "miami" || theme.style === "monaco";
+  const isRooftopScene = theme.style === "bangkok" || theme.style === "vegas" || theme.style === "amsterdam";
+  const isBeachScene = theme.style === "ibiza" || theme.style === "rio" || theme.style === "miami" || theme.style === "barcelona";
 
   if (isBeachScene) drawBeachSurround(ctx, layout, theme, opts.time);
 
@@ -2634,7 +2689,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
     drawRooftopPenthouse(ctx, layout, theme, !!opts.doorHover);
   } else if (isBeachScene) {
     drawBeachGate(ctx, layout, theme, !!opts.doorHover, opts.time);
-  } else if (theme.style === "berlin" || theme.style === "seattle") {
+  } else if (theme.style === "berlin") {
     drawDioramaWalls(ctx, opts, tileSet, theme);
     drawUndergroundDressing(ctx, layout, tileSet, theme, opts.time, opts.audioPulse);
     if (opts.doorHover) {
@@ -2674,6 +2729,16 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
     ctx.setLineDash([]);
   }
 
+  // 4b. Visible Stage Queue Line & velvet rope stanchions
+  if (layout.queueSpots && layout.queueSpots.length > 0 && opts.scene.type === "venue") {
+    drawStageQueue(ctx, layout, opts);
+  }
+
+  // 4c. City-specific local signage, billboards & atmospheric architectural dressing
+  if (opts.scene.type === "venue") {
+    drawVenueSignageAndDressing(ctx, layout, opts.scene.venue, theme, opts.time, opts.audioPulse);
+  }
+
   // 5. Tap-to-move target marker
   if (opts.targetMarker && opts.time - opts.targetMarker.t < 1.2) {
     const age = Math.max(0, opts.time - opts.targetMarker.t);
@@ -2705,8 +2770,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
       draw: () => {
         if (p.kind === "stage") drawStage(ctx, p, opts);
         else if (p.kind === "speaker") {
-          const st = opts.scene.type === "venue" ? opts.scene.venue.id : "";
-          if (st !== "germany-underground" && st !== "seattle-underground") drawVenueSpeaker(ctx, p, opts);
+          drawVenueSpeaker(ctx, p, opts);
         }
         else if (p.kind === "lounge") drawLounge(ctx, p, opts);
         else if (p.kind === "table") drawLoungeTable(ctx, p);
@@ -2753,9 +2817,19 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
   }
 
   for (const ch of opts.characters) {
+    const onStage = !!layout.stageSpot && Math.hypot(ch.x - layout.stageSpot.x, ch.y - layout.stageSpot.y) < 0.72;
     drawables.push({
-      depth: ch.x + ch.y + 0.25,
-      draw: () => drawCharacter(ctx, ch, 1)
+      depth: ch.x + ch.y + (onStage ? 0.45 : 0.25),
+      draw: () => {
+        if (onStage) {
+          ctx.save();
+          ctx.translate(0, -11);
+          drawCharacter(ctx, ch, 1);
+          ctx.restore();
+        } else {
+          drawCharacter(ctx, ch, 1);
+        }
+      }
     });
   }
 
@@ -2768,14 +2842,14 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
   }
 
   // Solid architectural low stone parapet curb + sleek dark-bronze steel railings along front edges
-  if (theme.style === "ny" || theme.style === "la") {
+  if (theme.style === "bangkok" || theme.style === "vegas" || theme.style === "amsterdam") {
     const hw = TILE_W / 2;
     const hh = TILE_H / 2;
     const curbH = 7.5;
     const railH = 13.5;
     const totalH = curbH + railH;
-    const steelTop = theme.style === "la" ? "#5c4a3a" : "#3a4556";
-    const steelHi = theme.style === "la" ? "#9e8368" : "#7c8ba1";
+    const steelTop = theme.style === "amsterdam" ? "#5c4a3a" : "#3a4556";
+    const steelHi = theme.style === "amsterdam" ? "#9e8368" : "#7c8ba1";
     for (const t of layout.tiles) {
       const c = gridToWorld(t.x, t.y);
       if (!tileSet.has(t.x + "," + (t.y + 1))) {
@@ -2886,7 +2960,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
     }
   }
 
-  if (theme.style === "berlin" || theme.style === "seattle") drawUndergroundHaze(ctx, width, height, theme, opts.time);
+  if (theme.style === "berlin") drawUndergroundHaze(ctx, width, height, theme, opts.time);
   ctx.restore();
 }
 
@@ -3032,7 +3106,8 @@ function drawOrientedSeat(
   face: IsoFace,
   style: "chair" | "couch" | "booth" | "lounger",
   pal: SeatPalette,
-  part: "all" | "base" | "backrest" = "all"
+  part: "all" | "base" | "backrest" = "all",
+  multiSlot: "single" | "left" | "mid" | "right" = "single"
 ) {
   const back = faceVec(((face + 2) % 4) as IsoFace, 1);
   const side = faceVec(((face + 1) % 4) as IsoFace, 1);
@@ -3181,7 +3256,8 @@ function drawOrientedSeat(
     }
   };
 
-  const halfSide = lounger ? 0.25 : wide ? 0.45 : 0.29;
+  const isMulti = multiSlot !== "single";
+  const halfSide = lounger ? 0.25 : isMulti ? 0.54 : wide ? 0.45 : 0.29;
   const halfDepth = lounger ? 0.47 : 0.29;
 
   const drawFrameAndSeat = () => {
@@ -3259,9 +3335,11 @@ function drawOrientedSeat(
       backCol,
       { tufts: wide ? 3 : 1, dome: 3.2, corner: 0.36, piping: true }
     );
-    // Rolled sculpted armrests
+    // Rolled sculpted armrests (suppressed on joined inner edges of multi-seat sofas/booths)
     const armH = style === "booth" ? 26 : wide ? 23.5 : 21.5;
-    for (const s of [-1, 1]) {
+    const armSides: number[] =
+      multiSlot === "mid" ? [] : multiSlot === "left" ? [-1] : multiSlot === "right" ? [1] : [-1, 1];
+    for (const s of armSides) {
       drawRoundedCushion(
         cx + side.x * (halfSide * 0.88 * s) + back.x * 0.04,
         cy + side.y * (halfSide * 0.88 * s) + back.y * 0.04,
@@ -3724,8 +3802,8 @@ function drawRooftopBackParapet(ctx: CanvasRenderingContext2D, layout: SceneLayo
   const hh = TILE_H / 2;
   const paraH = 19;
   const railH = 15;
-  const steelCol = theme.style === "la" ? "#5c4a3a" : "#3a4556";
-  const steelHi = theme.style === "la" ? "#a68a6e" : "#7c8ba1";
+  const steelCol = theme.style === "amsterdam" ? "#5c4a3a" : "#3a4556";
+  const steelHi = theme.style === "amsterdam" ? "#a68a6e" : "#7c8ba1";
   const door = layout.doorTile ?? { x: 0, y: 3 };
 
   for (const t of layout.tiles) {
@@ -3861,8 +3939,8 @@ function drawRooftopPenthouse(ctx: CanvasRenderingContext2D, layout: SceneLayout
   drawFaceQuad(ctx, bx, by, fw, fh, 0, -0.58, 0.42, 0, 62, hover ? "#e5c06e" : "#151a24", "rgba(255,255,255,0.12)");
   drawFaceQuad(ctx, bx, by, fw, fh, 0, -0.5, 0.34, 1, 58, "#0c1018");
   // Solid paneled door leaf
-  drawFaceQuad(ctx, bx, by, fw, fh, 0, -0.46, 0.3, 2, 56, theme.style === "la" ? "#6e4427" : "#3a4558");
-  drawFaceQuad(ctx, bx, by, fw, fh, 0, -0.36, 0.2, 6, 26, theme.style === "la" ? "#57351e" : "#2c3545", "rgba(255,255,255,0.12)");
+  drawFaceQuad(ctx, bx, by, fw, fh, 0, -0.46, 0.3, 2, 56, theme.style === "amsterdam" ? "#6e4427" : "#3a4558");
+  drawFaceQuad(ctx, bx, by, fw, fh, 0, -0.36, 0.2, 6, 26, theme.style === "amsterdam" ? "#57351e" : "#2c3545", "rgba(255,255,255,0.12)");
   // Frosted architectural vision lite in upper door
   drawFaceQuad(ctx, bx, by, fw, fh, 0, -0.32, 0.16, 33, 50, "#9ab6cf", "#1e2636");
   // Brushed brass lever handle
@@ -3907,7 +3985,7 @@ function drawRooftopPenthouse(ctx: CanvasRenderingContext2D, layout: SceneLayout
 function drawBeachGate(ctx: CanvasRenderingContext2D, layout: SceneLayout, theme: DioramaTheme, hover: boolean, time: number) {
   const door = layout.doorTile ?? { x: 0, y: 3 };
   const c = gridToWorld(door.x, door.y);
-  const monaco = theme.style === "monaco";
+  const monaco = theme.style === "ibiza" || theme.style === "barcelona";
   const post = monaco ? "#ebe5d8" : "#9c6a3b";
   const postSide = monaco ? "#c9c0ae" : "#734b26";
   const plinth = monaco ? "#d4ccb8" : "#6b5d4e";
@@ -3971,7 +4049,7 @@ function drawBeachGate(ctx: CanvasRenderingContext2D, layout: SceneLayout, theme
 function drawBeachStageCanopy(ctx: CanvasRenderingContext2D, layout: SceneLayout, theme: DioramaTheme, time: number) {
   const stage = layout.props.find((p) => p.kind === "stage");
   if (!stage) return;
-  const monaco = theme.style === "monaco";
+  const monaco = theme.style === "ibiza" || theme.style === "barcelona";
   const wood = monaco ? "#c8a26a" : "#9a6434";
   const posts = [gridToWorld(4, 0), gridToWorld(9, 0), gridToWorld(4, 2), gridToWorld(9, 2)];
   const postH = 96;
@@ -4019,7 +4097,7 @@ function drawBeachSurround(ctx: CanvasRenderingContext2D, layout: SceneLayout, t
     maxY = Math.max(maxY, t.y);
   }
   const pad = 3;
-  const monaco = theme.style === "monaco";
+  const monaco = theme.style === "ibiza" || theme.style === "barcelona";
   const sandBase = monaco ? "#ded3be" : "#cbb38a";
   const waterBase = monaco ? "#1d6591" : "#103550";
 
@@ -4126,18 +4204,18 @@ function lineArray(ctx: CanvasRenderingContext2D, x: number, y: number, accent: 
 }
 
 function drawBeachFestivalRig(ctx: CanvasRenderingContext2D, layout: SceneLayout, theme: DioramaTheme, time: number, pulse: number) {
-  const miami = theme.style === "miami";
+  const miami = theme.style === "miami" || theme.style === "rio";
   const metal = miami ? "#aeb9c9" : "#bcc6d4";
   const beam = miami ? "#38bdf8" : "#eab665";
   const H = 118;
-  const back = [gridToWorld(3.6, -0.2), gridToWorld(9.4, -0.2)];
-  const front = [gridToWorld(3.6, 2.4), gridToWorld(9.4, 2.4)];
+  const back = [gridToWorld(5.6, -0.2), gridToWorld(11.4, -0.2)];
+  const front = [gridToWorld(5.6, 2.4), gridToWorld(11.4, 2.4)];
   const top = (p: { x: number; y: number }) => ({ x: p.x, y: p.y - H });
 
   // Extremely subtle, tasteful light beams so they never wash out the solid stage below
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  const spots = [gridToWorld(4.5, 0.4), gridToWorld(6.5, 0.2), gridToWorld(8.5, 0.4)];
+  const spots = [gridToWorld(6.5, 0.4), gridToWorld(8.5, 0.2), gridToWorld(10.5, 0.4)];
   spots.forEach((sp, i) => {
     const sway = Math.sin(time * 0.75 + i * 1.7) * 28;
     const beamCol = i === 1 ? theme.neonB : beam;
@@ -4173,7 +4251,7 @@ function drawBeachFestivalRig(ctx: CanvasRenderingContext2D, layout: SceneLayout
   trussBeam(ctx, top(front[0]), top(front[1]), 4.5, metal);
 
   // Solid beveled wedge floor monitors along stage lip
-  for (const mx of [5.2, 7.8]) {
+  for (const mx of [7.2, 9.8]) {
     const m = gridToWorld(mx, 2.7);
     contactShadow(ctx, m.x, m.y + 2, 12, 6, 0.36);
     isoBeveledBox(ctx, m.x, m.y, 18, 12, 8.5, "#2b3444", "#141923", "#1b2230", 1.2);
@@ -4181,8 +4259,8 @@ function drawBeachFestivalRig(ctx: CanvasRenderingContext2D, layout: SceneLayout
 }
 
 function drawBeachLampsAndCabanas(ctx: CanvasRenderingContext2D, theme: DioramaTheme, time: number) {
-  const miami = theme.style === "miami";
-  const lamps: [number, number][] = [[1.5, 5], [12.5, 5], [2, 9.5], [11, 9.5], [4, 10.8], [9, 10.8]];
+  const miami = theme.style === "miami" || theme.style === "rio";
+  const lamps: [number, number][] = [[0.6, 5], [16.5, 5], [0.8, 10.5], [16.5, 10.5], [5, 12.8], [11, 12.8]];
   for (const [gx, gy] of lamps) {
     const c = gridToWorld(gx, gy);
     contactShadow(ctx, c.x, c.y + 2, 10, 5, 0.32);
@@ -4200,8 +4278,8 @@ function drawBeachLampsAndCabanas(ctx: CanvasRenderingContext2D, theme: DioramaT
 
   // Architectural teak cabanas with draped curved linen canopies & plush rounded daybeds
   const cabanas: [number, number, string][] = miami
-    ? [[1, 7.5, "#ebe4d6"], [12.6, 8, "#e3dac8"]]
-    : [[1, 7.5, "#f2ede3"], [12.6, 8, "#eae2d0"]];
+    ? [[0.3, 10.2, "#ebe4d6"]]
+    : [[0.3, 10.2, "#f2ede3"], [16.6, 10.2, "#eae2d0"]];
   for (const [gx, gy, col] of cabanas) {
     const c = gridToWorld(gx, gy);
     contactShadow(ctx, c.x, c.y + 5, 34, 17, 0.34);
@@ -4503,5 +4581,400 @@ function drawUndergroundHaze(ctx: CanvasRenderingContext2D, w: number, h: number
   g.addColorStop(1, "rgba(0,0,0,0.34)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+
+
+// ---------- Visible Stage Queue Line ----------
+function drawStageQueue(ctx: CanvasRenderingContext2D, layout: SceneLayout, opts: RenderOptions) {
+  const spots = layout.queueSpots ?? [];
+  if (spots.length === 0) return;
+  const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
+  const accent = venue?.accentColor ?? "#38bdf8";
+  const secondary = venue?.secondaryColor ?? "#f59e0b";
+  const queuedCount = opts.stageQueueIds?.length ?? 0;
+
+  ctx.save();
+  ctx.strokeStyle = alpha(accent, 0.55);
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  for (let i = spots.length - 1; i >= 0; i--) {
+    const pt = gridToWorld(spots[i].x, spots[i].y);
+    if (i === spots.length - 1) ctx.moveTo(pt.x, pt.y);
+    else ctx.lineTo(pt.x, pt.y);
+  }
+  if (layout.stageSpot) {
+    const st = gridToWorld(layout.stageSpot.x - 1.2, layout.stageSpot.y + 0.35);
+    ctx.lineTo(st.x, st.y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const postCoords = spots.map((sp) => gridToWorld(sp.x, sp.y + 0.48));
+  ctx.strokeStyle = "#b91c1c";
+  ctx.lineWidth = 2.6;
+  for (let i = 0; i < postCoords.length - 1; i++) {
+    const a = postCoords[i];
+    const b = postCoords[i + 1];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2 + 5;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y - 14);
+    ctx.quadraticCurveTo(mx, my - 11, b.x, b.y - 14);
+    ctx.stroke();
+  }
+  for (const pt of postCoords) {
+    contactShadow(ctx, pt.x, pt.y + 1, 5, 2.6, 0.4);
+    ctx.fillStyle = "#1f2937";
+    ellipse(ctx, pt.x, pt.y, 4.2, 2.2);
+    ctx.fill();
+    ctx.strokeStyle = "#e5b869";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(pt.x, pt.y - 15);
+    ctx.stroke();
+    ctx.fillStyle = "#fcd34d";
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y - 16, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  spots.forEach((sp, idx) => {
+    const pt = gridToWorld(sp.x, sp.y);
+    const occupied = idx < queuedCount;
+    ellipse(ctx, pt.x, pt.y, 17, 9);
+    ctx.fillStyle = occupied ? alpha(secondary, 0.28) : alpha(accent, 0.16);
+    ctx.fill();
+    ctx.strokeStyle = occupied ? alpha(secondary, 0.85) : alpha(accent, 0.65);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.font = "800 10px -apple-system, Segoe UI, Roboto, sans-serif";
+    ctx.fillStyle = "#f8fafc";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(idx + 1), pt.x, pt.y);
+  });
+
+  const lblPt = gridToWorld(spots[spots.length - 1].x - 0.1, spots[spots.length - 1].y + 0.95);
+  rr(ctx, lblPt.x - 46, lblPt.y - 9, 92, 17, 8);
+  ctx.fillStyle = "rgba(10, 15, 28, 0.82)";
+  ctx.fill();
+  ctx.strokeStyle = alpha(accent, 0.6);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.font = "700 8.5px -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.fillStyle = "#e2e8f0";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("STAGE QUEUE →", lblPt.x, lblPt.y - 0.5);
+  ctx.restore();
+}
+
+// ---------- Original City Signage, Billboards & Architectural Dressing ----------
+function drawVenueSignageAndDressing(
+  ctx: CanvasRenderingContext2D,
+  layout: SceneLayout,
+  venue: VenueInfo,
+  theme: DioramaTheme,
+  time: number,
+  pulse: number
+) {
+  ctx.save();
+
+  const signCenter = gridToWorld(8.5, -0.55);
+  const sx = signCenter.x;
+  const sy = signCenter.y - 106;
+  const mainText = venue.signage[0];
+  const subText = venue.signage[1];
+
+  ctx.font = "800 12px -apple-system, Segoe UI, Roboto, sans-serif";
+  const mainW = ctx.measureText(mainText).width;
+  ctx.font = "700 9px -apple-system, Segoe UI, Roboto, sans-serif";
+  const subW = ctx.measureText(subText).width;
+  const boxW = Math.max(mainW, subW) + 38;
+  const boxH = 40;
+
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 3.2;
+  for (const dx of [-boxW * 0.34, boxW * 0.34]) {
+    ctx.beginPath();
+    ctx.moveTo(sx + dx, sy + boxH / 2);
+    ctx.lineTo(sx + dx, sy + boxH / 2 + 44);
+    ctx.stroke();
+  }
+
+  glow(ctx, sx, sy, boxW * 0.55, venue.accentColor, 0.22 + pulse * 0.1);
+
+  rr(ctx, sx - boxW / 2, sy - boxH / 2, boxW, boxH, 9);
+  ctx.fillStyle = "rgba(11, 16, 28, 0.94)";
+  ctx.fill();
+  ctx.strokeStyle = venue.accentColor;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  rr(ctx, sx - boxW / 2 + 3, sy - boxH / 2 + 3, boxW - 6, boxH - 6, 6);
+  ctx.strokeStyle = alpha(venue.secondaryColor, 0.55);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.font = "800 11.5px -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.fillStyle = "#f8fafc";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(mainText, sx, sy - 6.5);
+
+  ctx.font = "700 8.5px -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.fillStyle = venue.accentColor;
+  ctx.fillText(subText, sx, sy + 9.5);
+
+  if (venue.id === "bangkok-nightlife") {
+    const pts = [1, 2.5, 4, 13, 14.5, 16].map((gx) => gridToWorld(gx, 0.1));
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const bob = Math.sin(time * 2.1 + i) * 1.5;
+      const col = i % 2 === 0 ? "#f59e0b" : "#ec4899";
+      glow(ctx, p.x, p.y - 54 + bob, 22, col, 0.34);
+      ellipse(ctx, p.x, p.y - 54 + bob, 6.5, 8.5);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    const pool = gridToWorld(15, 8.5);
+    glow(ctx, pool.x, pool.y - 8, 56, "#38bdf8", 0.18 + 0.06 * Math.sin(time * 2.2));
+  } else if (venue.id === "berlin-underground") {
+    const a = gridToWorld(2, 0.2);
+    const b = gridToWorld(15, 0.2);
+    trussBeam(ctx, { x: a.x, y: a.y - 108 }, { x: b.x, y: b.y - 108 }, 5, "#475569");
+    for (const gx of [4, 8.5, 13]) {
+      const sp = gridToWorld(gx, 0.4);
+      const col = gx === 8.5 ? "#f59e0b" : "#22d3ee";
+      const g = ctx.createLinearGradient(sp.x, sp.y - 106, sp.x, sp.y + 42);
+      g.addColorStop(0, alpha(col, 0.2 + pulse * 0.12));
+      g.addColorStop(1, alpha(col, 0));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(sp.x - 5, sp.y - 106);
+      ctx.lineTo(sp.x + 5, sp.y - 106);
+      ctx.lineTo(sp.x + 32, sp.y + 42);
+      ctx.lineTo(sp.x - 32, sp.y + 42);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (venue.id === "ibiza-superclub" || venue.id === "barcelona-mediterranean") {
+    const archCol = venue.id === "ibiza-superclub" ? "#f1ece3" : "#c7aa82";
+    const archStroke = venue.id === "ibiza-superclub" ? "#d6cbb8" : "#9c7e57";
+    for (const gx of [2.5, 14.5]) {
+      const p = gridToWorld(gx, 0.6);
+      ctx.fillStyle = archCol;
+      ctx.strokeStyle = archStroke;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 20, p.y);
+      ctx.lineTo(p.x - 20, p.y - 54);
+      ctx.arc(p.x, p.y - 54, 20, Math.PI, 0);
+      ctx.lineTo(p.x + 20, p.y);
+      ctx.lineTo(p.x + 12, p.y);
+      ctx.lineTo(p.x + 12, p.y - 48);
+      ctx.arc(p.x, p.y - 48, 12, 0, Math.PI, true);
+      ctx.lineTo(p.x - 12, p.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (venue.id === "rio-carnival") {
+    const colors = ["#10b981", "#facc15", "#06b6d4", "#f97316"];
+    for (const span of [[1, 5.2], [11.8, 16]] as const) {
+      const p0 = gridToWorld(span[0], 0.3);
+      const p1 = gridToWorld(span[1], 0.3);
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y - 68);
+      ctx.quadraticCurveTo((p0.x + p1.x) / 2, (p0.y + p1.y) / 2 - 48, p1.x, p1.y - 68);
+      ctx.stroke();
+      for (let i = 1; i <= 7; i++) {
+        const u = i / 8;
+        const bx = p0.x + (p1.x - p0.x) * u;
+        const by = p0.y + (p1.y - p0.y) * u - 68 + Math.sin(u * Math.PI) * 10;
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.beginPath();
+        ctx.moveTo(bx - 5, by);
+        ctx.lineTo(bx + 5, by);
+        ctx.lineTo(bx, by + 11);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  } else if (venue.id === "nyc-boroughs") {
+    for (const gx of [2, 3.6, 13.4, 15]) {
+      const p = gridToWorld(gx, 0.25);
+      rr(ctx, p.x - 16, p.y - 72, 32, 42, 3);
+      ctx.fillStyle = "#2b1c15";
+      ctx.fill();
+      ctx.strokeStyle = "#c49a62";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      for (let r = 0; r < 3; r++) {
+        const ry = p.y - 64 + r * 13;
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(p.x - 13, ry, 26, 8);
+        for (let k = 0; k < 5; k++) {
+          ctx.fillStyle = k % 2 === 0 ? "#f59e0b" : "#38bdf8";
+          ctx.fillRect(p.x - 11 + k * 5, ry + 1, 2.5, 6);
+        }
+      }
+    }
+  } else if (venue.id === "las-vegas-strip") {
+    const pillars: [number, number, string][] = [
+      [4.5, 5.5, "#06b6d4"],
+      [12.5, 5.5, "#d946ef"],
+      [5.5, 10.2, "#d946ef"],
+      [11.5, 10.2, "#06b6d4"]
+    ];
+    for (const [gx, gy, col] of pillars) {
+      const p = gridToWorld(gx, gy);
+      isoBeveledBox(ctx, p.x, p.y, 12, 7, 68, "#262c42", "#141826", "#101420", 1);
+      ctx.fillStyle = alpha(col, 0.85 + 0.15 * Math.sin(time * 3 + gx));
+      ctx.fillRect(p.x - 2, p.y - 62, 4, 54);
+      glow(ctx, p.x, p.y - 36, 26, col, 0.24 + pulse * 0.1);
+    }
+  } else if (venue.id === "amsterdam-canals") {
+    for (const [gx, col] of [[13.5, "#7c3f2c"], [15.5, "#475569"]] as const) {
+      const p = gridToWorld(gx, -0.3);
+      ctx.fillStyle = col;
+      ctx.fillRect(p.x - 18, p.y - 92, 36, 62);
+      ctx.fillRect(p.x - 12, p.y - 102, 24, 10);
+      ctx.fillRect(p.x - 6, p.y - 110, 12, 8);
+      ctx.fillStyle = "#fde68a";
+      for (const dx of [-10, 3]) {
+        ctx.fillRect(p.x + dx, p.y - 82, 7, 11);
+        ctx.fillRect(p.x + dx, p.y - 64, 7, 11);
+      }
+    }
+    const p0 = gridToWorld(1, 0.2);
+    const p1 = gridToWorld(5.2, 0.2);
+    for (let i = 1; i <= 6; i++) {
+      const u = i / 7;
+      const bx = p0.x + (p1.x - p0.x) * u;
+      const by = p0.y + (p1.y - p0.y) * u - 58;
+      ctx.fillStyle = i % 2 === 0 ? "#f97316" : "#fbbf24";
+      ctx.beginPath();
+      ctx.moveTo(bx - 5, by);
+      ctx.lineTo(bx + 5, by);
+      ctx.lineTo(bx, by + 10);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (venue.id === "miami-wynwood") {
+    for (const [gx, gy] of [[2.2, 0.5], [14.5, 0.5]] as const) {
+      const p = gridToWorld(gx, gy);
+      rr(ctx, p.x - 28, p.y - 64, 56, 42, 4);
+      ctx.fillStyle = "#111827";
+      ctx.fill();
+      ctx.strokeStyle = "#ec4899";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#06b6d4";
+      ctx.beginPath();
+      ctx.moveTo(p.x - 24, p.y - 26);
+      ctx.lineTo(p.x - 4, p.y - 58);
+      ctx.lineTo(p.x + 12, p.y - 26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(p.x + 12, p.y - 46, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ec4899";
+      ctx.fillRect(p.x - 22, p.y - 36, 44, 5);
+    }
+  } else if (venue.id === "budapest-ruin-sparty") {
+    const spans: [[number, number], [number, number]][] = [
+      [[1, 1], [15, 2]],
+      [[1, 4], [15, 5]],
+      [[2, 8], [14, 9]]
+    ];
+    for (const [aG, bG] of spans) {
+      const a = gridToWorld(aG[0], aG[1]);
+      const b = gridToWorld(bG[0], bG[1]);
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.25)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y - 84);
+      ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 66, b.x, b.y - 84);
+      ctx.stroke();
+      for (let i = 1; i <= 7; i++) {
+        const u = i / 8;
+        const lx = a.x + (b.x - a.x) * u;
+        const ly = a.y + (b.y - a.y) * u - 84 + Math.sin(u * Math.PI) * 9;
+        glow(ctx, lx, ly, 12, "#fbbf24", 0.36 + 0.08 * Math.sin(time * 2.2 + i));
+        ctx.fillStyle = "#fef3c7";
+        ctx.beginPath();
+        ctx.arc(lx, ly, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    for (let i = 0; i < 6; i++) {
+      const gx = 7.4 + (i % 3) * 1.1;
+      const gy = 6.6 + Math.floor(i / 3) * 1.5;
+      const p = gridToWorld(gx, gy);
+      const lift = ((time * 14 + i * 11) % 34);
+      const alphaSteam = Math.sin((lift / 34) * Math.PI) * 0.24;
+      ellipse(ctx, p.x + Math.sin(time * 1.5 + i) * 6, p.y - 6 - lift, 14 + lift * 0.25, 7 + lift * 0.12);
+      ctx.fillStyle = "rgba(153, 246, 228, " + alphaSteam.toFixed(3) + ")";
+      ctx.fill();
+    }
+  }
+
+  void layout;
+  void theme;
+  ctx.restore();
+}
+
+function drawCityBackdropAccents(ctx: CanvasRenderingContext2D, w: number, h: number, time: number, venueId: string) {
+  ctx.save();
+  if (venueId === "bangkok-nightlife") {
+    ctx.fillStyle = "rgba(251, 191, 36, 0.22)";
+    for (const rx of [0.16, 0.84]) {
+      const bx = w * rx;
+      const by = h * 0.56;
+      ctx.beginPath();
+      ctx.moveTo(bx - 16, by);
+      ctx.lineTo(bx - 6, by - 46);
+      ctx.lineTo(bx, by - 72);
+      ctx.lineTo(bx + 6, by - 46);
+      ctx.lineTo(bx + 16, by);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (venueId === "rio-carnival") {
+    ctx.fillStyle = "rgba(15, 42, 62, 0.72)";
+    ctx.beginPath();
+    ctx.moveTo(w * 0.72, h * 0.52);
+    ctx.quadraticCurveTo(w * 0.81, h * 0.28, w * 0.88, h * 0.52);
+    ctx.closePath();
+    ctx.fill();
+  } else if (venueId === "las-vegas-strip") {
+    for (const rx of [0.22, 0.78]) {
+      const sx = w * rx;
+      const sway = Math.sin(time * 0.6 + rx * 10) * 50;
+      const g = ctx.createLinearGradient(sx, h * 0.65, sx + sway, 0);
+      g.addColorStop(0, "rgba(217, 70, 239, 0.16)");
+      g.addColorStop(1, "rgba(6, 182, 212, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(sx - 6, h * 0.65);
+      ctx.lineTo(sx + 6, h * 0.65);
+      ctx.lineTo(sx + sway + 36, 0);
+      ctx.lineTo(sx + sway - 36, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
   ctx.restore();
 }

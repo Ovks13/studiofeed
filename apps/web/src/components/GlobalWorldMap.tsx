@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { VENUES, VenueId, VenueInfo } from "@studiofeed/shared";
+import { DEFAULT_VENUE_ID, VENUES, VenueId, VenueInfo } from "@studiofeed/shared";
 import { buildVenueLayout } from "../data/WorldLayouts";
 import { renderScene, RenderCharacter } from "../engine/IsoRenderer";
 import { MapPin, Users, Compass, Navigation } from "lucide-react";
@@ -121,14 +121,16 @@ interface VenuePinMeta {
 }
 
 const VENUE_PINS: VenuePinMeta[] = [
-  { id: "seattle-underground", lon: -122.3, lat: 47.6, shortLabel: "Seattle", region: "Pacific NW, USA", labelDx: -12, labelDy: -10, anchor: "end" },
-  { id: "la-rooftop", lon: -118.2, lat: 34.0, shortLabel: "Los Angeles", region: "California, USA", labelDx: -12, labelDy: 16, anchor: "end" },
-  { id: "ny-rooftop", lon: -74.0, lat: 40.7, shortLabel: "New York", region: "East Coast, USA", labelDx: 12, labelDy: -8, anchor: "start" },
-  { id: "miami-beach", lon: -80.2, lat: 25.8, shortLabel: "Miami", region: "South Florida, USA", labelDx: 12, labelDy: 14, anchor: "start" },
-  { id: "germany-underground", lon: 13.4, lat: 52.5, shortLabel: "Berlin", region: "Germany", labelDx: 11, labelDy: -10, anchor: "start" },
-  { id: "monaco-beach", lon: 7.4, lat: 43.7, shortLabel: "Monaco", region: "French Riviera", labelDx: -11, labelDy: 16, anchor: "end" },
-  { id: "korea-loft", lon: 127.0, lat: 37.6, shortLabel: "Seoul", region: "South Korea", labelDx: -12, labelDy: -10, anchor: "end" },
-  { id: "tokyo-lounge", lon: 139.7, lat: 35.7, shortLabel: "Tokyo", region: "Japan", labelDx: 12, labelDy: 15, anchor: "start" }
+  { id: "bangkok-nightlife", lon: 100.50, lat: 13.75, shortLabel: "Bangkok", region: "Southeast Asia", labelDx: 12, labelDy: 4, anchor: "start" },
+  { id: "berlin-underground", lon: 13.40, lat: 52.52, shortLabel: "Berlin", region: "Central Europe", labelDx: 12, labelDy: -10, anchor: "start" },
+  { id: "ibiza-superclub", lon: 1.43, lat: 38.91, shortLabel: "Ibiza", region: "Balearic Islands", labelDx: -12, labelDy: 16, anchor: "end" },
+  { id: "rio-carnival", lon: -43.17, lat: -22.91, shortLabel: "Rio de Janeiro", region: "South America", labelDx: 12, labelDy: 4, anchor: "start" },
+  { id: "nyc-boroughs", lon: -74.01, lat: 40.71, shortLabel: "New York City", region: "East Coast, USA", labelDx: 12, labelDy: -6, anchor: "start" },
+  { id: "las-vegas-strip", lon: -115.14, lat: 36.17, shortLabel: "Las Vegas", region: "Southwest, USA", labelDx: -12, labelDy: 4, anchor: "end" },
+  { id: "amsterdam-canals", lon: 4.90, lat: 52.37, shortLabel: "Amsterdam", region: "Western Europe", labelDx: -12, labelDy: -10, anchor: "end" },
+  { id: "miami-wynwood", lon: -80.19, lat: 25.76, shortLabel: "Miami", region: "South Florida, USA", labelDx: 12, labelDy: 12, anchor: "start" },
+  { id: "barcelona-mediterranean", lon: 2.17, lat: 41.39, shortLabel: "Barcelona", region: "Mediterranean Coast", labelDx: -13, labelDy: 2, anchor: "end" },
+  { id: "budapest-ruin-sparty", lon: 19.04, lat: 47.50, shortLabel: "Budapest", region: "Central Europe", labelDx: 13, labelDy: 9, anchor: "start" }
 ];
 
 const VIBE_LABELS: Record<VenueInfo["vibe"], string> = {
@@ -173,13 +175,13 @@ function VenueLivePreview({ venue }: { venue: VenueInfo }) {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const t = nowMs / 1000;
-      const zoom = Math.min(cssW / 900, cssH / 480);
+      const zoom = Math.min(cssW / 1160, cssH / 620);
       renderScene(ctx, cssW, cssH, {
         layout,
         scene: { type: "venue", venue },
         furniture: [],
         characters: chars,
-        camera: { x: 6.5, y: 5.3 },
+        camera: { x: 8.6, y: 6.4 },
         zoom,
         time: t,
         audioPulse: 0.16 + 0.1 * Math.sin(t * 2.6),
@@ -216,7 +218,7 @@ export function GlobalWorldMap({
   currentVenueId: VenueId | null;
   onTravel: (venueId: VenueId) => void;
 }) {
-  const [selectedId, setSelectedId] = useState<VenueId>(currentVenueId ?? "ny-rooftop");
+  const [selectedId, setSelectedId] = useState<VenueId>(currentVenueId ?? DEFAULT_VENUE_ID);
   const selectedVenue = useMemo(
     () => VENUES.find((v) => v.id === selectedId) ?? VENUES[0],
     [selectedId]
@@ -233,7 +235,7 @@ export function GlobalWorldMap({
       <div className="world-map-stage">
         <div className="world-map-hud-bar">
           <span className="world-map-hud-badge">
-            <Compass size={13} /> GLOBAL VENUES · 8 LOCATIONS
+            <Compass size={13} /> GLOBAL NIGHTLIFE · 10 CITIES
           </span>
           <span className="world-map-hud-hint">Click any pin to preview</span>
         </div>
@@ -428,6 +430,24 @@ export function GlobalWorldMap({
             <MapPin size={13} /> {selectedVenue.city} · {selectedPin.region}
           </div>
           <p className="venue-preview-desc">{selectedVenue.tagline}</p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "6px", marginBottom: "8px" }}>
+            {selectedVenue.themeTags.map((tag) => (
+              <span
+                key={tag}
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  padding: "2px 8px",
+                  borderRadius: "999px",
+                  background: "rgba(148, 163, 184, 0.14)",
+                  border: "1px solid rgba(148, 163, 184, 0.28)",
+                  color: "#e2e8f0"
+                }}
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
           <div className="venue-preview-actions">
             {isHere ? (
               <span className="venue-here-badge">
