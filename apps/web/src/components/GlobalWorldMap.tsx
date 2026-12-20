@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_VENUE_ID, VENUES, VenueId, VenueInfo } from "@studiofeed/shared";
 import { buildVenueLayout } from "../data/WorldLayouts";
 import { renderScene, RenderCharacter } from "../engine/IsoRenderer";
-import { MapPin, Users, Compass, Navigation } from "lucide-react";
+import { MapPin, Users, Heart } from "lucide-react";
+import { drawAvatarPreview } from "../engine/IsoRenderer";
+import type { AvatarConfig } from "@studiofeed/shared";
 
 // Equirectangular projection matching 1000 x 480 viewBox (lon -180..180, lat 78..-58)
 function project(lon: number, lat: number): [number, number] {
@@ -211,259 +213,368 @@ function VenueLivePreview({ venue }: { venue: VenueInfo }) {
   );
 }
 
+export type NavTab = "public" | "studios" | "auras";
+
+export interface NavAuraEntry {
+  key: string;
+  name: string;
+  where: string;
+  venueId: VenueId | null;
+  roomId: string | null;
+  friendsCount: number;
+  trackLikes: number;
+  isFriend: boolean;
+  isSelf?: boolean;
+  avatar: AvatarConfig;
+}
+
+function CrowdMeter({ filled }: { filled: number }) {
+  return (
+    <span className="sfn-meter" aria-label={"Crowd level " + filled + " of 6"} title={"Crowd " + filled + "/6"}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <i key={i} className={i < filled ? "on" : ""} />
+      ))}
+    </span>
+  );
+}
+
+function AuraAvatar({ avatar }: { avatar: AvatarConfig }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    if (ref.current) drawAvatarPreview(ref.current, avatar, "S");
+  }, [avatar]);
+  return <canvas ref={ref} width={84} height={104} className="sfn-aura-avatar" />;
+}
+
+const MAX_CROWD = Math.max(...VENUES.map((v) => v.baseCrowd));
+function crowdDots(v: VenueInfo): number {
+  return Math.max(1, Math.min(6, Math.round((v.baseCrowd / MAX_CROWD) * 6)));
+}
+
 export function GlobalWorldMap({
   currentVenueId,
-  onTravel
+  currentRoomId,
+  onTravel,
+  onClose,
+  initialTab = "public",
+  studios,
+  studiosCount,
+  auras,
+  onOpenProfile
 }: {
   currentVenueId: VenueId | null;
+  currentRoomId: string | null;
   onTravel: (venueId: VenueId) => void;
+  onClose: () => void;
+  initialTab?: NavTab;
+  studios: React.ReactNode;
+  studiosCount: string;
+  auras: NavAuraEntry[];
+  onOpenProfile: (key: string) => void;
 }) {
+  const [tab, setTab] = useState<NavTab>(initialTab);
   const [selectedId, setSelectedId] = useState<VenueId>(currentVenueId ?? DEFAULT_VENUE_ID);
-  const selectedVenue = useMemo(
-    () => VENUES.find((v) => v.id === selectedId) ?? VENUES[0],
-    [selectedId]
-  );
-  const selectedPin = useMemo(
-    () => VENUE_PINS.find((p) => p.id === selectedVenue.id) ?? VENUE_PINS[0],
-    [selectedVenue.id]
-  );
-  const isHere = currentVenueId === selectedVenue.id;
+  const [hoverId, setHoverId] = useState<VenueId | null>(null);
+  const [bottomTab, setBottomTab] = useState<"preview" | "help">(currentVenueId ? "preview" : "help");
+  const [selectedAura, setSelectedAura] = useState<string | null>(null);
+  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const selectedVenue = useMemo(() => VENUES.find((v) => v.id === selectedId) ?? VENUES[0], [selectedId]);
+
+  const selectVenue = (id: VenueId, scroll = false) => {
+    setSelectedId(id);
+    setBottomTab("preview");
+    if (scroll) rowRefs.current[id]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+
+  const aura = auras.find((a) => a.key === selectedAura) ?? null;
 
   return (
-    <div className="world-map-wrap">
-      {/* Stylized Global Vector Map */}
-      <div className="world-map-stage">
-        <div className="world-map-hud-bar">
-          <span className="world-map-hud-badge">
-            <Compass size={13} /> GLOBAL NIGHTLIFE · 10 CITIES
-          </span>
-          <span className="world-map-hud-hint">Click any pin to preview</span>
-        </div>
+    <div className="sfn-card" role="dialog" aria-modal="true" aria-label="StudioFeed Navigation">
+      <div className="sfn-header">
+        <span className="sfn-title">StudioFeed Navigation</span>
+        <button type="button" className="sfn-close" onClick={onClose} aria-label="Close navigation">
+          ×
+        </button>
+      </div>
 
-        <svg
-          className="world-map-svg"
-          viewBox="0 0 1000 480"
-          role="img"
-          aria-label="Global StudioFeed World Map"
-        >
-          <defs>
-            <radialGradient id="sfOceanGrad" cx="50%" cy="45%" r="65%">
-              <stop offset="0%" stopColor="#0f2547" />
-              <stop offset="60%" stopColor="#09162e" />
-              <stop offset="100%" stopColor="#050b18" />
-            </radialGradient>
-            <linearGradient id="sfLandGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#223b5e" />
-              <stop offset="100%" stopColor="#14253e" />
-            </linearGradient>
-            <filter id="sfPinGlow" x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
+      <div className="sfn-tabs" role="tablist" aria-label="Navigation sections">
+        {(
+          [
+            ["public", "Public View"],
+            ["studios", "User Studios"],
+            ["auras", "Auras"]
+          ] as [NavTab, string][]
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={"sfn-tab" + (tab === id ? " active" : "")}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-          <rect x="0" y="0" width="1000" height="480" fill="url(#sfOceanGrad)" />
+      <div className="sfn-panel">
+        {tab === "public" && (
+          <>
+            <div className="sfn-map">
+              <svg className="sfn-map-svg" viewBox="0 0 1000 440" preserveAspectRatio="xMidYMid slice" role="img" aria-label="StudioFeed world map with 10 nightlife cities">
+                <defs>
+                  <radialGradient id="sfnOcean" cx="50%" cy="45%" r="70%">
+                    <stop offset="0%" stopColor="#132744" />
+                    <stop offset="100%" stopColor="#070d1a" />
+                  </radialGradient>
+                  <linearGradient id="sfnLand" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#334a6e" />
+                    <stop offset="100%" stopColor="#1d2f4c" />
+                  </linearGradient>
+                </defs>
+                <rect x="0" y="0" width="1000" height="480" fill="url(#sfnOcean)" />
+                <g stroke="rgba(125, 211, 252, 0.08)" strokeWidth="1">
+                  {[-120, -60, 0, 60, 120].map((lon) => {
+                    const [x] = project(lon, 0);
+                    return <line key={"lon" + lon} x1={x} y1={0} x2={x} y2={480} />;
+                  })}
+                  {[60, 0, -30].map((lat) => {
+                    const [, y] = project(0, lat);
+                    return <line key={"lat" + lat} x1={0} y1={y} x2={1000} y2={y} />;
+                  })}
+                </g>
+                <g fill="url(#sfnLand)" stroke="rgba(148, 197, 255, 0.45)" strokeWidth="1.4" strokeLinejoin="round">
+                  {CONTINENT_PATHS.map((d, i) => (
+                    <path key={i} d={d} />
+                  ))}
+                </g>
+                {VENUE_PINS.map((pin) => {
+                  const v = VENUES.find((vv) => vv.id === pin.id);
+                  if (!v) return null;
+                  const [x, y] = project(pin.lon, pin.lat);
+                  const active = selectedVenue.id === pin.id && bottomTab === "preview";
+                  const hovered = hoverId === pin.id;
+                  const here = currentVenueId === pin.id;
+                  return (
+                    <g
+                      key={pin.id}
+                      className={"sfn-pin" + (active ? " active" : "") + (hovered ? " hovered" : "")}
+                      transform={"translate(" + x + ", " + y + ")"}
+                      onClick={() => selectVenue(pin.id, true)}
+                      onMouseEnter={() => setHoverId(pin.id)}
+                      onMouseLeave={() => setHoverId(null)}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={v.name + ", " + v.city}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          selectVenue(pin.id, true);
+                        }
+                      }}
+                    >
+                      <title>{v.name + " · " + v.city}</title>
+                      <circle r="22" fill="transparent" />
+                      {(active || hovered) && <circle r="17" fill={v.accentColor} opacity="0.3" className="map-pin-pulse" />}
+                      {here && <circle r="12" fill="none" stroke="#f8fafc" strokeWidth="2" strokeDasharray="3 3" opacity="0.9" />}
+                      <circle r={active || hovered ? 8 : 6.5} fill={v.accentColor} stroke="#050b18" strokeWidth="2.2" />
+                      <circle r="2.4" fill="#ffffff" />
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
 
-          {/* Subtle lat/lon graticule */}
-          <g stroke="rgba(56, 189, 248, 0.1)" strokeWidth="1">
-            {[-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150].map((lon) => {
-              const [x] = project(lon, 0);
-              return <line key={"lon-" + lon} x1={x} y1={0} x2={x} y2={480} />;
-            })}
-            {[60, 30, 0, -30].map((lat) => {
-              const [, y] = project(0, lat);
-              return (
-                <line
-                  key={"lat-" + lat}
-                  x1={0}
-                  y1={y}
-                  x2={1000}
-                  y2={y}
-                  strokeDasharray={lat === 0 ? "6 5" : undefined}
-                  stroke={lat === 0 ? "rgba(56, 189, 248, 0.22)" : undefined}
-                />
-              );
-            })}
-          </g>
+            <div className="sfn-list" role="list" aria-label="Public venues">
+              {VENUE_PINS.map((pin) => {
+                const v = VENUES.find((vv) => vv.id === pin.id)!;
+                const active = selectedVenue.id === pin.id && bottomTab === "preview";
+                const hovered = hoverId === pin.id;
+                const here = currentVenueId === pin.id;
+                return (
+                  <div
+                    key={pin.id}
+                    role="listitem"
+                    ref={(el) => {
+                      rowRefs.current[pin.id] = el;
+                    }}
+                    className={"sfn-row" + (active ? " active" : "") + (hovered ? " hovered" : "") + (here ? " here" : "")}
+                    onMouseEnter={() => setHoverId(pin.id)}
+                    onMouseLeave={() => setHoverId(null)}
+                  >
+                    <CrowdMeter filled={crowdDots(v)} />
+                    <button type="button" className="sfn-row-name" onClick={() => selectVenue(pin.id)} title={v.city}>
+                      <span className="sfn-row-dot" style={{ background: v.accentColor }} />
+                      {v.name}
+                      {here && <span className="sfn-here-tag">Here</span>}
+                    </button>
+                    <button type="button" className="sfn-go" onClick={() => onTravel(pin.id)} aria-label={"Go to " + v.name}>
+                      Go!
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
 
-          {/* Continents */}
-          <g fill="url(#sfLandGrad)" stroke="rgba(96, 165, 250, 0.36)" strokeWidth="1.25" strokeLinejoin="round">
-            {CONTINENT_PATHS.map((d, i) => (
-              <path key={i} d={d} />
-            ))}
-          </g>
-
-          {/* Subtle connecting flight arcs between selected venue and current venue */}
-          {currentVenueId && currentVenueId !== selectedVenue.id && (() => {
-            const fromMeta = VENUE_PINS.find((p) => p.id === currentVenueId);
-            if (!fromMeta) return null;
-            const [x1, y1] = project(fromMeta.lon, fromMeta.lat);
-            const [x2, y2] = project(selectedPin.lon, selectedPin.lat);
-            const mx = (x1 + x2) / 2;
-            const my = Math.min(y1, y2) - Math.min(70, Math.abs(x2 - x1) * 0.16);
-            return (
-              <path
-                d={`M${x1},${y1} Q${mx},${my} ${x2},${y2}`}
-                fill="none"
-                stroke={selectedVenue.accentColor}
-                strokeWidth="2"
-                strokeDasharray="5 5"
-                opacity="0.7"
-              />
-            );
-          })()}
-
-          {/* Interactive Venue Pins */}
-          {VENUE_PINS.map((pin) => {
-            const v = VENUES.find((vv) => vv.id === pin.id);
-            if (!v) return null;
-            const [x, y] = project(pin.lon, pin.lat);
-            const active = selectedVenue.id === pin.id;
-            const here = currentVenueId === pin.id;
-            return (
-              <g
-                key={pin.id}
-                className={"map-pin-group" + (active ? " active" : "") + (here ? " here" : "")}
-                transform={`translate(${x}, ${y})`}
-                onClick={() => setSelectedId(pin.id)}
-                role="button"
-                tabIndex={0}
-                aria-label={`Select ${v.name} in ${v.city}`}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelectedId(pin.id);
-                  }
-                }}
-              >
-                {/* Invisible generous hit area */}
-                <circle r="18" fill="transparent" />
-                {/* Pulse halo */}
-                <circle
-                  r={active ? 16 : 11}
-                  fill={v.accentColor}
-                  opacity={active ? 0.28 : 0.16}
-                  className={active ? "map-pin-pulse" : undefined}
-                />
-                {active && (
-                  <circle
-                    r="11.5"
-                    fill="none"
-                    stroke="#ffffff"
-                    strokeWidth="1.8"
-                    opacity="0.85"
-                  />
-                )}
-                {/* Pin core */}
-                <circle
-                  r={active ? 7 : 5.5}
-                  fill={v.accentColor}
-                  stroke="#06101f"
-                  strokeWidth="2"
-                  filter="url(#sfPinGlow)"
-                />
-                <circle r={active ? 2.6 : 2} fill="#ffffff" />
-
-                {/* City label pill */}
-                <text
-                  x={pin.labelDx}
-                  y={pin.labelDy}
-                  textAnchor={pin.anchor}
-                  className={"map-pin-label" + (active ? " active" : "")}
+            <div className="sfn-bottom">
+              <div className="sfn-subtabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={bottomTab === "preview"}
+                  className={"sfn-subtab" + (bottomTab === "preview" ? " active" : "")}
+                  onClick={() => setBottomTab("preview")}
                 >
-                  {pin.shortLabel}{here ? " ★" : ""}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+                  Preview
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={bottomTab === "help"}
+                  className={"sfn-subtab" + (bottomTab === "help" ? " active" : "")}
+                  onClick={() => setBottomTab("help")}
+                >
+                  Help
+                </button>
+              </div>
+              <div className="sfn-bottom-body">
+                {bottomTab === "preview" ? (
+                  <div className="sfn-preview">
+                    <VenueLivePreview venue={selectedVenue} />
+                    <div className="sfn-preview-info">
+                      <div className="sfn-preview-name">{selectedVenue.name}</div>
+                      <div className="sfn-preview-city">
+                        <MapPin size={12} /> {selectedVenue.city}
+                      </div>
+                      <p className="sfn-preview-tag">{selectedVenue.tagline}</p>
+                      <div className="sfn-preview-meta">
+                        <CrowdMeter filled={crowdDots(selectedVenue)} />
+                        <span>{selectedVenue.baseCrowd} online</span>
+                      </div>
+                      {currentVenueId === selectedVenue.id ? (
+                        <span className="sfn-here-badge">Currently Here</span>
+                      ) : (
+                        <button type="button" className="sfn-go-btn" onClick={() => onTravel(selectedVenue.id)}>
+                          Go!
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="sfn-help">
+                    <b>Welcome to StudioFeed!</b>
+                    <p>
+                      Select one of the destinations above to explore global nightlife venues, or navigate into User Studios
+                      and Auras by clicking the tabs above.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        )}
 
-      {/* Compact Quick-Select City Pills */}
-      <div className="world-venue-pills" role="tablist" aria-label="Public Venues">
-        {VENUE_PINS.map((pin) => {
-          const v = VENUES.find((vv) => vv.id === pin.id)!;
-          const active = selectedVenue.id === pin.id;
-          const here = currentVenueId === pin.id;
-          return (
-            <button
-              key={pin.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              className={"world-venue-pill" + (active ? " active" : "")}
-              style={active ? { borderColor: v.accentColor, boxShadow: `0 0 0 1px ${v.accentColor}55` } : undefined}
-              onClick={() => setSelectedId(pin.id)}
-            >
-              <span className="world-pill-dot" style={{ background: v.accentColor }} />
-              {pin.shortLabel}
-              {here && <span className="world-pill-here">Here</span>}
-            </button>
-          );
-        })}
-      </div>
+        {tab === "studios" && (
+          <div className="sfn-studios">
+            <div className="sfn-section-head">
+              <span>User Studios</span>
+              <span className="sfn-section-sub">{studiosCount}</span>
+            </div>
+            <div className="sfn-studios-body">{studios}</div>
+          </div>
+        )}
 
-      {/* Selected Venue Live Preview Panel */}
-      <div className="venue-preview-panel">
-        <VenueLivePreview venue={selectedVenue} />
-        <div className="venue-preview-details">
-          <div className="venue-preview-badges">
-            <span
-              className="venue-vibe-badge"
-              style={{
-                background: selectedVenue.accentColor + "22",
-                borderColor: selectedVenue.accentColor + "66",
-                color: selectedVenue.accentColor
-              }}
-            >
-              {VIBE_LABELS[selectedVenue.vibe]}
-            </span>
-            <span className="venue-crowd-badge">
-              <Users size={12} /> {selectedVenue.baseCrowd} online
-            </span>
+        {tab === "auras" && (
+          <div className="sfn-auras">
+            <div className="sfn-section-head">
+              <span>Online Auras</span>
+              <span className="sfn-section-sub">{auras.length} across venues &amp; studios</span>
+            </div>
+            <div className="sfn-aura-list" role="list">
+              {auras.map((a) => {
+                const here =
+                  (a.venueId && a.venueId === currentVenueId) || (a.roomId && a.roomId === currentRoomId);
+                return (
+                  <div
+                    key={a.key}
+                    role="listitem"
+                    className={"sfn-aura-row" + (selectedAura === a.key ? " active" : "")}
+                    onClick={() => setSelectedAura(a.key)}
+                  >
+                    <AuraAvatar avatar={a.avatar} />
+                    <div className="sfn-aura-info">
+                      <div className="sfn-aura-name">
+                        {a.name}
+                        {a.isSelf && <span className="sfn-aura-tag self">You</span>}
+                        {a.isFriend && !a.isSelf && <span className="sfn-aura-tag">Friend</span>}
+                      </div>
+                      <div className="sfn-aura-where">
+                        <MapPin size={11} /> {a.where}
+                      </div>
+                      <div className="sfn-aura-stats">
+                        <span>
+                          <Users size={11} /> {a.friendsCount.toLocaleString()} friends
+                        </span>
+                        <span>
+                          <Heart size={11} fill="#fb7185" color="#fb7185" /> {a.trackLikes.toLocaleString()} likes
+                        </span>
+                      </div>
+                    </div>
+                    <div className="sfn-aura-actions">
+                      <button
+                        type="button"
+                        className="sfn-profile-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedAura(a.key);
+                          onOpenProfile(a.key);
+                        }}
+                      >
+                        Profile
+                      </button>
+                      {a.isSelf || here ? (
+                        <span className="sfn-go disabled">{a.isSelf ? "You" : "Here"}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="sfn-go"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (a.venueId) onTravel(a.venueId);
+                          }}
+                          disabled={!a.venueId}
+                        >
+                          Go!
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="sfn-bottom sfn-aura-bottom">
+              <div className="sfn-bottom-body">
+                {aura ? (
+                  <div className="sfn-help">
+                    <b>{aura.name}</b>
+                    <p>
+                      Currently at {aura.where}. {aura.friendsCount.toLocaleString()} friends ·{" "}
+                      {aura.trackLikes.toLocaleString()} track likes. Tap Profile to open their full Player Profile
+                      {aura.venueId && !aura.isSelf ? ", or Go! to join their venue." : "."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="sfn-help">
+                    <b>Auras online right now</b>
+                    <p>Select an Aura to see where they are, or use Profile and Go! to inspect them or join their venue.</p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-          <h3 className="venue-preview-title">{selectedVenue.name}</h3>
-          <div className="venue-preview-city">
-            <MapPin size={13} /> {selectedVenue.city} · {selectedPin.region}
-          </div>
-          <p className="venue-preview-desc">{selectedVenue.tagline}</p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "6px", marginBottom: "8px" }}>
-            {selectedVenue.themeTags.map((tag) => (
-              <span
-                key={tag}
-                style={{
-                  fontSize: "11px",
-                  fontWeight: 600,
-                  padding: "2px 8px",
-                  borderRadius: "999px",
-                  background: "rgba(148, 163, 184, 0.14)",
-                  border: "1px solid rgba(148, 163, 184, 0.28)",
-                  color: "#e2e8f0"
-                }}
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-          <div className="venue-preview-actions">
-            {isHere ? (
-              <span className="venue-here-badge">
-                <Navigation size={14} /> Currently Here
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="btn-primary venue-travel-btn"
-                onClick={() => onTravel(selectedVenue.id)}
-              >
-                <Navigation size={14} /> Travel Here
-              </button>
-            )}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

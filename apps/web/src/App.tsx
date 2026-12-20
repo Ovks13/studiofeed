@@ -96,7 +96,7 @@ import {
   TILE_H
 } from "./engine/IsoRenderer";
 import { musicEngine } from "./audio/MusicEngine";
-import { GlobalWorldMap } from "./components/GlobalWorldMap";
+import { GlobalWorldMap, NavAuraEntry } from "./components/GlobalWorldMap";
 import { BackpackModal } from "./components/BackpackModal";
 import { PhoneAppId, PhoneFrameModal, PhoneStyle } from "./components/PhoneFrameModal";
 import { DmThreads, loadThreads, MessengerApp, npcReply, saveThreads } from "./components/MessengerApp";
@@ -2097,6 +2097,57 @@ function StudioFeedWorld({
   };
 
   const likes = save.likes;
+
+  // Online Auras directory for the StudioFeed Navigation card (Auras tab)
+  const navAuras = useMemo(() => {
+    const blocked = save.blockedIds ?? [];
+    const isBlocked = (id: string, name: string) => blocked.includes(id) || blocked.includes(name.toLowerCase());
+    const friendNames = new Set(
+      save.friends.filter((f) => !isBlocked(f.id, f.name)).map((f) => f.name.toLowerCase())
+    );
+    const list: (NavAuraEntry & { profile: PublicPlayerProfile })[] = [];
+    const seen = new Set<string>();
+    const selfWhere = currentVenue?.name ?? currentRoom?.name ?? "StudioFeed";
+    const selfProfile = buildSelfProfile(account, save, selfWhere);
+    list.push({
+      key: "self",
+      name: save.avatar.displayName,
+      where: selfWhere,
+      venueId: null,
+      roomId: null,
+      friendsCount: selfProfile.friendsCount,
+      trackLikes: selfProfile.totalTrackLikes,
+      isFriend: false,
+      isSelf: true,
+      avatar: save.avatar,
+      profile: selfProfile
+    });
+    seen.add(save.avatar.displayName.toLowerCase());
+    for (const venue of VENUES) {
+      const layout = buildVenueLayout(venue.id);
+      for (const npc of layout.npcs) {
+        const name = npc.avatar.displayName;
+        const lower = name.toLowerCase();
+        if (seen.has(lower) || isBlocked(npc.id, name)) continue;
+        seen.add(lower);
+        const isFr = friendNames.has(lower);
+        const profile = buildNpcProfile(npc, venue.name, isFr);
+        list.push({
+          key: "npc:" + npc.id,
+          name,
+          where: venue.name + " · " + venue.city.split(",")[0],
+          venueId: venue.id,
+          roomId: null,
+          friendsCount: profile.friendsCount,
+          trackLikes: profile.totalTrackLikes,
+          isFriend: isFr,
+          avatar: npc.avatar,
+          profile
+        });
+      }
+    }
+    return list;
+  }, [save, account, currentVenue, currentRoom]);
   const controlMode = save.settings.controlMode;
   const locationName = currentVenue ? currentVenue.name : currentRoom?.name ?? "StudioFeed";
   const locationAccent = currentVenue ? currentVenue.accentColor : "#a855f7";
@@ -2900,26 +2951,25 @@ function StudioFeedWorld({
 
       {/* ---------------- World ---------------- */}
       {modal === "world" && (
-        <Modal
-          wide
-          title="Global Map & Private Rooms"
-          icon={<MapIcon size={18} />}
-          onClose={() => setModal(null)}
-          tabs={
-            <div className="tabs-row">
-              <button className={"tab-btn" + (worldTab === "venues" ? " active" : "")} onClick={() => setWorldTab("venues")}><Globe2 size={14} /> Public Venues</button>
-              <button className={"tab-btn" + (worldTab === "rooms" ? " active" : "")} onClick={() => setWorldTab("rooms")}><DoorOpen size={14} /> Private Rooms ({save.rooms.length}/{save.roomSlots})</button>
-            </div>
-          }
+        <div
+          className="modal-backdrop sfn-backdrop"
+          onPointerDown={(e) => {
+            if (e.target === e.currentTarget) setModal(null);
+          }}
         >
-          {worldTab === "venues" && (
-            <GlobalWorldMap
-              currentVenueId={location.kind === "venue" ? location.venueId : null}
-              onTravel={(venueId) => travel({ kind: "venue", venueId })}
-            />
-          )}
-
-          {worldTab === "rooms" && (
+          <GlobalWorldMap
+            currentVenueId={location.kind === "venue" ? location.venueId : null}
+            currentRoomId={location.kind === "private" ? location.roomId : null}
+            onTravel={(venueId) => travel({ kind: "venue", venueId })}
+            onClose={() => setModal(null)}
+            initialTab={worldTab === "rooms" ? "studios" : "public"}
+            studiosCount={save.rooms.length + "/" + save.roomSlots + " studio slots"}
+            auras={navAuras}
+            onOpenProfile={(key) => {
+              const entry = navAuras.find((a) => a.key === key);
+              if (entry) setProfileModal(entry.profile);
+            }}
+            studios={
             <div>
               <div className="list">
                 {save.rooms.map((r) => {
@@ -3035,8 +3085,9 @@ function StudioFeedWorld({
                 </div>
               )}
             </div>
-          )}
-        </Modal>
+                      }
+          />
+        </div>
       )}
 
       {/* ---------------- Help ---------------- */}

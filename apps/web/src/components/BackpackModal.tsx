@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FURNITURE_CATALOG, FurnitureCategory, FurnitureItem, FurnitureStyle, PlacedFurniture } from "@studiofeed/shared";
 import { drawFurnitureThumbnail } from "../engine/IsoRenderer";
-import { Backpack, Heart, ShoppingBag, X, Sparkles, PackageOpen } from "lucide-react";
+import { Backpack, Heart, ShoppingBag, X, PackageOpen } from "lucide-react";
+import { FurnitureCatalogue } from "./FurnitureCatalogue";
 
 const TOTAL_SLOTS = 50; // 5 columns x 10 rows
 const FURN_BY_ID = new Map(FURNITURE_CATALOG.map((f) => [f.id, f]));
@@ -56,8 +57,6 @@ export function BackpackModal({
   onClose: () => void;
 }) {
   const [view, setView] = useState<"bag" | "catalogue">("bag");
-  const [catStyle, setCatStyle] = useState<FurnitureStyle | "all">("all");
-  const [catType, setCatType] = useState<FurnitureCategory | "all">("all");
 
   const entries = useMemo(() => {
     const list: { item: FurnitureItem; count: number }[] = [];
@@ -83,13 +82,11 @@ export function BackpackModal({
   const slotsUsed = Math.min(TOTAL_SLOTS, entries.length);
   const totalPieces = entries.reduce((sum, e) => sum + e.count, 0);
 
-  const catalogueItems = useMemo(
-    () =>
-      FURNITURE_CATALOG.filter(
-        (f) => (catStyle === "all" || f.style === catStyle) && (catType === "all" || f.category === catType)
-      ),
-    [catStyle, catType]
-  );
+  const ownedCounts = useMemo(() => {
+    const counts: Record<string, number> = { ...backpack };
+    for (const f of placedFurniture) counts[f.itemId] = (counts[f.itemId] ?? 0) + 1;
+    return counts;
+  }, [backpack, placedFurniture]);
 
   return (
     <div
@@ -255,63 +252,7 @@ export function BackpackModal({
                 )}
               </>
             ) : (
-              <div>
-                <div className="catalog-banner">
-                  <div className="catalog-kicker">
-                    <Sparkles size={12} style={{ verticalAlign: "-1px" }} /> STUDIOFEED ONLINE CATALOGUE
-                  </div>
-                  <div className="catalog-headline">Turn your Likes into furniture.</div>
-                  <div className="muted small">Purchased items go straight into your 50-slot Backpack.</div>
-                </div>
-                <div className="chip-row">
-                  {(["all", "retro", "mid-century", "modern"] as const).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className={"chip" + (catStyle === s ? " active" : "")}
-                      onClick={() => setCatStyle(s)}
-                    >
-                      {s === "all" ? "All Styles" : STYLE_LABELS[s]}
-                    </button>
-                  ))}
-                </div>
-                <div className="chip-row">
-                  <button type="button" className={"chip" + (catType === "all" ? " active" : "")} onClick={() => setCatType("all")}>
-                    All
-                  </button>
-                  {(Object.keys(CATEGORY_LABELS) as FurnitureCategory[]).map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      className={"chip" + (catType === c ? " active" : "")}
-                      onClick={() => setCatType(c)}
-                    >
-                      {CATEGORY_LABELS[c]}
-                    </button>
-                  ))}
-                </div>
-                <div className="grid-3">
-                  {catalogueItems.map((f) => (
-                    <div key={f.id} className="card-box catalog-card">
-                      <div className="furn-thumb-wrap">
-                        <SlotThumb item={f} size={86} />
-                      </div>
-                      <div className="card-title">{f.name}</div>
-                      <div className="muted small">
-                        {STYLE_LABELS[f.style]} · {CATEGORY_LABELS[f.category]}
-                      </div>
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        disabled={likes < f.priceLikes}
-                        onClick={() => onBuyFurniture(f.id)}
-                      >
-                        <Heart size={13} /> {f.priceLikes}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <FurnitureCatalogue likes={likes} ownedCounts={ownedCounts} onBuy={onBuyFurniture} />
             )}
           </div>
         </div>
