@@ -6,6 +6,9 @@ export const DEFAULT_ROOM_LIMIT = 2;
 export const EXTRA_ROOM_SLOT_COST = 40;
 
 export type Direction8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+export type CharacterAction = 'idle' | 'dance' | 'sit' | 'wave' | 'hop';
+export type EmoteId = 'heart' | 'heartbreak' | 'laugh';
+export type VoteBadge = 'up' | 'down';
 
 export type VenueId =
   | 'ny-rooftop'
@@ -13,14 +16,16 @@ export type VenueId =
   | 'miami-beach'
   | 'monaco-beach'
   | 'germany-underground'
-  | 'seattle-underground';
+  | 'seattle-underground'
+  | 'tokyo-lounge'
+  | 'korea-loft';
 
 export interface VenueInfo {
   id: VenueId;
   name: string;
   city: string;
   tagline: string;
-  vibe: 'rooftop' | 'beach' | 'underground';
+  vibe: 'rooftop' | 'beach' | 'underground' | 'lounge';
   accentColor: string;
   secondaryColor: string;
   skyTop: string;
@@ -36,15 +41,15 @@ export const VENUES: VenueInfo[] = [
     id: 'ny-rooftop',
     name: 'New York Rooftop',
     city: 'Manhattan, NY',
-    tagline: 'Skyline twilight lounge with neon skyline views & elevated DJ booth.',
+    tagline: 'Skyline twilight lounge with panoramic skyline windows & elevated DJ booth.',
     vibe: 'rooftop',
-    accentColor: '#f43f5e',
+    accentColor: '#38bdf8',
     secondaryColor: '#f59e0b',
-    skyTop: '#0f172a',
-    skyBottom: '#3b1d5e',
-    floorPrimary: '#2a2e3d',
-    floorSecondary: '#232635',
-    stageAccent: '#fb7185',
+    skyTop: '#0b132b',
+    skyBottom: '#2d225a',
+    floorPrimary: '#2c3244',
+    floorSecondary: '#242938',
+    stageAccent: '#38bdf8',
     baseCrowd: 42
   },
   {
@@ -96,10 +101,10 @@ export const VENUES: VenueInfo[] = [
     id: 'germany-underground',
     name: 'Germany Underground Venue',
     city: 'Berlin, DE',
-    tagline: 'Industrial concrete warehouse, laser beams, heavy sub stacks & techno stage.',
+    tagline: 'Industrial concrete arches, cyan & violet neon strips, glowing dancefloor & DJ balcony.',
     vibe: 'underground',
     accentColor: '#22d3ee',
-    secondaryColor: '#ef4444',
+    secondaryColor: '#a855f7',
     skyTop: '#05070b',
     skyBottom: '#111827',
     floorPrimary: '#1c2028',
@@ -121,6 +126,36 @@ export const VENUES: VenueInfo[] = [
     floorSecondary: '#241e1a',
     stageAccent: '#34d399',
     baseCrowd: 33
+  },
+  {
+    id: 'tokyo-lounge',
+    name: 'Tokyo Electric Lounge',
+    city: 'Shibuya, JP',
+    tagline: 'Late-night neon music lounge with illuminated grid dancefloor & elevated balcony DJ booth.',
+    vibe: 'lounge',
+    accentColor: '#22d3ee',
+    secondaryColor: '#d946ef',
+    skyTop: '#070b1a',
+    skyBottom: '#221445',
+    floorPrimary: '#1d2738',
+    floorSecondary: '#161f2e',
+    stageAccent: '#d946ef',
+    baseCrowd: 58
+  },
+  {
+    id: 'korea-loft',
+    name: 'Korea Sound Loft',
+    city: 'Hongdae, Seoul',
+    tagline: 'Warm arched gallery windows, sunlit floor beams, velvet lounge clusters & marble listening bar.',
+    vibe: 'lounge',
+    accentColor: '#f59e0b',
+    secondaryColor: '#14b8a6',
+    skyTop: '#161e35',
+    skyBottom: '#4a3423',
+    floorPrimary: '#30394a',
+    floorSecondary: '#273040',
+    stageAccent: '#fbbf24',
+    baseCrowd: 49
   }
 ];
 
@@ -183,7 +218,9 @@ export type FurnitureCategory =
   | 'full-fridge'
   | 'mini-fridge'
   | 'rug'
-  | 'poster';
+  | 'poster'
+  | 'lamp'
+  | 'plant';
 
 export interface FurnitureItem {
   id: string;
@@ -195,44 +232,57 @@ export interface FurnitureItem {
   accentColor: string;
   isFloorDecal?: boolean; // rugs can be walked on
   isWallMount?: boolean;  // posters sit cleanly along walls or edges
+  isSittable?: boolean;   // chairs & couches can be sat on
   description: string;
 }
 
 export const FURNITURE_CATALOG: FurnitureItem[] = [
   // Chairs
-  { id: 'chair-retro', name: '70s Velvet Lounge Chair', style: 'retro', category: 'chair', priceLikes: 8, primaryColor: '#d97706', accentColor: '#fef3c7', description: 'Warm burnt-orange ribbed velvet swivel chair.' },
-  { id: 'chair-mid', name: 'Eames-Inspired Walnut Chair', style: 'mid-century', category: 'chair', priceLikes: 12, primaryColor: '#78350f', accentColor: '#1f2937', description: 'Molded walnut shell with supple charcoal leather.' },
-  { id: 'chair-modern', name: 'Aero Chrome Accent Chair', style: 'modern', category: 'chair', priceLikes: 15, primaryColor: '#e2e8f0', accentColor: '#38bdf8', description: 'Sculpted matte-white shell with LED rim.' },
+  { id: 'chair-retro', name: '70s Velvet Lounge Chair', style: 'retro', category: 'chair', priceLikes: 8, primaryColor: '#d97706', accentColor: '#fef3c7', isSittable: true, description: 'Warm amber ribbed velvet swivel chair.' },
+  { id: 'chair-mid', name: 'Walnut Shell Armchair', style: 'mid-century', category: 'chair', priceLikes: 12, primaryColor: '#78350f', accentColor: '#334155', isSittable: true, description: 'Molded walnut shell with supple slate leather.' },
+  { id: 'chair-modern', name: 'Aero Chrome Accent Chair', style: 'modern', category: 'chair', priceLikes: 15, primaryColor: '#e2e8f0', accentColor: '#38bdf8', isSittable: true, description: 'Sculpted matte-white shell with cyan LED rim.' },
 
-  // Couches
-  { id: 'couch-retro', name: 'Groove Corduroy Sofa', style: 'retro', category: 'couch', priceLikes: 18, primaryColor: '#b45309', accentColor: '#fde68a', description: 'Plush mustard-ochre corduroy 3-seater.' },
-  { id: 'couch-mid', name: 'Teak Tufted Loveseat', style: 'mid-century', category: 'couch', priceLikes: 22, primaryColor: '#0f766e', accentColor: '#92400e', description: 'Teal button-tufted cushions on tapered teak legs.' },
-  { id: 'couch-modern', name: 'Cloud Modular Sectional', style: 'modern', category: 'couch', priceLikes: 28, primaryColor: '#334155', accentColor: '#a855f7', description: 'Low-profile slate sectional with ambient underglow.' },
+  // Couches & Lounge Booths
+  { id: 'couch-retro', name: 'Groove Corduroy Sofa', style: 'retro', category: 'couch', priceLikes: 18, primaryColor: '#b45309', accentColor: '#fde68a', isSittable: true, description: 'Plush mustard-ochre corduroy 3-seater.' },
+  { id: 'couch-mid', name: 'Teak Tufted Loveseat', style: 'mid-century', category: 'couch', priceLikes: 22, primaryColor: '#0f766e', accentColor: '#92400e', isSittable: true, description: 'Teal button-tufted cushions on tapered teak legs.' },
+  { id: 'couch-booth', name: 'Wraparound Velvet Booth', style: 'mid-century', category: 'couch', priceLikes: 26, primaryColor: '#1e3a5f', accentColor: '#fbbf24', isSittable: true, description: 'Curved studio lounge booth with brass trim.' },
+  { id: 'couch-modern', name: 'Cloud Modular Sectional', style: 'modern', category: 'couch', priceLikes: 28, primaryColor: '#334155', accentColor: '#a855f7', isSittable: true, description: 'Low-profile slate sectional with violet underglow.' },
 
-  // Speakers
-  { id: 'speaker-retro', name: 'Vintage Hi-Fi Wood Tower', style: 'retro', category: 'speaker', priceLikes: 16, primaryColor: '#7c2d12', accentColor: '#fbbf24', description: 'Warm oak cabinet with gold-ringed woofers.' },
-  { id: 'speaker-mid', name: 'Acoustic Studio Monitor', style: 'mid-century', category: 'speaker', priceLikes: 20, primaryColor: '#44403c', accentColor: '#f59e0b', description: 'Walnut-trimmed reference monitor with crisp highs.' },
+  // Speakers & Studio Gear
+  { id: 'speaker-retro', name: 'Studio Monitor on Stand', style: 'retro', category: 'speaker', priceLikes: 16, primaryColor: '#92400e', accentColor: '#fbbf24', description: 'Warm oak studio monitor mounted on an acoustic pedestal.' },
+  { id: 'speaker-mid', name: 'Globe Pod Speaker', style: 'mid-century', category: 'speaker', priceLikes: 20, primaryColor: '#d4a359', accentColor: '#1e293b', description: 'Sculptural spherical pod speaker on tapered stand.' },
+  { id: 'speaker-rack', name: 'Turntable & Amp Rack', style: 'modern', category: 'speaker', priceLikes: 26, primaryColor: '#1e293b', accentColor: '#22d3ee', description: 'Stacked studio amp & vinyl turntable tower with live EQ.' },
   { id: 'speaker-modern', name: 'Neon Pulse Sub Tower', style: 'modern', category: 'speaker', priceLikes: 25, primaryColor: '#0f172a', accentColor: '#06b6d4', description: 'Dual-driver active tower with beat-synced cyan ring.' },
 
   // Full Fridges
-  { id: 'fridge-retro', name: 'Mint Chrome Full Fridge', style: 'retro', category: 'full-fridge', priceLikes: 20, primaryColor: '#34d399', accentColor: '#f8fafc', description: 'Rounded 1950s pastel mint refrigerator with chrome handle.' },
-  { id: 'fridge-mid', name: 'Brushed Brass Full Fridge', style: 'mid-century', category: 'full-fridge', priceLikes: 24, primaryColor: '#d6d3d1', accentColor: '#b45309', description: 'Warm cream enamel with walnut-and-brass trim.' },
-  { id: 'fridge-modern', name: 'Smart Glass Full Fridge', style: 'modern', category: 'full-fridge', priceLikes: 30, primaryColor: '#1e293b', accentColor: '#38bdf8', description: 'Obsidian French-door fridge with glowing display.' },
+  { id: 'fridge-retro', name: 'Mint Chrome Full Fridge', style: 'retro', category: 'full-fridge', priceLikes: 20, primaryColor: '#34d399', accentColor: '#f8fafc', description: 'Rounded pastel mint refrigerator with brushed chrome handle.' },
+  { id: 'fridge-mid', name: 'Walnut & Brass Full Fridge', style: 'mid-century', category: 'full-fridge', priceLikes: 24, primaryColor: '#d6d3d1', accentColor: '#b45309', description: 'Warm cream enamel with walnut-and-brass trim.' },
+  { id: 'fridge-modern', name: 'Obsidian Smart Fridge', style: 'modern', category: 'full-fridge', priceLikes: 30, primaryColor: '#1e293b', accentColor: '#38bdf8', description: 'Obsidian French-door fridge with glowing cyan display.' },
 
   // Mini Fridges
-  { id: 'minifridge-retro', name: 'Cherry Red Mini Fridge', style: 'retro', category: 'mini-fridge', priceLikes: 10, primaryColor: '#e11d48', accentColor: '#f1f5f9', description: 'Compact glossy crimson studio drink chiller.' },
+  { id: 'minifridge-retro', name: 'Turquoise Studio Mini Fridge', style: 'retro', category: 'mini-fridge', priceLikes: 10, primaryColor: '#0d9488', accentColor: '#f0fdfa', description: 'Compact glossy turquoise studio drink chiller.' },
   { id: 'minifridge-mid', name: 'Olive Studio Mini Fridge', style: 'mid-century', category: 'mini-fridge', priceLikes: 12, primaryColor: '#4d7c0f', accentColor: '#fef08a', description: 'Avocado-green compact chiller on wooden legs.' },
-  { id: 'minifridge-modern', name: 'LED Glass Mini Fridge', style: 'modern', category: 'mini-fridge', priceLikes: 14, primaryColor: '#0f172a', accentColor: '#22d3ee', description: 'Clear-front beverage cooler with neon blue glow.' },
+  { id: 'minifridge-modern', name: 'LED Glass Mini Fridge', style: 'modern', category: 'mini-fridge', priceLikes: 14, primaryColor: '#0f172a', accentColor: '#22d3ee', description: 'Clear-front beverage cooler with cool cyan glow.' },
 
   // Rugs
-  { id: 'rug-retro', name: 'Sunburst Shag Rug', style: 'retro', category: 'rug', priceLikes: 8, primaryColor: '#ea580c', accentColor: '#fde047', isFloorDecal: true, description: 'Cozy geometric sunset weave.' },
+  { id: 'rug-retro', name: 'Woven Sunburst Rug', style: 'retro', category: 'rug', priceLikes: 8, primaryColor: '#d97706', accentColor: '#fde047', isFloorDecal: true, description: 'Cozy geometric sunset weave.' },
   { id: 'rug-mid', name: 'Bauhaus Geo Rug', style: 'mid-century', category: 'rug', priceLikes: 11, primaryColor: '#0d9488', accentColor: '#f59e0b', isFloorDecal: true, description: 'Clean mid-century blocks in teal, cream & ochre.' },
-  { id: 'rug-modern', name: 'Iridescent Grid Rug', style: 'modern', category: 'rug', priceLikes: 14, primaryColor: '#312e81', accentColor: '#ec4899', isFloorDecal: true, description: 'Dark velvet studio rug with neon gradient border.' },
+  { id: 'rug-modern', name: 'Plush Velvet Grid Rug', style: 'modern', category: 'rug', priceLikes: 14, primaryColor: '#312e81', accentColor: '#38bdf8', isFloorDecal: true, description: 'Deep indigo studio rug with cyan-violet border.' },
 
-  // Posters
-  { id: 'poster-retro', name: 'Vinyl Groove Art Poster', style: 'retro', category: 'poster', priceLikes: 6, primaryColor: '#f97316', accentColor: '#fef08a', isWallMount: true, description: 'Framed 70s festival print on studio easel stand.' },
+  // Posters & Record Plaques
+  { id: 'poster-retro', name: 'Gold Record Plaque', style: 'retro', category: 'poster', priceLikes: 9, primaryColor: '#1e293b', accentColor: '#fbbf24', isWallMount: true, description: 'Framed StudioFeed gold & platinum disc award plaque.' },
   { id: 'poster-mid', name: 'Jazz Quartet Print', style: 'mid-century', category: 'poster', priceLikes: 9, primaryColor: '#0284c7', accentColor: '#f8fafc', isWallMount: true, description: 'Minimalist Swiss-grid jazz poster in walnut frame.' },
-  { id: 'poster-modern', name: 'Holo Synth Tour Poster', style: 'modern', category: 'poster', priceLikes: 12, primaryColor: '#7c3aed', accentColor: '#22d3ee', isWallMount: true, description: 'Backlit holographic concert art display.' }
+  { id: 'poster-modern', name: 'Holo Synth Tour Poster', style: 'modern', category: 'poster', priceLikes: 12, primaryColor: '#7c3aed', accentColor: '#22d3ee', isWallMount: true, description: 'Backlit holographic concert art display.' },
+
+  // Studio Lamps
+  { id: 'lamp-cube', name: 'Glowing Cube Lamp', style: 'retro', category: 'lamp', priceLikes: 10, primaryColor: '#fef08a', accentColor: '#64748b', description: 'Warm frosted cube table & floor lamp with soft golden aura.' },
+  { id: 'lamp-mid', name: 'Warm Brass Arch Lamp', style: 'mid-century', category: 'lamp', priceLikes: 13, primaryColor: '#b45309', accentColor: '#fde68a', description: 'Curved brass mid-century studio spotlight lamp.' },
+  { id: 'lamp-uplight', name: 'Tall Studio Uplight', style: 'modern', category: 'lamp', priceLikes: 15, primaryColor: '#cbd5e1', accentColor: '#38bdf8', description: 'Chrome architectural torchère casting warm ambient glow.' },
+
+  // Potted Studio Plants
+  { id: 'plant-retro', name: 'Terracotta Studio Palm', style: 'retro', category: 'plant', priceLikes: 7, primaryColor: '#16a34a', accentColor: '#c2410c', description: 'Lush indoor palm in a warm hand-thrown terracotta pot.' },
+  { id: 'plant-mid', name: 'Potted Monstera Plant', style: 'mid-century', category: 'plant', priceLikes: 10, primaryColor: '#15803d', accentColor: '#92400e', description: 'Broad-leaf monstera on a walnut mid-century planter stand.' },
+  { id: 'plant-modern', name: 'Sculpted Ficus Planter', style: 'modern', category: 'plant', priceLikes: 12, primaryColor: '#10b981', accentColor: '#334155', description: 'Tall studio ficus in a matte slate ceramic vessel.' }
 ];
 
 export type BodySize = 'slim' | 'athletic' | 'curvy' | 'broad';
@@ -488,7 +538,7 @@ export const ANNOUNCEMENTS: AnnouncementItem[] = [
     title: 'Welcome to StudioFeed v0.1 Live Prototype',
     date: 'Dec 2026',
     tag: 'Update',
-    body: 'Explore all 6 global venues, customize your 32-bit HD avatar, build your own private rooms, and drop 30-second live beats from your Studio PC.'
+    body: 'Explore all 8 global venues (including Tokyo & Korea!), customize your chibi avatar, use Dance/Sit/Wave/Hop & Emotes, build private rooms, and drop 30-second live beats.'
   },
   {
     id: 'ann-2',

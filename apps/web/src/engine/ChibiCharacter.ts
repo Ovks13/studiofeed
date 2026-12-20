@@ -1,3 +1,4 @@
+import type { EmoteId, VoteBadge } from "@studiofeed/shared";
 // Bold-outlined, cel-shaded chibi characters shared by the in-game renderer and avatar previews.
 import { AvatarConfig, ClothingOption, CLOTHING_CATALOG, Direction8 } from "@studiofeed/shared";
 import type { RenderCharacter } from "./IsoRenderer";
@@ -82,12 +83,18 @@ function cel(ctx: Ctx, shapePath: () => void, color: string, shadow?: (g: Ctx) =
     shadow(pathCtx(ctx));
     ctx.restore();
   }
-  shapePath();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = lw;
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  ctx.stroke();
+  // Clean smooth soft-shaded edge (subtle tone-matched rim, zero bold dark outline)
+  if (lw > 0) {
+    ctx.save();
+    shapePath();
+    ctx.globalAlpha = 0.32;
+    ctx.strokeStyle = shade(color, -0.36);
+    ctx.lineWidth = 0.7;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 /** Shadow band on the lower-right side of a shape (light comes from upper-left). */
@@ -674,27 +681,69 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const skin = a.skinTone || "#f3c6a5";
   const t = ch.walkPhase;
 
-  // bouncy walk bob + squash; subtle idle breathing
+  const action = ch.moving ? "idle" : (ch.action ?? "idle");
+  const actT = ch.actionTime ?? t;
+  const beat = ch.beatPulse ?? 0;
+  const isDancing = action === "dance";
+  const isSitting = action === "sit";
+  const isWaving = action === "wave";
+  const isHopping = action === "hop";
+
+  // bouncy walk bob + action motion (dance, sit, wave, hop)
   const step = Math.sin(t);
   const bounce = ch.moving ? Math.abs(Math.sin(t)) : 0;
   const breath = ch.moving ? 0 : Math.sin(t * 0.5);
-  const bob = ch.moving ? bounce * 3.2 : (breath + 1) * 0.5 * 0.9;
-  const squashX = ch.moving ? 1 + (1 - bounce) * 0.035 : 1 + breath * 0.012;
-  const squashY = ch.moving ? 1 - (1 - bounce) * 0.045 : 1 + breath * 0.018;
-  const swing = ch.moving ? step : 0;
-  const sway = ch.moving ? Math.sin(t - 0.8) * 1.6 : Math.sin(t * 0.5 - 0.6) * 0.5;
+  const dancePhase = actT * 6.5;
+  const danceBounce = isDancing ? Math.abs(Math.sin(dancePhase)) * 3.8 + beat * 4.5 : 0;
+  const hopWave = isHopping ? Math.abs(Math.sin(actT * 6.2)) : 0;
+  const hopLift = isHopping ? Math.pow(hopWave, 0.72) * 19 : 0;
+  const sitDrop = isSitting ? 6.5 : 0;
+
+  const bob = ch.moving
+    ? bounce * 3.2
+    : isHopping
+    ? hopLift
+    : isDancing
+    ? danceBounce
+    : isSitting
+    ? (breath + 1) * 0.25
+    : (breath + 1) * 0.5 * 0.9;
+
+  const squashX = ch.moving
+    ? 1 + (1 - bounce) * 0.035
+    : isHopping
+    ? 1 + (1 - hopWave) * 0.11 - hopWave * 0.06
+    : isDancing
+    ? 1 + Math.cos(dancePhase * 2) * 0.045
+    : 1 + breath * 0.012;
+  const squashY = ch.moving
+    ? 1 - (1 - bounce) * 0.045
+    : isHopping
+    ? 1 - (1 - hopWave) * 0.11 + hopWave * 0.07
+    : isDancing
+    ? 1 - Math.cos(dancePhase * 2) * 0.045
+    : 1 + breath * 0.018;
+  const swing = ch.moving ? step : isDancing ? Math.sin(dancePhase) * 0.8 : 0;
+  const sway = ch.moving
+    ? Math.sin(t - 0.8) * 1.6
+    : isDancing
+    ? Math.sin(dancePhase) * 3.2
+    : isWaving
+    ? Math.sin(actT * 9) * 1.4
+    : Math.sin(t * 0.5 - 0.6) * 0.5;
 
   ctx.save();
   ctx.translate(c.x, c.y + 4);
   ctx.scale(scale, scale);
 
-  // soft dark oval ground shadow
+  // soft dark oval ground shadow (scales down when hopping!)
+  const shadowScale = isHopping ? Math.max(0.55, 1 - hopLift / 38) : ch.moving ? 1 - bounce * 0.08 : 1;
   ctx.save();
   ctx.fillStyle = "rgba(20,10,8,0.22)";
-  ell(ctx, 0, 1, 22 * body.w, 8.2);
+  ell(ctx, 0, 1, 22 * body.w * shadowScale, 8.2 * shadowScale);
   ctx.fill();
   ctx.fillStyle = "rgba(20,10,8,0.34)";
-  ell(ctx, 0, 0.5, 17 * body.w * (ch.moving ? 1 - bounce * 0.08 : 1), 6.2);
+  ell(ctx, 0, 0.5, 17 * body.w * shadowScale, 6.2 * shadowScale);
   ctx.fill();
   ctx.restore();
   if (ch.isPlayer) {
@@ -704,10 +753,12 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     ctx.stroke();
   }
 
-  ctx.translate(0, -bob);
+  ctx.translate(isDancing ? Math.sin(dancePhase) * 2.8 : 0, -bob + sitDrop);
   ctx.scale(squashX, squashY);
-  // slight lean into movement
+  // lean into movement, groove when dancing, gentle tilt when waving
   if (ch.moving) ctx.rotate(fx * 0.035);
+  else if (isDancing) ctx.rotate(Math.sin(dancePhase) * 0.09);
+  else if (isWaving) ctx.rotate(-0.04 + Math.sin(actT * 4.5) * 0.025);
 
   const bw = body.w;
   const torsoHalf = 12.5 * bw;
@@ -768,10 +819,10 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const shoeCol = outfit === "blazer" || outfit === "satin" ? "#3b2418" : outfit === "dress" ? accent : "#f8f4ea";
   for (const side of [-1, 1] as const) {
     const fwd = side * swing; // -1..1
-    const lift = ch.moving ? Math.max(0, fwd) * 3.2 : 0;
-    const lx = side * legSpread + (profile ? fx * fwd * 3.2 : fwd * 0.8);
+    const lift = ch.moving ? Math.max(0, fwd) * 3.2 : isDancing ? Math.max(0, fwd) * 2.4 : isSitting ? 4.5 : 0;
+    const lx = side * (isSitting ? legSpread * 1.18 : legSpread) + (profile ? fx * fwd * 3.2 : fwd * 0.8) + (isSitting ? fx * 3.2 : 0);
     const legTop = hemY - 2;
-    const legBot = -6 - lift;
+    const legBot = (isSitting ? -9.5 : -6) - lift;
     if (isDress) {
       // bare legs
       const shapePath15 = () => {
@@ -1044,10 +1095,23 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const drawArm = (side: -1 | 1) => {
     const ax = side * (torsoHalf + armW * 0.42);
     const ay = shoulderY + 1.5 + side * armSwing * 0.5;
-    const tilt = side * 0.18;
+    let tilt = side * 0.18 + side * armSwing * 0.03;
+    if (isWaving && side === 1) {
+      // Friendly raised waving arm!
+      tilt = -2.45 + Math.sin(actT * 10.5) * 0.42;
+    } else if (isDancing) {
+      // Alternating rhythmic party groove arms
+      const groove = Math.sin(dancePhase + (side > 0 ? 0 : Math.PI));
+      tilt = side * (0.45 - groove * 1.55);
+    } else if (isHopping) {
+      // Joyful lifted arms on hop
+      tilt = side * (0.25 + hopWave * 1.35);
+    } else if (isSitting) {
+      tilt = side * 0.12;
+    }
     ctx.save();
     ctx.translate(ax, ay);
-    ctx.rotate(tilt + side * armSwing * 0.03);
+    ctx.rotate(tilt);
     const shapePath26 = () => {
       rrect(ctx, -armW / 2, 0, armW, armLen, armW / 2);
     };
@@ -1086,7 +1150,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
 
   // ---- scarf (cozy reference detail) on jackets / glam ----
   const scarf = outfit === "bomber" || outfit === "moto" || outfit === "glam" || outfit === "tech";
-  const scarfCol = outfit === "glam" ? accent : outfit === "tech" ? accent : "#e8322a";
+  const scarfCol = accent;
 
   // ---- neck & head ----
   rrect(ctx, -3.5, shoulderY - 5, 7, 7, 2);
@@ -1208,7 +1272,19 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   }
   ctx.restore();
 
-  if (ch.bubble) drawChibiBubble(ctx, c.x, ny - 14, ch.bubble, ch.isPlayer);
+  const topAnchor = c.y - (80 + bob - sitDrop) * scale;
+  if (ch.bubble) {
+    drawChibiBubble(ctx, c.x, Math.min(ny, topAnchor) - 14, ch.bubble, ch.isPlayer);
+  }
+  if (ch.emote) {
+    const emoteY = ch.bubble ? Math.min(ny, topAnchor) - 56 : Math.min(ny, topAnchor) - 18;
+    drawFloatingEmote(ctx, c.x, emoteY, ch.emote.id, ch.emote.age);
+  }
+  if (ch.voteBadge) {
+    const vx = c.x + (ch.emote ? 28 : 22);
+    const vy = Math.min(ny, topAnchor) - 16;
+    drawVoteBadge(ctx, vx, vy, ch.voteBadge.kind, ch.voteBadge.age);
+  }
 }
 
 function rrTag(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
@@ -1287,5 +1363,174 @@ export function drawChibiBubble(ctx: Ctx, x: number, bottomY: number, text: stri
   ctx.textBaseline = "middle";
   const tx = (left + iconW + right) / 2;
   shown.forEach((l, i) => ctx.fillText(l, tx, top + 15 + i * 16));
+  ctx.restore();
+}
+
+
+/** Crisp bold-outlined floating emote bubble (heart, heartbreak, laugh). */
+export function drawFloatingEmote(ctx: Ctx, x: number, bottomY: number, emote: EmoteId, age: number) {
+  const pop = age < 0.22 ? 0.5 + (age / 0.22) * 0.62 : age < 0.34 ? 1.12 - ((age - 0.22) / 0.12) * 0.12 : 1;
+  const fade = age > 3.2 ? Math.max(0, 1 - (age - 3.2) / 0.8) : 1;
+  const floatY = Math.sin(age * 4.2) * 3 - Math.min(age, 1.5) * 4;
+
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(x, bottomY - 16 + floatY);
+  ctx.scale(pop, pop);
+
+  // Rounded pill bubble with tail
+  const r = 18;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.save();
+  ctx.shadowColor = "rgba(15,23,42,0.3)";
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = "#fffdf8";
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  if (emote === "heart") {
+    ctx.beginPath();
+    ctx.moveTo(0, 8.5);
+    ctx.bezierCurveTo(-13, 0.5, -10.5, -10.5, 0, -4.5);
+    ctx.bezierCurveTo(10.5, -10.5, 13, 0.5, 0, 8.5);
+    ctx.closePath();
+    ctx.fillStyle = "#f43f5e";
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+    // glossy highlight
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ell(ctx, -4.2, -3.5, 2.3, 1.4, -0.5);
+    ctx.fill();
+  } else if (emote === "heartbreak") {
+    // Left half
+    ctx.beginPath();
+    ctx.moveTo(-1, 8.5);
+    ctx.bezierCurveTo(-13, 0.5, -11, -10, -1.2, -4.6);
+    ctx.lineTo(-3.2, -0.5);
+    ctx.lineTo(0.2, 2.8);
+    ctx.closePath();
+    ctx.fillStyle = "#9f1239";
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+    // Right half (slightly tilted apart)
+    ctx.save();
+    ctx.translate(1.8, -0.5);
+    ctx.rotate(0.14);
+    ctx.beginPath();
+    ctx.moveTo(0.2, 8.5);
+    ctx.lineTo(1.2, 2.8);
+    ctx.lineTo(-2.2, -0.5);
+    ctx.lineTo(0.4, -4.6);
+    ctx.bezierCurveTo(10.5, -10, 12.5, 0.5, 0.2, 8.5);
+    ctx.closePath();
+    ctx.fillStyle = "#e11d48";
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    // Laughing face with happy closed eyes & cyan tears of joy
+    ctx.beginPath();
+    ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#facc15";
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+    // Closed laughing eyes (><)
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.9;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-6.8, -3.8);
+    ctx.lineTo(-3.2, -2.2);
+    ctx.lineTo(-6.8, -0.6);
+    ctx.moveTo(6.8, -3.8);
+    ctx.lineTo(3.2, -2.2);
+    ctx.lineTo(6.8, -0.6);
+    ctx.stroke();
+    // Wide open grin
+    ctx.beginPath();
+    ctx.arc(0, 1.5, 6.2, 0.05, Math.PI - 0.05);
+    ctx.closePath();
+    ctx.fillStyle = "#7c2d12";
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // White top teeth
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-4.5, 1.8, 9, 2.2);
+    // Joy tears
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * 8.2, -0.5);
+      ctx.quadraticCurveTo(s * 12.5, 2.5, s * 10.5, 5.2);
+      ctx.quadraticCurveTo(s * 7.8, 4.5, s * 8.2, -0.5);
+      ctx.closePath();
+      ctx.fillStyle = "#38bdf8";
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+/** Floating live-track vote indicator above crowd characters. */
+export function drawVoteBadge(ctx: Ctx, x: number, bottomY: number, kind: VoteBadge, age: number) {
+  const pop = age < 0.18 ? 0.4 + (age / 0.18) * 0.75 : age < 0.3 ? 1.15 - ((age - 0.18) / 0.12) * 0.15 : 1;
+  const fade = age > 1.9 ? Math.max(0, 1 - (age - 1.9) / 0.6) : 1;
+  const lift = Math.min(age, 1.6) * 10;
+
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(x, bottomY - 12 - lift);
+  ctx.scale(pop, pop);
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 13, 0, Math.PI * 2);
+  ctx.fillStyle = kind === "up" ? "#22c55e" : "#475569";
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.1;
+  ctx.stroke();
+
+  // Crisp thumb silhouette
+  ctx.save();
+  if (kind === "down") ctx.scale(1, -1);
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(-5.5, -1, 3.2, 6.5, 1.2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-2, -1);
+  ctx.lineTo(0.5, -6.2);
+  ctx.quadraticCurveTo(2.8, -6.2, 2.5, -2.5);
+  ctx.lineTo(5.6, -2.5);
+  ctx.quadraticCurveTo(6.8, -2.5, 6.5, -0.5);
+  ctx.lineTo(5.7, 4.2);
+  ctx.quadraticCurveTo(5.5, 5.5, 4, 5.5);
+  ctx.lineTo(-2, 5.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
   ctx.restore();
 }

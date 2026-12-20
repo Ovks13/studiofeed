@@ -4,6 +4,9 @@ import {
   AvatarConfig,
   BODY_SIZES,
   CLOTHING_CATALOG,
+  CharacterAction,
+  EmoteId,
+  VoteBadge,
   ChatMessage,
   DEFAULT_ROOM_LIMIT,
   DOWNVOTE_CUTOFF,
@@ -36,6 +39,7 @@ import { buildPrivateRoomLayout, buildVenueLayout, SceneLayout, WorldNpc } from 
 import { findPath8, tileKey } from "./engine/Pathfinding";
 import {
   drawAvatarPreview,
+  drawFurnitureThumbnail,
   gridToWorld,
   renderScene,
   screenDirToGrid,
@@ -125,7 +129,7 @@ const DEFAULT_SAVE: SaveData = {
   },
   likes: 60,
   ownedClothing: ["m-street-hoodie", "m-bomber-gold", "f-cropped-neon", "f-sunset-dress"],
-  backpack: { "chair-retro": 1, "rug-mid": 1, "speaker-modern": 1, "couch-mid": 1, "poster-retro": 1 },
+  backpack: { "chair-retro": 1, "couch-booth": 1, "speaker-rack": 1, "speaker-mid": 1, "rug-mid": 1, "poster-retro": 1, "lamp-cube": 1, "plant-mid": 1 },
   rooms: [],
   roomSlots: DEFAULT_ROOM_LIMIT,
   tracks: [],
@@ -158,9 +162,9 @@ function loadSave(): SaveData {
 const FRIENDS: Friend[] = [
   { id: "maya", name: "Maya", online: true, where: "New York Rooftop" },
   { id: "devon", name: "Devon", online: true, where: "Germany Underground Venue" },
-  { id: "sora", name: "Sora", online: true, where: "Miami Beach" },
+  { id: "sora", name: "Sora", online: true, where: "Tokyo Electric Lounge" },
   { id: "leo", name: "Leo", online: false, where: "Offline" },
-  { id: "priya", name: "Priya", online: true, where: "Monaco Beach" },
+  { id: "priya", name: "Priya", online: true, where: "Korea Sound Loft" },
   { id: "kai", name: "Kai", online: false, where: "Offline" }
 ];
 
@@ -175,7 +179,9 @@ const CATEGORY_LABELS: Record<FurnitureCategory, string> = {
   "full-fridge": "Full Fridges",
   "mini-fridge": "Mini Fridges",
   rug: "Rugs",
-  poster: "Posters"
+  poster: "Posters",
+  lamp: "Lamps",
+  plant: "Plants"
 };
 
 const ACCESS_MODES: RoomAccessMode[] = ["open", "friends", "passcode", "doorbell", "vip"];
@@ -244,6 +250,55 @@ export default function App() {
   const [modal, setModal] = useState<null | "backpack" | "phone" | "world" | "help" | "studio" | "settings">(null);
   const [phoneTab, setPhoneTab] = useState<"friends" | "music" | "shop" | "avatar">("friends");
   const [shopTab, setShopTab] = useState<"clothes" | "furniture" | "rooms">("clothes");
+  const [playerAction, setPlayerAction] = useState<CharacterAction>("idle");
+  const playerActionRef = useRef<CharacterAction>("idle");
+  const actionStartRef = useRef<number>(0);
+  const playerEmoteRef = useRef<{ id: EmoteId; startedAt: number; until: number } | null>(null);
+  const voteBadgesRef = useRef<Map<string, { kind: VoteBadge; startedAt: number; until: number }>>(new Map());
+  const pendingSeatRef = useRef<{ x: number; y: number; facing: Direction8 } | null>(null);
+
+  const setAction = useCallback((next: CharacterAction) => {
+    playerActionRef.current = next;
+    actionStartRef.current = performance.now() / 1000;
+    setPlayerAction(next);
+  }, []);
+
+  const triggerAction = (a: Exclude<CharacterAction, "idle">) => {
+    if (playerActionRef.current === a) {
+      setAction("idle");
+      return;
+    }
+    if (a === "sit") {
+      // If near a venue lounge seat or private room chair/couch, snap facing cleanly
+      const p = player.current;
+      const nearbyProp = layoutRef.current.props.find(
+        (pr) => pr.sittable && gridDistance(p.x, p.y, pr.x, pr.y) <= 1.85
+      );
+      if (nearbyProp) {
+        p.x = nearbyProp.x;
+        p.y = nearbyProp.y;
+        p.path = [];
+        if (nearbyProp.facing) p.facing = nearbyProp.facing;
+      } else if (locationRef.current.kind === "private") {
+        const seatFurn = currentRoomFurniture().find((f) => {
+          const item = FURN_BY_ID.get(f.itemId);
+          return item?.isSittable && gridDistance(p.x, p.y, f.x, f.y) <= 1.85;
+        });
+        if (seatFurn) {
+          p.x = seatFurn.x;
+          p.y = seatFurn.y;
+          p.path = [];
+          p.facing = "SE";
+        }
+      }
+    }
+    setAction(a);
+  };
+
+  const triggerEmote = (id: EmoteId) => {
+    const nowSec = performance.now() / 1000;
+    playerEmoteRef.current = { id, startedAt: nowSec, until: nowSec + 4.0 };
+  };
   const [worldTab, setWorldTab] = useState<"venues" | "rooms">("venues");
   const [helpTab, setHelpTab] = useState<"report" | "news">("news");
 
@@ -510,7 +565,7 @@ export default function App() {
     const zoom = zoomFor(rect.width, rect.height);
     const cam = gridToWorld(camera.current.x, camera.current.y);
     const wx = (sx - rect.left - rect.width / 2) / zoom + cam.x;
-    const wy = (sy - rect.top - (rect.height / 2 - 20)) / zoom + cam.y;
+    const wy = (sy - rect.top - (rect.height / 2 + 12)) / zoom + cam.y;
     return worldToGrid(wx, wy);
   };
 
@@ -641,6 +696,33 @@ export default function App() {
       }
     }
 
+    // Tap a venue lounge seat to walk over & sit!
+    if (loc.kind === "venue") {
+      const seat = layoutRef.current.props.find((pr) => pr.sittable && pr.x === tx && pr.y === ty);
+      if (seat) {
+        const d = gridDistance(player.current.x, player.current.y, seat.x, seat.y);
+        if (d <= 1.85) {
+          player.current.x = seat.x;
+          player.current.y = seat.y;
+          player.current.path = [];
+          player.current.facing = seat.facing ?? "SE";
+          setAction("sit");
+        } else {
+          const adj = [
+            [seat.x, seat.y + 1],
+            [seat.x + 1, seat.y],
+            [seat.x - 1, seat.y],
+            [seat.x, seat.y - 1]
+          ].find(([ax, ay]) => layoutRef.current.walkableTiles.has(tileKey(ax, ay)));
+          if (adj && walkTo(adj[0], adj[1])) {
+            pendingSeatRef.current = { x: seat.x, y: seat.y, facing: seat.facing ?? "SE" };
+          }
+        }
+        return;
+      }
+    }
+
+    pendingSeatRef.current = null;
     if (saveRef.current.settings.controlMode === "tap") {
       walkTo(tx, ty);
     } else {
@@ -782,6 +864,13 @@ export default function App() {
     const next = { ...cur, upvotes: up, downvotes: down, myVote };
     liveRef.current = next;
     setLive(next);
+    const nowSec = performance.now() / 1000;
+    if (who === "me") {
+      voteBadgesRef.current.set("player", { kind: vote, startedAt: nowSec, until: nowSec + 2.5 });
+    } else if (npcs.current.length > 0) {
+      const voter = npcs.current[Math.floor(Math.random() * npcs.current.length)];
+      voteBadgesRef.current.set(voter.id, { kind: vote, startedAt: nowSec, until: nowSec + 2.5 });
+    }
     if (likeGain) setSave((s) => ({ ...s, likes: s.likes + likeGain }));
     if (down > DOWNVOTE_CUTOFF) stopLive("downvotes", down);
   };
@@ -810,7 +899,7 @@ export default function App() {
       const canvas = canvasRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
         const pw = Math.round(rect.width * dpr);
         const ph = Math.round(rect.height * dpr);
         if (canvas.width !== pw || canvas.height !== ph) {
@@ -820,6 +909,8 @@ export default function App() {
         const ctx = canvas.getContext("2d");
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
           const p = player.current;
           const speed = 3.4; // tiles / sec
           let vx = 0;
@@ -858,6 +949,13 @@ export default function App() {
               if (p.path.length === 0 && p.pendingDesk) {
                 p.pendingDesk = false;
                 setModal("studio");
+              } else if (p.path.length === 0 && pendingSeatRef.current) {
+                const seat = pendingSeatRef.current;
+                pendingSeatRef.current = null;
+                p.x = seat.x;
+                p.y = seat.y;
+                p.facing = seat.facing;
+                setAction("sit");
               }
             } else {
               vx = dx / d;
@@ -867,6 +965,10 @@ export default function App() {
 
           p.moving = vx !== 0 || vy !== 0;
           if (p.moving) {
+            if (playerActionRef.current !== "idle") {
+              playerActionRef.current = "idle";
+              setPlayerAction("idle");
+            }
             const stepLen = speed * dt;
             const nx = p.x + vx * stepLen;
             const ny = p.y + vy * stepLen;
@@ -916,8 +1018,11 @@ export default function App() {
 
           const s = saveRef.current;
           const loc = locationRef.current;
+          const nowSec = now / 1000;
+          const liveBeat = liveRef.current ? Math.min(1, 0.25 + pulse.current) : 0;
           const chars: RenderCharacter[] = [];
           for (const n of npcs.current) {
+            const vb = voteBadgesRef.current.get(n.id);
             chars.push({
               id: n.id,
               x: n.x,
@@ -927,10 +1032,16 @@ export default function App() {
               isPlayer: false,
               moving: false,
               walkPhase: n.phase * 2,
-              bubble: n.bubbleUntil > now ? n.bubbleText : undefined
+              action: liveRef.current ? "dance" : "idle",
+              actionTime: n.phase,
+              beatPulse: liveBeat,
+              bubble: n.bubbleUntil > now ? n.bubbleText : undefined,
+              voteBadge: vb && vb.until > nowSec ? { kind: vb.kind, age: nowSec - vb.startedAt } : undefined
             });
           }
           const pb = bubbles.current.player;
+          const pe = playerEmoteRef.current;
+          const pvb = voteBadgesRef.current.get("player");
           chars.push({
             id: "player",
             x: p.x,
@@ -940,7 +1051,12 @@ export default function App() {
             isPlayer: true,
             moving: p.moving,
             walkPhase: p.walkPhase,
-            bubble: pb && pb.until > now ? pb.text : undefined
+            action: playerActionRef.current,
+            actionTime: Math.max(0, nowSec - actionStartRef.current),
+            beatPulse: liveBeat,
+            bubble: pb && pb.until > now ? pb.text : undefined,
+            emote: pe && pe.until > nowSec ? { id: pe.id, age: nowSec - pe.startedAt } : undefined,
+            voteBadge: pvb && pvb.until > nowSec ? { kind: pvb.kind, age: nowSec - pvb.startedAt } : undefined
           });
 
           const furniture = loc.kind === "private" ? s.rooms.find((r) => r.id === loc.roomId)?.furniture ?? [] : [];
@@ -976,7 +1092,8 @@ export default function App() {
             targetMarker: target.current && t - target.current.t < 1.2 ? target.current : null,
             placementGhost: ghostOpt,
             selectedFurnitureId: selectedRef.current,
-            highlightDesk: nd
+            highlightDesk: nd,
+            liveTrackTitle: liveRef.current?.track.title ?? null
           });
         }
       }
@@ -1126,7 +1243,23 @@ export default function App() {
     updateRoom(currentRoom.id, (r) => ({ ...r, furniture: r.furniture.filter((f) => f.instanceId !== selectedFurniture.instanceId) }));
     setSave((s) => ({ ...s, backpack: { ...s.backpack, [itemId]: (s.backpack[itemId] ?? 0) + 1 } }));
     setSelectedFurn(null);
-    showToast("Returned to Backpack.");
+    showToast("Picked up to Backpack.");
+  };
+  const deleteSelected = () => {
+    if (!currentRoom || !selectedFurniture) return;
+    const name = FURN_BY_ID.get(selectedFurniture.itemId)?.name ?? "Item";
+    updateRoom(currentRoom.id, (r) => ({ ...r, furniture: r.furniture.filter((f) => f.instanceId !== selectedFurniture.instanceId) }));
+    setSelectedFurn(null);
+    showToast("Deleted " + name + ".");
+  };
+  const sitOnSelected = () => {
+    if (!selectedFurniture) return;
+    player.current.x = selectedFurniture.x;
+    player.current.y = selectedFurniture.y;
+    player.current.path = [];
+    player.current.facing = "SE";
+    setAction("sit");
+    setSelectedFurn(null);
   };
 
   // ------------- studio creator state
@@ -1292,13 +1425,17 @@ export default function App() {
         </div>
       )}
 
-      {/* Furniture selection actions */}
+      {/* Furniture selection actions (Move, Rotate, Pick up, Delete + Sit) */}
       {selectedFurniture && !movingFurn && !placingItem && (
         <div className="action-banner">
           <span>{FURN_BY_ID.get(selectedFurniture.itemId)?.name}</span>
-          <button className="btn-secondary" onClick={rotateSelected}><RotateCw size={14} /> Rotate</button>
+          {FURN_BY_ID.get(selectedFurniture.itemId)?.isSittable && (
+            <button className="btn-primary" onClick={sitOnSelected}>Sit</button>
+          )}
           <button className="btn-secondary" onClick={() => { setMovingFurn(selectedFurniture.instanceId); ghost.current = { x: selectedFurniture.x, y: selectedFurniture.y }; }}><Move size={14} /> Move</button>
-          <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Backpack</button>
+          <button className="btn-secondary" onClick={rotateSelected}><RotateCw size={14} /> Rotate</button>
+          <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Pick up</button>
+          <button className="btn-secondary btn-danger" onClick={deleteSelected}><Trash2 size={14} /> Delete</button>
           <button className="modal-close" onClick={() => setSelectedFurn(null)} aria-label="Deselect"><X size={16} /></button>
         </div>
       )}
@@ -1358,6 +1495,20 @@ export default function App() {
       )}
 
       {toast && <div className="toast-banner">{toast}</div>}
+
+      {/* Social Actions & Floating Emotes Bar */}
+      {!modal && !placingItem && !movingFurn && (
+        <div className="social-bar" role="toolbar" aria-label="Actions and Emotes">
+          <button className={"social-btn" + (playerAction === "dance" ? " active" : "")} onClick={() => triggerAction("dance")} title="Dance">💃 Dance</button>
+          <button className={"social-btn" + (playerAction === "sit" ? " active" : "")} onClick={() => triggerAction("sit")} title="Sit">🪑 Sit</button>
+          <button className={"social-btn" + (playerAction === "wave" ? " active" : "")} onClick={() => triggerAction("wave")} title="Wave">👋 Wave</button>
+          <button className={"social-btn" + (playerAction === "hop" ? " active" : "")} onClick={() => triggerAction("hop")} title="Hop">🦘 Hop</button>
+          <span className="social-divider" />
+          <button className="social-btn emote-btn" onClick={() => triggerEmote("heart")} title="Heart emote" aria-label="Heart emote">❤️</button>
+          <button className="social-btn emote-btn" onClick={() => triggerEmote("heartbreak")} title="Heartbreak emote" aria-label="Heartbreak emote">💔</button>
+          <button className="social-btn emote-btn" onClick={() => triggerEmote("laugh")} title="Laughing emote" aria-label="Laughing emote">😂</button>
+        </div>
+      )}
 
       {/* Bottom HUD */}
       <div className="bottom-hud">
@@ -1835,9 +1986,13 @@ export default function App() {
 
 // ---------------------------------------------------------------- sub components
 function FurnitureSwatch({ item }: { item: (typeof FURNITURE_CATALOG)[number] }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    if (ref.current) drawFurnitureThumbnail(ref.current, item);
+  }, [item]);
   return (
-    <div className="furn-swatch" style={{ background: "linear-gradient(135deg," + item.primaryColor + "," + shade(item.primaryColor, -0.35) + ")" }}>
-      <span style={{ background: item.accentColor }} />
+    <div className="furn-thumb-wrap">
+      <canvas ref={ref} className="furn-thumb-canvas" width={104} height={84} />
     </div>
   );
 }
@@ -1848,6 +2003,11 @@ function FurnitureShop({ onBuy, likes }: { onBuy: (id: string) => void; likes: n
   const items = FURNITURE_CATALOG.filter((f) => (style === "all" || f.style === style) && (cat === "all" || f.category === cat));
   return (
     <div>
+      <div className="catalog-banner">
+        <div className="catalog-kicker">STUDIOFEED ONLINE CATALOGUE</div>
+        <div className="catalog-headline">Turn your Likes into items.</div>
+        <div className="muted small">Retro, Mid-Century &amp; Modern studio gear, lounge seating, lighting &amp; decor.</div>
+      </div>
       <div className="chip-row">
         {(["all", "retro", "mid-century", "modern"] as const).map((s) => (
           <button key={s} className={"chip" + (style === s ? " active" : "")} onClick={() => setStyle(s)}>{s === "all" ? "All Styles" : STYLE_LABELS[s]}</button>
@@ -1861,7 +2021,7 @@ function FurnitureShop({ onBuy, likes }: { onBuy: (id: string) => void; likes: n
       </div>
       <div className="grid-3">
         {items.map((f) => (
-          <div key={f.id} className="card-box">
+          <div key={f.id} className="card-box catalog-card">
             <FurnitureSwatch item={f} />
             <div className="card-title">{f.name}</div>
             <div className="muted small">{STYLE_LABELS[f.style]} · {CATEGORY_LABELS[f.category]}</div>
@@ -1874,7 +2034,7 @@ function FurnitureShop({ onBuy, likes }: { onBuy: (id: string) => void; likes: n
 }
 
 function AvatarCustomizer({ avatar, owned, onChange, onPickClothing }: { avatar: AvatarConfig; owned: string[]; onChange: (p: Partial<AvatarConfig>) => void; onPickClothing: (id: string) => void }) {
-  const [facingIdx, setFacingIdx] = useState(2);
+  const [facingIdx, setFacingIdx] = useState(0);
   const facings: Direction8[] = ["S", "SW", "W", "NW", "N", "NE", "E", "SE"];
   return (
     <div className="avatar-customizer">

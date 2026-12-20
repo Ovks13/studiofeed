@@ -315,7 +315,7 @@ export function styleLabel(s: FurnitureStyle) {
   return s === "retro" ? "Retro" : s === "mid-century" ? "Mid-Century" : "Modern";
 }
 export function categoryLabel(c: FurnitureCategory) {
-  return { chair: "Chair", couch: "Couch", speaker: "Speaker", "full-fridge": "Full Fridge", "mini-fridge": "Mini Fridge", rug: "Rug", poster: "Poster" }[c];
+  return { chair: "Chair", couch: "Couch", speaker: "Speaker", "full-fridge": "Full Fridge", "mini-fridge": "Mini Fridge", rug: "Rug", poster: "Poster", lamp: "Lamp", plant: "Plant" }[c];
 }
 
 // ---------------- Backpack ----------------

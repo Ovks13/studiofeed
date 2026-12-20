@@ -1,12 +1,20 @@
-import { AvatarConfig, Direction8, PlacedFurniture, RoomShapeId, VenueId } from "@studiofeed/shared";
+import {
+  AvatarConfig,
+  Direction8,
+  PlacedFurniture,
+  RoomShapeId,
+  VenueId
+} from "@studiofeed/shared";
 import { tileKey } from "../engine/Pathfinding";
 
 export interface VenueProp {
   id: string;
-  kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "pool-edge" | "desk-pc";
+  kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "desk-pc" | "lamp" | "plant";
   x: number;
   y: number;
   label?: string;
+  sittable?: boolean;
+  facing?: Direction8;
 }
 
 export interface WorldNpc {
@@ -16,77 +24,157 @@ export interface WorldNpc {
   facing: Direction8;
   avatar: AvatarConfig;
   replies: string[];
-  lastBubble?: { text: string; expiresAt: number };
+  homeX: number;
+  homeY: number;
+  sitting?: boolean;
 }
 
+export type TileKind = "normal" | "stage" | "water" | "accent" | "dancefloor";
+
 export interface SceneLayout {
-  tiles: { x: number; y: number; kind?: "normal" | "stage" | "water" | "accent" }[];
+  tiles: { x: number; y: number; kind?: TileKind }[];
   walkableTiles: Set<string>;
   spawn: { x: number; y: number };
   props: VenueProp[];
   npcs: WorldNpc[];
   deskPcTile?: { x: number; y: number };
-  stageCenter?: { x: number; y: number };
-}
-
-function makeRectTiles(w: number, h: number): { x: number; y: number; kind?: "normal" | "stage" | "water" | "accent" }[] {
-  const out: { x: number; y: number; kind?: "normal" | "stage" | "water" | "accent" }[] = [];
-  for (let x = 0; x < w; x++) {
-    for (let y = 0; y < h; y++) {
-      out.push({ x, y, kind: "normal" });
-    }
-  }
-  return out;
 }
 
 export function buildVenueLayout(venueId: VenueId): SceneLayout {
-  const width = 14;
-  const height = 14;
-  const tiles = makeRectTiles(width, height);
-
-  // Mark stage area at top corner (x: 4..9, y: 0..2)
-  for (const t of tiles) {
-    if (t.x >= 4 && t.x <= 9 && t.y <= 2) {
-      t.kind = "stage";
-    } else if ((venueId === "miami-beach" || venueId === "monaco-beach") && t.y >= 12) {
-      t.kind = "water";
-    } else if (venueId === "la-rooftop" && t.x >= 11 && t.y >= 4 && t.y <= 10) {
-      t.kind = "water";
-    } else if (t.x >= 5 && t.x <= 8 && t.y >= 4 && t.y <= 7) {
-      t.kind = "accent";
-    }
-  }
-
-  const props: VenueProp[] = [
-    { id: "dj-stage", kind: "stage", x: 6.5, y: 1.2, label: "Live DJ Stage" },
-    { id: "spk-l", kind: "speaker", x: 3, y: 1 },
-    { id: "spk-r", kind: "speaker", x: 10, y: 1 },
-    { id: "lounge-1", kind: "lounge", x: 2, y: 6 },
-    { id: "lounge-2", kind: "lounge", x: 2, y: 9 },
-    { id: "lounge-3", kind: "lounge", x: 10, y: 8 },
-    { id: "bar-1", kind: "bar", x: 11, y: 2 }
-  ];
-
-  if (venueId === "miami-beach" || venueId === "la-rooftop" || venueId === "monaco-beach") {
-    props.push(
-      { id: "palm-1", kind: "palm", x: 1, y: 2 },
-      { id: "palm-2", kind: "palm", x: 12, y: 2 },
-      { id: "palm-3", kind: "palm", x: 1, y: 11 }
-    );
-  }
-
+  const tiles: { x: number; y: number; kind?: TileKind }[] = [];
   const blocked = new Set<string>();
-  for (const t of tiles) {
-    if (t.kind === "water") blocked.add(tileKey(t.x, t.y));
-  }
-  for (const p of props) {
-    if (p.kind === "stage") {
-      for (let sx = 5; sx <= 8; sx++) {
-        blocked.add(tileKey(sx, 1));
+  const props: VenueProp[] = [];
+
+  const isBeach = venueId === "miami-beach" || venueId === "monaco-beach";
+  const isLA = venueId === "la-rooftop";
+  const isTokyo = venueId === "tokyo-lounge";
+  const isKorea = venueId === "korea-loft";
+  const isGermany = venueId === "germany-underground";
+  const isSeattle = venueId === "seattle-underground";
+  const isNY = venueId === "ny-rooftop";
+
+  // 14 x 12 architectural cutaway diorama footprint
+  const W = 14;
+  const H = 12;
+
+  for (let x = 0; x < W; x++) {
+    for (let y = 0; y < H; y++) {
+      let kind: TileKind = "normal";
+
+      // Raised DJ / performance stage platform at back center
+      if (y <= 2 && x >= 4 && x <= 9) {
+        kind = "stage";
       }
-    } else {
-      blocked.add(tileKey(Math.round(p.x), Math.round(p.y)));
+
+      // Glowing dancefloor in Tokyo, Germany Underground, and NY Rooftop
+      if ((isTokyo || isGermany) && y >= 3 && y <= 6 && x >= 3 && x <= 9) {
+        kind = "dancefloor";
+      } else if (isNY && y >= 3 && y <= 5 && x >= 4 && x <= 9) {
+        kind = "dancefloor";
+      }
+
+      // Sunken poolside / coastal water terrace
+      if (isBeach && y >= 9 && x >= 1 && x <= 12) {
+        kind = "water";
+        blocked.add(tileKey(x, y));
+      } else if (isLA && y >= 7 && y <= 10 && x >= 8 && x <= 12) {
+        // Sunken infinity pool pit with central island lounge
+        if (!(x === 10 && y === 8)) {
+          kind = "water";
+          blocked.add(tileKey(x, y));
+        } else {
+          kind = "accent";
+        }
+      }
+
+      // Accent walkway / sunlit parquet / gallery carpet zones
+      if (kind === "normal") {
+        if (isKorea && ((x >= 4 && x <= 9 && y >= 4 && y <= 7) || (x === 6 || x === 7) && y >= 3)) {
+          kind = "accent";
+        } else if (isSeattle && x >= 4 && x <= 9 && y >= 4 && y <= 7) {
+          kind = "accent";
+        } else if (isTokyo && y >= 8 && x >= 2 && x <= 11) {
+          kind = "accent";
+        } else if (isLA && x >= 2 && x <= 6 && y >= 5 && y <= 8) {
+          kind = "accent";
+        } else if (isBeach && y === 8) {
+          kind = "accent";
+        }
+      }
+
+      tiles.push({ x, y, kind });
     }
+  }
+
+  // Main DJ & live track stage
+  props.push({ id: "main-stage", kind: "stage", x: 6.5, y: 1, label: "Live DJ Stage" });
+  for (let sx = 4; sx <= 9; sx++) {
+    blocked.add(tileKey(sx, 0));
+    blocked.add(tileKey(sx, 1));
+  }
+
+  // Stage speakers flanking the booth
+  props.push({ id: "spk-left", kind: "speaker", x: 3, y: 1 });
+  props.push({ id: "spk-right", kind: "speaker", x: 10, y: 1 });
+  blocked.add(tileKey(3, 1));
+  blocked.add(tileKey(10, 1));
+
+  // Cozy sittable lounge booths & seating clusters
+  const lounges: [number, number, Direction8][] = isLA
+    ? [
+        [2, 5, "SE"],
+        [2, 7, "E"],
+        [5, 9, "NE"],
+        [11, 4, "SW"]
+      ]
+    : isKorea
+    ? [
+        [2, 4, "SE"],
+        [2, 7, "E"],
+        [11, 4, "SW"],
+        [11, 7, "W"],
+        [5, 9, "N"],
+        [8, 9, "N"]
+      ]
+    : isTokyo
+    ? [
+        [1, 5, "E"],
+        [1, 8, "NE"],
+        [11, 5, "W"],
+        [11, 8, "NW"],
+        [6, 10, "N"]
+      ]
+    : [
+        [2, 5, "SE"],
+        [2, 7, "E"],
+        [11, 5, "SW"],
+        [11, 7, "W"]
+      ];
+
+  lounges.forEach(([lx, ly, dir], i) => {
+    props.push({ id: "lounge-" + i, kind: "lounge", x: lx, y: ly, sittable: true, facing: dir });
+    // Leave lounge tiles walkable? Actually keep them blocked for pathing unless sitting, OR allow walking onto adjacent tile to sit!
+    blocked.add(tileKey(lx, ly));
+  });
+
+  // Bar / listening counter
+  const barPos = isKorea ? { x: 12, y: 2 } : isTokyo ? { x: 12, y: 3 } : { x: 12, y: 2 };
+  props.push({ id: "bar-1", kind: "bar", x: barPos.x, y: barPos.y });
+  blocked.add(tileKey(barPos.x, barPos.y));
+
+  // Palms on beaches & LA rooftop; ambient studio lamps & potted plants in indoor venues
+  if (isBeach || isLA) {
+    props.push({ id: "palm-1", kind: "palm", x: 1, y: 2 });
+    props.push({ id: "palm-2", kind: "palm", x: 12, y: isBeach ? 7 : 5 });
+    blocked.add(tileKey(1, 2));
+    blocked.add(tileKey(12, isBeach ? 7 : 5));
+  } else {
+    props.push({ id: "lamp-1", kind: "lamp", x: 1, y: 2 });
+    props.push({ id: "lamp-2", kind: "lamp", x: 12, y: 9 });
+    props.push({ id: "plant-1", kind: "plant", x: 1, y: 9 });
+    blocked.add(tileKey(1, 2));
+    blocked.add(tileKey(12, 9));
+    blocked.add(tileKey(1, 9));
   }
 
   const walkableTiles = new Set<string>();
@@ -100,65 +188,231 @@ export function buildVenueLayout(venueId: VenueId): SceneLayout {
   return {
     tiles,
     walkableTiles,
-    spawn: { x: 6, y: 8 },
+    spawn: { x: 6, y: 7 },
     props,
-    npcs,
-    stageCenter: { x: 6.5, y: 1.5 }
+    npcs
   };
 }
 
 function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
-  const vibeLines: Record<VenueId, string[][]> = {
-    "ny-rooftop": [
-      ["Manhattan skyline hits different when the 808s drop!", "Play your beat on the stage — I'll upvote it!"],
-      ["Welcome to NY Rooftop! Step closer so we can talk.", "Love the bass on this deck tonight."],
-      ["Trying out a new hip-hop loop on my Studio PC later.", "You got any 30-second heat ready?"]
-    ],
-    "la-rooftop": [
-      ["Golden hour by the infinity pool is undefeated.", "Drop an electronic track on the booth!"],
-      ["West Hollywood vibes! Need more Likes for that Modern Sectional.", "This crowd upvotes fast if the tempo slaps."]
-    ],
-    "miami-beach": [
-      ["Ocean breeze + boardwalk bass = perfection.", "Walk right up if you wanna chat — 2-unit proximity!"],
-      ["South Beach energy! That neon stage is glowing tonight.", "Let's hear a summer beat!"]
-    ],
-    "monaco-beach": [
-      ["Monte Carlo terrace looking sharp tonight.", "Saving my Likes for an extra V-Shape private room!"],
-      ["Welcome to Monaco Beach! Classic Riviera soundstage.", "Play a clean track and earn those Likes."]
-    ],
-    "germany-underground": [
-      ["Berlin basement acoustics are insane. Crank the sub!", "Careful — this crowd downvotes hard if the groove drags."],
-      ["4-on-the-floor techno all night!", "Queue your Electronic pack track on the stage!"]
-    ],
-    "seattle-underground": [
-      ["Brick walls, warm amps, pure Seattle indie energy.", "Try the Rock or Country pack on your Studio PC!"],
-      ["Love this underground cellar. Cozy hangout spot.", "Step within 2 tiles so I can hear you over the amps!"]
-    ]
-  };
+  if (venueId === "tokyo-lounge") {
+    return [
+      {
+        id: "npc-kenji",
+        x: 5,
+        y: 5,
+        homeX: 5,
+        homeY: 5,
+        facing: "SE",
+        avatar: {
+          displayName: "Kenji",
+          gender: "male",
+          clothingId: "m-berlin-tech",
+          hairStyle: "wavy",
+          hairColor: "#18181b",
+          bodySize: "slim",
+          faceStyle: "cool",
+          skinTone: "#fde2cf"
+        },
+        replies: [
+          "Shibuya synth set is about to peak — jump on the dancefloor!",
+          "Drop a 30s electronic beat on stage and I'll smash 👍!",
+          "Try the Dance or Hop buttons while the floor lights pulse!"
+        ]
+      },
+      {
+        id: "npc-sora",
+        x: 8,
+        y: 5,
+        homeX: 8,
+        homeY: 5,
+        facing: "SW",
+        avatar: {
+          displayName: "Sora",
+          gender: "female",
+          clothingId: "f-cyber-glam",
+          hairStyle: "buns",
+          hairColor: "#06b6d4",
+          bodySize: "slim",
+          faceStyle: "expressive",
+          skinTone: "#fde2cf"
+        },
+        replies: [
+          "Love the neon cyan glow in Tokyo Electric Lounge!",
+          "Proximity chat keeps our little corner cozy — 2 units max.",
+          "Tap any lounge booth to sit and chill between tracks!"
+        ]
+      },
+      {
+        id: "npc-hana",
+        x: 4,
+        y: 8,
+        homeX: 4,
+        homeY: 8,
+        facing: "NE",
+        avatar: {
+          displayName: "Hana",
+          gender: "female",
+          clothingId: "f-cropped-neon",
+          hairStyle: "bob",
+          hairColor: "#8b5cf6",
+          bodySize: "athletic",
+          faceStyle: "friendly",
+          skinTone: "#f3c6a5"
+        },
+        replies: [
+          "Just unlocked the Globe Pod Speaker for my V-Shape studio!",
+          "Wave hello or drop a ❤️ emote if you're vibing!"
+        ]
+      },
+      {
+        id: "npc-ren",
+        x: 9,
+        y: 7,
+        homeX: 9,
+        homeY: 7,
+        facing: "W",
+        avatar: {
+          displayName: "Ren",
+          gender: "male",
+          clothingId: "m-bomber-gold",
+          hairStyle: "fade",
+          hairColor: "#e2e8f0",
+          bodySize: "athletic",
+          faceStyle: "classic",
+          skinTone: "#f3c6a5"
+        },
+        replies: [
+          "That elevated balcony DJ booth sounds unreal.",
+          "Over 10 downvotes cuts a track right off — keep it bouncy!"
+        ]
+      }
+    ];
+  }
 
-  const lines = vibeLines[venueId];
-  const baseNpcs: WorldNpc[] = [
+  if (venueId === "korea-loft") {
+    return [
+      {
+        id: "npc-minjun",
+        x: 5,
+        y: 6,
+        homeX: 5,
+        homeY: 6,
+        facing: "SE",
+        avatar: {
+          displayName: "Minjun",
+          gender: "male",
+          clothingId: "m-monaco-blazer",
+          hairStyle: "wavy",
+          hairColor: "#18181b",
+          bodySize: "athletic",
+          faceStyle: "friendly",
+          skinTone: "#fde2cf"
+        },
+        replies: [
+          "Welcome to Korea Sound Loft in Hongdae! Love these sunlit arches.",
+          "Play your own 30-second K-groove on stage — every 👍 is +1 Like!"
+        ]
+      },
+      {
+        id: "npc-jiwoo",
+        x: 8,
+        y: 6,
+        homeX: 8,
+        homeY: 6,
+        facing: "SW",
+        avatar: {
+          displayName: "Jiwoo",
+          gender: "female",
+          clothingId: "f-riviera-chic",
+          hairStyle: "long",
+          hairColor: "#452414",
+          bodySize: "slim",
+          faceStyle: "dreamy",
+          skinTone: "#fde2cf"
+        },
+        replies: [
+          "The golden hour light shafts across the loft floor are so cozy.",
+          "I decorated my private room with the Gold Record Plaque and Cube Lamp!"
+        ]
+      },
+      {
+        id: "npc-tae",
+        x: 4,
+        y: 8,
+        homeX: 4,
+        homeY: 8,
+        facing: "NE",
+        avatar: {
+          displayName: "Tae",
+          gender: "male",
+          clothingId: "m-street-hoodie",
+          hairStyle: "slick",
+          hairColor: "#18181b",
+          bodySize: "broad",
+          faceStyle: "cool",
+          skinTone: "#f3c6a5"
+        },
+        replies: [
+          "Pull up to the marble listening bar or grab a velvet booth!",
+          "Try waving or hopping — the crowd loves the energy."
+        ]
+      },
+      {
+        id: "npc-seoyeon",
+        x: 9,
+        y: 8,
+        homeX: 9,
+        homeY: 8,
+        facing: "NW",
+        avatar: {
+          displayName: "Seoyeon",
+          gender: "female",
+          clothingId: "f-sunset-dress",
+          hairStyle: "ponytail",
+          hairColor: "#9a3412",
+          bodySize: "curvy",
+          faceStyle: "expressive",
+          skinTone: "#f3c6a5"
+        },
+        replies: [
+          "Just saved 3 new tracks in my Studio PC! Who's up next on stage?",
+          "Only folks within 1–2 units can hear us right here."
+        ]
+      }
+    ];
+  }
+
+  return [
     {
-      id: `${venueId}-npc-1`,
+      id: "npc-maya",
       x: 5,
       y: 5,
+      homeX: 5,
+      homeY: 5,
       facing: "SE",
       avatar: {
         displayName: "Maya",
         gender: "female",
         clothingId: "f-cropped-neon",
-        hairStyle: "ponytail",
-        hairColor: "#f43f5e",
-        bodySize: "athletic",
-        faceStyle: "friendly",
+        hairStyle: "buns",
+        hairColor: "#8b5cf6",
+        bodySize: "slim",
+        faceStyle: "expressive",
         skinTone: "#d89b6a"
       },
-      replies: lines[0]
+      replies: [
+        "Love the vibe here! Step within 2 tiles so we can hear each other.",
+        "Drop a 30-second track from your Phone — I'll upvote it!",
+        "Have you checked out Tokyo Electric Lounge and Korea Sound Loft yet?"
+      ]
     },
     {
-      id: `${venueId}-npc-2`,
+      id: "npc-devon",
       x: 8,
-      y: 6,
+      y: 5,
+      homeX: 8,
+      homeY: 5,
       facing: "SW",
       avatar: {
         displayName: "Devon",
@@ -166,32 +420,69 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
         clothingId: "m-bomber-gold",
         hairStyle: "fade",
         hairColor: "#18181b",
-        bodySize: "broad",
+        bodySize: "athletic",
         faceStyle: "cool",
         skinTone: "#864e2c"
       },
-      replies: lines[1]
+      replies: [
+        "Just made a sick 808 loop on my Studio PC. Ready for the stage!",
+        "Every upvote adds +1 Like to your balance. Over 10 downvotes cuts the track!",
+        "Try the Dance button when a track drops!"
+      ]
     },
     {
-      id: `${venueId}-npc-3`,
+      id: "npc-chloe",
       x: 4,
-      y: 9,
+      y: 7,
+      homeX: 4,
+      homeY: 7,
       facing: "NE",
       avatar: {
-        displayName: "Sora",
+        displayName: "Chloe",
         gender: "female",
-        clothingId: "f-cyber-glam",
-        hairStyle: "bob",
-        hairColor: "#06b6d4",
-        bodySize: "slim",
-        faceStyle: "expressive",
-        skinTone: "#f3c6a5"
+        clothingId: "f-riviera-chic",
+        hairStyle: "long",
+        hairColor: "#eab308",
+        bodySize: "curvy",
+        faceStyle: "friendly",
+        skinTone: "#fde2cf"
       },
-      replies: lines[2] ?? lines[0]
+      replies: [
+        "I just furnished my Large V-Shape penthouse with the Turntable Rack and Cube Lamps!",
+        "Tap any lounge seat to sit down and hang out.",
+        "Proximity chat keeps crowds feeling super natural."
+      ]
+    },
+    {
+      id: "npc-kai",
+      x: 9,
+      y: 6,
+      homeX: 9,
+      homeY: 6,
+      facing: "W",
+      avatar: {
+        displayName: "Kai",
+        gender: "male",
+        clothingId: "m-miami-linen",
+        hairStyle: "wavy",
+        hairColor: "#06b6d4",
+        bodySize: "broad",
+        faceStyle: "classic",
+        skinTone: "#b57445"
+      },
+      replies: [
+        venueId === "germany-underground"
+          ? "Berlin sub bass is shaking the concrete arches!"
+          : venueId === "miami-beach"
+          ? "Ocean breeze + electronic synth = perfection."
+          : venueId === "seattle-underground"
+          ? "Warm brick cellar acoustics are unbeatable."
+          : venueId === "la-rooftop"
+          ? "Golden hour by the sunken infinity pool!"
+          : "Great crowd tonight — hop up on stage and spin a beat!"
+      ]
     }
   ];
-
-  return baseNpcs;
 }
 
 export function buildPrivateRoomLayout(
@@ -199,7 +490,7 @@ export function buildPrivateRoomLayout(
   placedFurniture: PlacedFurniture[],
   floorDecalIds: Set<string>
 ): SceneLayout {
-  const tiles: { x: number; y: number; kind?: "normal" | "stage" | "water" | "accent" }[] = [];
+  const tiles: { x: number; y: number; kind?: TileKind }[] = [];
 
   if (shape === "square") {
     // 10 x 10
@@ -216,8 +507,7 @@ export function buildPrivateRoomLayout(
       }
     }
   } else {
-    // Large V-Shape: two connected rectangles forming a V-shape in isometric view
-    // Wing A: x 0..14, y 0..6 (15x7) + Wing B: x 0..6, y 7..14 (7x8) -> joined at corner vertex (0..6, 0..6)
+    // Large V-Shape: two connected isometric wings forming an unmistakable notched V-shape studio diorama
     const seen = new Set<string>();
     for (let x = 0; x < 15; x++) {
       for (let y = 0; y < 7; y++) {
@@ -236,7 +526,7 @@ export function buildPrivateRoomLayout(
     }
   }
 
-  // Every private room includes a small Desk + Studio PC
+  // Every private room includes a personal Desk + Studio PC
   const deskPcTile = { x: 2, y: 1 };
   const props: VenueProp[] = [
     { id: "studio-desk-pc", kind: "desk-pc", x: deskPcTile.x, y: deskPcTile.y, label: "Studio PC" }
