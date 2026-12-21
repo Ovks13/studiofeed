@@ -3,6 +3,7 @@ import type { EmoteId, VoteBadge } from "@studiofeed/shared";
 import { AvatarConfig, BottomStyle, Direction8, FacialHairId, GlassesId, HatId, JewelryId, resolveAvatarOutfit, ShoeStyle, TopStyle } from "@studiofeed/shared";
 import type { RenderCharacter } from "./IsoRenderer";
 import { gridToWorld, shade } from "./IsoRenderer";
+import { NEW_2D_HAIR_STYLES, drawNewHair2D } from "./SculptedHair2D";
 
 function hexLum(hex: string): number {
   const c = (hex || "#808080").replace("#", "");
@@ -2779,7 +2780,8 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   // Head-covering hats hide the crown: clip hair above the hat band so nothing pokes through the crown.
   const coveringHat = isCoveringHat(a.hat);
   if (coveringHat) beginHatHairClip(ctx, hx, hy, R);
-  drawHairBack(ctx, hair, a.hairStyle);
+  if (NEW_2D_HAIR_STYLES.has(a.hairStyle)) drawNewHair2D(ctx, hair, a.hairStyle, "back", { shade, skin });
+  else drawHairBack(ctx, hair, a.hairStyle);
   if (coveringHat) ctx.restore();
 
   // hood resting behind neck for hoodies
@@ -3465,7 +3467,8 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
 
   // ---- top & back-of-head hair ----
   if (coveringHat) beginHatHairClip(ctx, hx, hy, R);
-  drawHairTop(ctx, hair, a.hairStyle);
+  if (NEW_2D_HAIR_STYLES.has(a.hairStyle)) drawNewHair2D(ctx, hair, a.hairStyle, "top", { shade, skin });
+  else drawHairTop(ctx, hair, a.hairStyle);
   if (a.hairStyle === "buns" && !back) {
     const b1 = () => puff(ctx, hx - R * 0.9, hy - R * 0.92, R * 0.48, R * 0.46, 8);
     b1();

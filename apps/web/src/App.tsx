@@ -39,7 +39,7 @@ import {
   FurnitureCategory,
   FurnitureStyle,
   HAIR_COLORS,
-  HAIR_STYLES,
+  getHairStylesForGender,
   MUSIC_PACKS,
   MusicPackId,
   PROXIMITY_MAX_UNITS,
@@ -4158,7 +4158,7 @@ function AvatarCustomizer({
 
             <label className="field-label">Hair style</label>
             <div className="chip-row">
-              {HAIR_STYLES.map((h) => (
+              {getHairStylesForGender(avatar.gender, avatar.hairStyle).map((h) => (
                 <button key={h.id} type="button" className={"chip" + (avatar.hairStyle === h.id ? " active" : "")} onClick={() => onChange({ hairStyle: h.id })}>{h.label}</button>
               ))}
             </div>

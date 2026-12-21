@@ -10,7 +10,7 @@ import {
   FACIAL_HAIR_STYLES,
   GLASSES_CATALOG,
   HAIR_COLORS,
-  HAIR_STYLES,
+  getHairStylesForGender,
   HEAD_SHAPES,
   HAT_CATALOG,
   JEWELRY_CATALOG,
@@ -227,13 +227,14 @@ export function AvatarCustomizerModal({
   const outfit = resolveAvatarOutfit(avatar);
   const wearableHats = HAT_CATALOG.filter((h) => h.id !== "headphones");
 
-  const hairIdx = HAIR_STYLES.findIndex((h) => h.id === avatar.hairStyle);
+  const hairRoster = getHairStylesForGender(avatar.gender, avatar.hairStyle);
+  const hairIdx = hairRoster.findIndex((h) => h.id === avatar.hairStyle);
   const faceIdx = FACE_STYLES.findIndex((f) => f.id === avatar.faceStyle);
   const topIdx = TOP_CATALOG.findIndex((t) => t.id === outfit.topStyle);
   const bottomIdx = BOTTOM_CATALOG.findIndex((b) => b.id === outfit.bottomStyle);
   const shoeIdx = SHOE_CATALOG.findIndex((s) => s.id === outfit.shoeStyle);
 
-  const currentHair = HAIR_STYLES[hairIdx >= 0 ? hairIdx : 0];
+  const currentHair = hairRoster[hairIdx >= 0 ? hairIdx : 0];
   const currentFace = FACE_STYLES[faceIdx >= 0 ? faceIdx : 0];
   const currentTop = TOP_CATALOG[topIdx >= 0 ? topIdx : 0];
   const currentBottom = BOTTOM_CATALOG[bottomIdx >= 0 ? bottomIdx : 0];
@@ -320,7 +321,7 @@ export function AvatarCustomizerModal({
               type="button"
               className="ac-arrow-btn"
               aria-label="Previous hairstyle"
-              onClick={() => onChange({ hairStyle: cycleItem(HAIR_STYLES, hairIdx, -1).id })}
+              onClick={() => onChange({ hairStyle: cycleItem(hairRoster, hairIdx, -1).id })}
             >
               <ChevronLeft size={16} />
             </button>
@@ -332,7 +333,7 @@ export function AvatarCustomizerModal({
               type="button"
               className="ac-arrow-btn"
               aria-label="Next hairstyle"
-              onClick={() => onChange({ hairStyle: cycleItem(HAIR_STYLES, hairIdx, 1).id })}
+              onClick={() => onChange({ hairStyle: cycleItem(hairRoster, hairIdx, 1).id })}
             >
               <ChevronRight size={16} />
             </button>

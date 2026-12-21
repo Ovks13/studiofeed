@@ -6,6 +6,7 @@ import {
   Direction8,
   resolveAvatarOutfit
 } from "@studiofeed/shared";
+import { NEW_SCULPTED_HAIR_STYLES, buildSculptedHairStyle } from "./SculptedHairStyles";
 
 export interface AuraRig {
   root: THREE.Group;
@@ -920,7 +921,20 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const hasHat = Boolean(avatar.hat && avatar.hat !== "none" && avatar.hat !== "headphones");
   const hairGroup = new THREE.Group();
   head.add(hairGroup);
+  const newHairStyle = avatar.hairStyle || "fade";
+  const isNewSculptedHair = NEW_SCULPTED_HAIR_STYLES.has(newHairStyle);
+  const buzzColor = blendColor(skinHex, hairColor, 0.52).getStyle();
 
+  if (isNewSculptedHair) {
+    buildSculptedHairStyle(hairGroup, newHairStyle, headR, hasHat, {
+      hair: hairMat,
+      hi: hairHighlightMat,
+      lo: hairLowlightMat,
+      tie: topAccentMat,
+      skin: skinMat,
+      buzz: mat(buzzColor, 0.62, 0.02, strandTex ? { map: strandTex } : undefined)
+    });
+  } else {
   const capScale = hasHat ? 0.88 : 1.03;
   const baseCap = new THREE.Mesh(
     new THREE.SphereGeometry(headR * capScale, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.45),
@@ -1244,6 +1258,8 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
         }
       }
     }
+  }
+
   }
 
   // ==================== GLASSES ====================

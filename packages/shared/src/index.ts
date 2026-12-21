@@ -579,7 +579,16 @@ export type BodySize = 'slim' | 'athletic' | 'curvy' | 'broad';
 export type ClothingGender = 'male' | 'female';
 export type HeadShape = 'oval' | 'round' | 'square' | 'heart' | 'diamond';
 export type FaceStyle = 'friendly' | 'cool' | 'expressive' | 'classic' | 'fierce' | 'dreamy';
-export type HairStyle = 'fade' | 'wavy' | 'long' | 'afro' | 'buns' | 'bob' | 'ponytail' | 'slick';
+export type HairStyle =
+  | 'fade' | 'wavy' | 'long' | 'afro' | 'buns' | 'bob' | 'ponytail' | 'slick'
+  // Sculpted men's styles (reference cuts Hair01-Hair08 + braids & dreads)
+  | 'side-swept' | 'wavy-curtains' | 'messy-fringe' | 'textured-crop' | 'layered-mop' | 'medium-flow'
+  | 'slick-undercut' | 'french-crop' | 'braids' | 'dreads'
+  // Sculpted women's styles
+  | 'space-buns' | 'twin-pigtails' | 'top-bun' | 'twin-braids' | 'big-curls' | 'blunt-bob' | 'high-ponytail'
+  | 'wavy-layers' | 'choppy-pixie'
+  // Shared styles
+  | 'half-shaven' | 'mohawk' | 'buzz' | 'bald';
 
 export type TopStyle =
   | 'tee'
@@ -743,8 +752,69 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
   { id: 'buns', label: 'Twin Buns' },
   { id: 'bob', label: 'Studio Bob' },
   { id: 'ponytail', label: 'High Ponytail' },
-  { id: 'slick', label: 'Slick Back' }
+  { id: 'slick', label: 'Slick Back' },
+  // Sculpted men's styles
+  { id: 'side-swept', label: 'Side-Swept Part' },
+  { id: 'wavy-curtains', label: 'Wavy Curtains' },
+  { id: 'messy-fringe', label: 'Messy Fringe' },
+  { id: 'textured-crop', label: 'Textured Crop' },
+  { id: 'layered-mop', label: 'Layered Mop' },
+  { id: 'medium-flow', label: 'Medium Flow' },
+  { id: 'slick-undercut', label: 'Slick Undercut' },
+  { id: 'french-crop', label: 'French Crop' },
+  { id: 'braids', label: 'Braids' },
+  { id: 'dreads', label: 'Dreads' },
+  // Sculpted women's styles
+  { id: 'space-buns', label: 'Space Buns' },
+  { id: 'twin-pigtails', label: 'Twin Pigtails' },
+  { id: 'top-bun', label: 'Top Bun & Bangs' },
+  { id: 'twin-braids', label: 'Twin Braids' },
+  { id: 'big-curls', label: 'Big Curls' },
+  { id: 'blunt-bob', label: 'Blunt Bob' },
+  { id: 'high-ponytail', label: 'High Ponytail' },
+  { id: 'wavy-layers', label: 'Wavy Layers' },
+  { id: 'choppy-pixie', label: 'Choppy Pixie' },
+  // Shared styles
+  { id: 'half-shaven', label: 'Half Shaven' },
+  { id: 'mohawk', label: 'Mohawk' },
+  { id: 'buzz', label: 'Completely Shaven' },
+  { id: 'bald', label: 'Clean Bald' }
 ];
+
+const HAIR_LABELS = new Map<HairStyle, string>(HAIR_STYLES.map((h) => [h.id, h.label]));
+const hairOpt = (id: HairStyle, label?: string) => ({ id, label: label ?? HAIR_LABELS.get(id) ?? id });
+
+/** Men's hair stepper roster: 15 sculpted styles. */
+export const MENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
+  hairOpt('side-swept'), hairOpt('wavy-curtains'), hairOpt('messy-fringe'), hairOpt('textured-crop'),
+  hairOpt('layered-mop'), hairOpt('medium-flow'), hairOpt('slick-undercut'), hairOpt('french-crop'),
+  hairOpt('braids', "Men's Braids"), hairOpt('dreads', "Men's Dreads"), hairOpt('afro', 'Afro'),
+  hairOpt('half-shaven'), hairOpt('mohawk'), hairOpt('buzz'), hairOpt('bald')
+];
+
+/** Women's hair stepper roster: 14 sculpted styles. */
+export const WOMENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
+  hairOpt('space-buns'), hairOpt('twin-pigtails'), hairOpt('top-bun'), hairOpt('twin-braids'),
+  hairOpt('big-curls'), hairOpt('blunt-bob'), hairOpt('afro', 'Full Afro'), hairOpt('high-ponytail'),
+  hairOpt('wavy-layers'), hairOpt('choppy-pixie'),
+  hairOpt('half-shaven'), hairOpt('mohawk'), hairOpt('buzz'), hairOpt('bald')
+];
+
+/**
+ * Hair options for an Aura's gender. Legacy saved styles (fade, wavy, long, buns, bob, ponytail, slick...)
+ * stay valid and render unchanged; if the current style isn't in the gender roster it is shown first so
+ * the stepper label stays accurate and the next step moves into the new roster.
+ */
+export function getHairStylesForGender(
+  gender: ClothingGender | undefined,
+  current?: HairStyle
+): { id: HairStyle; label: string }[] {
+  const roster = gender === 'female' ? WOMENS_HAIR_STYLES : MENS_HAIR_STYLES;
+  if (current && !roster.some((h) => h.id === current)) {
+    return [hairOpt(current), ...roster];
+  }
+  return roster;
+}
 
 export const HEAD_SHAPES: { id: HeadShape; label: string }[] = [
   { id: 'oval', label: 'Classic Oval' },
