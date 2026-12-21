@@ -267,6 +267,7 @@ export class ThreeSceneRenderer {
   private texCache = new Map<string, THREE.CanvasTexture>();
 
   private keyLight: THREE.DirectionalLight;
+  private auraRimLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
   private accentLight1: THREE.PointLight;
   private accentLight2: THREE.PointLight;
@@ -329,6 +330,11 @@ export class ThreeSceneRenderer {
     this.keyLight.shadow.bias = -0.0008;
     this.scene.add(this.keyLight);
     this.scene.add(this.keyLight.target);
+
+    // Cool rim light so the 64-bit sculpted Aura planes catch a crisp edge highlight in-world
+    this.auraRimLight = new THREE.DirectionalLight(0x7dd3fc, 0.85);
+    this.auraRimLight.position.set(-16, 18, -20);
+    this.scene.add(this.auraRimLight);
 
     this.accentLight1 = new THREE.PointLight(0xa855f7, 3.0, 22, 1.3);
     this.accentLight2 = new THREE.PointLight(0x38bdf8, 2.4, 22, 1.3);

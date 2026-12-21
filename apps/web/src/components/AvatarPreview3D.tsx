@@ -82,7 +82,7 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.08;
     renderer.domElement.className = "avatar-preview-canvas";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -100,10 +100,10 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
     camera.lookAt(0, 0.82, 0);
 
     // Warm 3-point studio portrait lighting
-    const hemi = new THREE.HemisphereLight(0xfffaf0, 0x2a2448, 1.18);
+    const hemi = new THREE.HemisphereLight(0xfffaf0, 0x2a2448, 0.98);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff5e4, 1.6);
+    const key = new THREE.DirectionalLight(0xfff5e4, 2.15);
     key.position.set(2.3, 4.4, 3.2);
     key.castShadow = true;
     key.shadow.mapSize.set(512, 512);
@@ -116,11 +116,11 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
     key.shadow.bias = -0.001;
     scene.add(key);
 
-    const fill = new THREE.DirectionalLight(0xe0f2fe, 0.55);
+    const fill = new THREE.DirectionalLight(0xe0f2fe, 0.42);
     fill.position.set(-2.4, 1.8, 2.0);
     scene.add(fill);
 
-    const rim = new THREE.DirectionalLight(0x38bdf8, 0.72);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 1.35);
     rim.position.set(-2.2, 2.6, -2.8);
     scene.add(rim);
 
