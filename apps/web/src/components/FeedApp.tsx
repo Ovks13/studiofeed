@@ -171,7 +171,7 @@ const SHOWCASE_TRACKS: Omit<FeedTrackEntry, "pattern">[] = [
     },
     likes: 1940,
     downvotes: 0,
-    venueId: "budapest-ruin-sparty",
+    venueId: "seoul-hongdae-night",
     venueLabel: "Budapest Ruin & Sparty",
     accent: "#a855f7"
   }

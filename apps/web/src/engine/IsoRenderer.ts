@@ -584,7 +584,7 @@ function getTheme(opts: RenderOptions): DioramaTheme {
         neonB: "#d946ef",
         style: "vegas"
       };
-    case "amsterdam-canals":
+    case "tokyo-shibuya-sky":
       return {
         wallLeft: "#4a3833",
         wallRight: "#3a2b27",
@@ -635,7 +635,7 @@ function getTheme(opts: RenderOptions): DioramaTheme {
         neonB: "#f59e0b",
         style: "barcelona"
       };
-    case "budapest-ruin-sparty":
+    case "seoul-hongdae-night":
     default:
       return {
         wallLeft: "#5c3f34",
@@ -2157,7 +2157,7 @@ function drawStage(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOpti
   const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
   const accent = venue ? venue.stageAccent : "#38bdf8";
   const secondary = venue ? venue.secondaryColor : "#e5b869";
-  const woodStage = venue?.vibe === "beach" || venue?.id === "nyc-boroughs" || venue?.id === "budapest-ruin-sparty" || venue?.id === "amsterdam-canals";
+  const woodStage = venue?.vibe === "beach" || venue?.id === "nyc-boroughs" || venue?.id === "seoul-hongdae-night" || venue?.id === "tokyo-shibuya-sky";
   const pulse = opts.audioPulse;
 
   // Very subtle, tasteful overhead stage wash (never washes out solid stage below)
@@ -2310,7 +2310,7 @@ function drawStage(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOpti
 function drawVenueSpeaker(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions) {
   const c = gridToWorld(p.x, p.y);
   const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
-  const wood = venue?.vibe === "beach" || venue?.id === "nyc-boroughs" || venue?.id === "budapest-ruin-sparty" || venue?.id === "amsterdam-canals";
+  const wood = venue?.vibe === "beach" || venue?.id === "nyc-boroughs" || venue?.id === "seoul-hongdae-night" || venue?.id === "tokyo-shibuya-sky";
   contactShadow(ctx, c.x, c.y + 3, 24, 12, 0.48);
 
   // Isolation plinth feet
@@ -2356,13 +2356,13 @@ function getVenueSeatPalette(venue: VenueInfo | null, style: "chair" | "couch" |
       return { base: "#452a1e", cushion: "#8f3444", back: "#752936", accent: "#e5b869" };
     case "las-vegas-strip":
       return { base: "#20243b", cushion: "#6b388f", back: "#562c75", accent: "#22d3ee" };
-    case "amsterdam-canals":
+    case "tokyo-shibuya-sky":
       return { base: "#4d3629", cushion: "#c4622b", back: "#a65122", accent: "#e5c391" };
     case "miami-wynwood":
       return { base: "#63462f", cushion: "#2b7e91", back: "#226778", accent: "#f472b6" };
     case "barcelona-mediterranean":
       return { base: "#6e5339", cushion: "#3b6e8c", back: "#305b75", accent: "#f59e0b" };
-    case "budapest-ruin-sparty":
+    case "seoul-hongdae-night":
       return { base: "#4a3228", cushion: "#2d7a73", back: "#23635d", accent: "#f59e0b" };
     default:
       return { base: "#59412e", cushion: "#4f6a87", back: "#415973", accent: "#cbb38a" };
@@ -4125,6 +4125,39 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
   // 4b. Visible Stage Queue Line & velvet rope stanchions
   if (layout.queueSpots && layout.queueSpots.length > 0 && opts.scene.type === "venue") {
     drawStageQueue(ctx, layout, opts);
+  }
+
+  // 4b-2. Back-left corner stage EXIT stairs (2D fallback) with exit-green trim
+  if (layout.stageExitSpot && opts.scene.type === "venue") {
+    const ex = layout.stageExitSpot;
+    ctx.save();
+    for (let i = 2; i >= 0; i--) {
+      const sx = ex.x - 0.35 - i * 0.3;
+      const zTop = STAGE_ELEV * ((3 - i) / 3) * 0.55;
+      const a = gridToWorld(sx - 0.15, ex.y - 0.7);
+      const b = gridToWorld(sx + 0.15, ex.y - 0.7);
+      const c = gridToWorld(sx + 0.15, ex.y + 0.7);
+      const d = gridToWorld(sx - 0.15, ex.y + 0.7);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y - zTop);
+      ctx.lineTo(b.x, b.y - zTop);
+      ctx.lineTo(c.x, c.y - zTop);
+      ctx.lineTo(d.x, d.y - zTop);
+      ctx.closePath();
+      ctx.fillStyle = "#343e50";
+      ctx.fill();
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+    const fs = layout.stageExitFloorSpot ?? { x: ex.x, y: ex.y + 1 };
+    const fp = gridToWorld(fs.x, fs.y);
+    ctx.font = "800 8px -apple-system, Segoe UI, Roboto, sans-serif";
+    ctx.fillStyle = "#6ee7b7";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("EXIT", fp.x, fp.y);
+    ctx.restore();
   }
 
   // 4c. City-specific local signage, billboards & atmospheric architectural dressing
@@ -6271,7 +6304,7 @@ function drawVenueSignageAndDressing(
       ctx.fillRect(p.x - 2, p.y - 62, 4, 54);
       glow(ctx, p.x, p.y - 36, 26, col, 0.24 + pulse * 0.1);
     }
-  } else if (venue.id === "amsterdam-canals") {
+  } else if (venue.id === "tokyo-shibuya-sky") {
     for (const [gx, col] of [[13.5, "#7c3f2c"], [15.5, "#475569"]] as const) {
       const p = gridToWorld(gx, -0.3);
       ctx.fillStyle = col;
@@ -6321,7 +6354,7 @@ function drawVenueSignageAndDressing(
       ctx.fillStyle = "#ec4899";
       ctx.fillRect(p.x - 22, p.y - 36, 44, 5);
     }
-  } else if (venue.id === "budapest-ruin-sparty") {
+  } else if (venue.id === "seoul-hongdae-night") {
     const spans: [[number, number], [number, number]][] = [
       [[1, 1], [15, 2]],
       [[1, 4], [15, 5]],

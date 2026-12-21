@@ -129,10 +129,10 @@ const VENUE_PINS: VenuePinMeta[] = [
   { id: "rio-carnival", lon: -43.17, lat: -22.91, shortLabel: "Rio de Janeiro", region: "South America", labelDx: 12, labelDy: 4, anchor: "start" },
   { id: "nyc-boroughs", lon: -74.01, lat: 40.71, shortLabel: "New York City", region: "East Coast, USA", labelDx: 12, labelDy: -6, anchor: "start" },
   { id: "las-vegas-strip", lon: -115.14, lat: 36.17, shortLabel: "Las Vegas", region: "Southwest, USA", labelDx: -12, labelDy: 4, anchor: "end" },
-  { id: "amsterdam-canals", lon: 4.90, lat: 52.37, shortLabel: "Amsterdam", region: "Western Europe", labelDx: -12, labelDy: -10, anchor: "end" },
+  { id: "tokyo-shibuya-sky", lon: 139.69, lat: 35.68, shortLabel: "Tokyo", region: "East Asia", labelDx: 12, labelDy: 6, anchor: "start" },
   { id: "miami-wynwood", lon: -80.19, lat: 25.76, shortLabel: "Miami", region: "South Florida, USA", labelDx: 12, labelDy: 12, anchor: "start" },
   { id: "barcelona-mediterranean", lon: 2.17, lat: 41.39, shortLabel: "Barcelona", region: "Mediterranean Coast", labelDx: -13, labelDy: 2, anchor: "end" },
-  { id: "budapest-ruin-sparty", lon: 19.04, lat: 47.50, shortLabel: "Budapest", region: "Central Europe", labelDx: 13, labelDy: 9, anchor: "start" },
+  { id: "seoul-hongdae-night", lon: 126.98, lat: 37.57, shortLabel: "Seoul", region: "East Asia", labelDx: -12, labelDy: -8, anchor: "end" },
   { id: "sydney-harbour-deck", lon: 151.21, lat: -33.87, shortLabel: "Sydney", region: "Australia & Oceania", labelDx: -12, labelDy: -6, anchor: "end" },
   { id: "london-soho-arches", lon: -0.13, lat: 51.51, shortLabel: "London", region: "United Kingdom", labelDx: -12, labelDy: -2, anchor: "end" },
   { id: "iceland-aurora-lagoon", lon: -21.94, lat: 64.15, shortLabel: "Reykjavík", region: "Iceland", labelDx: 12, labelDy: -6, anchor: "start" }
@@ -328,7 +328,7 @@ export function GlobalWorldMap({
         {tab === "public" && (
           <>
             <div className="sfn-map">
-              <svg className="sfn-map-svg" viewBox="0 0 1000 440" preserveAspectRatio="xMidYMid slice" role="img" aria-label="StudioFeed world map with 10 nightlife cities">
+              <svg className="sfn-map-svg" viewBox="0 0 1000 480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="StudioFeed world map with 13 nightlife cities">
                 <defs>
                   <radialGradient id="sfnOcean" cx="50%" cy="45%" r="70%">
                     <stop offset="0%" stopColor="#132744" />

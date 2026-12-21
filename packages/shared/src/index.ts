@@ -20,10 +20,10 @@ export type VenueId =
   | 'rio-carnival'
   | 'nyc-boroughs'
   | 'las-vegas-strip'
-  | 'amsterdam-canals'
+  | 'tokyo-shibuya-sky'
   | 'miami-wynwood'
   | 'barcelona-mediterranean'
-  | 'budapest-ruin-sparty'
+  | 'seoul-hongdae-night'
   | 'sydney-harbour-deck'
   | 'london-soho-arches'
   | 'iceland-aurora-lagoon';
@@ -159,22 +159,22 @@ export const VENUES: VenueInfo[] = [
     themeTags: ['Mega-Club', 'Pool Party', 'VIP Bottle Service']
   },
   {
-    id: 'amsterdam-canals',
-    name: 'Amsterdam Canal Sound',
-    city: 'Amsterdam, Netherlands',
-    country: 'Netherlands',
-    tagline: 'Cobblestone canal-side club along gabled Dutch houses, glowing arched bridge & festive orange electronic deck.',
+    id: 'tokyo-shibuya-sky',
+    name: 'Shibuya Neon Sky',
+    city: 'Tokyo, Japan',
+    country: 'Japan',
+    tagline: 'Shibuya cyber-neon rooftop & izakaya courtyard framed by sakura cherry-blossom trees, chochin lanterns & crosswalk dancefloor.',
     vibe: 'rooftop',
-    accentColor: '#f97316',
-    secondaryColor: '#38bdf8',
-    skyTop: '#0c182c',
-    skyBottom: '#2b3d59',
-    floorPrimary: '#393d47',
-    floorSecondary: '#30343d',
-    stageAccent: '#fb923c',
-    baseCrowd: 59,
-    signage: ['CANAL SOUND · ELECTRONIC NIGHTS', 'ORANGE FESTIVAL DECK'],
-    themeTags: ['Canal-Side Club', 'Electronic Season', 'Street Energy']
+    accentColor: '#f43f5e',
+    secondaryColor: '#22d3ee',
+    skyTop: '#08091a',
+    skyBottom: '#2b123f',
+    floorPrimary: '#24283b',
+    floorSecondary: '#1c1f30',
+    stageAccent: '#f43f5e',
+    baseCrowd: 78,
+    signage: ['渋谷ナイト · SHIBUYA NIGHTS', '東京サウンド · TOKYO SOUND'],
+    themeTags: ['Shibuya Rooftop', 'Sakura Courtyard', 'Neon Nightlife']
   },
   {
     id: 'miami-wynwood',
@@ -213,22 +213,22 @@ export const VENUES: VenueInfo[] = [
     themeTags: ['Beachfront Club', 'Coastal Festival', 'Late Nights']
   },
   {
-    id: 'budapest-ruin-sparty',
-    name: 'Budapest Ruin & Sparty',
-    city: 'Budapest, Hungary',
-    country: 'Hungary',
-    tagline: 'Weathered brick ruin-bar courtyard draped in warm string lights with a steaming aqua thermal-bath party deck.',
-    vibe: 'lounge',
-    accentColor: '#2dd4bf',
-    secondaryColor: '#f59e0b',
-    skyTop: '#12101a',
-    skyBottom: '#2d232e',
-    floorPrimary: '#3e322c',
-    floorSecondary: '#342924',
-    stageAccent: '#2dd4bf',
-    baseCrowd: 63,
-    signage: ['COURTYARD RUIN · THERMAL SPARTY', 'BUDAPEST LATE NIGHT'],
-    themeTags: ['Ruin Bar', 'Thermal Sparty', 'Courtyard Lights']
+    id: 'seoul-hongdae-night',
+    name: 'Hongdae Aurora Club',
+    city: 'Seoul, South Korea',
+    country: 'South Korea',
+    tagline: 'Hongdae K-club & modern hanok courtyard rooftop with electric-violet LED arches, hanji lanterns & curved center dancefloor.',
+    vibe: 'rooftop',
+    accentColor: '#d946ef',
+    secondaryColor: '#38bdf8',
+    skyTop: '#0b0718',
+    skyBottom: '#2e1065',
+    floorPrimary: '#302b3d',
+    floorSecondary: '#252030',
+    stageAccent: '#d946ef',
+    baseCrowd: 75,
+    signage: ['홍대 사운드 · HONGDAE SOUND', '서울 나이트 · SEOUL NIGHTS'],
+    themeTags: ['Hongdae K-Club', 'Modern Hanok', 'Neon Courtyard']
   },
   {
     id: 'sydney-harbour-deck',
@@ -289,6 +289,8 @@ export const VENUES: VenueInfo[] = [
 export const VENUE_IDS = new Set<string>(VENUES.map((v) => v.id));
 
 export function resolveVenueId(id: string | null | undefined): VenueId {
+  if (id === 'amsterdam-canals') return 'tokyo-shibuya-sky';
+  if (id === 'budapest-ruin-sparty') return 'seoul-hongdae-night';
   if (id && VENUE_IDS.has(id)) return id as VenueId;
   return DEFAULT_VENUE_ID;
 }
@@ -564,6 +566,7 @@ export const FURNITURE_CATALOG: FurnitureItem[] = [
 
 export type BodySize = 'slim' | 'athletic' | 'curvy' | 'broad';
 export type ClothingGender = 'male' | 'female';
+export type HeadShape = 'oval' | 'round' | 'square' | 'heart' | 'diamond';
 export type FaceStyle = 'friendly' | 'cool' | 'expressive' | 'classic' | 'fierce' | 'dreamy';
 export type HairStyle = 'fade' | 'wavy' | 'long' | 'afro' | 'buns' | 'bob' | 'ponytail' | 'slick';
 
@@ -680,6 +683,8 @@ export interface AvatarConfig {
   jewelry?: JewelryId;
   glasses?: GlassesId;
   hat?: HatId;
+  /** Face / head shape. Optional: defaults to 'oval' for existing saved Auras. */
+  headShape?: HeadShape;
 }
 
 export const SKIN_TONES = [
@@ -728,6 +733,14 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
   { id: 'bob', label: 'Studio Bob' },
   { id: 'ponytail', label: 'High Ponytail' },
   { id: 'slick', label: 'Slick Back' }
+];
+
+export const HEAD_SHAPES: { id: HeadShape; label: string }[] = [
+  { id: 'oval', label: 'Classic Oval' },
+  { id: 'round', label: 'Soft Round' },
+  { id: 'square', label: 'Square Jaw' },
+  { id: 'heart', label: 'Heart' },
+  { id: 'diamond', label: 'Diamond' }
 ];
 
 export const BODY_SIZES: { id: BodySize; label: string }[] = [

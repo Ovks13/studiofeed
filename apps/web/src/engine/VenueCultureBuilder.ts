@@ -101,19 +101,19 @@ export const VENUE_CULTURE: Record<VenueId, VenueCultureSpec> = {
     billboards: ["WELCOME TO THE STRIP STAGE", "HEADLINER RESIDENCY", "VIP POOL & CABANAS"],
     screenSubtitle: "LAS VEGAS • NEVADA"
   },
-  "amsterdam-canals": {
-    id: "amsterdam-canals",
-    bgHex: "#0d1324",
-    wallHex: "#3b2726",
-    floorHex: "#4b5263",
-    danceHex: "#1e3a5f",
-    stageAccent: "#f97316",
-    secondaryAccent: "#38bdf8",
-    hemiSky: 0xffedd5,
-    hemiGround: 0x1e293b,
-    hemiIntensity: 1.42,
-    billboards: ["GRACHTEN NACHT • AMSTERDAM", "KONINGSDAG BEATS", "ELEKTRONISCH PODIUM"],
-    screenSubtitle: "AMSTERDAM • NEDERLAND"
+  "tokyo-shibuya-sky": {
+    id: "tokyo-shibuya-sky",
+    bgHex: "#08091a",
+    wallHex: "#1e1b2e",
+    floorHex: "#24283b",
+    danceHex: "#1e1b4b",
+    stageAccent: "#f43f5e",
+    secondaryAccent: "#22d3ee",
+    hemiSky: 0xfbcfe8,
+    hemiGround: 0x1e1b4b,
+    hemiIntensity: 1.48,
+    billboards: ["渋谷ナイト • SHIBUYA NIGHTS", "東京サウンド • TOKYO SOUND", "ライブステージ • LIVE"],
+    screenSubtitle: "TOKYO • 東京"
   },
   "miami-wynwood": {
     id: "miami-wynwood",
@@ -143,19 +143,19 @@ export const VENUE_CULTURE: Record<VenueId, VenueCultureSpec> = {
     billboards: ["NIT DE BARCELONA", "MÚSICA A LA PLATJA", "FESTIVAL MEDITERRANI"],
     screenSubtitle: "BARCELONA • CATALUNYA"
   },
-  "budapest-ruin-sparty": {
-    id: "budapest-ruin-sparty",
-    bgHex: "#121016",
-    wallHex: "#69382a",
-    floorHex: "#573b30",
-    danceHex: "#115e59",
-    stageAccent: "#2dd4bf",
-    secondaryAccent: "#f59e0b",
-    hemiSky: 0xfde68a,
-    hemiGround: 0x134e4a,
-    hemiIntensity: 1.42,
-    billboards: ["ROMKOCSMA • BUDAPEST", "TERMÁL SPARTY", "ÉJSZAKAI RITMUS"],
-    screenSubtitle: "BUDAPEST • MAGYARORSZÁG"
+  "seoul-hongdae-night": {
+    id: "seoul-hongdae-night",
+    bgHex: "#0b0718",
+    wallHex: "#2a1e38",
+    floorHex: "#302b3d",
+    danceHex: "#3b0764",
+    stageAccent: "#d946ef",
+    secondaryAccent: "#38bdf8",
+    hemiSky: 0xe9d5ff,
+    hemiGround: 0x1e1b4b,
+    hemiIntensity: 1.48,
+    billboards: ["홍대 사운드 • HONGDAE SOUND", "서울 나이트 • SEOUL NIGHTS", "라이브 스테이지 • LIVE"],
+    screenSubtitle: "SEOUL • 서울"
   },
   "sydney-harbour-deck": {
     id: "sydney-harbour-deck",
@@ -320,7 +320,36 @@ export function makeVenueFloorTexture(venueId: VenueId): THREE.CanvasTexture {
         ctx.stroke();
       }
     }
-  } else if (venueId === "amsterdam-canals" || venueId === "budapest-ruin-sparty" || venueId === "london-soho-arches") {
+  } else if (venueId === "tokyo-shibuya-sky") {
+    // Sleek dark Tokyo slate tiles with glowing diagonal Shibuya crosswalk neon stripes
+    ctx.strokeStyle = "rgba(148,163,184,0.22)";
+    ctx.lineWidth = 2;
+    for (let y = 0; y < 256; y += 32) {
+      for (let x = 0; x < 256; x += 32) {
+        ctx.strokeRect(x, y, 32, 32);
+      }
+    }
+    ctx.fillStyle = "rgba(248,250,252,0.16)";
+    for (let i = -256; i < 512; i += 44) {
+      ctx.save();
+      ctx.translate(i, 0);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(0, 0, 14, 380);
+      ctx.restore();
+    }
+  } else if (venueId === "seoul-hongdae-night") {
+    // Warm illuminated Korean courtyard stone & geometric slate pavers
+    ctx.strokeStyle = "rgba(217,70,239,0.22)";
+    ctx.lineWidth = 2;
+    for (let y = 0; y < 256; y += 42) {
+      const off = ((y / 42) % 2) * 21;
+      for (let x = -42; x < 298; x += 64) {
+        ctx.fillStyle = (x + y) % 3 === 0 ? "rgba(255,255,255,0.07)" : "rgba(15,23,42,0.16)";
+        ctx.fillRect(x + off + 2, y + 2, 60, 38);
+        ctx.strokeRect(x + off + 1, y + 1, 62, 40);
+      }
+    }
+  } else if (venueId === "london-soho-arches") {
     // Dutch courtyard cobbles / Budapest weathered Austro-Hungarian brick pavers
     ctx.strokeStyle = "rgba(0,0,0,0.35)";
     ctx.lineWidth = 2;
@@ -673,50 +702,69 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
       jet.rotation.x = Math.sin(ang) * 0.25;
       g.add(jet);
     }
-  } else if (venueId === "amsterdam-canals") {
-    // Sculpted 3D arched brick canal footbridge over x=35..38 + Dutch stepped-gable facades + orange King's Day festoon lights!
-    const brickMat = new THREE.MeshStandardMaterial({ color: "#7c2d12", roughness: 0.8 });
-    const gableTrim = new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.5 });
-    const orangeGlow = new THREE.MeshStandardMaterial({ color: "#f97316", emissive: "#ea580c", emissiveIntensity: 1.25 });
-
-    // Arched brick canal bridge at y = 10.5 spanning x = 34.5..38.5
-    const bridge = new THREE.Group();
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 2.3), brickMat);
-    deck.position.y = 0.22;
-    bridge.add(deck);
-    for (const s of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.72, 0.14), brickMat);
-      rail.position.set(0, 0.62, s * 1.1);
-      bridge.add(rail);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), orangeGlow);
-      lamp.position.set(0, 1.22, s * 1.1);
-      bridge.add(lamp);
-    }
-    bridge.position.set(36.5, 0, 10.5);
-    g.add(bridge);
-
-    // Dutch stepped-gable canal-house silhouettes along the back-right wall flank
-    for (let h = 0; h < 3; h++) {
-      const hx = 10 + h * 3.0;
-      const house = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 3.6 + (h % 2) * 0.5, 0.45),
-        new THREE.MeshStandardMaterial({ color: h === 1 ? "#1e3a5f" : "#5c261d", roughness: 0.75 })
-      );
-      house.position.set(hx, 2.0, -0.35);
-      g.add(house);
-      const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 0.48), gableTrim);
-      step1.position.set(hx, 4.1, -0.35);
-      g.add(step1);
-      const step2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, 0.48), gableTrim);
-      step2.position.set(hx, 4.55, -0.35);
-      g.add(step2);
+  } else if (venueId === "tokyo-shibuya-sky") {
+    // Tokyo: Sculpted sakura cherry-blossom trees, red/white chochin paper lantern strings, torii-inspired gateway arches & cyber neon bollards!
+    const barkMat = new THREE.MeshStandardMaterial({ color: "#3b2314", roughness: 0.85 });
+    const sakura1 = new THREE.MeshStandardMaterial({ color: "#f9a8d4", roughness: 0.55, emissive: "#ec4899", emissiveIntensity: 0.14 });
+    const sakura2 = new THREE.MeshStandardMaterial({ color: "#fbcfe8", roughness: 0.5, emissive: "#f472b6", emissiveIntensity: 0.16 });
+    for (const [tx, tz] of [[15.2, 8.2], [34.2, 7.8], [14.5, 17.5], [34.5, 18.2]] as [number, number][]) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 2.3, 10), barkMat);
+      trunk.position.y = 1.15;
+      trunk.castShadow = true;
+      tree.add(trunk);
+      for (const [bx, by, bz, r, idx] of [
+        [0, 2.55, 0, 0.95, 0], [-0.55, 2.25, 0.35, 0.68, 1], [0.58, 2.3, -0.25, 0.72, 0], [0.15, 2.85, 0.35, 0.62, 1]
+      ] as [number, number, number, number, number][]) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), idx === 0 ? sakura1 : sakura2);
+        puff.scale.set(1.15, 0.78, 1.15);
+        puff.position.set(bx, by, bz);
+        puff.castShadow = true;
+        tree.add(puff);
+      }
+      tree.position.set(tx, 0, tz);
+      g.add(tree);
     }
 
-    // Orange King's Day festoon lights along canal bank
-    for (let i = 0; i < 7; i++) {
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 8), orangeGlow);
-      bulb.position.set(34.2, 3.1, 5.5 + i * 2.0);
-      g.add(bulb);
+    // Minimalist torii-inspired vermilion & black gateway arches flanking the stage approach
+    const toriiRed = new THREE.MeshStandardMaterial({ color: "#dc2626", roughness: 0.35 });
+    const toriiBlk = new THREE.MeshStandardMaterial({ color: "#111827", roughness: 0.45 });
+    for (const [ax, az] of [[17.2, 11.5], [32.2, 11.5]] as [number, number][]) {
+      const torii = new THREE.Group();
+      for (const s of [-1, 1]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.0, 12), toriiRed);
+        col.position.set(s * 1.1, 1.5, 0);
+        col.castShadow = true;
+        torii.add(col);
+      }
+      const lowerBar = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.18, 0.22), toriiRed);
+      lowerBar.position.set(0, 2.55, 0);
+      torii.add(lowerBar);
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.24, 0.32), toriiBlk);
+      topBar.position.set(0, 3.02, 0);
+      torii.add(topBar);
+      torii.position.set(ax, 0, az);
+      g.add(torii);
+    }
+
+    // Glowing red & white Japanese chochin paper lantern strings arching overhead
+    const redLantern = new THREE.MeshStandardMaterial({ color: "#fb7185", emissive: "#e11d48", emissiveIntensity: 1.35 });
+    const whiteLantern = new THREE.MeshStandardMaterial({ color: "#fff1f2", emissive: "#fda4af", emissiveIntensity: 1.1 });
+    for (let i = 0; i < 8; i++) {
+      const lan = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.42, 12), i % 2 === 0 ? redLantern : whiteLantern);
+      lan.position.set(17.5 + i * 2.0, 3.6 - Math.sin((i / 7) * Math.PI) * 0.45, 7.6);
+      g.add(lan);
+    }
+
+    // Sleek cyber-alley cyan neon bollards along the koi reflection pool edge
+    const cyanBollard = new THREE.MeshStandardMaterial({ color: "#22d3ee", emissive: "#06b6d4", emissiveIntensity: 1.4 });
+    for (let z = 8; z <= 16; z += 2.6) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.72, 10), toriiBlk);
+      post.position.set(34.2, 0.36, z);
+      g.add(post);
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.18, 10), cyanBollard);
+      tip.position.set(34.2, 0.76, z);
+      g.add(tip);
     }
   } else if (venueId === "miami-wynwood") {
     // Giant colorful Wynwood geometric street-art mural walls + pastel Art Deco fluted pilasters!
@@ -760,38 +808,60 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
         g.add(tile);
       }
     }
-  } else if (venueId === "budapest-ruin-sparty") {
-    // Weathered Austro-Hungarian brick ruin-bar arches + glowing steam/mist puffs over the thermal Sparty pool + Edison lanterns!
-    const ruinBrick = new THREE.MeshStandardMaterial({ color: "#7c3a27", roughness: 0.88 });
-    for (const [ax, az, rot] of [[17.5, 11.5, 0], [31.5, 11.5, 0]] as [number, number, number][]) {
-      const arch = new THREE.Group();
-      for (const s of [-1, 1]) {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.7, 0.42), ruinBrick);
-        p.position.set(s * 1.15, 1.35, 0);
-        p.castShadow = true;
-        arch.add(p);
+  } else if (venueId === "seoul-hongdae-night") {
+    // Seoul: Modern curved hanok timber roof pavilions, electric-violet & magenta K-club LED arches & warm glowing hanji floor lanterns!
+    const hanokWood = new THREE.MeshStandardMaterial({ color: "#5c3a21", roughness: 0.65 });
+    const hanokRoof = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.5, metalness: 0.2 });
+    const dancheongTeal = new THREE.MeshStandardMaterial({ color: "#14b8a6", roughness: 0.45 });
+    const kViolet = new THREE.MeshStandardMaterial({ color: "#e879f9", emissive: "#d946ef", emissiveIntensity: 1.45 });
+    const kCyan = new THREE.MeshStandardMaterial({ color: "#38bdf8", emissive: "#0284c7", emissiveIntensity: 1.35 });
+
+    // Modern curved hanok timber roof pavilions flanking the courtyard
+    for (const [px, pz] of [[15.2, 10.2], [34.5, 10.2]] as [number, number][]) {
+      const pav = new THREE.Group();
+      for (const [cx, cz] of [[-1.0, -0.8], [1.0, -0.8], [-1.0, 0.8], [1.0, 0.8]]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 2.55, 10), hanokWood);
+        col.position.set(cx, 1.28, cz);
+        col.castShadow = true;
+        pav.add(col);
       }
-      const top = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.22, 10, 18, Math.PI), ruinBrick);
-      top.position.set(0, 2.55, 0);
-      arch.add(top);
-      arch.position.set(ax, 0, az);
-      arch.rotation.y = rot;
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.18, 2.15), dancheongTeal);
+      trim.position.y = 2.58;
+      pav.add(trim);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.15, 0.85, 4), hanokRoof);
+      roof.position.y = 3.08;
+      roof.rotation.y = Math.PI / 4;
+      roof.castShadow = true;
+      pav.add(roof);
+      pav.position.set(px, 0, pz);
+      g.add(pav);
+    }
+
+    // Sweeping electric-violet & cyan K-club LED light arches over the Hongdae center dancefloor
+    for (let i = 0; i < 2; i++) {
+      const arch = new THREE.Mesh(
+        new THREE.TorusGeometry(4.6, 0.12, 10, 28, Math.PI),
+        i === 0 ? kViolet : kCyan
+      );
+      arch.position.set(24.5, 0.35, 8.5 + i * 3.8);
       g.add(arch);
     }
-    // Translucent rising steam/mist puffs floating above the turquoise thermal bath pool (x=21..28, z=13..18)
-    const steamMat = new THREE.MeshBasicMaterial({ color: "#ccfbf1", transparent: true, opacity: 0.22, depthWrite: false });
-    for (let i = 0; i < 9; i++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.55 + (i % 3) * 0.22, 12, 10), steamMat);
-      puff.scale.set(1.5, 0.55, 1.5);
-      puff.position.set(21.5 + (i % 3) * 3.0, 0.45 + (i % 2) * 0.35, 14.0 + Math.floor(i / 3) * 1.7);
-      g.add(puff);
-    }
-    // Warm eclectic Edison-bulb lantern strings
-    const edisonMat = new THREE.MeshStandardMaterial({ color: "#fde047", emissive: "#f59e0b", emissiveIntensity: 1.35 });
-    for (let i = 0; i < 8; i++) {
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), edisonMat);
-      bulb.position.set(18.5 + i * 1.8, 3.6 - Math.sin((i / 7) * Math.PI) * 0.4, 12.2);
-      g.add(bulb);
+
+    // Warm Korean hanji paper-screen glowing floor lanterns around the courtyard
+    const hanjiGlow = new THREE.MeshStandardMaterial({ color: "#fef3c7", emissive: "#f59e0b", emissiveIntensity: 1.05, roughness: 0.4 });
+    for (const [lx, lz] of [[18.2, 14.5], [30.8, 14.5], [18.2, 18.2], [30.8, 18.2]] as [number, number][]) {
+      const lantern = new THREE.Group();
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.42), hanokWood);
+      frame.position.y = 0.36;
+      lantern.add(frame);
+      const paper = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 0.44), hanjiGlow);
+      paper.position.y = 0.36;
+      lantern.add(paper);
+      const paper2 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.62, 0.34), hanjiGlow);
+      paper2.position.y = 0.36;
+      lantern.add(paper2);
+      lantern.position.set(lx, 0, lz);
+      g.add(lantern);
     }
   } else if (venueId === "sydney-harbour-deck") {
     // Sculpted iconic white sail-inspired canopies flanking the harbour terrace + coastal pier lamps!
@@ -913,10 +983,10 @@ export function makeLocalFabricTexture(venueId: VenueId | null, variantIdx: numb
     "rio-carnival": [["#059669", "#facc15", "#a7f3d0"], ["#0284c7", "#fbbf24", "#bae6fd"], ["#db2777", "#fde047", "#fbcfe8"], ["#ea580c", "#22d3ee", "#fed7aa"], ["#7c3aed", "#34d399", "#ddd6fe"]],
     "nyc-boroughs": [["#7f1d1d", "#f59e0b", "#fecaca"], ["#1e3a8a", "#fbbf24", "#bfdbfe"], ["#14532d", "#d97706", "#bbf7d0"], ["#4c1d95", "#f59e0b", "#ddd6fe"], ["#78350f", "#38bdf8", "#fde68a"]],
     "las-vegas-strip": [["#581c87", "#fbbf24", "#f0abfc"], ["#0e7490", "#fde047", "#a5f3fc"], ["#9d174d", "#f59e0b", "#fbcfe8"], ["#1e1b4b", "#22d3ee", "#c7d2fe"], ["#854d0e", "#f472b6", "#fef08a"]],
-    "amsterdam-canals": [["#ea580c", "#f8fafc", "#fdba74"], ["#1d4ed8", "#eff6ff", "#93c5fd"], ["#b45309", "#fef3c7", "#fcd34d"], ["#0f766e", "#f0fdfa", "#5eead4"], ["#9a3412", "#ffedd5", "#fb923c"]],
+    "tokyo-shibuya-sky": [["#1e3a8a", "#f8fafc", "#93c5fd"], ["#9f1239", "#fbcfe8", "#fbbf24"], ["#312e81", "#22d3ee", "#e0e7ff"], ["#881337", "#f472b6", "#fef3c7"], ["#0f172a", "#f43f5e", "#38bdf8"]],
     "miami-wynwood": [["#ec4899", "#22d3ee", "#fdf2f8"], ["#06b6d4", "#f472b6", "#ecfeff"], ["#f59e0b", "#ec4899", "#fef3c7"], ["#8b5cf6", "#34d399", "#f5f3ff"], ["#fb7185", "#38bdf8", "#fff1f2"]],
     "barcelona-mediterranean": [["#c2410c", "#38bdf8", "#fde047"], ["#0369a1", "#fb923c", "#fef08a"], ["#0f766e", "#f97316", "#fed7aa"], ["#b91c1c", "#facc15", "#7dd3fc"], ["#1d4ed8", "#f59e0b", "#fed7aa"]],
-    "budapest-ruin-sparty": [["#0f766e", "#f59e0b", "#ccfbf1"], ["#9a3412", "#2dd4bf", "#fed7aa"], ["#6b21a8", "#fbbf24", "#e9d5ff"], ["#115e59", "#fb7185", "#99f6e4"], ["#854d0e", "#38bdf8", "#fef08a"]],
+    "seoul-hongdae-night": [["#6b21a8", "#e879f9", "#fae8ff"], ["#0f766e", "#f43f5e", "#ccfbf1"], ["#1e3a8a", "#d946ef", "#bfdbfe"], ["#9d174d", "#38bdf8", "#fce7f3"], ["#3b0764", "#fbbf24", "#e9d5ff"]],
     "sydney-harbour-deck": [["#0284c7", "#f8fafc", "#fbbf24"], ["#0d9488", "#fffbeb", "#38bdf8"], ["#f59e0b", "#f8fafc", "#0284c7"], ["#2563eb", "#fef3c7", "#7dd3fc"], ["#0369a1", "#fde68a", "#e0f2fe"]],
     "london-soho-arches": [["#991b1b", "#f59e0b", "#1e293b"], ["#1e3a5f", "#dc2626", "#fef3c7"], ["#14532d", "#b91c1c", "#fde68a"], ["#4c1d95", "#ef4444", "#e2e8f0"], ["#78350f", "#dc2626", "#fef3c7"]],
     "iceland-aurora-lagoon": [["#0f766e", "#e2e8f0", "#34d399"], ["#312e81", "#a855f7", "#e0e7ff"], ["#1e3a5f", "#38bdf8", "#f1f5f9"], ["#134e4a", "#6ee7b7", "#cbd5e1"], ["#3b0764", "#34d399", "#f3e8ff"]],
