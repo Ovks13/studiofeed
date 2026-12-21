@@ -7,7 +7,7 @@ import {
   WallPatternId
 } from "@studiofeed/shared";
 import { drawFurnitureThumbnail } from "../engine/IsoRenderer";
-import { FURNITURE_COLLECTIONS, collectionItems } from "../data/FurnitureCollections";
+import { CATALOGUE_TABS, catalogueTabItems } from "../data/FurnitureCollections";
 import { FURNITURE_COLOR_SWATCHES } from "../data/FurnitureColors";
 import {
   FLOOR_COLORS,
@@ -95,17 +95,21 @@ export function FurnitureCatalogue({
   pageNonce?: number;
   compact?: boolean;
 }) {
-  // Page 0 = Walls and Floors, pages 1..N = furniture collections.
-  const total = FURNITURE_COLLECTIONS.length + 1;
-  const [page, setPage] = useState(0);
+  // Theme tabs: "walls" = Walls & Floors, otherwise a furniture theme tab id.
+  // The catalogue always opens on the Walls & Floors tab (Phone Furniture app and the
+  // Paint & Style "Walls and Floors Catalogue" shortcut both land there).
+  void startPage;
+  const [tab, setTab] = useState<string>("walls");
   useEffect(() => {
-    setPage(0);
+    setTab("walls");
     setPreviewId(null);
+    setNeedMoreId(null);
   }, [startPage, pageNonce]);
 
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewColors, setPreviewColors] = useState<Record<string, string>>({});
   const [flashId, setFlashId] = useState<string | null>(null);
+  const [needMoreId, setNeedMoreId] = useState<string | null>(null);
 
   const applied: RoomStyle = { ...DEFAULT_ROOM_STYLE, ...roomStyle };
   const [wallTex, setWallTex] = useState<WallPatternId>(applied.wallPattern);
@@ -114,15 +118,23 @@ export function FurnitureCatalogue({
   const [floorCol, setFloorCol] = useState<string>(applied.floorColor);
   const [designFlash, setDesignFlash] = useState<string | null>(null);
 
-  const collection = page > 0 ? FURNITURE_COLLECTIONS[page - 1] : null;
-  const items = useMemo(() => (collection ? collectionItems(collection) : []), [collection]);
+  const collection = tab !== "walls" ? CATALOGUE_TABS.find((c) => c.id === tab) ?? null : null;
+  const items = useMemo(() => (collection ? catalogueTabItems(collection) : []), [collection]);
   const preview = items.find((i) => i.id === previewId) ?? null;
   const activeColor = preview ? previewColors[preview.id] : undefined;
-  const title = collection ? collection.title : "Walls and Floors";
+  const title = collection ? collection.title : "WALLS AND FLOORS";
+  const listRef = useRef<HTMLDivElement | null>(null);
 
-  const go = (next: number) => {
-    setPage((next + total) % total);
+  const selectTab = (id: string) => {
+    setTab(id);
     setPreviewId(null);
+    setNeedMoreId(null);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  };
+
+  const flashNeedMore = (id: string) => {
+    setNeedMoreId(id);
+    window.setTimeout(() => setNeedMoreId((cur) => (cur === id ? null : cur)), 1400);
   };
 
   const setColorFor = (itemId: string, color?: string) => {
@@ -136,6 +148,11 @@ export function FurnitureCatalogue({
 
   const buy = (item: FurnitureItem) => {
     const chosen = previewColors[item.id];
+    if (likes < item.priceLikes) {
+      flashNeedMore(item.id);
+      onBuy(item.id, chosen);
+      return;
+    }
     onBuy(item.id, chosen);
     if (likes >= item.priceLikes) {
       setFlashId(item.id);
@@ -163,6 +180,9 @@ export function FurnitureCatalogue({
       kind === "wall"
         ? onApplyDesign("wall", { wallPattern: wallTex, wallColor: wallCol }, wallOwned ? 0 : WALL_TEXTURE_PRICES[wallTex], wallDesignKey(wallTex), WALL_TEXTURE_NAMES[wallTex])
         : onApplyDesign("floor", { floorPattern: floorTex, floorColor: floorCol }, floorOwned ? 0 : FLOOR_TEXTURE_PRICES[floorTex], floorDesignKey(floorTex), FLOOR_TEXTURE_NAMES[floorTex]);
+    if (!ok && !(kind === "wall" ? wallOwned : floorOwned)) {
+      flashNeedMore("design-" + kind);
+    }
     if (ok) {
       setDesignFlash(kind);
       window.setTimeout(() => setDesignFlash((c) => (c === kind ? null : c)), 1100);
@@ -179,9 +199,6 @@ export function FurnitureCatalogue({
     >
       <div className="fc-window-head">
         <span className="fc-window-title">Online Catalogue</span>
-        <span className="fc-window-likes" title="Spendable Likes">
-          <Heart size={11} fill="#fb7185" color="#fb7185" /> {likes.toLocaleString()}
-        </span>
         {onClose && (
           <button type="button" className="fc-window-close" onClick={onClose} aria-label="Close Online Catalogue">
             <X size={13} strokeWidth={3} />
@@ -189,12 +206,38 @@ export function FurnitureCatalogue({
         )}
       </div>
 
+      <div className="fc-tabs" role="tablist" aria-label="Catalogue themes">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "walls"}
+          className={"fc-tab" + (tab === "walls" ? " active" : "")}
+          style={{ ["--fc-tab-accent" as string]: "#38bdf8" } as React.CSSProperties}
+          onClick={() => selectTab("walls")}
+        >
+          Walls &amp; Floors
+        </button>
+        {CATALOGUE_TABS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === c.id}
+            className={"fc-tab" + (tab === c.id ? " active" : "")}
+            style={{ ["--fc-tab-accent" as string]: c.accent } as React.CSSProperties}
+            onClick={() => selectTab(c.id)}
+          >
+            {c.tabLabel}
+          </button>
+        ))}
+      </div>
+
       <div className="fc-window-body">
         <div className="fc-banner">
           <span className="fc-banner-title">{title}</span>
         </div>
 
-        {page === 0 ? (
+        {tab === "walls" ? (
           <div className="fc-columns fc-walls-columns">
             <div className="fc-design-col">
               <div className="fc-design-section">
@@ -211,8 +254,8 @@ export function FurnitureCatalogue({
                     <span>{WALL_TEXTURE_NAMES[wallTex]}: {wallColorIdx >= 0 ? wallColorIdx + 1 : "Custom"}</span>
                     <small>{wallOwned ? "Owned" : WALL_TEXTURE_PRICES[wallTex] + " Likes"}{wallColorIdx >= 0 ? " · " + WALL_COLORS[wallColorIdx].label : ""}</small>
                   </div>
-                  <button type="button" className={"fc-buy" + (designFlash === "wall" ? " added" : "")} onClick={() => applyDesign("wall")}>
-                    {designFlash === "wall" ? "Applied!" : wallOwned ? "Apply" : "Buy"}
+                  <button type="button" className={"fc-buy" + (designFlash === "wall" ? " added" : "") + (needMoreId === "design-wall" ? " need-more" : "")} onClick={() => applyDesign("wall")}>
+                    {needMoreId === "design-wall" ? "Need more Likes" : designFlash === "wall" ? "Applied!" : wallOwned ? "Apply" : "Buy"}
                   </button>
                 </div>
               </div>
@@ -231,8 +274,8 @@ export function FurnitureCatalogue({
                     <span>{FLOOR_TEXTURE_NAMES[floorTex]}: {floorColorIdx >= 0 ? floorColorIdx + 1 : "Custom"}</span>
                     <small>{floorOwned ? "Owned" : FLOOR_TEXTURE_PRICES[floorTex] + " Likes"}{floorColorIdx >= 0 ? " · " + FLOOR_COLORS[floorColorIdx].label : ""}</small>
                   </div>
-                  <button type="button" className={"fc-buy" + (designFlash === "floor" ? " added" : "")} onClick={() => applyDesign("floor")}>
-                    {designFlash === "floor" ? "Applied!" : floorOwned ? "Apply" : "Buy"}
+                  <button type="button" className={"fc-buy" + (designFlash === "floor" ? " added" : "") + (needMoreId === "design-floor" ? " need-more" : "")} onClick={() => applyDesign("floor")}>
+                    {needMoreId === "design-floor" ? "Need more Likes" : designFlash === "floor" ? "Applied!" : floorOwned ? "Apply" : "Buy"}
                   </button>
                 </div>
               </div>
@@ -248,7 +291,7 @@ export function FurnitureCatalogue({
           </div>
         ) : (
           <div className="fc-columns">
-            <div className="fc-list" role="list">
+            <div className="fc-list" role="list" ref={listRef}>
               {items.map((item) => {
                 const owned = ownedCounts[item.id] ?? 0;
                 const selected = previewId === item.id;
@@ -285,13 +328,13 @@ export function FurnitureCatalogue({
                     </button>
                     <button
                       type="button"
-                      className={"fc-buy" + (flashId === item.id ? " added" : "")}
+                      className={"fc-buy" + (flashId === item.id ? " added" : "") + (needMoreId === item.id ? " need-more" : "")}
                       onClick={(e) => {
                         e.stopPropagation();
                         buy(item);
                       }}
                     >
-                      {flashId === item.id ? "Added!" : "Buy"}
+                      {needMoreId === item.id ? "Need more Likes" : flashId === item.id ? "Added!" : "Buy"}
                     </button>
                   </div>
                 );
@@ -342,17 +385,6 @@ export function FurnitureCatalogue({
           </div>
         )}
 
-        <div className="fc-pager">
-          <button type="button" className="fc-page-btn" onClick={() => go(page - 1)}>
-            Previous
-          </button>
-          <span className="fc-page-label">
-            Page: {page + 1} / {total}
-          </span>
-          <button type="button" className="fc-page-btn" onClick={() => go(page + 1)}>
-            Next
-          </button>
-        </div>
       </div>
     </div>
   );

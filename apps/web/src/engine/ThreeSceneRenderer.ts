@@ -33,7 +33,18 @@ export interface ThreePickResult {
   furnitureId?: string;
   venuePropId?: string;
   door?: boolean;
+  /** A private-room back wall (back-left / back-right), window, or wall plaque. */
+  wall?: boolean;
   grid?: { x: number; y: number };
+}
+
+function isRoomWallObject(obj: THREE.Object3D | null): boolean {
+  let o: THREE.Object3D | null = obj;
+  while (o) {
+    if (o.userData && o.userData.isRoomWall) return true;
+    o = o.parent;
+  }
+  return false;
 }
 
 function makePatternTexture(kind: "floor" | "wall", pattern: string, baseHex: string): THREE.CanvasTexture {
@@ -931,20 +942,24 @@ export class ThreeSceneRenderer {
       const backWall = new THREE.Mesh(new THREE.BoxGeometry(backW, wallH, wallT), wallMat);
       backWall.position.set(cx - wallT / 2, wallH / 2, minY - 0.5 - wallT / 2);
       backWall.receiveShadow = true;
+      backWall.userData.isRoomWall = !isVenue;
       this.roomGroup.add(backWall);
 
       const backCap = new THREE.Mesh(new THREE.BoxGeometry(backW + 0.04, 0.09, wallT + 0.05), trimMat);
       backCap.position.set(cx - wallT / 2, wallH + 0.04, minY - 0.5 - wallT / 2);
+      backCap.userData.isRoomWall = !isVenue;
       this.roomGroup.add(backCap);
 
       const leftD = maxY - minY + 1;
       const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, leftD), wallMat);
       leftWall.position.set(minX - 0.5 - wallT / 2, wallH / 2, cz);
       leftWall.receiveShadow = true;
+      leftWall.userData.isRoomWall = !isVenue;
       this.roomGroup.add(leftWall);
 
       const leftCap = new THREE.Mesh(new THREE.BoxGeometry(wallT + 0.05, 0.09, leftD + 0.04), trimMat);
       leftCap.position.set(minX - 0.5 - wallT / 2, wallH + 0.04, cz);
+      leftCap.userData.isRoomWall = !isVenue;
       this.roomGroup.add(leftCap);
 
       if (!isVenue) {
@@ -976,11 +991,13 @@ export class ThreeSceneRenderer {
 
         const winBack = buildWindow(1.8, 1.15);
         winBack.position.set(cx + 0.4, 1.65, minY - 0.5 + 0.02);
+        winBack.userData.isRoomWall = true;
         this.roomGroup.add(winBack);
 
         const winLeft = buildWindow(1.7, 1.15);
         winLeft.rotation.y = Math.PI / 2;
         winLeft.position.set(minX - 0.5 + 0.02, 1.65, cz + 1.4);
+        winLeft.userData.isRoomWall = true;
         this.roomGroup.add(winLeft);
 
         const plaques: PlaqueMilestone[] = opts.unlockedPlaques ?? [];
@@ -1006,6 +1023,7 @@ export class ThreeSceneRenderer {
           disc.position.y = 0.06;
           pg.add(disc);
           pg.position.set(minX + 0.9 + i * 0.68, 1.58, minY - 0.5 + 0.03);
+          pg.userData.isRoomWall = true;
           this.roomGroup.add(pg);
         });
       } else {
@@ -1477,6 +1495,11 @@ export class ThreeSceneRenderer {
     if (vpHits.length > 0) {
       const vpid = vpHits[0].object.userData.venuePropId as string | undefined;
       if (vpid) return { venuePropId: vpid };
+    }
+
+    const roomHits = this.raycaster.intersectObjects(this.roomGroup.children, true);
+    if (roomHits.length > 0 && isRoomWallObject(roomHits[0].object)) {
+      return { wall: true };
     }
 
     const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

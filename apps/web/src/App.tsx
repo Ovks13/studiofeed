@@ -927,6 +927,55 @@ function StudioFeedWorld({
     return wx >= d.x0 && wx <= d.x1 && wy >= d.y0 && wy <= d.y1;
   };
 
+  // 2D fallback: is this world-space point on one of the room's back wall faces?
+  // Mirrors IsoRenderer: NW face where there is no (x-1, y) neighbour, NE face where there is no (x, y-1) neighbour,
+  // each face rising WALL_H_2D (104) px above its floor edge.
+  const WALL_H_2D = 104;
+  const hitWall2DAt = (wx: number, wy: number) => {
+    const layout = layoutRef.current;
+    if (layout.outdoor) return false;
+    const tileSet = new Set(layout.tiles.map((t) => t.x + "," + t.y));
+    const hw = TILE_W / 2;
+    const hh = TILE_H / 2;
+    for (const t of layout.tiles) {
+      const c = gridToWorld(t.x, t.y);
+      if (!tileSet.has(t.x - 1 + "," + t.y)) {
+        const x0 = c.x - hw;
+        if (wx >= x0 - 1 && wx <= c.x + 1) {
+          const base = c.y - ((wx - x0) / hw) * hh; // edge rises from (x0, c.y) to (c.x, c.y - hh)
+          if (wy <= base + 1 && wy >= base - WALL_H_2D - 8) return true;
+        }
+      }
+      if (!tileSet.has(t.x + "," + (t.y - 1))) {
+        const x1 = c.x + hw;
+        if (wx >= c.x - 1 && wx <= x1 + 1) {
+          const base = c.y - hh + ((wx - c.x) / hw) * hh; // edge falls from (c.x, c.y - hh) to (x1, c.y)
+          if (wy <= base + 1 && wy >= base - WALL_H_2D - 8) return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  /** True when the pointer is over an editable wall of a private room the player owns (and not placing/moving furniture). */
+  const isEditableWallHit = (clientX: number, clientY: number) => {
+    if (locationRef.current.kind !== "private" || !canEditRoomRef.current) return false;
+    if (placingRef.current || movingRef.current) return false;
+    const three = threeRef.current;
+    if (three) return Boolean(three.pickAt(clientX, clientY).wall);
+    const wpt = screenToWorld(clientX, clientY);
+    if (hitDoorAt(wpt.x, wpt.y)) return false;
+    return hitWall2DAt(wpt.x, wpt.y);
+  };
+
+  const openWallsFloorsCatalogue = () => {
+    setPaintPanelOpen(false);
+    setCatalogueStart("walls");
+    setCatalogueNonce((n) => n + 1);
+    setPhoneApp("chair");
+    setModal("phone");
+  };
+
   const refreshSeatTiles = () => {
     seatTilesRef.current = new Set(listSeats().map((st) => tileKey(st.x, st.y)));
   };
@@ -1295,7 +1344,8 @@ function StudioFeedWorld({
       }
       const rect = canvasRef.current.getBoundingClientRect();
       setDoorTip(over ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : null);
-      canvasRef.current.style.cursor = over ? "pointer" : "";
+      const overWall = !over && !pickMove?.characterId && !pickMove?.furnitureId && isEditableWallHit(e.clientX, e.clientY);
+      canvasRef.current.style.cursor = over || overWall ? "pointer" : "";
     }
     if (placingRef.current || movingRef.current || movingVenuePropRef.current) {
       const g = screenToGrid(e.clientX, e.clientY);
@@ -1359,6 +1409,29 @@ function StudioFeedWorld({
       leaveStageOrQueue(true);
       goToDoor();
       return;
+    }
+
+    // Click a wall of your own private room to open the Walls & Floors customizer tab.
+    if (loc.kind === "private" && canEditRoomRef.current) {
+      let wallHit = false;
+      if (pick3d) {
+        // 3D raycast: characters, door, furniture and venue props are resolved first inside pickAt.
+        wallHit = Boolean(pick3d.wall);
+      } else if (!hitDoorAt(wpt.x, wpt.y) && hitWall2DAt(wpt.x, wpt.y)) {
+        const seatOnWall = hitSeatAt(wpt.x, wpt.y);
+        const furnOnWall = currentRoomFurniture().some((f) => {
+          if (FURN_BY_ID.get(f.itemId)?.isFloorDecal) return false;
+          const c = gridToWorld(f.x, f.y);
+          const hSpan = f.itemId === "divider-full" ? 78 : 44;
+          return Math.abs(wpt.x - c.x) <= TILE_W / 2 && wpt.y <= c.y + 6 && wpt.y >= c.y - hSpan;
+        });
+        wallHit = !seatOnWall && !furnOnWall;
+      }
+      if (wallHit) {
+        if (selectedRef.current) setSelectedFurn(null);
+        openWallsFloorsCatalogue();
+        return;
+      }
     }
 
     if (loc.kind === "private") {

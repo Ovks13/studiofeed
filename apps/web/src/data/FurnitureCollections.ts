@@ -3,13 +3,15 @@ import { FURNITURE_CATALOG, FurnitureItem } from "@studiofeed/shared";
 export interface FurnitureCollection {
   id: string;
   title: string;
+  /** Short label shown on the catalogue theme tab. */
+  tabLabel?: string;
   blurb: string;
   accent: string;
   itemIds: string[];
 }
 
 /**
- * Themed catalogue pages. Every purchasable item in FURNITURE_CATALOG appears on
+ * Themed catalogue collections (shown as theme tabs). Every purchasable item in FURNITURE_CATALOG appears on
  * exactly one page; each style theme (Retro, Mid-Century, Modern) gets its own page with the complete 9-piece matching set; decor, studio gear and dividers follow.
  */
 export const FURNITURE_COLLECTIONS: FurnitureCollection[] = [
@@ -130,3 +132,59 @@ export function collectionItems(c: FurnitureCollection): FurnitureItem[] {
 const assigned = new Set(FURNITURE_COLLECTIONS.flatMap((c) => c.itemIds));
 const missing = FURNITURE_CATALOG.filter((f) => !assigned.has(f.id)).map((f) => f.id);
 if (missing.length) FURNITURE_COLLECTIONS[FURNITURE_COLLECTIONS.length - 1].itemIds.push(...missing);
+
+export interface CatalogueTab {
+  id: string;
+  title: string;
+  tabLabel: string;
+  blurb: string;
+  accent: string;
+  itemIds: string[];
+}
+
+const TAB_LABELS: Record<string, string> = {
+  "studio-essentials": "Studio Essentials",
+  retro: "Retro",
+  "mid-century": "Mid-Century",
+  modern: "Modern"
+};
+
+/**
+ * Theme tabs for the Online Catalogue (after the Walls & Floors tab).
+ * The two "Dividers & Decor" collections are merged into one scrollable tab.
+ */
+export const CATALOGUE_TABS: CatalogueTab[] = (() => {
+  const tabs: CatalogueTab[] = [];
+  for (const c of FURNITURE_COLLECTIONS) {
+    if (c.title === "DIVIDERS & DECOR") {
+      const existing = tabs.find((t) => t.id === "dividers-decor");
+      if (existing) {
+        for (const id of c.itemIds) if (!existing.itemIds.includes(id)) existing.itemIds.push(id);
+        continue;
+      }
+      tabs.push({
+        id: "dividers-decor",
+        title: "DIVIDERS & DECOR",
+        tabLabel: "Dividers & Decor",
+        blurb:
+          "Rotatable room dividers, the Studio PC beat-making desk, and the turntable & amp rack, plus glowing lamps, rugs, plants, planters, and framed prints to finish your studio.",
+        accent: c.accent,
+        itemIds: [...c.itemIds]
+      });
+      continue;
+    }
+    tabs.push({
+      id: c.id,
+      title: c.title,
+      tabLabel: c.tabLabel ?? TAB_LABELS[c.id] ?? c.title,
+      blurb: c.blurb,
+      accent: c.accent,
+      itemIds: [...c.itemIds]
+    });
+  }
+  return tabs;
+})();
+
+export function catalogueTabItems(t: CatalogueTab): FurnitureItem[] {
+  return t.itemIds.map((id) => BY_ID.get(id)).filter((f): f is FurnitureItem => Boolean(f));
+}
