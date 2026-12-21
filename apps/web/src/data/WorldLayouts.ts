@@ -539,7 +539,7 @@ export function buildVenueLayout(
       addProp({ id: "ice-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
     }
     for (const [px, py, seat] of [
-      [17, 10, "pouf"], [32, 10, "pouf"], [21, 11, "ottoman"], [28, 11, "ottoman"],
+      [17, 10, "pouf"], [32, 10, "pouf"], [17, 18, "ottoman"], [32, 18, "ottoman"],
       [18, 20, "chrome"], [31, 20, "chrome"]
     ] as [number, number, VenueProp["seat"]][]) {
       addProp({ id: "ice-mix-" + px + "-" + py, kind: "lounge", x: px, y: py, sittable: true, facing: "N", seat });
@@ -565,12 +565,13 @@ export function buildVenueLayout(
     [31, 15, "pouf"]
   ];
   for (const [mx, my, seat] of mixSpots) {
-    if (!blocked.has(tileKey(mx, my)) && isClearFloor(mx, my)) {
+    if (!blocked.has(tileKey(mx, my)) && isClearFloor(mx, my) && tileMap.get(tileKey(mx, my)) !== "dancefloor") {
       addProp({ id: "mix-" + mx + "-" + my, kind: "lounge", x: mx, y: my, sittable: true, facing: "N", seat });
     }
   }
 
   addExtraStageSeating(venueId, props, blocked, tileMap, isClearFloor);
+  addSocialDancefloorSeating(venueId, props, blocked, tileMap, isClearFloor);
 
   // Apply Founder custom venue prop relocations (if any)
   if (propOverrides) {
@@ -1107,6 +1108,269 @@ function addExtraStageSeating(
     for (const [x, y] of all) { occupied.add(tileKey(x, y)); newTiles.push([x, y]); }
   }
 }
+
+
+// ── v15: dancefloor-facing social seating — table+chair sets, VIP booth-table groups, conversation lounges ──
+type SocialStyle = {
+  booth: "couch" | "booth" | "cabana";
+  chair: ExtraSeat;
+  chair2: ExtraSeat;
+  soft: ExtraSeat;
+  table: NonNullable<VenueProp["table"]>;
+};
+function socialStyleFor(venueId: string): SocialStyle {
+  switch (venueId) {
+    case "mexico-city-roma-plaza": return { booth: "couch", chair: "bistro", chair2: "chrome", soft: "pouf", table: "teak" };
+    case "tokyo-shibuya-sky": return { booth: "couch", chair: "bistro", chair2: "chrome", soft: "ottoman", table: "wood" };
+    case "nyc-boroughs": return { booth: "booth", chair: "bistro", chair2: "chrome", soft: "ottoman", table: "wood" };
+    case "ibiza-superclub": return { booth: "cabana", chair: "lounger", chair2: "chrome", soft: "pouf", table: "marble" };
+    case "miami-wynwood": return { booth: "cabana", chair: "lounger", chair2: "chrome", soft: "pouf", table: "glass" };
+    case "rio-carnival": return { booth: "cabana", chair: "lounger", chair2: "bistro", soft: "pouf", table: "teak" };
+    case "bangkok-nightlife": return { booth: "couch", chair: "lounger", chair2: "bistro", soft: "pouf", table: "teak" };
+    case "sydney-harbour-deck": return { booth: "cabana", chair: "lounger", chair2: "chrome", soft: "ottoman", table: "teak" };
+    case "berlin-underground": return { booth: "booth", chair: "chrome", chair2: "bistro", soft: "ottoman", table: "glass" };
+    case "london-soho-arches": return { booth: "booth", chair: "bistro", chair2: "chrome", soft: "ottoman", table: "wood" };
+    case "las-vegas-strip": return { booth: "cabana", chair: "lounger", chair2: "chrome", soft: "ottoman", table: "marble" };
+    case "seoul-hongdae-night": return { booth: "booth", chair: "chrome", chair2: "bistro", soft: "pouf", table: "glass" };
+    default: return { booth: "couch", chair: "lounger", chair2: "chrome", soft: "pouf", table: "wood" };
+  }
+}
+
+const SOCIAL_DIRS8: Direction8[] = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
+/** 8-way direction from tile (x, y) toward a target point. */
+function dirToward(x: number, y: number, tx: number, ty: number): Direction8 {
+  const dx = tx - x;
+  const dy = ty - y;
+  if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return "N";
+  let a = Math.atan2(dy, dx); // 0 = east, clockwise because grid y grows downward
+  if (a < 0) a += Math.PI * 2;
+  return SOCIAL_DIRS8[Math.round(a / (Math.PI / 4)) % 8];
+}
+
+type SocialPiece =
+  | { k: "seat"; x: number; y: number; seat: ExtraSeat; facing: Direction8 }
+  | { k: "multi"; tiles: [number, number][]; seat: "couch" | "booth" | "cabana"; facing: Direction8 }
+  | { k: "table"; x: number; y: number };
+type SocialKind = "vip" | "convo" | "table" | "row";
+
+function socialPieceTiles(p: SocialPiece): [number, number][] {
+  return p.k === "multi" ? p.tiles : [[p.x, p.y]];
+}
+
+function addSocialDancefloorSeating(
+  venueId: string,
+  props: VenueProp[],
+  blocked: Set<string>,
+  tileMap: Map<string, TileKind>,
+  isClearFloor: (x: number, y: number) => boolean
+) {
+  // Dancefloor centre for this venue
+  let sx = 0, sy = 0, n = 0;
+  for (const [k, kind] of tileMap) {
+    if (kind !== "dancefloor") continue;
+    const [x, y] = k.split(",").map(Number);
+    sx += x; sy += y; n++;
+  }
+  const dcx = n ? sx / n : 24.5;
+  const dcy = n ? sy / n : 10;
+
+  const st = socialStyleFor(venueId);
+  const occupied = new Set<string>();
+  for (const p of props) occupied.add(tileKey(p.x, p.y));
+  const reservedSet = new Set<string>();
+  for (const d of EXTRA_DECOR[extraDecorKey(venueId)] ?? []) {
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) reservedSet.add(tileKey(Math.round(d[0]) + ox, Math.round(d[1]) + oy));
+  }
+  if (venueId === "mexico-city-roma-plaza") {
+    for (let z = 7; z <= 28; z++) for (const rx of [5, 6, 43, 44]) reservedSet.add(tileKey(rx, z));
+  }
+  const keepOpen = (x: number, y: number) =>
+    (x >= 16 && x <= 33 && y <= 6) || (x <= 2 && y >= 8 && y <= 14) || (Math.abs(x - 24) <= 1 && y >= 8 && y <= 11) ||
+    (x >= 31 && x <= 33 && y <= 8) || (x >= 17 && x <= 19 && y <= 4);
+
+  const baseFree = (x: number, y: number) => {
+    if (x < 4 || x > 45 || y < 14 || y > 44) return false;
+    if (!isClearFloor(x, y) || blocked.has(tileKey(x, y)) || occupied.has(tileKey(x, y))) return false;
+    if (tileMap.get(tileKey(x, y)) === "dancefloor") return false;
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) if (tileMap.get(tileKey(x + ox, y + oy)) === "dancefloor") return false;
+    if (reservedSet.has(tileKey(x, y)) || keepOpen(x, y)) return false;
+    return true;
+  };
+  // Smooth walking aisles: every new piece keeps a 1-tile gap from any other furniture group,
+  // and new groups keep a 2-tile gap from each other where possible (handled by callers).
+  const clearOfOthers = (x: number, y: number, own: Set<string>, gap: number) => {
+    for (let ox = -gap; ox <= gap; ox++) for (let oy = -gap; oy <= gap; oy++) {
+      if (!ox && !oy) continue;
+      const k = tileKey(x + ox, y + oy);
+      if (own.has(k)) continue;
+      if (occupied.has(k)) return false;
+    }
+    return true;
+  };
+
+  const placed: Record<SocialKind, number> = { vip: 0, convo: 0, table: 0, row: 0 };
+  const centers: Record<SocialKind, [number, number][]> = { vip: [], convo: [], table: [], row: [] };
+  const standingZones: [number, number][] = [];
+  let gidN = 0;
+
+  type Built = { pieces: SocialPiece[]; standing: [number, number][]; minChairs?: number };
+
+  const buildVip = (x: number, y: number): Built => {
+    const pieces: SocialPiece[] = [];
+    const tx = dcx - x - 0.5, ty = dcy - y;
+    if (Math.abs(tx) > Math.abs(ty)) {
+      // dancefloor left/right: tables stacked vertically, long booth on the far side, booths on both ends (U)
+      const s = tx > 0 ? 1 : -1;
+      pieces.push({ k: "table", x, y }, { k: "table", x, y: y + 1 });
+      pieces.push({ k: "multi", tiles: [[x - 2 * s, y - 1], [x - 2 * s, y], [x - 2 * s, y + 1], [x - 2 * s, y + 2]], seat: st.booth, facing: s > 0 ? "E" : "W" });
+      pieces.push({ k: "multi", tiles: [[x - s, y - 2], [x, y - 2]], seat: st.booth, facing: "S" });
+      pieces.push({ k: "multi", tiles: [[x - s, y + 3], [x, y + 3]], seat: st.booth, facing: "N" });
+    } else {
+      // dancefloor above: open north side, long booth behind (south), booths on both ends (U)
+      pieces.push({ k: "table", x, y }, { k: "table", x: x + 1, y });
+      pieces.push({ k: "multi", tiles: [[x - 1, y + 2], [x, y + 2], [x + 1, y + 2], [x + 2, y + 2]], seat: st.booth, facing: "N" });
+      pieces.push({ k: "multi", tiles: [[x - 2, y], [x - 2, y + 1]], seat: st.booth, facing: "E" });
+      pieces.push({ k: "multi", tiles: [[x + 3, y], [x + 3, y + 1]], seat: st.booth, facing: "W" });
+    }
+    return { pieces, standing: [] };
+  };
+
+  const buildConvo = (x: number, y: number): Built => {
+    // Two facing 3-seat sofas around an open 3x3 standing mingle floor, with poufs/ottomans & chairs at the ends
+    const pieces: SocialPiece[] = [];
+    pieces.push({ k: "multi", tiles: [[x - 1, y - 2], [x, y - 2], [x + 1, y - 2]], seat: st.booth, facing: "S" });
+    pieces.push({ k: "multi", tiles: [[x - 1, y + 2], [x, y + 2], [x + 1, y + 2]], seat: st.booth, facing: "N" });
+    pieces.push({ k: "seat", x: x - 3, y, seat: st.soft, facing: "E" });
+    pieces.push({ k: "seat", x: x + 3, y, seat: st.soft === "pouf" ? "ottoman" : "pouf", facing: "W" });
+    const standing: [number, number][] = [];
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) standing.push([x + ox, y + oy]);
+    return { pieces, standing };
+  };
+
+  const buildTable = (x: number, y: number): Built => {
+    const pieces: SocialPiece[] = [{ k: "table", x, y }];
+    const cand: [number, number][] = [[x, y + 1], [x - 1, y], [x + 1, y], [x, y - 1]];
+    cand.forEach(([cx, cy], i) => {
+      pieces.push({ k: "seat", x: cx, y: cy, seat: i % 2 === 0 ? st.chair : st.chair2, facing: dirToward(cx, cy, x, y) });
+    });
+    return { pieces, standing: [], minChairs: 3 };
+  };
+
+  const buildRow = (x: number, y: number): Built => {
+    const f = dirToward(x + 1, y, dcx, dcy);
+    if (f === "E" || f === "W") {
+      return { pieces: [{ k: "multi", tiles: [[x, y], [x, y + 1], [x, y + 2]], seat: st.booth, facing: f }], standing: [] };
+    }
+    return { pieces: [{ k: "multi", tiles: [[x, y], [x + 1, y], [x + 2, y]], seat: st.booth, facing: dirToward(x + 1, y, dcx, dcy) }], standing: [] };
+  };
+
+  const commit = (kind: SocialKind, pieces: SocialPiece[], standing: [number, number][], cx: number, cy: number) => {
+    const gid = "social-" + kind + "-" + venueId + "-" + gidN++;
+    let pi = 0;
+    for (const p of pieces) {
+      if (p.k === "table") {
+        props.push({ id: gid + "-t" + pi, kind: "table", x: p.x, y: p.y, table: st.table });
+        blocked.add(tileKey(p.x, p.y));
+      } else if (p.k === "multi") {
+        addMultiSeat(props, blocked, gid + "-m" + pi, p.tiles, p.facing, p.seat);
+      } else {
+        props.push({ id: gid + "-s" + pi, kind: "lounge", x: p.x, y: p.y, sittable: true, facing: p.facing, seat: p.seat });
+        blocked.add(tileKey(p.x, p.y));
+      }
+      for (const [x, y] of socialPieceTiles(p)) occupied.add(tileKey(x, y));
+      pi++;
+    }
+    for (const [x, y] of standing) { standingZones.push([x, y]); occupied.add(tileKey(x, y)); }
+    placed[kind]++;
+    centers[kind].push([cx, cy]);
+  };
+
+  const fits = (pieces: SocialPiece[], standing: [number, number][], gap: number) => {
+    const own = new Set<string>();
+    let cnt = 0;
+    for (const p of pieces) for (const t of socialPieceTiles(p)) { own.add(tileKey(t[0], t[1])); cnt++; }
+    if (cnt !== own.size) return false;
+    for (const p of pieces) for (const [x, y] of socialPieceTiles(p)) {
+      if (!baseFree(x, y) || !clearOfOthers(x, y, own, gap)) return false;
+    }
+    for (const [x, y] of standing) {
+      if (x < 1 || x > 48 || y < 6 || y > 48) return false;
+      if (!isClearFloor(x, y) || blocked.has(tileKey(x, y)) || occupied.has(tileKey(x, y)) || own.has(tileKey(x, y))) return false;
+      if (tileMap.get(tileKey(x, y)) === "dancefloor") return false;
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) if (tileMap.get(tileKey(x + ox, y + oy)) === "dancefloor") return false;
+    }
+    return true;
+  };
+
+  const allAnchors: [number, number][] = [];
+  for (let y = 7; y <= 46; y++) for (let x = 2; x <= 47; x++) allAnchors.push([x, y]);
+
+  const tryKind = (kind: SocialKind, limit: number, gap: number, minSep: number) => {
+    const builder = kind === "vip" ? buildVip : kind === "convo" ? buildConvo : kind === "table" ? buildTable : buildRow;
+    while (placed[kind] < limit) {
+      let best: { score: number; pieces: SocialPiece[]; standing: [number, number][]; x: number; y: number } | null = null;
+      for (const [x, y] of allAnchors) {
+        let { pieces, standing } = builder(x, y);
+        if (kind === "table") {
+          const table = pieces[0];
+          const kept: SocialPiece[] = [table];
+          for (const c of pieces.slice(1)) if (fits([...kept, c], [], gap)) kept.push(c);
+          if (kept.length < 4) continue; // table + at least 3 chairs
+          pieces = kept;
+        } else if (!fits(pieces, standing, gap)) continue;
+        // spread groups of the same kind apart, and keep different social kinds from crowding
+        let sep = 99;
+        for (const k of Object.keys(centers) as SocialKind[]) for (const [ox, oy] of centers[k]) {
+          sep = Math.min(sep, Math.hypot(ox - x, oy - y) * (k === kind ? 1 : 0.7));
+        }
+        if (sep < minSep) continue;
+        // Prefer visible mid-floor social zones around the dancefloor & wings (y 14..38, x 5..44) while spreading evenly
+        const midY = 1 - Math.min(1, Math.abs(y - 26) / 20);
+        const midX = 1 - Math.min(1, Math.abs(x - dcx) / 26);
+        const score = Math.min(sep, 15) * 1.1 + midY * 6.0 + midX * 1.5;
+        if (!best || score > best.score) best = { score, pieces, standing, x, y };
+      }
+      if (!best) break;
+      commit(kind, best.pieces, best.standing, best.x, best.y);
+    }
+  };
+
+  for (const gap of [1]) {
+    tryKind("convo", 2, gap, 7);
+    tryKind("vip", 2, gap, 7);
+    tryKind("vip", 3, gap, 6);
+    tryKind("convo", 3, gap, 6);
+    tryKind("table", 6, gap, 5);
+  }
+  // Top up with extra dancefloor-facing sofa rows until the venue reaches a lively seat count.
+  const seatCount = () => props.filter((p) => p.sittable).length;
+  for (const target of [86]) {
+    let guard = 0;
+    while (seatCount() < target && guard++ < 12) {
+      const before = placed.row;
+      tryKind("row", placed.row + 1, 1, 5);
+      if (placed.row === before) break;
+    }
+  }
+
+  // Turn every existing perimeter / terrace / side-wing seat toward the dancefloor centre.
+  // Keep multi-seat horizontal sofas angled (NE/N/NW) so adjacent seats stay flush as one continuous sofa.
+  for (const p of props) {
+    if (!p.sittable) continue;
+    if (p.id.startsWith("social-table-") || p.id.startsWith("social-vip-") || p.id.startsWith("social-convo-")) continue;
+    const d = dirToward(p.x, p.y, dcx, dcy);
+    if (p.multiSlot && p.multiSlot !== "single" && !p.id.startsWith("social-row-")) {
+      // Clamp horizontal multi-seat groups to NE / N / NW so they face the dancefloor without breaking seams
+      if (d === "E" || d === "SE") p.facing = "NE";
+      else if (d === "W" || d === "SW") p.facing = "NW";
+      else if (d === "S") p.facing = "N";
+      else p.facing = d;
+    } else {
+      p.facing = d;
+    }
+  }
+}
+
 
 export function buildPrivateRoomLayout(
   shape: RoomShapeId,
