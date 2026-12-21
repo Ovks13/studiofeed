@@ -376,7 +376,7 @@ export function LoginGate({ onAuthenticated }: LoginGateProps) {
         <div className="login-feature-strip">
           <span><Award size={12} color="#fbbf24" /> 12 Wall Plaques</span>
           <span>·</span>
-          <span>10 Nightlife Cities</span>
+          <span>13 Nightlife Cities</span>
           <span>·</span>
           <span>Live Track Voting</span>
         </div>

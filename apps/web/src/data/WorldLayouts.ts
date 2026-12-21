@@ -13,7 +13,7 @@ export interface VenueProp {
   id: string;
   kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "desk-pc" | "lamp" | "plant" | "table" | "cabana";
   /** Lounge seat style for venue seating (defaults to "booth"). */
-  seat?: "chair" | "couch" | "booth" | "lounger" | "cabana";
+  seat?: "chair" | "couch" | "booth" | "lounger" | "cabana" | "bistro" | "chrome" | "ottoman" | "pouf";
   /** Multi-seat sofa/booth slot position so adjacent seats render as one continuous piece. */
   multiSlot?: "single" | "left" | "mid" | "right";
   /** Shared group id for multi-seat sofas/booths. */
@@ -107,98 +107,162 @@ export function buildVenueLayout(
     venueId === "miami-wynwood" ||
     venueId === "barcelona-mediterranean" ||
     venueId === "las-vegas-strip" ||
-    venueId === "budapest-ruin-sparty";
-  const isBeach =
-    venueId === "ibiza-superclub" ||
-    venueId === "rio-carnival" ||
-    venueId === "miami-wynwood" ||
-    venueId === "barcelona-mediterranean";
-  const isBangkok = venueId === "bangkok-nightlife";
-  const isBerlin = venueId === "berlin-underground";
-  const isVegas = venueId === "las-vegas-strip";
-  const isAmsterdam = venueId === "amsterdam-canals";
-  const isBudapest = venueId === "budapest-ruin-sparty";
-  const isNYC = venueId === "nyc-boroughs";
+    venueId === "budapest-ruin-sparty" ||
+    venueId === "sydney-harbour-deck" ||
+    venueId === "iceland-aurora-lagoon";
 
-  // Grand 50 x 50 public nightlife venue footprint (rooftops, basements & outdoor resorts)
+  // 50x50 expansive public venue grid
   const W = 50;
   const H = 50;
 
-  // Main DJ & live track stage: centered along back wall (x: 19..30, y: 0..4)
+  // Stage at top-center (x: 19..30, y: 0..4) — preserved across all 10 venues
   const STAGE_X0 = 19;
   const STAGE_X1 = 30;
   const STAGE_Y1 = 4;
 
-  for (let x = 0; x < W; x++) {
-    for (let y = 0; y < H; y++) {
+  // ── 1. Bespoke 50x50 floor, dancefloor & water/sand/deck geometry per city ──
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
       let kind: TileKind = "normal";
 
-      if (y <= STAGE_Y1 && x >= STAGE_X0 && x <= STAGE_X1) {
+      if (x >= STAGE_X0 && x <= STAGE_X1 && y <= STAGE_Y1) {
         kind = "stage";
-      } else if (isOutdoor) {
-        if (isBeach && y <= 1 && (x < STAGE_X0 - 1 || x > STAGE_X1 + 4)) {
+      } else if (venueId === "bangkok-nightlife") {
+        // Bangkok: Octagonal sky-market dancefloor + east Songkran splash pool with teak deck
+        const dx = Math.abs(x - 24.5);
+        const dy = Math.abs(y - 9.5);
+        if (dx <= 6 && dy <= 4.5 && dx + dy <= 8.5) kind = "dancefloor";
+        else if (x >= 35 && x <= 41 && y >= 8 && y <= 15) {
+          kind = "water";
+          blocked.add(tileKey(x, y));
+        } else if (x >= 34 && x <= 42 && y >= 7 && y <= 16) kind = "deck";
+        else if ((x === 9 || x === 39) && y >= 6 && y <= 40) kind = "accent";
+      } else if (venueId === "berlin-underground") {
+        // Berlin: Stark sunken industrial rectangular techno pit + brutalist concrete aisles
+        if (x >= 19 && x <= 30 && y >= 6 && y <= 15) kind = "dancefloor";
+        else if ((x === 18 || x === 31) && y >= 6 && y <= 38) kind = "accent";
+        else if (y === 16 && x >= 12 && x <= 37) kind = "accent";
+      } else if (venueId === "ibiza-superclub") {
+        // Ibiza: Cliffside Mediterranean ocean edge (west) + sweeping turquoise infinity pool + sunset terrace
+        if (x <= 3) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
-        } else if (
-          (isVegas || isBudapest || venueId === "miami-wynwood") &&
-          x >= 19 &&
-          x <= 30 &&
-          y >= 24 &&
-          y <= 32
-        ) {
-          // Glowing poolside / thermal bath centerpiece surrounded by cabanas & loungers
+        } else if (x === 4 || x === 5) kind = "deck";
+        else if (x >= 6 && x <= 13 && y >= 6 && y <= 17) {
           kind = "water";
           blocked.add(tileKey(x, y));
-        } else if (x >= 18 && x <= 31 && y >= 6 && y <= 13) {
-          kind = "dancefloor";
-        } else if (x >= 12 && x <= 38 && y >= 5 && y <= 23) {
+        } else if (x >= 19 && x <= 31 && y >= 6 && y <= 13) kind = "dancefloor";
+        else if (y >= 38) kind = "sand";
+      } else if (venueId === "rio-carnival") {
+        // Rio: Copacabana mosaic plaza + circular Carnival dancefloor + southern golden beach & ocean surf
+        const dist = Math.hypot(x - 24.5, y - 10);
+        if (dist <= 5.5) kind = "dancefloor";
+        else if (y >= 44) {
+          kind = "ocean";
+          blocked.add(tileKey(x, y));
+        } else if (y >= 32 || x >= 41) kind = "sand";
+        else if (y === 31 && x < 41) kind = "deck";
+      } else if (venueId === "nyc-boroughs") {
+        // NYC: Downtown Manhattan hardwood listening floor + twin vinyl hi-fi alcoves
+        if (x >= 20 && x <= 29 && y >= 6 && y <= 13) kind = "dancefloor";
+        else if ((x >= 10 && x <= 15 && y >= 8 && y <= 15) || (x >= 34 && x <= 39 && y >= 8 && y <= 15)) {
           kind = "deck";
-        } else {
-          kind = isBeach ? "sand" : "deck";
-        }
-      } else {
-        // Rooftops & Basements (Bangkok, Berlin, NYC, Amsterdam)
-        if (isAmsterdam && x >= 45 && x <= 48 && y >= 2 && y <= 47) {
-          if (y === 12 || y === 13 || y === 28 || y === 29) {
-            kind = "accent"; // Arched canal footbridges
-          } else {
-            kind = "water";
-            blocked.add(tileKey(x, y));
-          }
-        } else if (isBangkok && x >= 39 && x <= 44 && y >= 14 && y <= 24) {
-          // Bangkok rooftop infinity reflection pool
+        } else if (y === 17 && x >= 10 && x <= 39) kind = "accent";
+      } else if (venueId === "las-vegas-strip") {
+        // Las Vegas: Twin flanking Strip dance pads framing centerpiece illuminated fountain pool!
+        if (x >= 23 && x <= 26 && y >= 13 && y <= 18) {
           kind = "water";
           blocked.add(tileKey(x, y));
-        } else if (x >= 18 && x <= 31 && y >= 6 && y <= 13) {
-          kind = isNYC ? "accent" : "dancefloor";
-        } else if ((x === 17 || x === 32) && y >= 6 && y <= 26) {
+        } else if (
+          (x >= 16 && x <= 21 && y >= 6 && y <= 13) ||
+          (x >= 28 && x <= 33 && y >= 6 && y <= 13)
+        ) {
+          kind = "dancefloor";
+        } else if (x >= 22 && x <= 27 && y >= 12 && y <= 19) kind = "deck";
+        else if (y === 20 && x >= 12 && x <= 37) kind = "accent";
+      } else if (venueId === "amsterdam-canals") {
+        // Amsterdam: Real glowing Dutch canal waterway (x=35..38) with 2 walkable arched brick footbridges!
+        const onBridge = (y >= 10 && y <= 11) || (y >= 24 && y <= 25);
+        if (x >= 35 && x <= 38 && y >= 2 && y <= 47 && !onBridge) {
+          kind = "water";
+          blocked.add(tileKey(x, y));
+        } else if (x >= 35 && x <= 38 && onBridge) {
+          kind = "deck";
+        } else if (x >= 18 && x <= 31 && y >= 6 && y <= 14) {
+          kind = "dancefloor";
+        } else if (x === 34 || x === 39) {
           kind = "accent";
         }
+      } else if (venueId === "miami-wynwood") {
+        // Miami: South Beach turquoise resort pool (west) + Art Deco chevron dancefloor + Wynwood mural east deck
+        if (x >= 9 && x <= 15 && y >= 8 && y <= 16) {
+          kind = "water";
+          blocked.add(tileKey(x, y));
+        } else if (x >= 8 && x <= 16 && y >= 7 && y <= 17) kind = "deck";
+        else if (x >= 19 && x <= 30 && y >= 6 && y <= 14) kind = "dancefloor";
+        else if (y >= 36) kind = "sand";
+        else if (x >= 36 && x <= 44 && y >= 8 && y <= 20) kind = "accent";
+      } else if (venueId === "barcelona-mediterranean") {
+        // Barcelona: Oval Gaudí dancefloor + diagonal sea-breeze boardwalk + Mediterranean beach & cove (east)
+        const oval = Math.pow((x - 24.5) / 6.2, 2) + Math.pow((y - 10) / 4.4, 2);
+        if (oval <= 1) kind = "dancefloor";
+        else if (x >= 45) {
+          kind = "ocean";
+          blocked.add(tileKey(x, y));
+        } else if (x >= 38) kind = "sand";
+        else if (Math.abs(x - (16 + Math.floor(y * 0.55))) <= 1 && y >= 14 && y <= 36) kind = "deck";
+      } else if (venueId === "budapest-ruin-sparty") {
+        // Budapest: Historic ruin-bar courtyard + centerpiece steaming turquoise thermal Sparty bath pool!
+        if (x >= 20 && x <= 29 && y >= 13 && y <= 18) {
+          kind = "water";
+          blocked.add(tileKey(x, y));
+        } else if (x >= 19 && x <= 30 && y >= 6 && y <= 12) kind = "dancefloor";
+        else if (x >= 19 && x <= 30 && y >= 12 && y <= 19) kind = "deck";
+        else if ((x === 14 || x === 35) && y >= 8 && y <= 34) kind = "accent";
+      } else if (venueId === "sydney-harbour-deck") {
+        // Sydney: Shimmering Harbour water edge (east) + golden timber boardwalk + curved coastal dancefloor!
+        if (x >= 41) {
+          kind = "ocean";
+          blocked.add(tileKey(x, y));
+        } else if (x >= 38 && x <= 40) kind = "deck";
+        else if (x >= 18 && x <= 31 && y >= 6 && y <= 13) kind = "dancefloor";
+        else if (y >= 36 && x < 38) kind = "sand";
+        else if (x >= 8 && x <= 14 && y >= 14 && y <= 20) {
+          kind = "water";
+          blocked.add(tileKey(x, y));
+        }
+      } else if (venueId === "london-soho-arches") {
+        // London: Victorian red-brick railway arches + arched Soho club floor + brick gallery aisles!
+        if (x >= 19 && x <= 30 && y >= 6 && y <= 14) kind = "dancefloor";
+        else if ((x === 15 || x === 34) && y >= 6 && y <= 36) kind = "accent";
+        else if (y === 18 && x >= 11 && x <= 38) kind = "deck";
+      } else if (venueId === "iceland-aurora-lagoon") {
+        // Reykjavík: Glowing milky-ice-blue geothermal hot-spring lagoon + dark volcanic basalt deck!
+        if (x >= 20 && x <= 29 && y >= 13 && y <= 18) {
+          kind = "water";
+          blocked.add(tileKey(x, y));
+        } else if (x >= 19 && x <= 30 && y >= 6 && y <= 12) kind = "dancefloor";
+        else if (x >= 18 && x <= 31 && y >= 12 && y <= 19) kind = "deck";
+        else if ((x === 13 || x === 36) && y >= 6 && y <= 36) kind = "accent";
       }
 
       tiles.push({ x, y, kind });
     }
   }
 
-  // Stage prop & blocked deck (reserved strictly for single active performer)
-  props.push({ id: "main-stage", kind: "stage", x: 24.5, y: 2, label: "Live DJ Stage" });
-  for (let sx = STAGE_X0; sx <= STAGE_X1; sx++) {
-    for (let sy = 0; sy <= STAGE_Y1; sy++) {
-      blocked.add(tileKey(sx, sy));
+  // Stage boundary: keep stage interior clear except back-right corner access stairs at (31, 1)
+  for (let x = STAGE_X0; x <= STAGE_X1; x++) {
+    for (let y = 0; y <= STAGE_Y1; y++) {
+      if (!(x === 24 && y === 1) && !(x === STAGE_X1 && y === 1)) {
+        blocked.add(tileKey(x, y));
+      }
     }
   }
 
-  // Both stage speakers at EXACT same elevation (level: 0) & EXACT same forward facing ("S" toward audience)
-  // Positioned at y = 3 so the back-right corner stairs at (31, 1) stay 100% clear!
-  props.push({ id: "spk-left", kind: "speaker", x: 18, y: 3, facing: "S", level: 0 });
-  props.push({ id: "spk-right", kind: "speaker", x: 31, y: 3, facing: "S", level: 0 });
-  blocked.add(tileKey(18, 3));
-  blocked.add(tileKey(31, 3));
-
-  // Single-performer standing spot behind the DJ booth facing crowd ("S")
+  // Single-performer stage spot behind DJ booth
   const stageSpot = { x: 24, y: 1, facing: "S" as Direction8 };
 
-  // Right-side stage queue line leading directly to back-right corner stairs at (31, 1)
+  // Right-side stage queue line leading directly into back-right corner stairs (31, 1)
   const queueSpots: { x: number; y: number; facing: Direction8 }[] = [
     { x: 32, y: 1, facing: "W" },
     { x: 32, y: 2, facing: "N" },
@@ -207,133 +271,274 @@ export function buildVenueLayout(
     { x: 32, y: 5, facing: "N" }
   ];
 
-  const tableMat: NonNullable<VenueProp["table"]> = isOutdoor
-    ? "teak"
-    : isNYC || isAmsterdam
-    ? "wood"
-    : "glass";
+  // Ensure queue spots and back-right stair entry are always walkable
+  for (const qs of queueSpots) blocked.delete(tileKey(qs.x, qs.y));
+  blocked.delete(tileKey(31, 1));
 
-  // Helper to safely add a prop if tile is free
-  const addProp = (p: VenueProp) => {
-    const k = tileKey(p.x, p.y);
-    if (blocked.has(k)) return;
-    props.push(p);
-    blocked.add(k);
+  // Helper to add a prop safely (skipping water/ocean/stage tiles)
+  const tileMap = new Map<string, TileKind>();
+  for (const t of tiles) tileMap.set(tileKey(t.x, t.y), t.kind ?? "normal");
+  const isClearFloor = (x: number, y: number) => {
+    const k = tileMap.get(tileKey(x, y));
+    return k !== undefined && k !== "water" && k !== "ocean" && k !== "stage";
   };
 
-  // ==================== STAGE-FOCUSED SEATING AREAS (ALL FOCUSED ON STAGE!) ====================
-  if (isOutdoor) {
-    // 1) Immediate Left Stage-Facing Beach Chairs & Shaded Cabana (visible right on entry!)
-    for (const [bx, by] of [
-      [15, 8], [15, 10], [15, 12],
-      [13, 8], [13, 10], [13, 12]
-    ] as [number, number][]) {
-      addProp({ id: "lounger-l-" + bx + "-" + by, kind: "lounge", x: bx, y: by, sittable: true, facing: "NE", seat: "lounger", multiSlot: "single" });
-    }
-    addMultiSeat(props, blocked, "cabana-left-1", [[10, 8], [10, 9], [10, 10]], "NE", "cabana");
-    addProp({ id: "tbl-cab-l1", kind: "table", x: 11, y: 9, table: tableMat });
-    addMultiSeat(props, blocked, "cabana-left-2", [[10, 14], [10, 15], [10, 16]], "NE", "cabana");
-    addProp({ id: "tbl-cab-l2", kind: "table", x: 11, y: 15, table: tableMat });
+  const addProp = (p: VenueProp) => {
+    if (!isClearFloor(p.x, p.y)) return;
+    props.push(p);
+    blocked.add(tileKey(p.x, p.y));
+  };
 
-    // 2) Immediate Right Stage-Facing Beach Chairs & Shaded Cabanas (clear of right-side queue at x=32)
-    for (const [bx, by] of [
-      [35, 8], [35, 10], [35, 12],
-      [37, 8], [37, 10], [37, 12]
-    ] as [number, number][]) {
-      addProp({ id: "lounger-r-" + bx + "-" + by, kind: "lounge", x: bx, y: by, sittable: true, facing: "NW", seat: "lounger", multiSlot: "single" });
-    }
-    addMultiSeat(props, blocked, "cabana-right-1", [[40, 8], [40, 9], [40, 10]], "NW", "cabana");
-    addProp({ id: "tbl-cab-r1", kind: "table", x: 39, y: 9, table: tableMat });
-    addMultiSeat(props, blocked, "cabana-right-2", [[40, 14], [40, 15], [40, 16]], "NW", "cabana");
-    addProp({ id: "tbl-cab-r2", kind: "table", x: 39, y: 15, table: tableMat });
+  // Both stage speakers pointing the EXACT SAME direction (facing: "S") at the exact same level (level: 0)
+  props.push({ id: "spk-l", kind: "speaker", x: 18, y: 3, facing: "S", level: 0 });
+  props.push({ id: "spk-r", kind: "speaker", x: 31, y: 3, facing: "S", level: 0 });
+  blocked.add(tileKey(18, 3));
+  blocked.add(tileKey(31, 3));
 
-    // 3) Center-Front Stage-Facing VIP Cabanas & Beach Lounger Rows (facing "N" straight at DJ booth!)
-    addMultiSeat(props, blocked, "cabana-front-l", [[19, 16], [20, 16], [21, 16]], "N", "cabana");
-    addProp({ id: "tbl-cab-fl", kind: "table", x: 20, y: 15, table: tableMat });
-    addMultiSeat(props, blocked, "cabana-front-r", [[28, 16], [29, 16], [30, 16]], "N", "cabana");
-    addProp({ id: "tbl-cab-fr", kind: "table", x: 29, y: 15, table: tableMat });
-
-    for (const rx of [19, 21, 23, 26, 28, 30]) {
-      addProp({ id: "lounger-mid-" + rx, kind: "lounge", x: rx, y: 20, sittable: true, facing: "N", seat: "lounger", multiSlot: "single" });
+  // ── 2. Bespoke Stage-Focused Seating, Bars & Props per City (No 2 Identical!) ──
+  if (venueId === "bangkok-nightlife") {
+    for (const [gx, gy, facing] of [
+      [13, 14, "NE"], [13, 21, "NE"], [20, 19, "N"], [26, 19, "N"],
+      [16, 27, "N"], [24, 27, "N"], [33, 22, "NW"], [35, 29, "NW"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "bkk-sofa-" + gx + "-" + gy, [[gx, gy], [gx + 1, gy], [gx + 2, gy]], facing, "couch");
+      addProp({ id: "bkk-tbl-" + gx + "-" + gy, kind: "table", x: gx + 1, y: gy - 1, table: "teak" });
     }
-
-    // 4) Expansive Outer 50x50 Beach / Poolside Cabana & Lounger Clusters (all facing stage!)
-    for (const cy of [24, 31, 38]) {
-      addMultiSeat(props, blocked, "cabana-west-" + cy, [[8, cy], [8, cy + 1], [8, cy + 2]], "NE", "cabana");
-      addProp({ id: "tbl-cw-" + cy, kind: "table", x: 9, y: cy + 1, table: tableMat });
-      addMultiSeat(props, blocked, "cabana-east-" + cy, [[41, cy], [41, cy + 1], [41, cy + 2]], "NW", "cabana");
-      addProp({ id: "tbl-ce-" + cy, kind: "table", x: 40, y: cy + 1, table: tableMat });
+    addProp({ id: "bar-market-1", kind: "bar", x: 7, y: 11 });
+    addProp({ id: "bar-market-2", kind: "bar", x: 7, y: 19 });
+    for (const [px, py] of [[15, 5], [34, 6], [42, 10], [42, 15], [10, 26], [38, 25]] as [number, number][]) {
+      addProp({ id: "bkk-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
     }
-    for (const rx of [18, 22, 27, 31]) {
-      addMultiSeat(props, blocked, "cabana-south-" + rx, [[rx, 36], [rx + 1, 36], [rx + 2, 36]], "N", "cabana");
-      addProp({ id: "tbl-cs-" + rx, kind: "table", x: rx + 1, y: 35, table: tableMat });
+  } else if (venueId === "berlin-underground") {
+    for (const [gx, gy, facing] of [
+      [11, 11, "NE"], [11, 19, "NE"], [14, 26, "N"], [21, 20, "N"],
+      [27, 20, "N"], [22, 28, "N"], [35, 13, "NW"], [35, 22, "NW"], [33, 30, "NW"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "ber-booth-" + gx + "-" + gy, [[gx, gy], [gx + 1, gy], [gx + 2, gy]], facing, "booth");
+      addProp({ id: "ber-tbl-" + gx + "-" + gy, kind: "table", x: gx + 1, y: gy - 1, table: "glass" });
     }
-    for (const rx of [14, 17, 20, 23, 26, 29, 32, 35]) {
-      addProp({ id: "lounger-far-" + rx, kind: "lounge", x: rx, y: 42, sittable: true, facing: "N", seat: "lounger", multiSlot: "single" });
+    addProp({ id: "bar-bunker-w", kind: "bar", x: 6, y: 15 });
+    addProp({ id: "bar-bunker-e", kind: "bar", x: 42, y: 16 });
+    for (const [lx, ly] of [[15, 5], [35, 5], [16, 17], [33, 17], [16, 25], [33, 25]] as [number, number][]) {
+      addProp({ id: "ber-lamp-" + lx + "-" + ly, kind: "lamp", x: lx, y: ly });
     }
-
-    // Palm trees & resort beach bars
-    for (const [px, py] of [
-      [14, 4], [36, 4], [8, 6], [42, 6], [6, 18], [43, 18], [12, 32], [38, 32], [10, 44], [40, 44]
-    ] as [number, number][]) {
-      addProp({ id: "palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+  } else if (venueId === "ibiza-superclub") {
+    for (const [lx, ly, facing] of [
+      [15, 9, "NE"], [15, 12, "NE"], [15, 15, "NE"],
+      [18, 18, "N"], [21, 18, "N"], [25, 18, "N"], [28, 18, "N"], [31, 18, "N"],
+      [35, 12, "NW"], [35, 15, "NW"], [19, 25, "N"], [23, 25, "N"], [27, 25, "N"]
+    ] as [number, number, Direction8][]) {
+      addProp({ id: "ibz-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
     }
-    addProp({ id: "bar-west", kind: "bar", x: 6, y: 12 });
-    addProp({ id: "bar-east", kind: "bar", x: 43, y: 12 });
+    for (const [cx, cy, facing] of [
+      [8, 21, "NE"], [16, 22, "N"], [24, 22, "N"], [33, 21, "NW"], [37, 10, "NW"], [20, 31, "N"], [29, 31, "N"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "ibz-cab-" + cx + "-" + cy, [[cx, cy], [cx + 1, cy]], facing, "cabana");
+      addProp({ id: "ibz-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "marble" });
+    }
+    addProp({ id: "bar-ibiza", kind: "bar", x: 39, y: 17 });
+    for (const [px, py] of [[15, 5], [35, 5], [7, 19], [40, 12], [14, 29], [36, 29]] as [number, number][]) {
+      addProp({ id: "ibz-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+    }
+  } else if (venueId === "rio-carnival") {
+    for (const [lx, ly, facing] of [
+      [14, 12, "NE"], [15, 16, "NE"], [18, 19, "N"], [21, 20, "N"], [24, 20, "N"],
+      [27, 20, "N"], [30, 19, "N"], [33, 16, "NW"], [35, 12, "NW"],
+      [16, 27, "N"], [20, 28, "N"], [24, 28, "N"], [28, 28, "N"], [32, 27, "N"]
+    ] as [number, number, Direction8][]) {
+      addProp({ id: "rio-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
+    }
+    for (const [cx, cy, facing] of [
+      [9, 17, "NE"], [13, 23, "NE"], [23, 24, "N"], [33, 23, "NW"], [37, 17, "NW"],
+      [18, 34, "N"], [28, 34, "N"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "rio-cab-" + cx + "-" + cy, [[cx, cy], [cx + 1, cy]], facing, "cabana");
+      addProp({ id: "rio-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "teak" });
+    }
+    addProp({ id: "bar-botafogo", kind: "bar", x: 8, y: 11 });
+    for (const [px, py] of [[15, 5], [34, 5], [11, 13], [38, 13], [12, 31], [37, 31]] as [number, number][]) {
+      addProp({ id: "rio-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+    }
+  } else if (venueId === "nyc-boroughs") {
+    for (const [gx, gy, facing] of [
+      [11, 12, "NE"], [35, 12, "NW"], [15, 19, "NE"], [21, 20, "N"], [27, 20, "N"],
+      [33, 19, "NW"], [18, 27, "N"], [24, 28, "N"], [30, 27, "N"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "nyc-booth-" + gx + "-" + gy, [[gx, gy], [gx + 1, gy], [gx + 2, gy]], facing, "booth");
+      addProp({ id: "nyc-tbl-" + gx + "-" + gy, kind: "table", x: gx + 1, y: gy - 1, table: "wood" });
+    }
+    addProp({ id: "bar-soho", kind: "bar", x: 7, y: 13 });
+    addProp({ id: "bar-vinyl", kind: "bar", x: 41, y: 13 });
+    for (const [lx, ly] of [[16, 5], [34, 5], [10, 18], [39, 18], [16, 25], [33, 25]] as [number, number][]) {
+      addProp({ id: "nyc-lamp-" + lx + "-" + ly, kind: "lamp", x: lx, y: ly });
+    }
+  } else if (venueId === "las-vegas-strip") {
+    for (const [cx, cy, facing] of [
+      [11, 12, "NE"], [13, 18, "NE"], [16, 23, "N"], [23, 24, "N"],
+      [30, 23, "N"], [34, 18, "NW"], [36, 12, "NW"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "veg-cab-" + cx + "-" + cy, [[cx, cy], [cx + 1, cy]], facing, "cabana");
+      addProp({ id: "veg-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "marble" });
+    }
+    for (const [lx, ly, facing] of [
+      [18, 16, "N"], [20, 16, "N"], [29, 16, "N"], [31, 16, "N"],
+      [19, 28, "N"], [23, 28, "N"], [27, 28, "N"], [31, 28, "N"]
+    ] as [number, number, Direction8][]) {
+      addProp({ id: "veg-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
+    }
+    addProp({ id: "bar-strip-w", kind: "bar", x: 8, y: 15 });
+    addProp({ id: "bar-strip-e", kind: "bar", x: 41, y: 15 });
+    for (const [px, py] of [[14, 5], [35, 5], [14, 21], [35, 21], [18, 32], [31, 32]] as [number, number][]) {
+      addProp({ id: "veg-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+    }
+  } else if (venueId === "amsterdam-canals") {
+    for (const [gx, gy, facing] of [
+      [11, 13, "NE"], [11, 21, "NE"], [18, 19, "N"], [25, 19, "N"],
+      [17, 27, "N"], [25, 27, "N"], [40, 13, "NW"], [40, 21, "NW"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "ams-booth-" + gx + "-" + gy, [[gx, gy], [gx + 1, gy], [gx + 2, gy]], facing, "couch");
+      addProp({ id: "ams-tbl-" + gx + "-" + gy, kind: "table", x: gx + 1, y: gy - 1, table: "wood" });
+    }
+    addProp({ id: "bar-gracht", kind: "bar", x: 7, y: 15 });
+    addProp({ id: "bar-brug", kind: "bar", x: 43, y: 17 });
+    for (const [lx, ly] of [[15, 5], [33, 6], [33, 16], [40, 8], [40, 17], [14, 25]] as [number, number][]) {
+      addProp({ id: "ams-lamp-" + lx + "-" + ly, kind: "lamp", x: lx, y: ly });
+    }
+  } else if (venueId === "miami-wynwood") {
+    for (const [lx, ly, facing] of [
+      [17, 10, "NE"], [17, 13, "NE"], [17, 16, "NE"],
+      [19, 19, "N"], [23, 19, "N"], [27, 19, "N"], [31, 19, "N"],
+      [19, 27, "N"], [24, 27, "N"], [29, 27, "N"]
+    ] as [number, number, Direction8][]) {
+      addProp({ id: "mia-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
+    }
+    for (const [cx, cy, facing] of [
+      [10, 20, "NE"], [17, 23, "N"], [25, 23, "N"], [34, 15, "NW"], [34, 22, "NW"], [22, 32, "N"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "mia-cab-" + cx + "-" + cy, [[cx, cy], [cx + 1, cy]], facing, "cabana");
+      addProp({ id: "mia-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "marble" });
+    }
+    addProp({ id: "bar-wynwood", kind: "bar", x: 39, y: 12 });
+    for (const [px, py] of [[15, 5], [34, 5], [8, 19], [38, 19], [16, 33], [33, 33]] as [number, number][]) {
+      addProp({ id: "mia-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+    }
+  } else if (venueId === "barcelona-mediterranean") {
+    for (const [lx, ly, facing] of [
+      [14, 13, "NE"], [15, 17, "NE"], [20, 18, "N"], [24, 18, "N"], [28, 18, "N"],
+      [33, 14, "NW"], [34, 18, "NW"], [35, 23, "NW"], [39, 16, "NW"], [39, 21, "NW"]
+    ] as [number, number, Direction8][]) {
+      addProp({ id: "bcn-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
+    }
+    for (const [cx, cy, facing] of [
+      [10, 21, "NE"], [17, 23, "N"], [26, 23, "N"], [33, 28, "NW"], [22, 30, "N"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "bcn-cab-" + cx + "-" + cy, [[cx, cy], [cx + 1, cy]], facing, "cabana");
+      addProp({ id: "bcn-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "teak" });
+    }
+    addProp({ id: "bar-rambla", kind: "bar", x: 8, y: 12 });
+    for (const [px, py] of [[15, 5], [34, 5], [11, 16], [37, 11], [37, 26], [16, 30]] as [number, number][]) {
+      addProp({ id: "bcn-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+    }
+  } else if (venueId === "budapest-ruin-sparty") {
+    for (const [lx, ly, facing] of [
+      [16, 13, "NE"], [16, 16, "NE"], [16, 19, "NE"],
+      [32, 13, "NW"], [32, 16, "NW"], [32, 19, "NW"],
+      [21, 21, "N"], [24, 21, "N"], [27, 21, "N"]
+    ] as [number, number, Direction8][]) {
+      addProp({ id: "bud-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
+    }
+    for (const [bx, by, seat] of [[14, 11, "bistro"], [15, 11, "bistro"], [34, 11, "bistro"], [22, 11, "ottoman"], [27, 11, "pouf"]] as [number, number, VenueProp["seat"]][]) {
+      addProp({ id: "bud-mix-" + bx + "-" + by, kind: "lounge", x: bx, y: by, sittable: true, facing: "N", seat });
+    }
+    for (const [cx, cy, facing] of [
+      [11, 16, "NE"], [13, 24, "NE"], [23, 25, "N"], [33, 24, "NW"], [36, 16, "NW"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "bud-cab-" + cx + "-" + cy, [[cx, cy], [cx + 1, cy]], facing, "cabana");
+      addProp({ id: "bud-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "wood" });
+    }
+    addProp({ id: "bar-romkocsma", kind: "bar", x: 8, y: 12 });
+    addProp({ id: "bar-termal", kind: "bar", x: 40, y: 12 });
+    for (const [lx, ly] of [[15, 5], [34, 5], [18, 12], [31, 12], [18, 20], [31, 20]] as [number, number][]) {
+      addProp({ id: "bud-lamp-" + lx + "-" + ly, kind: "lamp", x: lx, y: ly });
+    }
+  } else if (venueId === "sydney-harbour-deck") {
+    // Sydney Harbour & Bondi Deck: coastal loungers, white-sail cabanas, chrome café chairs & teak tables facing stage!
+    for (const [lx, ly, facing] of [
+      [16, 13, "NE"], [16, 16, "NE"], [19, 17, "N"], [22, 17, "N"], [26, 17, "N"], [29, 17, "N"],
+      [34, 13, "NW"], [34, 16, "NW"], [36, 20, "NW"]
+    ] as [number, number, Direction8][]) {
+      addProp({ id: "syd-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
+    }
+    for (const [cx, cy, seat] of [[17, 11, "chrome"], [32, 11, "chrome"], [21, 15, "pouf"], [28, 15, "ottoman"]] as [number, number, VenueProp["seat"]][]) {
+      addProp({ id: "syd-mix-" + cx + "-" + cy, kind: "lounge", x: cx, y: cy, sittable: true, facing: "N", seat });
+    }
+    for (const [cx, cy, facing] of [
+      [11, 22, "NE"], [19, 22, "N"], [27, 22, "N"], [34, 24, "NW"], [22, 29, "N"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "syd-cab-" + cx + "-" + cy, [[cx, cy], [cx + 1, cy]], facing, "cabana");
+      addProp({ id: "syd-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "teak" });
+    }
+    addProp({ id: "bar-bondi", kind: "bar", x: 9, y: 11 });
+    for (const [px, py] of [[15, 5], [35, 5], [14, 20], [36, 10], [36, 28], [16, 30]] as [number, number][]) {
+      addProp({ id: "syd-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+    }
+  } else if (venueId === "london-soho-arches") {
+    // London Soho & East End Arches: tufted plaid/velvet booths, slatted-back bistro chairs, chrome chairs & ottomans!
+    for (const [gx, gy, facing] of [
+      [11, 12, "NE"], [11, 20, "NE"], [18, 19, "N"], [25, 19, "N"],
+      [35, 12, "NW"], [35, 20, "NW"], [20, 26, "N"], [28, 26, "N"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "lon-booth-" + gx + "-" + gy, [[gx, gy], [gx + 1, gy], [gx + 2, gy]], facing, "booth");
+      addProp({ id: "lon-tbl-" + gx + "-" + gy, kind: "table", x: gx + 1, y: gy - 1, table: "wood" });
+    }
+    for (const [bx, by, seat] of [
+      [16, 14, "bistro"], [17, 14, "bistro"], [32, 14, "bistro"], [33, 14, "bistro"],
+      [21, 16, "chrome"], [28, 16, "chrome"], [23, 16, "ottoman"], [26, 16, "pouf"]
+    ] as [number, number, VenueProp["seat"]][]) {
+      addProp({ id: "lon-mix-" + bx + "-" + by, kind: "lounge", x: bx, y: by, sittable: true, facing: "N", seat });
+    }
+    addProp({ id: "bar-soho-lon", kind: "bar", x: 7, y: 15 });
+    addProp({ id: "bar-eastend", kind: "bar", x: 41, y: 15 });
+    for (const [lx, ly] of [[15, 5], [34, 5], [14, 17], [35, 17], [15, 24], [34, 24]] as [number, number][]) {
+      addProp({ id: "lon-lamp-" + lx + "-" + ly, kind: "lamp", x: lx, y: ly });
+    }
   } else {
-    // ==================== 50x50 ROOFTOPS & BASEMENTS (Bangkok, Berlin, NYC, Amsterdam) ====================
-    // 1) Left Stage-Facing VIP Booths & Sofas (visible right on entry, facing "NE" toward stage!)
-    addMultiSeat(props, blocked, "booth-left-1", [[15, 8], [15, 9], [15, 10]], "NE", "booth");
-    addProp({ id: "tbl-bl1", kind: "table", x: 16, y: 9, table: tableMat });
-    addMultiSeat(props, blocked, "booth-left-2", [[15, 13], [15, 14], [15, 15]], "NE", "couch");
-    addProp({ id: "tbl-bl2", kind: "table", x: 16, y: 14, table: tableMat });
-    addMultiSeat(props, blocked, "booth-left-3", [[11, 8], [11, 9], [11, 10]], "NE", "booth");
-    addProp({ id: "tbl-bl3", kind: "table", x: 12, y: 9, table: tableMat });
-    addMultiSeat(props, blocked, "booth-left-4", [[11, 13], [11, 14], [11, 15]], "NE", "booth");
-    addProp({ id: "tbl-bl4", kind: "table", x: 12, y: 14, table: tableMat });
-
-    // 2) Right Stage-Facing VIP Booths & Sofas (clear of right-side queue at x=32, facing "NW" toward stage!)
-    addMultiSeat(props, blocked, "booth-right-1", [[35, 8], [35, 9], [35, 10]], "NW", "booth");
-    addProp({ id: "tbl-br1", kind: "table", x: 34, y: 9, table: tableMat });
-    addMultiSeat(props, blocked, "booth-right-2", [[35, 13], [35, 14], [35, 15]], "NW", "couch");
-    addProp({ id: "tbl-br2", kind: "table", x: 34, y: 14, table: tableMat });
-
-    // 3) Center-Front Tiered Stage-Facing Lounge Rows (facing "N" straight at DJ booth!)
-    addMultiSeat(props, blocked, "sofa-front-l", [[19, 16], [20, 16], [21, 16]], "N", "couch");
-    addProp({ id: "tbl-sfl", kind: "table", x: 20, y: 15, table: tableMat });
-    addMultiSeat(props, blocked, "sofa-front-c", [[23, 16], [24, 16], [25, 16]], "N", "booth");
-    addProp({ id: "tbl-sfc", kind: "table", x: 24, y: 15, table: tableMat });
-    addMultiSeat(props, blocked, "sofa-front-r", [[28, 16], [29, 16], [30, 16]], "N", "couch");
-    addProp({ id: "tbl-sfr", kind: "table", x: 29, y: 15, table: tableMat });
-
-    // Second & Third Stadium-Tiered Stage-Facing Seating Rows across the 50x50 venue
-    for (const rowY of [21, 27, 34, 41]) {
-      for (const sx of [14, 20, 26, 32]) {
-        addMultiSeat(props, blocked, "tier-" + rowY + "-" + sx, [[sx, rowY], [sx + 1, rowY], [sx + 2, rowY]], "N", rowY % 2 === 1 ? "booth" : "couch");
-        addProp({ id: "tbl-t-" + rowY + "-" + sx, kind: "table", x: sx + 1, y: rowY - 1, table: tableMat });
-      }
+    // Reykjavík Aurora Lagoon: heated Nordic cabanas, wood-frame Nordic knit sofas, woven poufs & basalt bath loungers!
+    for (const [lx, ly, facing] of [
+      [16, 13, "NE"], [16, 16, "NE"], [32, 13, "NW"], [32, 16, "NW"],
+      [20, 21, "N"], [24, 21, "N"], [28, 21, "N"]
+    ] as [number, number, Direction8][]) {
+      addProp({ id: "ice-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
     }
-
-    // Side Wing VIP Lounges (facing inward toward stage)
-    for (const cy of [20, 27, 35]) {
-      addMultiSeat(props, blocked, "wing-west-" + cy, [[7, cy], [7, cy + 1], [7, cy + 2]], "NE", "booth");
-      addProp({ id: "tbl-ww-" + cy, kind: "table", x: 8, y: cy + 1, table: tableMat });
-      if (!isAmsterdam && !(isBangkok && cy < 26)) {
-        addMultiSeat(props, blocked, "wing-east-" + cy, [[41, cy], [41, cy + 1], [41, cy + 2]], "NW", "booth");
-        addProp({ id: "tbl-we-" + cy, kind: "table", x: 40, y: cy + 1, table: tableMat });
-      }
+    for (const [px, py, seat] of [
+      [17, 10, "pouf"], [32, 10, "pouf"], [21, 11, "ottoman"], [28, 11, "ottoman"],
+      [18, 20, "chrome"], [31, 20, "chrome"]
+    ] as [number, number, VenueProp["seat"]][]) {
+      addProp({ id: "ice-mix-" + px + "-" + py, kind: "lounge", x: px, y: py, sittable: true, facing: "N", seat });
     }
-
-    // Bars, lamps & plants
-    addProp({ id: "bar-west", kind: "bar", x: 7, y: 12 });
-    addProp({ id: "bar-east", kind: "bar", x: isAmsterdam ? 42 : 42, y: 10 });
-    for (const [lx, ly] of [
-      [14, 5], [36, 5], [9, 17], [38, 17], [12, 30], [37, 30], [12, 43], [37, 43]
-    ] as [number, number][]) {
-      addProp({ id: "lamp-" + lx + "-" + ly, kind: isBangkok ? "palm" : "lamp", x: lx, y: ly });
+    for (const [cx, cy, facing] of [
+      [11, 15, "NE"], [14, 24, "NE"], [23, 25, "N"], [33, 24, "NW"], [36, 15, "NW"]
+    ] as [number, number, Direction8][]) {
+      addMultiSeat(props, blocked, "ice-cab-" + cx + "-" + cy, [[cx, cy], [cx + 1, cy]], facing, "cabana");
+      addProp({ id: "ice-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "wood" });
     }
-    for (const [px, py] of [[16, 4], [34, 4], [6, 6], [42, 6]] as [number, number][]) {
-      addProp({ id: "plant-" + px + "-" + py, kind: isBerlin ? "lamp" : "plant", x: px, y: py });
+    addProp({ id: "bar-reykjavik", kind: "bar", x: 8, y: 12 });
+    addProp({ id: "bar-aurora", kind: "bar", x: 40, y: 12 });
+    for (const [lx, ly] of [[15, 5], [34, 5], [17, 19], [32, 19], [16, 28], [33, 28]] as [number, number][]) {
+      addProp({ id: "ice-lamp-" + lx + "-" + ly, kind: "lamp", x: lx, y: ly });
+    }
+  }
+
+  // Mix in slatted bistro chairs, chrome café chairs, ottomans & woven poufs near the front lounges across all venues!
+  const mixSpots: [number, number, VenueProp["seat"]][] = [
+    [17, 12, venueId === "amsterdam-canals" || venueId === "barcelona-mediterranean" || venueId === "nyc-boroughs" ? "bistro" : "chrome"],
+    [32, 12, venueId === "amsterdam-canals" || venueId === "barcelona-mediterranean" ? "bistro" : "chrome"],
+    [18, 15, "ottoman"],
+    [31, 15, "pouf"]
+  ];
+  for (const [mx, my, seat] of mixSpots) {
+    if (!blocked.has(tileKey(mx, my)) && isClearFloor(mx, my)) {
+      addProp({ id: "mix-" + mx + "-" + my, kind: "lounge", x: mx, y: my, sittable: true, facing: "N", seat });
     }
   }
 
@@ -356,12 +561,13 @@ export function buildVenueLayout(
     if (!blocked.has(k)) walkableTiles.add(k);
   }
 
+  const spawn = venueId === "las-vegas-strip" ? { x: 24, y: 9 } : { x: 24, y: 10 };
   const npcs = buildVenueNpcs(venueId);
 
   return {
     tiles,
     walkableTiles,
-    spawn: { x: 24, y: 11 },
+    spawn,
     props,
     npcs,
     doorTile: { x: 0, y: 11 },
@@ -525,6 +731,48 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       hairCol: ["#3b2314", "#6b3e26", "#18181b", "#291810"],
       tops: ["#2dd4bf", "#f59e0b", "#475569", "#a855f7"],
       hats: ["beanie", "beanie", "none", "none"]
+    },
+    "sydney-harbour-deck": {
+      names: ["Liam", "Chloe", "Taj", "Isla"],
+      lines: [
+        ["Sunset over Sydney Harbour — jump in the stage queue and spin a track!", "Bondi breeze + harbour bass hits different tonight."],
+        ["Next up on the Harbour Deck! Drop a 👍 when the synth kicks in.", "Love the white sail canopies glowing along the bay."],
+        ["Grab a cabana or coastal lounger facing the stage!", "Golden timber deck right on the water — unbeatable vibe."],
+        ["Live on the bay all night! What's your go-to sunset anthem?"]
+      ],
+      skin: ["#f5d0b5", "#e6b896", "#c98b5b", "#fde2cf"],
+      hair: ["fade", "ponytail", "fade", "long"],
+      hairCol: ["#d97706", "#b45309", "#18181b", "#78350f"],
+      tops: ["#38bdf8", "#fbbf24", "#0d9488", "#f472b6"],
+      hats: ["bucket-hat", "none", "cap", "none"]
+    },
+    "london-soho-arches": {
+      names: ["Callum", "Maya", "Devon", "Sienna"],
+      lines: [
+        ["East End brick arches make the sound system rumble — hop in the queue!", "Soho late-night sessions go till sunrise."],
+        ["Next up under the railway arches! Bringing UK garage & deep grooves.", "Check out the vintage red booth by the stage!"],
+        ["Pull up a bistro chair or plaid booth — best acoustics in London.", "Love the iron trusses and glowing Soho neon overhead."],
+        ["Proper London sound system tonight. What's next on deck?"]
+      ],
+      skin: ["#f5d0b5", "#9c6343", "#6b3e26", "#fde2cf"],
+      hair: ["fade", "afro", "slick", "ponytail"],
+      hairCol: ["#18181b", "#1c1917", "#27272a", "#5c3317"],
+      tops: ["#ef4444", "#f59e0b", "#1e293b", "#a855f7"],
+      hats: ["beanie", "none", "cap", "fedora"]
+    },
+    "iceland-aurora-lagoon": {
+      names: ["Soren", "Freja", "Bjorn", "Katla"],
+      lines: [
+        ["Norðurljós overhead and steaming geothermal water — jump in the queue!", "Reykjavík electronic nights under the Northern Lights!"],
+        ["Spinning ambient & melodic techno by the basalt lagoon next!", "Watch the green and violet aurora ribbons dance above the stage."],
+        ["Warm up on the Nordic knit sofas or heated lagoon cabanas!", "Milky-blue hot spring steam + live DJ set = pure magic."],
+        ["Best geothermal music club in the North Atlantic!"]
+      ],
+      skin: ["#fde2cf", "#f5d0b5", "#fde2cf", "#f1c7a6"],
+      hair: ["slick", "long", "fade", "ponytail"],
+      hairCol: ["#eab308", "#fde68a", "#92400e", "#d97706"],
+      tops: ["#34d399", "#a855f7", "#38bdf8", "#e2e8f0"],
+      hats: ["beanie", "none", "beanie", "none"]
     }
   };
 

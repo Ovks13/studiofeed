@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { Direction8, FurnitureItem, FurnitureStyle } from "@studiofeed/shared";
+import { Direction8, FurnitureItem, FurnitureStyle, VenueId } from "@studiofeed/shared";
+import { makeLocalFabricTexture } from "./VenueCultureBuilder";
 import { VenueProp } from "../data/WorldLayouts";
 import { direction8ToWorldYaw } from "./ThreeAuraBuilder";
 
@@ -465,44 +466,66 @@ export function buildFurnitureMesh(
 }
 
 /** Build a sculpted 3D mesh for a public venue VenueProp (speaker, lounge, bar, table, palm, lamp, plant). */
-export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Group {
+export function buildVenuePropMesh(
+  prop: VenueProp,
+  accentHex: string,
+  venueId?: VenueId | null
+): THREE.Group {
   const g = new THREE.Group();
   g.name = "vprop-" + prop.id;
 
+  // Deterministic color/pattern variant index per furniture group so colors mix & match naturally!
+  const hashKey = prop.seatGroupId ?? prop.id;
+  let hash = 0;
+  for (let i = 0; i < hashKey.length; i++) hash = (hash * 31 + hashKey.charCodeAt(i)) | 0;
+  const variantIdx = Math.abs(hash) % 5;
+
   const accentMat = stdMat(accentHex, 0.35, 0.25, { emissive: new THREE.Color(accentHex), emissiveIntensity: 0.65 });
-  const darkMat = stdMat("#27272f", 0.5, 0.25);
-  const woodMat = stdMat("#6b4423", 0.62, 0.06);
-  const metalMat = stdMat("#cbd5e1", 0.24, 0.85);
+  const darkMat = stdMat("#22232b", 0.55, 0.22);
+  const woodMat = stdMat("#7c4a24", 0.62, 0.06);
+  const warmWoodMat = stdMat("#9b6232", 0.58, 0.06);
+  const chromeMat = stdMat("#e2e8f0", 0.14, 0.92);
+  const fabricTex = makeLocalFabricTexture(venueId ?? null, variantIdx);
+  const patternedMat = new THREE.MeshStandardMaterial({ map: fabricTex, roughness: 0.78, metalness: 0.04 });
 
   switch (prop.kind) {
     case "speaker": {
-      // Forward-facing club stage speaker stack with glowing woofer rings
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.32, 0.64), darkMat);
-      cab.position.y = 0.66;
+      // Tall matte charcoal dual-driver PA speaker + angled wood-grain studio side cheeks & metallic-ring cones!
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.38, 0.60), darkMat);
+      cab.position.y = 0.69;
       g.add(cab);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.06, 0.68), metalMat);
-      trim.position.y = 1.33;
+      // Angled wood-grain studio cheeks flanking the matte PA cabinet
+      for (const sx of [-0.39, 0.39]) {
+        const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.28, 0.56), warmWoodMat);
+        cheek.position.set(sx, 0.67, -0.02);
+        cheek.rotation.z = sx < 0 ? 0.03 : -0.03;
+        g.add(cheek);
+      }
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 0.66), chromeMat);
+      trim.position.y = 1.40;
       g.add(trim);
-      for (const wy of [0.38, 0.94]) {
-        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.04, 20), stdMat("#27272a", 0.5, 0.2));
+      // Dual woofer/midrange cones with metallic outer rings & glowing accent rims
+      for (const [wy, r] of [[0.38, 0.22], [0.92, 0.18], [1.22, 0.08]] as [number, number][]) {
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.68, 0.04, 22), stdMat("#18181b", 0.45, 0.25));
         cone.rotation.x = Math.PI / 2;
-        cone.position.set(0, wy, 0.32);
+        cone.position.set(0, wy, 0.30);
         g.add(cone);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.018, 8, 24), accentMat);
-        ring.position.set(0, wy, 0.335);
-        g.add(ring);
+        const metalRing = new THREE.Mesh(new THREE.TorusGeometry(r, 0.018, 8, 24), chromeMat);
+        metalRing.position.set(0, wy, 0.315);
+        g.add(metalRing);
+        const glowRing = new THREE.Mesh(new THREE.TorusGeometry(r + 0.022, 0.01, 8, 24), accentMat);
+        glowRing.position.set(0, wy, 0.312);
+        g.add(glowRing);
       }
       break;
     }
 
     case "lounge": {
       if (prop.seat === "lounger") {
-        // Sculpted 3D Beach Chair / Sun Lounger facing the stage!
+        // Sculpted 3D Beach Chair / Sun Lounger with local patterned towel & pillow facing the stage!
         const teakMat = stdMat("#925c2e", 0.65, 0.05);
         const cushionMat = stdMat("#f8fafc", 0.78, 0.02);
-        const stripeMat = stdMat(accentHex, 0.72, 0.04);
 
-        // Teak slatted lounger frame & legs
         const frame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 1.15), teakMat);
         frame.position.set(0, 0.24, 0.04);
         g.add(frame);
@@ -511,11 +534,9 @@ export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Gr
           leg.position.set(lx, 0.12, lz);
           g.add(leg);
         }
-        // Flat lower cushion
         const pad = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.72), cushionMat);
         pad.position.set(0, 0.31, 0.22);
         g.add(pad);
-        // Reclined angled backrest + cushion
         const backFrame = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.56), teakMat);
         backFrame.position.set(0, 0.46, -0.34);
         backFrame.rotation.x = 0.68;
@@ -524,51 +545,45 @@ export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Gr
         backPad.position.set(0, 0.50, -0.31);
         backPad.rotation.x = 0.68;
         g.add(backPad);
-        // Rolled headrest pillow & accent beach towel stripe
-        const pillow = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.46, 12), stripeMat);
+        const pillow = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.46, 12), patternedMat);
         pillow.rotation.z = Math.PI / 2;
         pillow.position.set(0, 0.66, -0.46);
         g.add(pillow);
-        const towel = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.025, 0.26), stripeMat);
-        towel.position.set(0, 0.36, 0.36);
+        const towel = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.025, 0.30), patternedMat);
+        towel.position.set(0, 0.36, 0.34);
         g.add(towel);
         break;
       }
 
       if (prop.seat === "cabana") {
-        // Shaded 3D Resort Cabana with draped canopy roof, teak posts, daybed & throw pillows!
+        // Shaded 3D Resort Cabana with draped canopy roof, teak posts & local-design patterned pillows!
         const teakMat = stdMat("#784824", 0.65, 0.05);
         const canopyMat = stdMat("#f8fafc", 0.85, 0.02, { side: THREE.DoubleSide });
         const mattressMat = stdMat("#f1f5f9", 0.78, 0.02);
-        const pillowMat = stdMat(accentHex, 0.7, 0.05);
         const isMulti = prop.multiSlot && prop.multiSlot !== "single";
         const w = isMulti ? 1.02 : 0.94;
 
-        // Raised teak cabana platform + plush daybed mattress
         const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, 0.92), teakMat);
         deck.position.y = 0.09;
         g.add(deck);
         const mattress = new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, 0.16, 0.82), mattressMat);
         mattress.position.set(0, 0.26, 0.02);
         g.add(mattress);
-        // Back bolster + accent throw pillow
-        const bolster = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.28, 0.16), mattressMat);
+        const bolster = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.28, 0.16), patternedMat);
         bolster.position.set(0, 0.44, -0.32);
         g.add(bolster);
-        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.10), pillowMat);
+        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.22, 0.10), patternedMat);
         pillow.position.set(0, 0.46, -0.18);
         pillow.rotation.x = -0.22;
         g.add(pillow);
 
-        // Overhead shaded draped cabana roof canopy spanning across all slots
         const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.08, 1.06), canopyMat);
         roof.position.set(0, 1.98, 0);
         g.add(roof);
-        const valance = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.16, 0.04), pillowMat);
+        const valance = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.16, 0.04), patternedMat);
         valance.position.set(0, 1.88, 0.52);
         g.add(valance);
 
-        // Corner teak posts & soft flowing side drapes on outer edges of cabana
         if (!isMulti || prop.multiSlot === "left") {
           for (const pz of [-0.46, 0.46]) {
             const post = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.98, 10), teakMat);
@@ -592,37 +607,128 @@ export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Gr
         break;
       }
 
-      const seatColor = "#312e81";
-      const uphMat = stdMat(seatColor, 0.72, 0.05);
-      const uphDark = stdMat(darken(seatColor, 0.72), 0.78, 0.05);
+      if (prop.seat === "chrome") {
+        // Sleek Chrome-Legged Lounge & Café Chair with curved upholstered local-design cushions!
+        for (const [lx, lz] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 10), chromeMat);
+          leg.position.set(lx, 0.21, lz);
+          g.add(leg);
+        }
+        // Tubular chrome frame under seat & up the backrest
+        for (const sx of [-0.22, 0.22]) {
+          const backTube = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.46, 10), chromeMat);
+          backTube.position.set(sx, 0.62, -0.23);
+          backTube.rotation.x = -0.14;
+          g.add(backTube);
+        }
+        const seatPad = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.09, 0.48), patternedMat);
+        seatPad.position.set(0, 0.44, 0.02);
+        g.add(seatPad);
+        const backPad = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.30, 0.08), patternedMat);
+        backPad.position.set(0, 0.72, -0.22);
+        backPad.rotation.x = -0.14;
+        g.add(backPad);
+        break;
+      }
+
+      if (prop.seat === "bistro") {
+        // Classic Slatted-Back Painted/Stained Wooden Bistro Chair in mixed colors!
+        const bistroColors = ["#7c4a24", "#1e3a5f", "#991b1b", "#0f766e", "#b45309"];
+        const frameMat = stdMat(bistroColors[variantIdx], 0.62, 0.05);
+        for (const [lx, lz] of [[-0.20, -0.20], [0.20, -0.20], [-0.20, 0.20], [0.20, 0.20]]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.42, 0.045), frameMat);
+          leg.position.set(lx, 0.21, lz);
+          g.add(leg);
+        }
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.055, 0.46), frameMat);
+        seat.position.set(0, 0.43, 0);
+        g.add(seat);
+        const cush = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.40), patternedMat);
+        cush.position.set(0, 0.47, 0.01);
+        g.add(cush);
+        // Vertical slatted backrest with curved top rail
+        for (const sx of [-0.20, 0.20]) {
+          const stile = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.50, 0.045), frameMat);
+          stile.position.set(sx, 0.69, -0.21);
+          g.add(stile);
+        }
+        for (const sx of [-0.11, 0, 0.11]) {
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.022), frameMat);
+          slat.position.set(sx, 0.68, -0.21);
+          g.add(slat);
+        }
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.065, 0.05), frameMat);
+        topRail.position.set(0, 0.93, -0.21);
+        g.add(topRail);
+        break;
+      }
+
+      if (prop.seat === "ottoman") {
+        // Square Padded Ottoman on dark wood plinth with local patterned upholstery!
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.10, 0.56), darkMat);
+        plinth.position.y = 0.05;
+        g.add(plinth);
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.26, 0.62), patternedMat);
+        pad.position.y = 0.23;
+        g.add(pad);
+        const tuft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 12), accentMat);
+        tuft.position.y = 0.365;
+        g.add(tuft);
+        break;
+      }
+
+      if (prop.seat === "pouf") {
+        // Textured Woven Round Pouf with local cultural fabric!
+        const pouf = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.30, 0.30, 20), patternedMat);
+        pouf.position.y = 0.16;
+        g.add(pouf);
+        const topCap = new THREE.Mesh(new THREE.SphereGeometry(0.31, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), patternedMat);
+        topCap.scale.y = 0.32;
+        topCap.position.y = 0.27;
+        g.add(topCap);
+        const seam = new THREE.Mesh(new THREE.TorusGeometry(0.315, 0.015, 8, 22), warmWoodMat);
+        seam.rotation.x = Math.PI / 2;
+        seam.position.y = 0.18;
+        g.add(seam);
+        break;
+      }
+
+      // Wood-Frame Patterned Sofas & Booths (warm timber base/back frame + lush local-design cushions!)
       const isMulti = prop.multiSlot && prop.multiSlot !== "single";
-      const w = isMulti ? 1.0 : 0.84;
+      const w = isMulti ? 1.0 : 0.86;
 
-      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.26, 0.74), uphDark);
-      base.position.y = 0.13;
-      g.add(base);
+      // Solid warm timber frame base & legs
+      const woodBase = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, 0.76), warmWoodMat);
+      woodBase.position.y = 0.14;
+      g.add(woodBase);
+      const woodBack = new THREE.Mesh(new THREE.BoxGeometry(w, 0.56, 0.08), warmWoodMat);
+      woodBack.position.set(0, 0.46, -0.34);
+      g.add(woodBack);
 
-      const cush = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.12, 0.64), uphMat);
-      cush.position.set(0, 0.30, 0.04);
-      g.add(cush);
+      // Lush patterned seat & backrest cushions using local cultural textile!
+      const seatCush = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.15, 0.64), patternedMat);
+      seatCush.position.set(0, 0.30, 0.04);
+      g.add(seatCush);
 
-      const back = new THREE.Mesh(new THREE.BoxGeometry(w, 0.42, 0.14), uphMat);
-      back.position.set(0, 0.46, -0.30);
-      g.add(back);
+      const backCush = new THREE.Mesh(new THREE.BoxGeometry(w - 0.05, 0.38, 0.14), patternedMat);
+      backCush.position.set(0, 0.52, -0.24);
+      backCush.rotation.x = -0.10;
+      g.add(backCush);
 
+      // Warm sculpted timber armrests on outer edges
       if (!isMulti || prop.multiSlot === "left") {
-        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.72), uphDark);
-        armL.position.set(-w / 2 + 0.055, 0.34, 0);
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.36, 0.74), woodMat);
+        armL.position.set(-w / 2 + 0.05, 0.36, 0);
         g.add(armL);
       }
       if (!isMulti || prop.multiSlot === "right") {
-        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.72), uphDark);
-        armR.position.set(w / 2 - 0.055, 0.34, 0);
+        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.36, 0.74), woodMat);
+        armR.position.set(w / 2 - 0.05, 0.36, 0);
         g.add(armR);
       }
 
       const led = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, 0.025, 0.04), accentMat);
-      led.position.set(0, 0.03, 0.37);
+      led.position.set(0, 0.04, 0.38);
       g.add(led);
       break;
     }
@@ -631,7 +737,7 @@ export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Gr
       const counter = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.88, 0.68), darkMat);
       counter.position.y = 0.44;
       g.add(counter);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.07, 0.76), woodMat);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.07, 0.76), warmWoodMat);
       top.position.y = 0.90;
       g.add(top);
       const neon = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.04, 0.04), accentMat);
@@ -641,26 +747,22 @@ export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Gr
     }
 
     case "table": {
-      const topColor =
-        prop.table === "marble" ? "#f1f5f9" : prop.table === "glass" ? "#bae6fd" : prop.table === "teak" ? "#92400e" : "#78350f";
-      const topMat =
-        prop.table === "glass"
-          ? stdMat(topColor, 0.12, 0.35, { transparent: true, opacity: 0.58 })
-          : stdMat(topColor, 0.42, 0.08);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.04, 16), metalMat);
-      base.position.y = 0.02;
-      g.add(base);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.52, 12), metalMat);
-      col.position.y = 0.28;
-      g.add(col);
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 22), topMat);
-      top.position.y = 0.55;
-      g.add(top);
+      // Long Wood-Framed Inlaid Table with rectangular timber legs & colorful patterned/tiled inlaid top!
+      for (const [lx, lz] of [[-0.42, -0.22], [0.42, -0.22], [-0.42, 0.22], [0.42, 0.22]]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.50, 0.06), warmWoodMat);
+        leg.position.set(lx, 0.25, lz);
+        g.add(leg);
+      }
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.07, 0.56), warmWoodMat);
+      frame.position.y = 0.52;
+      g.add(frame);
+      const inlay = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.02, 0.42), patternedMat);
+      inlay.position.y = 0.56;
+      g.add(inlay);
       break;
     }
 
     case "palm": {
-      // Sculpted tropical palm tree for beach/rooftop venues
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.20, 0.36, 14), stdMat("#78350f", 0.75));
       pot.position.y = 0.18;
       g.add(pot);
@@ -684,7 +786,7 @@ export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Gr
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.06, 16), darkMat);
       base.position.y = 0.03;
       g.add(base);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.55, 10), metalMat);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.55, 10), chromeMat);
       pole.position.y = 0.80;
       g.add(pole);
       const orb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 14), accentMat);

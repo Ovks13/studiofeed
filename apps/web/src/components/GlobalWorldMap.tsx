@@ -132,7 +132,10 @@ const VENUE_PINS: VenuePinMeta[] = [
   { id: "amsterdam-canals", lon: 4.90, lat: 52.37, shortLabel: "Amsterdam", region: "Western Europe", labelDx: -12, labelDy: -10, anchor: "end" },
   { id: "miami-wynwood", lon: -80.19, lat: 25.76, shortLabel: "Miami", region: "South Florida, USA", labelDx: 12, labelDy: 12, anchor: "start" },
   { id: "barcelona-mediterranean", lon: 2.17, lat: 41.39, shortLabel: "Barcelona", region: "Mediterranean Coast", labelDx: -13, labelDy: 2, anchor: "end" },
-  { id: "budapest-ruin-sparty", lon: 19.04, lat: 47.50, shortLabel: "Budapest", region: "Central Europe", labelDx: 13, labelDy: 9, anchor: "start" }
+  { id: "budapest-ruin-sparty", lon: 19.04, lat: 47.50, shortLabel: "Budapest", region: "Central Europe", labelDx: 13, labelDy: 9, anchor: "start" },
+  { id: "sydney-harbour-deck", lon: 151.21, lat: -33.87, shortLabel: "Sydney", region: "Australia & Oceania", labelDx: -12, labelDy: -6, anchor: "end" },
+  { id: "london-soho-arches", lon: -0.13, lat: 51.51, shortLabel: "London", region: "United Kingdom", labelDx: -12, labelDy: -2, anchor: "end" },
+  { id: "iceland-aurora-lagoon", lon: -21.94, lat: 64.15, shortLabel: "Reykjavík", region: "Iceland", labelDx: 12, labelDy: -6, anchor: "start" }
 ];
 
 const VIBE_LABELS: Record<VenueInfo["vibe"], string> = {

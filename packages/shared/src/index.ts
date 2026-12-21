@@ -23,7 +23,10 @@ export type VenueId =
   | 'amsterdam-canals'
   | 'miami-wynwood'
   | 'barcelona-mediterranean'
-  | 'budapest-ruin-sparty';
+  | 'budapest-ruin-sparty'
+  | 'sydney-harbour-deck'
+  | 'london-soho-arches'
+  | 'iceland-aurora-lagoon';
 
 export const DEFAULT_VENUE_ID: VenueId = 'bangkok-nightlife';
 
@@ -226,6 +229,60 @@ export const VENUES: VenueInfo[] = [
     baseCrowd: 63,
     signage: ['COURTYARD RUIN · THERMAL SPARTY', 'BUDAPEST LATE NIGHT'],
     themeTags: ['Ruin Bar', 'Thermal Sparty', 'Courtyard Lights']
+  },
+  {
+    id: 'sydney-harbour-deck',
+    name: 'Sydney Harbour & Bondi Deck',
+    city: 'Sydney, Australia',
+    country: 'Australia',
+    tagline: 'Harbourside sunset terrace & Bondi coastal club framed by sculpted white sail canopies, golden timber decks & bay cabanas.',
+    vibe: 'beach',
+    accentColor: '#38bdf8',
+    secondaryColor: '#fbbf24',
+    skyTop: '#0b2239',
+    skyBottom: '#1d5b79',
+    floorPrimary: '#d7c3a1',
+    floorSecondary: '#c7b08a',
+    stageAccent: '#38bdf8',
+    baseCrowd: 69,
+    signage: ['HARBOUR BEATS · SYDNEY', 'BONDI SUNSET DECK'],
+    themeTags: ['Harbour Deck', 'Bondi Sunset', 'Sail Canopies']
+  },
+  {
+    id: 'london-soho-arches',
+    name: 'London Soho & East End Arches',
+    city: 'London, England',
+    country: 'United Kingdom',
+    tagline: 'Victorian red-brick railway arches & Soho late-night music club with iron trusses, glowing neon marquees & leather booths.',
+    vibe: 'underground',
+    accentColor: '#ef4444',
+    secondaryColor: '#f59e0b',
+    skyTop: '#0a0b12',
+    skyBottom: '#1e1b29',
+    floorPrimary: '#2c2524',
+    floorSecondary: '#241e1d',
+    stageAccent: '#ef4444',
+    baseCrowd: 72,
+    signage: ['SOHO LATE NIGHT · LONDON', 'EAST END ARCHES'],
+    themeTags: ['Railway Arches', 'Soho Neon', 'Sound System']
+  },
+  {
+    id: 'iceland-aurora-lagoon',
+    name: 'Reykjavík Aurora Lagoon',
+    city: 'Reykjavík, Iceland',
+    country: 'Iceland',
+    tagline: 'Geothermal basalt-rock Northern Lights lagoon club with steaming milky-blue hot springs, aurora ribbons & heated Nordic decks.',
+    vibe: 'rooftop',
+    accentColor: '#34d399',
+    secondaryColor: '#a855f7',
+    skyTop: '#050b18',
+    skyBottom: '#0f293d',
+    floorPrimary: '#262b33',
+    floorSecondary: '#1f242c',
+    stageAccent: '#34d399',
+    baseCrowd: 66,
+    signage: ['NORÐURLJÓS · REYKJAVÍK', 'LÓN & TÓNLIST'],
+    themeTags: ['Aurora Borealis', 'Geothermal Lagoon', 'Nordic Deck']
   }
 ];
 

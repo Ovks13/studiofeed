@@ -2371,7 +2371,7 @@ function getVenueSeatPalette(venue: VenueInfo | null, style: "chair" | "couch" |
 
 function drawLoungeBackrestOnly(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions, cx: number, cy: number) {
   const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
-  const style = p.seat === "cabana" ? "booth" : (p.seat ?? "booth");
+  const style: "chair" | "couch" | "booth" | "lounger" = p.seat === "cabana" ? "booth" : p.seat === "bistro" || p.seat === "chrome" || p.seat === "ottoman" || p.seat === "pouf" ? "chair" : (p.seat ?? "booth");
   const pal = getVenueSeatPalette(venue, style);
   drawOrientedSeat(ctx, cx, cy, faceFromDirection(p.facing), style, pal, "backrest", p.multiSlot);
 }
@@ -2379,7 +2379,7 @@ function drawLoungeBackrestOnly(ctx: CanvasRenderingContext2D, p: VenueProp, opt
 function drawLounge(ctx: CanvasRenderingContext2D, p: VenueProp, opts: RenderOptions) {
   const c = gridToWorld(p.x, p.y);
   const venue = opts.scene.type === "venue" ? opts.scene.venue : null;
-  const style = p.seat === "cabana" ? "booth" : (p.seat ?? "booth");
+  const style: "chair" | "couch" | "booth" | "lounger" = p.seat === "cabana" ? "booth" : p.seat === "bistro" || p.seat === "chrome" || p.seat === "ottoman" || p.seat === "pouf" ? "chair" : (p.seat ?? "booth");
   const pal = getVenueSeatPalette(venue, style);
   drawOrientedSeat(ctx, c.x, c.y, faceFromDirection(p.facing), style, pal, seatPartFor(p.x, p.y, opts), p.multiSlot);
 }

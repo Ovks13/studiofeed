@@ -18,6 +18,7 @@ import {
   updateAuraRigAnimation
 } from "./ThreeAuraBuilder";
 import { buildFurnitureMesh, buildVenuePropMesh } from "./ThreeFurnitureBuilder";
+import { VENUE_CULTURE, buildVenueCultureLandmarks, makeVenueFloorTexture } from "./VenueCultureBuilder";
 
 const FURN_BY_ID = new Map<string, FurnitureItem>(FURNITURE_CATALOG.map((f) => [f.id, f]));
 const STAGE_Y = 0.48;
@@ -439,10 +440,52 @@ export class ThreeSceneRenderer {
       boothGroup.add(eq);
     }
 
-    // Top deck surface: Dual CDJ platters + Central Mixer + Laptop Stand
-    const deckTop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.98), metalMat);
+    // Top deck surface: Champagne-gold metallic mixing console + Dual CDJ platters + Tripod Boom Mic!
+    const champagneMat = new THREE.MeshStandardMaterial({ color: "#d6c39c", roughness: 0.24, metalness: 0.84 });
+    const deckTop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.98), champagneMat);
     deckTop.position.y = 1.06;
     boothGroup.add(deckTop);
+
+    // Sleek angled metallic mixing desk with tactile faders, rotary knobs & glowing VU meters
+    const mixerSlope = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.12, 0.62), champagneMat);
+    mixerSlope.position.set(0, 1.14, 0.02);
+    mixerSlope.rotation.x = 0.16;
+    boothGroup.add(mixerSlope);
+    for (let f = -4; f <= 4; f++) {
+      const fader = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.14), darkMetal);
+      fader.position.set(f * 0.11, 1.21, 0.14);
+      boothGroup.add(fader);
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.04, 10), darkMetal);
+      knob.position.set(f * 0.11, 1.23, -0.10);
+      boothGroup.add(knob);
+    }
+    const vuBar = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.025, 0.05), accentGlow);
+    vuBar.position.set(0, 1.23, -0.22);
+    boothGroup.add(vuBar);
+
+    // Slender freestanding tripod boom microphone right beside the DJ booth!
+    const micGroup = new THREE.Group();
+    const micPoleMat = new THREE.MeshStandardMaterial({ color: "#334155", roughness: 0.3, metalness: 0.85 });
+    const micStand = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 1.38, 10), micPoleMat);
+    micStand.position.y = 0.69;
+    micGroup.add(micStand);
+    for (let legIdx = 0; legIdx < 3; legIdx++) {
+      const a = (legIdx / 3) * Math.PI * 2;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.42, 8), micPoleMat);
+      leg.position.set(Math.sin(a) * 0.16, 0.12, Math.cos(a) * 0.16);
+      leg.rotation.z = -Math.sin(a) * 0.72;
+      leg.rotation.x = Math.cos(a) * 0.72;
+      micGroup.add(leg);
+    }
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.72, 8), micPoleMat);
+    boom.position.set(-0.22, 1.44, 0.04);
+    boom.rotation.z = 1.15;
+    micGroup.add(boom);
+    const capsule = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), metalMat);
+    capsule.position.set(-0.54, 1.58, 0.04);
+    micGroup.add(capsule);
+    micGroup.position.set(2.15, 0, -0.25);
+    boothGroup.add(micGroup);
 
     for (const s of [-1, 1]) {
       const cdj = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 0.62), new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.4 }));
@@ -608,10 +651,22 @@ export class ThreeSceneRenderer {
     const accent = isVenue ? venue!.accentColor : sceneKind.accent;
     const style: RoomStyle = opts.roomStyle ?? DEFAULT_ROOM_STYLE;
 
-    const bgHex = isVenue ? (layout.outdoor ? "#0c1b33" : "#090b16") : "#0c1021";
+    const culture = isVenue && venue ? VENUE_CULTURE[venue.id] : null;
+    const bgHex = culture ? culture.bgHex : "#0c1021";
     this.scene.background = new THREE.Color(bgHex);
-    this.accentLight1.color.set(accent);
-    this.accentLight2.color.set(isVenue ? "#38bdf8" : "#f59e0b");
+    if (culture) {
+      this.hemiLight.color.setHex(culture.hemiSky);
+      this.hemiLight.groundColor.setHex(culture.hemiGround);
+      this.hemiLight.intensity = culture.hemiIntensity;
+      this.accentLight1.color.set(culture.stageAccent);
+      this.accentLight2.color.set(culture.secondaryAccent);
+    } else {
+      this.hemiLight.color.setHex(0xf8fafc);
+      this.hemiLight.groundColor.setHex(0x3b3360);
+      this.hemiLight.intensity = 1.38;
+      this.accentLight1.color.set(accent);
+      this.accentLight2.color.set("#f59e0b");
+    }
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const t of layout.tiles) {
@@ -651,11 +706,10 @@ export class ThreeSceneRenderer {
       }
     }
 
-    const floorTex = this.getCachedTexture(
-      "floor",
-      isVenue ? "concrete" : style.floorPattern,
-      isVenue ? "#2a334e" : style.floorColor
-    );
+    const floorTex =
+      isVenue && venue
+        ? makeVenueFloorTexture(venue.id)
+        : this.getCachedTexture("floor", style.floorPattern, style.floorColor);
     const tileGeo = new THREE.BoxGeometry(0.988, 0.24, 0.988);
     const stageTileGeo = new THREE.BoxGeometry(0.992, 0.24 + STAGE_Y, 0.992);
     const dummy = new THREE.Object3D();
@@ -711,9 +765,9 @@ export class ThreeSceneRenderer {
 
     if (buckets.dancefloor.length > 0) {
       this.danceFloorMat = new THREE.MeshStandardMaterial({
-        color: "#2b2566",
-        emissive: new THREE.Color(accent),
-        emissiveIntensity: 0.22,
+        color: culture ? culture.danceHex : "#2b2566",
+        emissive: new THREE.Color(culture ? culture.stageAccent : accent),
+        emissiveIntensity: 0.24,
         roughness: 0.25,
         metalness: 0.3
       });
@@ -781,8 +835,12 @@ export class ThreeSceneRenderer {
         }
       }
 
-      // Build DJ Booth + 4-Position Lights + Animated Rear Video Screens!
-      this.buildDjStageRig(stageMinX, stageMaxX, stageMaxY, venue?.name ?? "StudioFeed", accent);
+      // Build DJ Booth + 4-Position Lights + Animated Rear Video Screens + Bespoke Local Culture Landmarks & Billboards!
+      const screenLabel = culture ? culture.screenSubtitle : (venue?.name ?? "StudioFeed");
+      this.buildDjStageRig(stageMinX, stageMaxX, stageMaxY, screenLabel, culture ? culture.stageAccent : accent);
+      if (venue) {
+        this.roomGroup.add(buildVenueCultureLandmarks(venue.id));
+      }
       this.accentLight1.position.set(scx, STAGE_Y + 3.4, 2.5);
       this.accentLight2.position.set(scx + 5, STAGE_Y + 3.0, 5.5);
     } else {
@@ -797,7 +855,7 @@ export class ThreeSceneRenderer {
       const wallTex = this.getCachedTexture(
         "wall",
         isVenue ? "matte" : style.wallPattern,
-        isVenue ? "#232b45" : style.wallColor
+        culture ? culture.wallHex : style.wallColor
       );
       wallTex.repeat.set(isVenue ? 8 : 3, 1);
       const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78, metalness: 0.04 });
@@ -986,14 +1044,14 @@ export class ThreeSceneRenderer {
       activeIds.add(prop.id);
       const sig =
         prop.kind + "|" + prop.x + "|" + prop.y + "|" + (prop.facing ?? "") + "|" +
-        (prop.level ?? 0) + "|" + (prop.seat ?? "") + "|" + (prop.multiSlot ?? "") + "|" + accent;
+        (prop.level ?? 0) + "|" + (prop.seat ?? "") + "|" + (prop.multiSlot ?? "") + "|" + accent + "|" + (opts.scene.type === "venue" ? opts.scene.venue.id : "");
       const existing = this.vpropMap.get(prop.id);
       if (!existing || existing.sig !== sig) {
         if (existing) {
           this.venuePropsGroup.remove(existing.mesh);
           disposeObject3D(existing.mesh);
         }
-        const mesh = buildVenuePropMesh(prop, accent);
+        const mesh = buildVenuePropMesh(prop, accent, opts.scene.type === "venue" ? opts.scene.venue.id : null);
         const yElev = prop.level === 1 ? STAGE_Y : 0;
         mesh.position.set(prop.x, yElev, prop.y);
         mesh.traverse((o) => {
