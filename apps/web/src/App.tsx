@@ -1351,7 +1351,7 @@ function StudioFeedWorld({
       if (selectedRef.current) setSelectedFurn(null);
     } else {
       // Tap the venue stage or stage queue line to join the auto-advancing queue
-      const onStageArea = tx >= 6 && tx <= 11 && ty >= 0 && ty <= 2;
+      const onStageArea = layoutRef.current.tiles.some((t) => t.kind === "stage" && t.x === tx && t.y === ty);
       const onQueueArea = (layoutRef.current.queueSpots ?? []).some((qs) => Math.hypot(g.x - qs.x, g.y - qs.y) <= 0.72);
       if (onStageArea || onQueueArea) {
         setSelectedVenuePropId(null);

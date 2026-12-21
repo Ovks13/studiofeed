@@ -496,7 +496,103 @@ export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Gr
     }
 
     case "lounge": {
-      const seatColor = prop.seat === "lounger" ? "#f8fafc" : "#312e81";
+      if (prop.seat === "lounger") {
+        // Sculpted 3D Beach Chair / Sun Lounger facing the stage!
+        const teakMat = stdMat("#925c2e", 0.65, 0.05);
+        const cushionMat = stdMat("#f8fafc", 0.78, 0.02);
+        const stripeMat = stdMat(accentHex, 0.72, 0.04);
+
+        // Teak slatted lounger frame & legs
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 1.15), teakMat);
+        frame.position.set(0, 0.24, 0.04);
+        g.add(frame);
+        for (const [lx, lz] of [[-0.28, -0.42], [0.28, -0.42], [-0.28, 0.48], [0.28, 0.48]]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.24, 8), teakMat);
+          leg.position.set(lx, 0.12, lz);
+          g.add(leg);
+        }
+        // Flat lower cushion
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.72), cushionMat);
+        pad.position.set(0, 0.31, 0.22);
+        g.add(pad);
+        // Reclined angled backrest + cushion
+        const backFrame = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.56), teakMat);
+        backFrame.position.set(0, 0.46, -0.34);
+        backFrame.rotation.x = 0.68;
+        g.add(backFrame);
+        const backPad = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.075, 0.52), cushionMat);
+        backPad.position.set(0, 0.50, -0.31);
+        backPad.rotation.x = 0.68;
+        g.add(backPad);
+        // Rolled headrest pillow & accent beach towel stripe
+        const pillow = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.46, 12), stripeMat);
+        pillow.rotation.z = Math.PI / 2;
+        pillow.position.set(0, 0.66, -0.46);
+        g.add(pillow);
+        const towel = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.025, 0.26), stripeMat);
+        towel.position.set(0, 0.36, 0.36);
+        g.add(towel);
+        break;
+      }
+
+      if (prop.seat === "cabana") {
+        // Shaded 3D Resort Cabana with draped canopy roof, teak posts, daybed & throw pillows!
+        const teakMat = stdMat("#784824", 0.65, 0.05);
+        const canopyMat = stdMat("#f8fafc", 0.85, 0.02, { side: THREE.DoubleSide });
+        const mattressMat = stdMat("#f1f5f9", 0.78, 0.02);
+        const pillowMat = stdMat(accentHex, 0.7, 0.05);
+        const isMulti = prop.multiSlot && prop.multiSlot !== "single";
+        const w = isMulti ? 1.02 : 0.94;
+
+        // Raised teak cabana platform + plush daybed mattress
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.18, 0.92), teakMat);
+        deck.position.y = 0.09;
+        g.add(deck);
+        const mattress = new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, 0.16, 0.82), mattressMat);
+        mattress.position.set(0, 0.26, 0.02);
+        g.add(mattress);
+        // Back bolster + accent throw pillow
+        const bolster = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.28, 0.16), mattressMat);
+        bolster.position.set(0, 0.44, -0.32);
+        g.add(bolster);
+        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.10), pillowMat);
+        pillow.position.set(0, 0.46, -0.18);
+        pillow.rotation.x = -0.22;
+        g.add(pillow);
+
+        // Overhead shaded draped cabana roof canopy spanning across all slots
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.08, 1.06), canopyMat);
+        roof.position.set(0, 1.98, 0);
+        g.add(roof);
+        const valance = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.16, 0.04), pillowMat);
+        valance.position.set(0, 1.88, 0.52);
+        g.add(valance);
+
+        // Corner teak posts & soft flowing side drapes on outer edges of cabana
+        if (!isMulti || prop.multiSlot === "left") {
+          for (const pz of [-0.46, 0.46]) {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.98, 10), teakMat);
+            post.position.set(-w / 2 + 0.04, 0.99, pz);
+            g.add(post);
+          }
+          const drape = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.72, 0.24), canopyMat);
+          drape.position.set(-w / 2 + 0.06, 1.05, -0.36);
+          g.add(drape);
+        }
+        if (!isMulti || prop.multiSlot === "right") {
+          for (const pz of [-0.46, 0.46]) {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 1.98, 10), teakMat);
+            post.position.set(w / 2 - 0.04, 0.99, pz);
+            g.add(post);
+          }
+          const drape = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.72, 0.24), canopyMat);
+          drape.position.set(w / 2 - 0.06, 1.05, -0.36);
+          g.add(drape);
+        }
+        break;
+      }
+
+      const seatColor = "#312e81";
       const uphMat = stdMat(seatColor, 0.72, 0.05);
       const uphDark = stdMat(darken(seatColor, 0.72), 0.78, 0.05);
       const isMulti = prop.multiSlot && prop.multiSlot !== "single";
@@ -514,7 +610,6 @@ export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Gr
       back.position.set(0, 0.46, -0.30);
       g.add(back);
 
-      // Left / right armrests only on outer ends of multi-seat booths!
       if (!isMulti || prop.multiSlot === "left") {
         const armL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.72), uphDark);
         armL.position.set(-w / 2 + 0.055, 0.34, 0);
@@ -526,7 +621,6 @@ export function buildVenuePropMesh(prop: VenueProp, accentHex: string): THREE.Gr
         g.add(armR);
       }
 
-      // LED underglow strip
       const led = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, 0.025, 0.04), accentMat);
       led.position.set(0, 0.03, 0.37);
       g.add(led);

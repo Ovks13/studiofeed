@@ -20,9 +20,9 @@ import {
 import { buildFurnitureMesh, buildVenuePropMesh } from "./ThreeFurnitureBuilder";
 
 const FURN_BY_ID = new Map<string, FurnitureItem>(FURNITURE_CATALOG.map((f) => [f.id, f]));
-const STAGE_Y = 0.42;
-const ISO_UNIT_PX = 32 * Math.SQRT2; // 1 camera unit = 32 * sqrt(2) * zoom CSS pixels (exact 2:1 iso match!)
-const CAM_DIST = 42;
+const STAGE_Y = 0.48;
+const ISO_UNIT_PX = 32 * Math.SQRT2;
+const CAM_DIST = 46;
 const COS30 = Math.sqrt(3) / 2;
 const SIN30 = 0.5;
 
@@ -177,28 +177,72 @@ function makePatternTexture(kind: "floor" | "wall", pattern: string, baseHex: st
   return tex;
 }
 
-function makeVenueSignTexture(title: string, accent: string): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 128;
-  const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#0b0f1e";
-  ctx.fillRect(0, 0, 512, 128);
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 6;
-  ctx.strokeRect(8, 8, 496, 112);
+/** Procedural animated club LED video screen canvas updater! */
+function drawVideoScreenFrame(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  title: string,
+  accentHex: string,
+  time: number,
+  pulse: number
+) {
+  const grad = ctx.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, "#090b1d");
+  grad.addColorStop(0.5, "#151133");
+  grad.addColorStop(1, "#090b1d");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
 
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "800 34px system-ui, -apple-system, sans-serif";
+  // Pulsing radial club glow
+  const rGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 10, w * 0.5, h * 0.45, w * 0.52);
+  rGrad.addColorStop(0, accentHex);
+  rGrad.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalAlpha = 0.35 + pulse * 0.35;
+  ctx.fillStyle = rGrad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+
+  // Animated equalizer visualizer bars across the bottom half
+  const bars = 28;
+  const bw = (w - 40) / bars;
+  for (let i = 0; i < bars; i++) {
+    const wave =
+      0.3 +
+      0.45 * Math.abs(Math.sin(time * 3.8 + i * 0.52)) +
+      0.25 * Math.abs(Math.cos(time * 2.1 - i * 0.35));
+    const bh = Math.max(12, wave * (h * 0.55) * (0.75 + pulse * 0.5));
+    ctx.fillStyle = i % 3 === 0 ? "#38bdf8" : i % 3 === 1 ? accentHex : "#f472b6";
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(20 + i * bw + 2, h - 18 - bh, bw - 5, bh);
+  }
+  ctx.globalAlpha = 1;
+
+  // Sweeping synth sine wave
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let x = 16; x < w - 16; x += 8) {
+    const y = h * 0.36 + Math.sin(x * 0.025 + time * 4.5) * (16 + pulse * 18);
+    if (x === 16) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Crisp glowing venue title
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 32px system-ui, -apple-system, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.shadowColor = accent;
+  ctx.shadowColor = accentHex;
   ctx.shadowBlur = 16;
-  ctx.fillText(title.toUpperCase(), 256, 66);
+  ctx.fillText(title.toUpperCase(), w / 2, h * 0.28);
+  ctx.shadowBlur = 0;
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  // LED border frame
+  ctx.strokeStyle = accentHex;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, w - 8, h - 8);
 }
 
 export class ThreeSceneRenderer {
@@ -233,7 +277,15 @@ export class ThreeSceneRenderer {
   private ghostSig = "";
 
   private doorPanelMat: THREE.MeshStandardMaterial | null = null;
-  private danceFloorMeshes: THREE.Mesh[] = [];
+  private danceFloorMat: THREE.MeshStandardMaterial | null = null;
+  private stageBeams: THREE.Mesh[] = [];
+  private videoCanvas: HTMLCanvasElement | null = null;
+  private videoCtx: CanvasRenderingContext2D | null = null;
+  private videoTexture: THREE.CanvasTexture | null = null;
+  private videoTitle = "";
+  private videoAccent = "#a855f7";
+  private lastVideoUpdate = 0;
+
   private raycaster = new THREE.Raycaster();
   private lastTime = performance.now();
   private width = 1280;
@@ -257,9 +309,8 @@ export class ThreeSceneRenderer {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color("#0b1020");
 
-    this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.5, 160);
+    this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.5, 220);
 
-    // Warm balanced lighting + real soft shadows
     this.hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x3b3360, 1.38);
     this.scene.add(this.hemiLight);
 
@@ -268,17 +319,17 @@ export class ThreeSceneRenderer {
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.camera.near = 2;
-    this.keyLight.shadow.camera.far = 65;
-    this.keyLight.shadow.camera.left = -18;
-    this.keyLight.shadow.camera.right = 18;
-    this.keyLight.shadow.camera.top = 18;
-    this.keyLight.shadow.camera.bottom = -18;
+    this.keyLight.shadow.camera.far = 75;
+    this.keyLight.shadow.camera.left = -22;
+    this.keyLight.shadow.camera.right = 22;
+    this.keyLight.shadow.camera.top = 22;
+    this.keyLight.shadow.camera.bottom = -22;
     this.keyLight.shadow.bias = -0.0008;
     this.scene.add(this.keyLight);
     this.scene.add(this.keyLight.target);
 
-    this.accentLight1 = new THREE.PointLight(0xa855f7, 2.4, 18, 1.4);
-    this.accentLight2 = new THREE.PointLight(0x38bdf8, 1.9, 18, 1.4);
+    this.accentLight1 = new THREE.PointLight(0xa855f7, 3.0, 22, 1.3);
+    this.accentLight2 = new THREE.PointLight(0x38bdf8, 2.4, 22, 1.3);
     this.scene.add(this.accentLight1, this.accentLight2);
 
     this.scene.add(
@@ -318,13 +369,238 @@ export class ThreeSceneRenderer {
     return tex;
   }
 
+  private buildDjStageRig(
+    stageMinX: number,
+    stageMaxX: number,
+    stageMaxY: number,
+    venueName: string,
+    accent: string
+  ) {
+    const scx = (stageMinX + stageMaxX) / 2;
+    const sw = stageMaxX - stageMinX + 1;
+    const stageGroup = new THREE.Group();
+    stageGroup.name = "stage-dj-rig";
+
+    const metalMat = new THREE.MeshStandardMaterial({ color: "#94a3b8", roughness: 0.32, metalness: 0.82 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.45, metalness: 0.55 });
+    const accentGlow = new THREE.MeshStandardMaterial({
+      color: accent,
+      emissive: new THREE.Color(accent),
+      emissiveIntensity: 1.2,
+      roughness: 0.2
+    });
+    const cyanGlow = new THREE.MeshStandardMaterial({
+      color: "#38bdf8",
+      emissive: new THREE.Color("#38bdf8"),
+      emissiveIntensity: 1.15,
+      roughness: 0.2
+    });
+    const warmGlow = new THREE.MeshStandardMaterial({
+      color: "#fde047",
+      emissive: new THREE.Color("#facc15"),
+      emissiveIntensity: 1.1,
+      roughness: 0.2
+    });
+
+    // ==================== 1. SCULPTED 3D DJ BOOTH ====================
+    const boothZ = stageMaxY - 1.35; // Performer stands behind at y = 1, booth in front at y ~ 2.65!
+    const boothGroup = new THREE.Group();
+    boothGroup.position.set(scx, STAGE_Y, boothZ);
+
+    // Main curved/beveled DJ console body
+    const consoleBody = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.05, 0.92), darkMetal);
+    consoleBody.position.y = 0.525;
+    consoleBody.castShadow = true;
+    consoleBody.receiveShadow = true;
+    boothGroup.add(consoleBody);
+
+    // Side angled wings
+    for (const s of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.02, 0.86), darkMetal);
+      wing.position.set(s * 1.72, 0.51, -0.14);
+      wing.rotation.y = s * -0.35;
+      wing.castShadow = true;
+      boothGroup.add(wing);
+    }
+
+    // Glowing front LED fascia & vertical EQ bars on DJ booth front
+    const frontStrip = new THREE.Mesh(new THREE.BoxGeometry(3.12, 0.08, 0.05), accentGlow);
+    frontStrip.position.set(0, 0.94, 0.47);
+    boothGroup.add(frontStrip);
+
+    const lowerStrip = new THREE.Mesh(new THREE.BoxGeometry(3.12, 0.06, 0.05), cyanGlow);
+    lowerStrip.position.set(0, 0.14, 0.47);
+    boothGroup.add(lowerStrip);
+
+    for (let i = -5; i <= 5; i++) {
+      const h = 0.24 + ((Math.abs(i) * 7) % 5) * 0.1;
+      const eq = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, 0.04), i % 2 === 0 ? accentGlow : cyanGlow);
+      eq.position.set(i * 0.25, 0.24 + h / 2, 0.47);
+      boothGroup.add(eq);
+    }
+
+    // Top deck surface: Dual CDJ platters + Central Mixer + Laptop Stand
+    const deckTop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.98), metalMat);
+    deckTop.position.y = 1.06;
+    boothGroup.add(deckTop);
+
+    for (const s of [-1, 1]) {
+      const cdj = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 0.62), new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.4 }));
+      cdj.position.set(s * 0.88, 1.12, 0);
+      boothGroup.add(cdj);
+      const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 20), metalMat);
+      platter.position.set(s * 0.88, 1.16, 0.05);
+      boothGroup.add(platter);
+      const jogRing = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.015, 8, 20), cyanGlow);
+      jogRing.rotation.x = Math.PI / 2;
+      jogRing.position.set(s * 0.88, 1.18, 0.05);
+      boothGroup.add(jogRing);
+    }
+
+    const mixer = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.08, 0.62), darkMetal);
+    mixer.position.set(0, 1.12, 0);
+    boothGroup.add(mixer);
+    const laptop = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.03), cyanGlow);
+    laptop.position.set(-1.35, 1.24, -0.18);
+    laptop.rotation.x = -0.28;
+    laptop.rotation.y = 0.28;
+    boothGroup.add(laptop);
+
+    stageGroup.add(boothGroup);
+
+    // ==================== 2. LIGHTS IN FRONT OF THE BOOTH ====================
+    for (let i = -3; i <= 3; i++) {
+      const fx = scx + i * 1.15;
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.22), darkMetal);
+      housing.position.set(fx, STAGE_Y + 0.07, stageMaxY + 0.18);
+      housing.rotation.x = -0.45;
+      stageGroup.add(housing);
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.12), i % 2 === 0 ? accentGlow : cyanGlow);
+      lens.position.set(fx, STAGE_Y + 0.12, stageMaxY + 0.14);
+      lens.rotation.x = -0.45;
+      stageGroup.add(lens);
+    }
+
+    // ==================== 3. LIGHTS BESIDE THE BOOTH (Left & Right Vertical Towers) ====================
+    for (const s of [-1, 1]) {
+      const tx = scx + s * 3.8;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.25, 0.24), metalMat);
+      tower.position.set(tx, STAGE_Y + 1.625, boothZ - 0.15);
+      tower.castShadow = true;
+      stageGroup.add(tower);
+
+      for (const ly of [0.95, 1.85, 2.75]) {
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.28, 12), darkMetal);
+        can.rotation.x = Math.PI / 2.2;
+        can.position.set(tx, STAGE_Y + ly, boothZ + 0.05);
+        stageGroup.add(can);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.10, 10, 8), ly === 1.85 ? warmGlow : accentGlow);
+        bulb.position.set(tx, STAGE_Y + ly - 0.02, boothZ + 0.19);
+        stageGroup.add(bulb);
+      }
+    }
+
+    // ==================== 4. LIGHTS ABOVE THE BOOTH (Overhead Truss + Sweeping Volumetric Beams) ====================
+    const trussY = STAGE_Y + 3.55;
+    const overheadBar = new THREE.Mesh(new THREE.BoxGeometry(sw - 1.2, 0.24, 0.28), metalMat);
+    overheadBar.position.set(scx, trussY, boothZ - 0.15);
+    stageGroup.add(overheadBar);
+
+    // Rear support truss columns
+    for (const s of [-1, 1]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), metalMat);
+      col.position.set(scx + s * (sw / 2 - 0.8), STAGE_Y + 1.8, -0.15);
+      stageGroup.add(col);
+      const topTie = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, boothZ + 0.2), metalMat);
+      topTie.position.set(scx + s * (sw / 2 - 0.8), trussY, boothZ / 2 - 0.1);
+      stageGroup.add(topTie);
+    }
+
+    this.stageBeams = [];
+    for (let i = -2; i <= 2; i++) {
+      const lx = scx + i * 1.75;
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.30, 12), darkMetal);
+      head.position.set(lx, trussY - 0.22, boothZ - 0.15);
+      stageGroup.add(head);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), i % 2 === 0 ? cyanGlow : accentGlow);
+      lamp.position.set(lx, trussY - 0.36, boothZ - 0.15);
+      stageGroup.add(lamp);
+
+      // Soft translucent volumetric spotlight cone sweeping gently
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? "#38bdf8" : accent,
+        transparent: true,
+        opacity: 0.11,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.8, 16, 1, true), beamMat);
+      beam.position.set(lx, trussY - 2.2, boothZ + 0.45);
+      beam.rotation.x = 0.25;
+      beam.userData.baseX = i;
+      stageGroup.add(beam);
+      this.stageBeams.push(beam);
+    }
+
+    // ==================== 5. LIGHTS BEHIND THE BOOTH (Rear LED Uplight Bars) ====================
+    for (let i = -2; i <= 2; i++) {
+      const bx = scx + i * 1.45;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 0.18), i % 2 === 0 ? accentGlow : cyanGlow);
+      bar.position.set(bx, STAGE_Y + 0.12, 0.18);
+      stageGroup.add(bar);
+    }
+
+    // ==================== 6. ANIMATED VIDEO SCREENS BEHIND THE BOOTH ====================
+    if (!this.videoCanvas) {
+      this.videoCanvas = document.createElement("canvas");
+      this.videoCanvas.width = 512;
+      this.videoCanvas.height = 256;
+      this.videoCtx = this.videoCanvas.getContext("2d");
+      this.videoTexture = new THREE.CanvasTexture(this.videoCanvas);
+      this.videoTexture.colorSpace = THREE.SRGBColorSpace;
+    }
+    this.videoTitle = venueName;
+    this.videoAccent = accent;
+    if (this.videoCtx && this.videoTexture) {
+      drawVideoScreenFrame(this.videoCtx, 512, 256, venueName, accent, 0, 0.5);
+      this.videoTexture.needsUpdate = true;
+    }
+
+    const screenMat = new THREE.MeshBasicMaterial({ map: this.videoTexture! });
+    const screenFrameMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.4, metalness: 0.6 });
+
+    // Center wide LED video wall
+    const mainFrame = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.75, 0.18), screenFrameMat);
+    mainFrame.position.set(scx, STAGE_Y + 1.82, -0.35);
+    stageGroup.add(mainFrame);
+    const mainScreen = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 2.45), screenMat);
+    mainScreen.position.set(scx, STAGE_Y + 1.82, -0.25);
+    stageGroup.add(mainScreen);
+
+    // Flanking left & right angled LED side video screens
+    for (const s of [-1, 1]) {
+      const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.25, 0.16), screenFrameMat);
+      sideFrame.position.set(scx + s * 4.45, STAGE_Y + 1.68, -0.05);
+      sideFrame.rotation.y = s * -0.24;
+      stageGroup.add(sideFrame);
+
+      const sideScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.12, 1.98), screenMat);
+      sideScreen.position.set(scx + s * 4.42, STAGE_Y + 1.68, 0.04);
+      sideScreen.rotation.y = s * -0.24;
+      stageGroup.add(sideScreen);
+    }
+
+    this.roomGroup.add(stageGroup);
+  }
+
   private rebuildRoom(opts: RenderOptions) {
     disposeObject3D(this.roomGroup);
     this.roomGroup.clear();
     disposeObject3D(this.doorGroup);
     this.doorGroup.clear();
-    this.danceFloorMeshes = [];
+    this.danceFloorMat = null;
     this.doorPanelMat = null;
+    this.stageBeams = [];
 
     const { layout, scene: sceneKind } = opts;
     const isVenue = sceneKind.type === "venue";
@@ -346,49 +622,17 @@ export class ThreeSceneRenderer {
     }
     const cx = (minX + maxX) / 2;
     const cz = (minY + maxY) / 2;
-    this.keyLight.target.position.set(cx, 0, cz);
-    this.keyLight.position.set(cx + 14, 24, cz + 16);
-    this.accentLight1.position.set(cx, 3.6, minY + 1.5);
-    this.accentLight2.position.set(maxX - 2, 3.2, cz);
 
-    const floorTex = this.getCachedTexture(
-      "floor",
-      isVenue ? "concrete" : style.floorPattern,
-      isVenue ? "#2a334e" : style.floorColor
-    );
-    const normalTileMat = new THREE.MeshStandardMaterial({
-      map: floorTex,
-      roughness: 0.72,
-      metalness: 0.05
-    });
-    const stageMat = new THREE.MeshStandardMaterial({ color: "#282e44", roughness: 0.42, metalness: 0.22 });
-    const stageEdgeMat = new THREE.MeshStandardMaterial({
-      color: accent,
-      emissive: new THREE.Color(accent),
-      emissiveIntensity: 0.85,
-      roughness: 0.25
-    });
-    const sandMat = new THREE.MeshStandardMaterial({ color: "#e6c78c", roughness: 0.92, metalness: 0.0 });
-    const deckMat = new THREE.MeshStandardMaterial({ color: "#8c5a32", roughness: 0.72, metalness: 0.04 });
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: "#0284c7",
-      emissive: new THREE.Color("#0369a1"),
-      emissiveIntensity: 0.25,
-      roughness: 0.14,
-      metalness: 0.35,
-      transparent: true,
-      opacity: 0.86
-    });
-    const accentTileMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(accent).multiplyScalar(0.55),
-      roughness: 0.52,
-      metalness: 0.15
-    });
-    const skirtMat = new THREE.MeshStandardMaterial({ color: "#111827", roughness: 0.8, metalness: 0.1 });
-
-    const tileGeo = new THREE.BoxGeometry(0.985, 0.24, 0.985);
-    const stageTileGeo = new THREE.BoxGeometry(0.99, 0.24 + STAGE_Y, 0.99);
-
+    // Group tiles by kind for high-performance InstancedMesh rendering (50x50 = ~5 draw calls!)
+    const buckets: Record<string, { x: number; y: number }[]> = {
+      normal: [],
+      stage: [],
+      dancefloor: [],
+      sand: [],
+      deck: [],
+      water: [],
+      accent: []
+    };
     let stageMinX = Infinity, stageMaxX = -Infinity, stageMaxY = -Infinity;
 
     for (const t of layout.tiles) {
@@ -397,102 +641,165 @@ export class ThreeSceneRenderer {
         if (t.x < stageMinX) stageMinX = t.x;
         if (t.x > stageMaxX) stageMaxX = t.x;
         if (t.y > stageMaxY) stageMaxY = t.y;
-        const m = new THREE.Mesh(stageTileGeo, stageMat);
-        m.position.set(t.x, STAGE_Y / 2 - 0.12, t.y);
-        m.receiveShadow = true;
-        m.castShadow = true;
-        this.roomGroup.add(m);
-      } else if (k === "water" || k === "ocean") {
-        const m = new THREE.Mesh(tileGeo, waterMat);
-        m.position.set(t.x, -0.18, t.y);
-        m.receiveShadow = true;
-        this.roomGroup.add(m);
-      } else if (k === "dancefloor") {
-        const dfMat = new THREE.MeshStandardMaterial({
-          color: (t.x + t.y) % 2 === 0 ? "#1e1b4b" : "#312e81",
-          emissive: new THREE.Color(accent),
-          emissiveIntensity: 0.2,
-          roughness: 0.25,
-          metalness: 0.3
-        });
-        const m = new THREE.Mesh(tileGeo, dfMat);
-        m.position.set(t.x, -0.12, t.y);
-        m.receiveShadow = true;
-        this.roomGroup.add(m);
-        this.danceFloorMeshes.push(m);
+        buckets.stage.push(t);
+      } else if (k === "ocean" || k === "water") {
+        buckets.water.push(t);
+      } else if (buckets[k]) {
+        buckets[k].push(t);
       } else {
-        const mat =
-          k === "sand"
-            ? sandMat
-            : k === "deck"
-            ? deckMat
-            : k === "accent"
-            ? accentTileMat
-            : normalTileMat;
-        const m = new THREE.Mesh(tileGeo, mat);
-        m.position.set(t.x, -0.12, t.y);
-        m.receiveShadow = true;
-        this.roomGroup.add(m);
+        buckets.normal.push(t);
       }
     }
 
+    const floorTex = this.getCachedTexture(
+      "floor",
+      isVenue ? "concrete" : style.floorPattern,
+      isVenue ? "#2a334e" : style.floorColor
+    );
+    const tileGeo = new THREE.BoxGeometry(0.988, 0.24, 0.988);
+    const stageTileGeo = new THREE.BoxGeometry(0.992, 0.24 + STAGE_Y, 0.992);
+    const dummy = new THREE.Object3D();
+
+    const addInstanced = (
+      list: { x: number; y: number }[],
+      geo: THREE.BufferGeometry,
+      material: THREE.Material,
+      yPos: number,
+      castShadow = false
+    ) => {
+      if (list.length === 0) return;
+      const im = new THREE.InstancedMesh(geo, material, list.length);
+      im.receiveShadow = true;
+      im.castShadow = castShadow;
+      for (let i = 0; i < list.length; i++) {
+        dummy.position.set(list[i].x, yPos, list[i].y);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      this.roomGroup.add(im);
+    };
+
+    addInstanced(buckets.normal, tileGeo, new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72, metalness: 0.05 }), -0.12);
+    addInstanced(buckets.stage, stageTileGeo, new THREE.MeshStandardMaterial({ color: "#282e44", roughness: 0.42, metalness: 0.22 }), STAGE_Y / 2 - 0.12, true);
+    addInstanced(buckets.sand, tileGeo, new THREE.MeshStandardMaterial({ color: "#e6c78c", roughness: 0.92, metalness: 0.0 }), -0.12);
+    addInstanced(buckets.deck, tileGeo, new THREE.MeshStandardMaterial({ color: "#8c5a32", roughness: 0.72, metalness: 0.04 }), -0.12);
+    addInstanced(
+      buckets.water,
+      tileGeo,
+      new THREE.MeshStandardMaterial({
+        color: "#0284c7",
+        emissive: new THREE.Color("#0369a1"),
+        emissiveIntensity: 0.28,
+        roughness: 0.14,
+        metalness: 0.35,
+        transparent: true,
+        opacity: 0.88
+      }),
+      -0.18
+    );
+    addInstanced(
+      buckets.accent,
+      tileGeo,
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color(accent).multiplyScalar(0.55),
+        roughness: 0.52,
+        metalness: 0.15
+      }),
+      -0.12
+    );
+
+    if (buckets.dancefloor.length > 0) {
+      this.danceFloorMat = new THREE.MeshStandardMaterial({
+        color: "#2b2566",
+        emissive: new THREE.Color(accent),
+        emissiveIntensity: 0.22,
+        roughness: 0.25,
+        metalness: 0.3
+      });
+      addInstanced(buckets.dancefloor, tileGeo, this.danceFloorMat, -0.12);
+    }
+
     // Solid architectural plinth / skirt under room
-    const plinthW = maxX - minX + 1.2;
-    const plinthD = maxY - minY + 1.2;
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(plinthW, 0.38, plinthD), skirtMat);
+    const skirtMat = new THREE.MeshStandardMaterial({ color: "#111827", roughness: 0.8, metalness: 0.1 });
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX + 1.2, 0.38, maxY - minY + 1.2), skirtMat);
     plinth.position.set(cx, -0.43, cz);
     plinth.receiveShadow = true;
     this.roomGroup.add(plinth);
 
-    // Stage glowing trim + 3-step flush stairs + velvet-rope queue stanchions
+    // ==================== STAGE RIG, BACK-RIGHT CORNER STAIRS & RIGHT-SIDE QUEUE ====================
     if (isVenue && stageMinX < Infinity) {
       const sw = stageMaxX - stageMinX + 1;
       const scx = (stageMinX + stageMaxX) / 2;
-      const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.055, 0.06), stageEdgeMat);
+      const stageEdgeMat = new THREE.MeshStandardMaterial({
+        color: accent,
+        emissive: new THREE.Color(accent),
+        emissiveIntensity: 0.9,
+        roughness: 0.25
+      });
+      const stageStepMat = new THREE.MeshStandardMaterial({ color: "#282e44", roughness: 0.42, metalness: 0.22 });
+
+      // Front glowing stage edge strip
+      const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.06, 0.07), stageEdgeMat);
       neonStrip.position.set(scx, STAGE_Y - 0.03, stageMaxY + 0.51);
       this.roomGroup.add(neonStrip);
 
+      // BACK-RIGHT CORNER STAGE STAIRS (at x = stageMaxX + 0.5..1.5, y = 1.0, descending to the right-side queue!)
       for (let i = 0; i < 3; i++) {
         const sh = STAGE_Y * ((3 - i) / 3);
-        const step = new THREE.Mesh(new THREE.BoxGeometry(2.2, sh, 0.28), stageMat);
-        step.position.set(scx, sh / 2, stageMaxY + 0.64 + i * 0.28);
+        const sx = stageMaxX + 0.65 + i * 0.30;
+        const step = new THREE.Mesh(new THREE.BoxGeometry(0.30, sh, 1.45), stageStepMat);
+        step.position.set(sx, sh / 2, 1.0);
         step.receiveShadow = true;
         step.castShadow = true;
         this.roomGroup.add(step);
+
+        const stepGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 1.45), stageEdgeMat);
+        stepGlow.position.set(sx + 0.14, sh - 0.02, 1.0);
+        this.roomGroup.add(stepGlow);
       }
 
+      // RIGHT-SIDE STAGE QUEUE VELVET-ROPE STANCHIONS (flanking queueSpots along right side of stage!)
       if (layout.queueSpots && layout.queueSpots.length > 0) {
         const goldMat = new THREE.MeshStandardMaterial({ color: "#f5c542", roughness: 0.25, metalness: 0.85 });
         const ropeMat = new THREE.MeshStandardMaterial({ color: "#dc2626", roughness: 0.6 });
-        for (let i = 0; i < Math.min(3, layout.queueSpots.length); i++) {
+        for (let i = 0; i < layout.queueSpots.length; i++) {
           const qs = layout.queueSpots[i];
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.72, 10), goldMat);
-          post.position.set(qs.x - 0.45, 0.36, qs.y);
+          const postX = qs.x + 0.55;
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.74, 10), goldMat);
+          post.position.set(postX, 0.37, qs.y);
           post.castShadow = true;
           this.roomGroup.add(post);
-          if (i < Math.min(3, layout.queueSpots.length) - 1) {
+          if (i < layout.queueSpots.length - 1) {
             const nxt = layout.queueSpots[i + 1];
             const dist = Math.hypot(nxt.x - qs.x, nxt.y - qs.y);
             const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, dist, 8), ropeMat);
-            rope.position.set((qs.x + nxt.x) / 2 - 0.45, 0.58, (qs.y + nxt.y) / 2);
-            rope.rotation.z = Math.PI / 2;
-            rope.rotation.y = -Math.atan2(nxt.y - qs.y, nxt.x - qs.x);
+            rope.position.set(postX, 0.58, (qs.y + nxt.y) / 2);
+            rope.rotation.x = Math.PI / 2;
             this.roomGroup.add(rope);
           }
         }
       }
+
+      // Build DJ Booth + 4-Position Lights + Animated Rear Video Screens!
+      this.buildDjStageRig(stageMinX, stageMaxX, stageMaxY, venue?.name ?? "StudioFeed", accent);
+      this.accentLight1.position.set(scx, STAGE_Y + 3.4, 2.5);
+      this.accentLight2.position.set(scx + 5, STAGE_Y + 3.0, 5.5);
+    } else {
+      this.accentLight1.position.set(cx, 3.6, minY + 1.5);
+      this.accentLight2.position.set(maxX - 2, 3.2, cz);
     }
 
     // ==================== CUTAWAY BACK-LEFT & BACK-RIGHT WALLS ====================
     if (!layout.outdoor) {
-      const wallH = 2.85;
-      const wallT = 0.22;
+      const wallH = isVenue ? 3.8 : 2.85;
+      const wallT = 0.24;
       const wallTex = this.getCachedTexture(
         "wall",
         isVenue ? "matte" : style.wallPattern,
         isVenue ? "#232b45" : style.wallColor
       );
-      wallTex.repeat.set(3, 1);
+      wallTex.repeat.set(isVenue ? 8 : 3, 1);
       const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78, metalness: 0.04 });
       const trimMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.5, metalness: 0.2 });
 
@@ -500,7 +807,6 @@ export class ThreeSceneRenderer {
       const backWall = new THREE.Mesh(new THREE.BoxGeometry(backW, wallH, wallT), wallMat);
       backWall.position.set(cx - wallT / 2, wallH / 2, minY - 0.5 - wallT / 2);
       backWall.receiveShadow = true;
-      backWall.castShadow = true;
       this.roomGroup.add(backWall);
 
       const backCap = new THREE.Mesh(new THREE.BoxGeometry(backW + 0.04, 0.09, wallT + 0.05), trimMat);
@@ -511,15 +817,14 @@ export class ThreeSceneRenderer {
       const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, leftD), wallMat);
       leftWall.position.set(minX - 0.5 - wallT / 2, wallH / 2, cz);
       leftWall.receiveShadow = true;
-      leftWall.castShadow = true;
       this.roomGroup.add(leftWall);
 
       const leftCap = new THREE.Mesh(new THREE.BoxGeometry(wallT + 0.05, 0.09, leftD + 0.04), trimMat);
       leftCap.position.set(minX - 0.5 - wallT / 2, wallH + 0.04, cz);
       this.roomGroup.add(leftCap);
 
-      // Private Room: STRICTLY 1 WINDOW PER WALL + Earned Plaques!
       if (!isVenue) {
+        // Private Room: STRICTLY 1 WINDOW PER WALL + Earned Plaques!
         const frameMat = new THREE.MeshStandardMaterial({ color: "#e2e8f0", roughness: 0.4, metalness: 0.2 });
         const skyMat = new THREE.MeshStandardMaterial({
           color: "#1e3a8a",
@@ -529,13 +834,10 @@ export class ThreeSceneRenderer {
         });
         const buildWindow = (w: number, h: number) => {
           const wg = new THREE.Group();
-          const outer = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, h + 0.14, 0.08), frameMat);
-          wg.add(outer);
-          const glass = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), skyMat);
-          wg.add(glass);
-          const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, h, 0.105), frameMat);
-          const hBar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, 0.105), frameMat);
-          wg.add(vBar, hBar);
+          wg.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, h + 0.14, 0.08), frameMat));
+          wg.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), skyMat));
+          wg.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, h, 0.105), frameMat));
+          wg.add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, 0.105), frameMat));
           for (let i = -2; i <= 2; i++) {
             const bh = 0.24 + ((i + 3) % 3) * 0.14;
             const bld = new THREE.Mesh(
@@ -560,11 +862,12 @@ export class ThreeSceneRenderer {
         const plaques: PlaqueMilestone[] = opts.unlockedPlaques ?? [];
         plaques.slice(0, 6).forEach((pl, i) => {
           const pg = new THREE.Group();
-          const backing = new THREE.Mesh(
-            new THREE.BoxGeometry(0.52, 0.62, 0.05),
-            new THREE.MeshStandardMaterial({ color: pl.frameColor, roughness: 0.35, metalness: 0.45 })
+          pg.add(
+            new THREE.Mesh(
+              new THREE.BoxGeometry(0.52, 0.62, 0.05),
+              new THREE.MeshStandardMaterial({ color: pl.frameColor, roughness: 0.35, metalness: 0.45 })
+            )
           );
-          pg.add(backing);
           const disc = new THREE.Mesh(
             new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20),
             new THREE.MeshStandardMaterial({
@@ -581,37 +884,26 @@ export class ThreeSceneRenderer {
           pg.position.set(minX + 0.9 + i * 0.68, 1.58, minY - 0.5 + 0.03);
           this.roomGroup.add(pg);
         });
-      } else if (venue) {
-        const signTex = makeVenueSignTexture(venue.name, accent);
-        const sign = new THREE.Mesh(
-          new THREE.PlaneGeometry(4.4, 1.1),
-          new THREE.MeshBasicMaterial({ map: signTex })
-        );
-        sign.position.set(cx, 1.85, minY - 0.48);
-        this.roomGroup.add(sign);
-
+      } else {
+        // Neon accent horizontal strips along 50x50 indoor walls
         const neonMat = new THREE.MeshStandardMaterial({
           color: accent,
           emissive: new THREE.Color(accent),
           emissiveIntensity: 0.9
         });
-        const neonBack = new THREE.Mesh(new THREE.BoxGeometry(backW - 0.4, 0.06, 0.06), neonMat);
-        neonBack.position.set(cx, 2.55, minY - 0.48);
+        const neonBack = new THREE.Mesh(new THREE.BoxGeometry(backW - 0.4, 0.07, 0.07), neonMat);
+        neonBack.position.set(cx, 3.35, minY - 0.48);
         this.roomGroup.add(neonBack);
-        const neonLeft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, leftD - 0.4), neonMat);
-        neonLeft.position.set(minX - 0.48, 2.55, cz);
+        const neonLeft = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, leftD - 0.4), neonMat);
+        neonLeft.position.set(minX - 0.48, 3.35, cz);
         this.roomGroup.add(neonLeft);
       }
     } else {
+      // Outdoor beach/poolside waist-height railings along back edges
       const railMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.35, metalness: 0.65 });
       const topRail = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX + 1, 0.06, 0.06), railMat);
       topRail.position.set(cx, 0.85, minY - 0.46);
       this.roomGroup.add(topRail);
-      for (let x = minX; x <= maxX; x += 2) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 8), railMat);
-        post.position.set(x, 0.425, minY - 0.46);
-        this.roomGroup.add(post);
-      }
     }
 
     // ==================== CLICKABLE 3D EXIT DOOR ====================
@@ -770,10 +1062,31 @@ export class ThreeSceneRenderer {
       this.doorPanelMat.emissiveIntensity = opts.doorHover ? 0.85 : 0.12;
     }
 
-    if (this.danceFloorMeshes.length > 0) {
-      const intensity = 0.14 + opts.audioPulse * 0.48;
-      for (const m of this.danceFloorMeshes) {
-        (m.material as THREE.MeshStandardMaterial).emissiveIntensity = intensity;
+    if (this.danceFloorMat) {
+      this.danceFloorMat.emissiveIntensity = 0.16 + opts.audioPulse * 0.45;
+    }
+
+    // Gently sweep overhead volumetric stage light beams!
+    for (const beam of this.stageBeams) {
+      const idx = (beam.userData.baseX as number) || 0;
+      beam.rotation.z = Math.sin(opts.time * 1.6 + idx * 0.9) * 0.28;
+      beam.rotation.x = 0.22 + Math.cos(opts.time * 1.2 + idx * 0.7) * 0.12;
+    }
+
+    // Animate rear LED video screen visualizer (~15 fps throttle)
+    if (this.videoCtx && this.videoTexture && opts.scene.type === "venue") {
+      if (opts.time - this.lastVideoUpdate > 0.065) {
+        this.lastVideoUpdate = opts.time;
+        drawVideoScreenFrame(
+          this.videoCtx,
+          512,
+          256,
+          this.videoTitle,
+          this.videoAccent,
+          opts.time,
+          opts.audioPulse
+        );
+        this.videoTexture.needsUpdate = true;
       }
     }
 
@@ -879,6 +1192,10 @@ export class ThreeSceneRenderer {
     this.camera.position.set(tx + horiz, CAM_DIST * SIN30, tz + horiz);
     this.camera.lookAt(tx, 0, tz);
 
+    // Keep shadow frustum smoothly centered around camera so 50x50 venues have sharp shadows everywhere!
+    this.keyLight.target.position.set(tx, 0, tz);
+    this.keyLight.position.set(tx + 16, 26, tz + 18);
+
     const style = opts.roomStyle ?? DEFAULT_ROOM_STYLE;
     const sceneId = opts.scene.type === "venue" ? opts.scene.venue.id : "priv:" + (opts.scene.shape ?? "room");
     const plaqueIds = (opts.unlockedPlaques ?? []).map((p) => p.id).join(",");
@@ -917,12 +1234,12 @@ export class ThreeSceneRenderer {
     );
 
     if (opts.scene.type === "venue" && opts.liveTrackTitle && opts.layout.stageSpot) {
-      const p = this.projectToScreen(opts.layout.stageSpot.x, STAGE_Y + 2.15, opts.layout.stageSpot.y);
+      const p = this.projectToScreen(opts.layout.stageSpot.x, STAGE_Y + 2.25, opts.layout.stageSpot.y);
       ctx.save();
       ctx.font = "700 12px system-ui, -apple-system, sans-serif";
       const label = "LIVE: " + opts.liveTrackTitle;
       const tw = ctx.measureText(label).width + 28;
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
       ctx.strokeStyle = opts.scene.venue.accentColor;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -1050,6 +1367,10 @@ export class ThreeSceneRenderer {
     disposeObject3D(this.scene);
     this.texCache.forEach((t) => t.dispose());
     this.texCache.clear();
+    if (this.videoTexture) {
+      this.videoTexture.dispose();
+      this.videoTexture = null;
+    }
     this.furnMap.clear();
     this.vpropMap.clear();
     this.charMap.clear();

@@ -11,9 +11,9 @@ import { tileKey } from "../engine/Pathfinding";
 
 export interface VenueProp {
   id: string;
-  kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "desk-pc" | "lamp" | "plant" | "table";
+  kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "desk-pc" | "lamp" | "plant" | "table" | "cabana";
   /** Lounge seat style for venue seating (defaults to "booth"). */
-  seat?: "chair" | "couch" | "booth" | "lounger";
+  seat?: "chair" | "couch" | "booth" | "lounger" | "cabana";
   /** Multi-seat sofa/booth slot position so adjacent seats render as one continuous piece. */
   multiSlot?: "single" | "left" | "mid" | "right";
   /** Shared group id for multi-seat sofas/booths. */
@@ -54,25 +54,25 @@ export interface SceneLayout {
   deskPcTile?: { x: number; y: number };
   /** Tile directly inside the entrance door / beach gate (exit threshold). */
   doorTile: { x: number; y: number };
-  /** Open-air beach venue (no enclosing walls). */
+  /** Open-air beach / poolside outdoor venue (no enclosing walls). */
   outdoor?: boolean;
-  /** Single-performer standing spot on the venue stage. */
+  /** Single-performer standing spot on the venue stage (behind DJ booth). */
   stageSpot?: { x: number; y: number; facing: Direction8 };
-  /** Ordered visible stage queue spots (index 0 = #1 next up). */
+  /** Ordered visible stage queue spots on the right side of the stage (index 0 = #1 next up). */
   queueSpots?: { x: number; y: number; facing: Direction8 }[];
   /** Grid width & height for camera bounds and architectural framing. */
   width?: number;
   height?: number;
 }
 
-/** Add a 2-seat or 3-seat continuous sofa or VIP booth along the axis perpendicular to its facing. */
+/** Add a 2-seat or 3-seat continuous sofa, VIP booth, or cabana daybed focused on the stage. */
 function addMultiSeat(
   props: VenueProp[],
   blocked: Set<string>,
   groupId: string,
   tiles: [number, number][],
   facing: Direction8,
-  seat: "couch" | "booth"
+  seat: "couch" | "booth" | "cabana"
 ) {
   tiles.forEach(([sx, sy], i) => {
     const multiSlot: VenueProp["multiSlot"] =
@@ -92,12 +92,22 @@ function addMultiSeat(
   });
 }
 
-export function buildVenueLayout(rawVenueId: VenueId | string, propOverrides?: Record<string, { x: number; y: number; facing?: Direction8 }>): SceneLayout {
+export function buildVenueLayout(
+  rawVenueId: VenueId | string,
+  propOverrides?: Record<string, { x: number; y: number; facing?: Direction8 }>
+): SceneLayout {
   const venueId = resolveVenueId(rawVenueId);
   const tiles: { x: number; y: number; kind?: TileKind }[] = [];
   const blocked = new Set<string>();
   const props: VenueProp[] = [];
 
+  const isOutdoor =
+    venueId === "ibiza-superclub" ||
+    venueId === "rio-carnival" ||
+    venueId === "miami-wynwood" ||
+    venueId === "barcelona-mediterranean" ||
+    venueId === "las-vegas-strip" ||
+    venueId === "budapest-ruin-sparty";
   const isBeach =
     venueId === "ibiza-superclub" ||
     venueId === "rio-carnival" ||
@@ -107,219 +117,232 @@ export function buildVenueLayout(rawVenueId: VenueId | string, propOverrides?: R
   const isBerlin = venueId === "berlin-underground";
   const isVegas = venueId === "las-vegas-strip";
   const isAmsterdam = venueId === "amsterdam-canals";
-  const isMiami = venueId === "miami-wynwood";
   const isBudapest = venueId === "budapest-ruin-sparty";
   const isNYC = venueId === "nyc-boroughs";
-  const isRio = venueId === "rio-carnival";
-  const isIbiza = venueId === "ibiza-superclub";
-  const isBarcelona = venueId === "barcelona-mediterranean";
 
-  // Expanded 18 x 14 architectural cutaway diorama footprint
-  const W = 18;
-  const H = 14;
+  // Grand 50 x 50 public nightlife venue footprint (rooftops, basements & outdoor resorts)
+  const W = 50;
+  const H = 50;
+
+  // Main DJ & live track stage: centered along back wall (x: 19..30, y: 0..4)
+  const STAGE_X0 = 19;
+  const STAGE_X1 = 30;
+  const STAGE_Y1 = 4;
 
   for (let x = 0; x < W; x++) {
     for (let y = 0; y < H; y++) {
       let kind: TileKind = "normal";
 
-      // Raised DJ / live track stage platform at back center (x: 6..11, y: 0..2)
-      if (y <= 2 && x >= 6 && x <= 11) {
+      if (y <= STAGE_Y1 && x >= STAGE_X0 && x <= STAGE_X1) {
         kind = "stage";
-      }
-
-      // Beachfront venues: ocean behind stage flanks, coastal terrace deck & sand
-      if (isBeach) {
-        if (y === 0 && !(x >= 6 && x <= 11)) {
+      } else if (isOutdoor) {
+        if (isBeach && y <= 1 && (x < STAGE_X0 - 1 || x > STAGE_X1 + 4)) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
-        } else if (kind !== "stage") {
-          if (isMiami && x >= 13 && x <= 16 && y >= 6 && y <= 9) {
-            // South Beach / Wynwood glowing pool deck
-            kind = "water";
-            blocked.add(tileKey(x, y));
-          } else if (x >= 2 && x <= 15 && y >= 3 && y <= 10) {
-            kind = "deck";
-          } else {
-            kind = "sand";
-          }
+        } else if (
+          (isVegas || isBudapest || venueId === "miami-wynwood") &&
+          x >= 19 &&
+          x <= 30 &&
+          y >= 24 &&
+          y <= 32
+        ) {
+          // Glowing poolside / thermal bath centerpiece surrounded by cabanas & loungers
+          kind = "water";
+          blocked.add(tileKey(x, y));
+        } else if (x >= 18 && x <= 31 && y >= 6 && y <= 13) {
+          kind = "dancefloor";
+        } else if (x >= 12 && x <= 38 && y >= 5 && y <= 23) {
+          kind = "deck";
+        } else {
+          kind = isBeach ? "sand" : "deck";
         }
-      }
-
-      // Special architectural water features for Bangkok, Las Vegas, Amsterdam, Budapest
-      if (kind === "normal") {
-        if (isBangkok && x >= 14 && x <= 16 && y >= 7 && y <= 10) {
-          // Songkran illuminated rooftop water-mist reflection pool
-          kind = "water";
-          blocked.add(tileKey(x, y));
-        } else if (isVegas && x >= 7 && x <= 10 && y >= 7 && y <= 9) {
-          // Las Vegas Strip glowing turquoise centerpiece pool
-          kind = "water";
-          blocked.add(tileKey(x, y));
-        } else if (isAmsterdam && x >= 16 && x <= 17 && y >= 1 && y <= 12) {
-          // Shimmering Dutch canal running alongside the cobblestone club terrace
-          if (y === 5 || y === 6) {
-            kind = "accent"; // Arched canal footbridge
+      } else {
+        // Rooftops & Basements (Bangkok, Berlin, NYC, Amsterdam)
+        if (isAmsterdam && x >= 45 && x <= 48 && y >= 2 && y <= 47) {
+          if (y === 12 || y === 13 || y === 28 || y === 29) {
+            kind = "accent"; // Arched canal footbridges
           } else {
             kind = "water";
             blocked.add(tileKey(x, y));
           }
-        } else if (isBudapest && x >= 7 && x <= 10 && y >= 6 && y <= 9) {
-          // Budapest steaming aqua thermal bath ("Sparty") pool
+        } else if (isBangkok && x >= 39 && x <= 44 && y >= 14 && y <= 24) {
+          // Bangkok rooftop infinity reflection pool
           kind = "water";
           blocked.add(tileKey(x, y));
+        } else if (x >= 18 && x <= 31 && y >= 6 && y <= 13) {
+          kind = isNYC ? "accent" : "dancefloor";
+        } else if ((x === 17 || x === 32) && y >= 6 && y <= 26) {
+          kind = "accent";
         }
-      }
-
-      // Glowing dancefloor zones
-      if (kind === "normal" || kind === "deck") {
-        if (isBerlin && x >= 5 && x <= 12 && y >= 4 && y <= 8) {
-          kind = "dancefloor";
-        } else if ((isBangkok || isAmsterdam) && x >= 6 && x <= 11 && y >= 4 && y <= 7) {
-          kind = "dancefloor";
-        } else if (isVegas && x >= 6 && x <= 11 && y >= 4 && y <= 5) {
-          kind = "dancefloor";
-        } else if ((isIbiza || isBarcelona || isMiami) && x >= 6 && x <= 11 && y >= 4 && y <= 6) {
-          kind = "dancefloor";
-        } else if (isRio && x >= 6 && x <= 11 && y >= 4 && y <= 7) {
-          kind = "accent"; // Wave-mosaic baile dance promenade
-        } else if (isNYC && x >= 6 && x <= 11 && y >= 4 && y <= 7) {
-          kind = "accent"; // Warm acoustic listening rug/floor
-        } else if (isBudapest && x >= 6 && x <= 11 && y >= 4 && y <= 5) {
-          kind = "accent"; // Thermal deck coping in front of DJ stage
-        }
-      }
-
-      // Additional subtle accent walkways
-      if (kind === "normal") {
-        if (isNYC && y >= 9 && x >= 4 && x <= 13) kind = "accent";
-        if (isBudapest && (x === 6 || x === 11) && y >= 6 && y <= 9) kind = "accent";
-        if (isVegas && (x === 6 || x === 11) && y >= 6 && y <= 10) kind = "accent";
       }
 
       tiles.push({ x, y, kind });
     }
   }
 
-  // Main DJ & live track stage (centered on x: 6..11, y: 0..2)
-  props.push({ id: "main-stage", kind: "stage", x: 8.5, y: 1, label: "Live DJ Stage" });
-  for (let sx = 6; sx <= 11; sx++) {
-    blocked.add(tileKey(sx, 0));
-    blocked.add(tileKey(sx, 1));
-    // Front stage deck (y = 2) reserved strictly for the single active stage performer
-    blocked.add(tileKey(sx, 2));
+  // Stage prop & blocked deck (reserved strictly for single active performer)
+  props.push({ id: "main-stage", kind: "stage", x: 24.5, y: 2, label: "Live DJ Stage" });
+  for (let sx = STAGE_X0; sx <= STAGE_X1; sx++) {
+    for (let sy = 0; sy <= STAGE_Y1; sy++) {
+      blocked.add(tileKey(sx, sy));
+    }
   }
 
-  // Stage speakers: EXACT same elevation (level: 0) and EXACT same forward facing ("SW" toward audience)
-  props.push({ id: "spk-left", kind: "speaker", x: 5, y: 1, facing: "SW", level: 0 });
-  props.push({ id: "spk-right", kind: "speaker", x: 12, y: 1, facing: "SW", level: 0 });
-  blocked.add(tileKey(5, 1));
-  blocked.add(tileKey(12, 1));
+  // Both stage speakers at EXACT same elevation (level: 0) & EXACT same forward facing ("S" toward audience)
+  // Positioned at y = 3 so the back-right corner stairs at (31, 1) stay 100% clear!
+  props.push({ id: "spk-left", kind: "speaker", x: 18, y: 3, facing: "S", level: 0 });
+  props.push({ id: "spk-right", kind: "speaker", x: 31, y: 3, facing: "S", level: 0 });
+  blocked.add(tileKey(18, 3));
+  blocked.add(tileKey(31, 3));
 
-  // Single-performer stage spot + visible 4-spot auto-advancing queue line leading to stage steps
-  const stageSpot = { x: 8, y: 2, facing: "SW" as Direction8 };
+  // Single-performer standing spot behind the DJ booth facing crowd ("S")
+  const stageSpot = { x: 24, y: 1, facing: "S" as Direction8 };
+
+  // Right-side stage queue line leading directly to back-right corner stairs at (31, 1)
   const queueSpots: { x: number; y: number; facing: Direction8 }[] = [
-    { x: 6, y: 3, facing: "NE" },
-    { x: 5, y: 3, facing: "SE" },
-    { x: 4, y: 3, facing: "SE" },
-    { x: 3, y: 3, facing: "SE" }
+    { x: 32, y: 1, facing: "W" },
+    { x: 32, y: 2, facing: "N" },
+    { x: 32, y: 3, facing: "N" },
+    { x: 32, y: 4, facing: "N" },
+    { x: 32, y: 5, facing: "N" }
   ];
 
-  // Table material per city vibe
-  const tableMat: NonNullable<VenueProp["table"]> = isBeach
+  const tableMat: NonNullable<VenueProp["table"]> = isOutdoor
     ? "teak"
-    : isNYC || isBudapest || isAmsterdam
+    : isNYC || isAmsterdam
     ? "wood"
-    : isIbiza || isVegas
-    ? "marble"
     : "glass";
 
-  // 1) Left multi-seat 3-seater sofa facing inward (SE) + coffee table + opposite accent chairs
-  addMultiSeat(props, blocked, "sofa-left", [[1, 6], [1, 7], [1, 8]], "SE", "couch");
-  props.push({ id: "table-left", kind: "table", x: 2, y: 7, table: tableMat });
-  blocked.add(tileKey(2, 7));
-  props.push({ id: "chair-left-1", kind: "lounge", x: 3, y: 6, sittable: true, facing: "NW", seat: "chair", multiSlot: "single" });
-  props.push({ id: "chair-left-2", kind: "lounge", x: 3, y: 8, sittable: true, facing: "NW", seat: "chair", multiSlot: "single" });
-  blocked.add(tileKey(3, 6));
-  blocked.add(tileKey(3, 8));
+  // Helper to safely add a prop if tile is free
+  const addProp = (p: VenueProp) => {
+    const k = tileKey(p.x, p.y);
+    if (blocked.has(k)) return;
+    props.push(p);
+    blocked.add(k);
+  };
 
-  // 2) Left-front VIP 2-seat booth facing SW
-  addMultiSeat(props, blocked, "booth-front-l", [[3, 11], [4, 11]], "SW", "booth");
-  props.push({ id: "table-front-l", kind: "table", x: 3, y: 12, table: tableMat });
-  blocked.add(tileKey(3, 12));
+  // ==================== STAGE-FOCUSED SEATING AREAS (ALL FOCUSED ON STAGE!) ====================
+  if (isOutdoor) {
+    // 1) Immediate Left Stage-Facing Beach Chairs & Shaded Cabana (visible right on entry!)
+    for (const [bx, by] of [
+      [15, 8], [15, 10], [15, 12],
+      [13, 8], [13, 10], [13, 12]
+    ] as [number, number][]) {
+      addProp({ id: "lounger-l-" + bx + "-" + by, kind: "lounge", x: bx, y: by, sittable: true, facing: "NE", seat: "lounger", multiSlot: "single" });
+    }
+    addMultiSeat(props, blocked, "cabana-left-1", [[10, 8], [10, 9], [10, 10]], "NE", "cabana");
+    addProp({ id: "tbl-cab-l1", kind: "table", x: 11, y: 9, table: tableMat });
+    addMultiSeat(props, blocked, "cabana-left-2", [[10, 14], [10, 15], [10, 16]], "NE", "cabana");
+    addProp({ id: "tbl-cab-l2", kind: "table", x: 11, y: 15, table: tableMat });
 
-  // 3) Center-front 3-seat social sofa facing NE toward stage & pool/dancefloor
-  addMultiSeat(props, blocked, "sofa-center", [[7, 12], [8, 12], [9, 12]], "NE", isVegas || isNYC ? "booth" : "couch");
-  props.push({ id: "table-center", kind: "table", x: 8, y: 11, table: tableMat });
-  blocked.add(tileKey(8, 11));
+    // 2) Immediate Right Stage-Facing Beach Chairs & Shaded Cabanas (clear of right-side queue at x=32)
+    for (const [bx, by] of [
+      [35, 8], [35, 10], [35, 12],
+      [37, 8], [37, 10], [37, 12]
+    ] as [number, number][]) {
+      addProp({ id: "lounger-r-" + bx + "-" + by, kind: "lounge", x: bx, y: by, sittable: true, facing: "NW", seat: "lounger", multiSlot: "single" });
+    }
+    addMultiSeat(props, blocked, "cabana-right-1", [[40, 8], [40, 9], [40, 10]], "NW", "cabana");
+    addProp({ id: "tbl-cab-r1", kind: "table", x: 39, y: 9, table: tableMat });
+    addMultiSeat(props, blocked, "cabana-right-2", [[40, 14], [40, 15], [40, 16]], "NW", "cabana");
+    addProp({ id: "tbl-cab-r2", kind: "table", x: 39, y: 15, table: tableMat });
 
-  // 4) Right lounge area — adapted around pool/canal venues so nothing overlaps water
-  if (isAmsterdam) {
-    // Canal is at x=16..17, so place 3-seat canal-side booth at x=13 facing NW/SW
-    addMultiSeat(props, blocked, "booth-right", [[14, 7], [14, 8], [14, 9]], "NW", "booth");
-    props.push({ id: "table-right", kind: "table", x: 13, y: 8, table: tableMat });
-    blocked.add(tileKey(13, 8));
-  } else if (isBangkok || isMiami) {
-    // Pool is at x=13..16, y=6..10 — place VIP 3-seat cabana booth at back-right & front-right
-    addMultiSeat(props, blocked, "booth-right", [[13, 4], [14, 4], [15, 4]], "SW", "booth");
-    props.push({ id: "table-right", kind: "table", x: 14, y: 5, table: tableMat });
-    blocked.add(tileKey(14, 5));
-    addMultiSeat(props, blocked, "sofa-pool-front", [[13, 12], [14, 12]], "NE", "couch");
-    props.push({ id: "table-pool-front", kind: "table", x: 13, y: 11, table: tableMat });
-    blocked.add(tileKey(13, 11));
-  } else if (isBeach) {
-    // Ibiza, Rio, Barcelona: VIP 3-seat beach booth on right + ocean-breeze loungers at front-right
-    addMultiSeat(props, blocked, "booth-right", [[15, 6], [15, 7], [15, 8]], "NW", "booth");
-    props.push({ id: "table-right", kind: "table", x: 14, y: 7, table: tableMat });
-    blocked.add(tileKey(14, 7));
-    props.push({ id: "lounger-1", kind: "lounge", x: 12, y: 11, sittable: true, facing: "NE", seat: "lounger", multiSlot: "single" });
-    props.push({ id: "lounger-2", kind: "lounge", x: 14, y: 11, sittable: true, facing: "NE", seat: "lounger", multiSlot: "single" });
-    blocked.add(tileKey(12, 11));
-    blocked.add(tileKey(14, 11));
+    // 3) Center-Front Stage-Facing VIP Cabanas & Beach Lounger Rows (facing "N" straight at DJ booth!)
+    addMultiSeat(props, blocked, "cabana-front-l", [[19, 16], [20, 16], [21, 16]], "N", "cabana");
+    addProp({ id: "tbl-cab-fl", kind: "table", x: 20, y: 15, table: tableMat });
+    addMultiSeat(props, blocked, "cabana-front-r", [[28, 16], [29, 16], [30, 16]], "N", "cabana");
+    addProp({ id: "tbl-cab-fr", kind: "table", x: 29, y: 15, table: tableMat });
+
+    for (const rx of [19, 21, 23, 26, 28, 30]) {
+      addProp({ id: "lounger-mid-" + rx, kind: "lounge", x: rx, y: 20, sittable: true, facing: "N", seat: "lounger", multiSlot: "single" });
+    }
+
+    // 4) Expansive Outer 50x50 Beach / Poolside Cabana & Lounger Clusters (all facing stage!)
+    for (const cy of [24, 31, 38]) {
+      addMultiSeat(props, blocked, "cabana-west-" + cy, [[8, cy], [8, cy + 1], [8, cy + 2]], "NE", "cabana");
+      addProp({ id: "tbl-cw-" + cy, kind: "table", x: 9, y: cy + 1, table: tableMat });
+      addMultiSeat(props, blocked, "cabana-east-" + cy, [[41, cy], [41, cy + 1], [41, cy + 2]], "NW", "cabana");
+      addProp({ id: "tbl-ce-" + cy, kind: "table", x: 40, y: cy + 1, table: tableMat });
+    }
+    for (const rx of [18, 22, 27, 31]) {
+      addMultiSeat(props, blocked, "cabana-south-" + rx, [[rx, 36], [rx + 1, 36], [rx + 2, 36]], "N", "cabana");
+      addProp({ id: "tbl-cs-" + rx, kind: "table", x: rx + 1, y: 35, table: tableMat });
+    }
+    for (const rx of [14, 17, 20, 23, 26, 29, 32, 35]) {
+      addProp({ id: "lounger-far-" + rx, kind: "lounge", x: rx, y: 42, sittable: true, facing: "N", seat: "lounger", multiSlot: "single" });
+    }
+
+    // Palm trees & resort beach bars
+    for (const [px, py] of [
+      [14, 4], [36, 4], [8, 6], [42, 6], [6, 18], [43, 18], [12, 32], [38, 32], [10, 44], [40, 44]
+    ] as [number, number][]) {
+      addProp({ id: "palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+    }
+    addProp({ id: "bar-west", kind: "bar", x: 6, y: 12 });
+    addProp({ id: "bar-east", kind: "bar", x: 43, y: 12 });
   } else {
-    // Berlin, NYC, Las Vegas, Budapest: spacious 3-seat VIP booth on right flank + accent chairs
-    addMultiSeat(props, blocked, "booth-right", [[15, 6], [15, 7], [15, 8]], "NW", "booth");
-    props.push({ id: "table-right", kind: "table", x: 14, y: 7, table: tableMat });
-    blocked.add(tileKey(14, 7));
-    props.push({ id: "chair-right-1", kind: "lounge", x: 13, y: 6, sittable: true, facing: "SE", seat: "chair", multiSlot: "single" });
-    props.push({ id: "chair-right-2", kind: "lounge", x: 13, y: 8, sittable: true, facing: "SE", seat: "chair", multiSlot: "single" });
-    blocked.add(tileKey(13, 6));
-    blocked.add(tileKey(13, 8));
+    // ==================== 50x50 ROOFTOPS & BASEMENTS (Bangkok, Berlin, NYC, Amsterdam) ====================
+    // 1) Left Stage-Facing VIP Booths & Sofas (visible right on entry, facing "NE" toward stage!)
+    addMultiSeat(props, blocked, "booth-left-1", [[15, 8], [15, 9], [15, 10]], "NE", "booth");
+    addProp({ id: "tbl-bl1", kind: "table", x: 16, y: 9, table: tableMat });
+    addMultiSeat(props, blocked, "booth-left-2", [[15, 13], [15, 14], [15, 15]], "NE", "couch");
+    addProp({ id: "tbl-bl2", kind: "table", x: 16, y: 14, table: tableMat });
+    addMultiSeat(props, blocked, "booth-left-3", [[11, 8], [11, 9], [11, 10]], "NE", "booth");
+    addProp({ id: "tbl-bl3", kind: "table", x: 12, y: 9, table: tableMat });
+    addMultiSeat(props, blocked, "booth-left-4", [[11, 13], [11, 14], [11, 15]], "NE", "booth");
+    addProp({ id: "tbl-bl4", kind: "table", x: 12, y: 14, table: tableMat });
+
+    // 2) Right Stage-Facing VIP Booths & Sofas (clear of right-side queue at x=32, facing "NW" toward stage!)
+    addMultiSeat(props, blocked, "booth-right-1", [[35, 8], [35, 9], [35, 10]], "NW", "booth");
+    addProp({ id: "tbl-br1", kind: "table", x: 34, y: 9, table: tableMat });
+    addMultiSeat(props, blocked, "booth-right-2", [[35, 13], [35, 14], [35, 15]], "NW", "couch");
+    addProp({ id: "tbl-br2", kind: "table", x: 34, y: 14, table: tableMat });
+
+    // 3) Center-Front Tiered Stage-Facing Lounge Rows (facing "N" straight at DJ booth!)
+    addMultiSeat(props, blocked, "sofa-front-l", [[19, 16], [20, 16], [21, 16]], "N", "couch");
+    addProp({ id: "tbl-sfl", kind: "table", x: 20, y: 15, table: tableMat });
+    addMultiSeat(props, blocked, "sofa-front-c", [[23, 16], [24, 16], [25, 16]], "N", "booth");
+    addProp({ id: "tbl-sfc", kind: "table", x: 24, y: 15, table: tableMat });
+    addMultiSeat(props, blocked, "sofa-front-r", [[28, 16], [29, 16], [30, 16]], "N", "couch");
+    addProp({ id: "tbl-sfr", kind: "table", x: 29, y: 15, table: tableMat });
+
+    // Second & Third Stadium-Tiered Stage-Facing Seating Rows across the 50x50 venue
+    for (const rowY of [21, 27, 34, 41]) {
+      for (const sx of [14, 20, 26, 32]) {
+        addMultiSeat(props, blocked, "tier-" + rowY + "-" + sx, [[sx, rowY], [sx + 1, rowY], [sx + 2, rowY]], "N", rowY % 2 === 1 ? "booth" : "couch");
+        addProp({ id: "tbl-t-" + rowY + "-" + sx, kind: "table", x: sx + 1, y: rowY - 1, table: tableMat });
+      }
+    }
+
+    // Side Wing VIP Lounges (facing inward toward stage)
+    for (const cy of [20, 27, 35]) {
+      addMultiSeat(props, blocked, "wing-west-" + cy, [[7, cy], [7, cy + 1], [7, cy + 2]], "NE", "booth");
+      addProp({ id: "tbl-ww-" + cy, kind: "table", x: 8, y: cy + 1, table: tableMat });
+      if (!isAmsterdam && !(isBangkok && cy < 26)) {
+        addMultiSeat(props, blocked, "wing-east-" + cy, [[41, cy], [41, cy + 1], [41, cy + 2]], "NW", "booth");
+        addProp({ id: "tbl-we-" + cy, kind: "table", x: 40, y: cy + 1, table: tableMat });
+      }
+    }
+
+    // Bars, lamps & plants
+    addProp({ id: "bar-west", kind: "bar", x: 7, y: 12 });
+    addProp({ id: "bar-east", kind: "bar", x: isAmsterdam ? 42 : 42, y: 10 });
+    for (const [lx, ly] of [
+      [14, 5], [36, 5], [9, 17], [38, 17], [12, 30], [37, 30], [12, 43], [37, 43]
+    ] as [number, number][]) {
+      addProp({ id: "lamp-" + lx + "-" + ly, kind: isBangkok ? "palm" : "lamp", x: lx, y: ly });
+    }
+    for (const [px, py] of [[16, 4], [34, 4], [6, 6], [42, 6]] as [number, number][]) {
+      addProp({ id: "plant-" + px + "-" + py, kind: isBerlin ? "lamp" : "plant", x: px, y: py });
+    }
   }
 
-  // Bar / listening counter (clear of canal & stage)
-  const barPos = isAmsterdam ? { x: 14, y: 2 } : { x: 15, y: 2 };
-  props.push({ id: "bar-1", kind: "bar", x: barPos.x, y: barPos.y });
-  blocked.add(tileKey(barPos.x, barPos.y));
-
-  // City-appropriate botanical & lighting accents
-  if (isBeach || isBangkok || isVegas) {
-    props.push({ id: "palm-1", kind: "palm", x: 1, y: 2 });
-    props.push({ id: "palm-2", kind: "palm", x: isBangkok || isMiami ? 16 : 16, y: isBangkok || isMiami ? 4 : 11 });
-    blocked.add(tileKey(1, 2));
-    blocked.add(tileKey(16, isBangkok || isMiami ? 4 : 11));
-    props.push({ id: "lamp-1", kind: "lamp", x: 1, y: 12 });
-    blocked.add(tileKey(1, 12));
-  } else {
-    props.push({ id: "lamp-1", kind: "lamp", x: 1, y: 2 });
-    props.push({ id: "lamp-2", kind: "lamp", x: isAmsterdam ? 14 : 16, y: 11 });
-    props.push({ id: "plant-1", kind: "plant", x: 1, y: 12 });
-    props.push({ id: "plant-2", kind: "plant", x: isAmsterdam ? 14 : 16, y: 4 });
-    blocked.add(tileKey(1, 2));
-    blocked.add(tileKey(isAmsterdam ? 14 : 16, 11));
-    blocked.add(tileKey(1, 12));
-    blocked.add(tileKey(isAmsterdam ? 14 : 16, 4));
-  }
-
-  // Apply Founder public-venue furniture layout overrides (if any)
+  // Apply Founder custom venue prop relocations (if any)
   if (propOverrides) {
-    const waterOrStage = new Set(
-      tiles.filter((t) => t.kind === "water" || t.kind === "ocean" || t.kind === "stage").map((t) => tileKey(t.x, t.y))
-    );
     for (const p of props) {
       const ov = propOverrides[p.id];
       if (!ov) continue;
-      const oldKey = tileKey(p.x, p.y);
-      if (!waterOrStage.has(oldKey)) blocked.delete(oldKey);
+      blocked.delete(tileKey(p.x, p.y));
       p.x = ov.x;
       p.y = ov.y;
       if (ov.facing) p.facing = ov.facing;
@@ -338,11 +361,11 @@ export function buildVenueLayout(rawVenueId: VenueId | string, propOverrides?: R
   return {
     tiles,
     walkableTiles,
-    spawn: { x: 8, y: 10 },
+    spawn: { x: 24, y: 11 },
     props,
     npcs,
-    doorTile: { x: 0, y: 3 },
-    outdoor: isBeach,
+    doorTile: { x: 0, y: 11 },
+    outdoor: isOutdoor,
     stageSpot,
     queueSpots,
     width: W,
@@ -530,11 +553,11 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
     // NPC 0: Starts performing on stage (home floor spot is near dancefloor when finished)
     {
       id: "npc-" + venueId + "-0",
-      x: 8,
-      y: 2,
-      homeX: 9,
-      homeY: 5,
-      facing: "SW",
+      x: 24,
+      y: 1,
+      homeX: 23,
+      homeY: 8,
+      facing: "S",
       avatar: makeAvatar(0, "male"),
       replies: s.lines[0],
       initialRole: "stage"
@@ -542,11 +565,11 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
     // NPC 1: Starts in Stage Queue Spot #1 (home spot is near left dancefloor when finished)
     {
       id: "npc-" + venueId + "-1",
-      x: 6,
-      y: 3,
-      homeX: 6,
-      homeY: 5,
-      facing: "NE",
+      x: 32,
+      y: 1,
+      homeX: 27,
+      homeY: 9,
+      facing: "W",
       avatar: makeAvatar(1, "female"),
       replies: s.lines[1],
       initialRole: "queue"
@@ -554,11 +577,11 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
     // NPC 2: Seated on the left 3-seat sofa (slot [1, 6]), leaving [1, 7] & [1, 8] open right next to them!
     {
       id: "npc-" + venueId + "-2",
-      x: 1,
-      y: 6,
-      homeX: 1,
-      homeY: 6,
-      facing: "SE",
+      x: 15,
+      y: 9,
+      homeX: 15,
+      homeY: 9,
+      facing: "NE",
       sitting: true,
       avatar: makeAvatar(2, "female"),
       replies: s.lines[2],
@@ -567,11 +590,11 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
     // NPC 3: Hanging out near the bar / lounge
     {
       id: "npc-" + venueId + "-3",
-      x: 12,
-      y: 5,
-      homeX: 12,
-      homeY: 5,
-      facing: "SW",
+      x: 28,
+      y: 9,
+      homeX: 28,
+      homeY: 9,
+      facing: "N",
       avatar: makeAvatar(3, "male"),
       replies: s.lines[3],
       initialRole: "floor"

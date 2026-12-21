@@ -4,7 +4,7 @@ export interface GridPoint {
 }
 
 export function tileKey(x: number, y: number): string {
-  return `${x},${y}`;
+  return x + "," + y;
 }
 
 const DIRS: [number, number, number][] = [
@@ -34,11 +34,15 @@ export function findPath8(
   if (!walkable.has(goalK)) return [];
 
   const open = new Set<string>([startK]);
+  const closed = new Set<string>();
   const cameFrom = new Map<string, string>();
   const gScore = new Map<string, number>([[startK, 0]]);
   const fScore = new Map<string, number>([[startK, Math.hypot(gx - sx, gy - sy)]]);
 
-  while (open.size > 0) {
+  let steps = 0;
+  const MAX_STEPS = 2600;
+
+  while (open.size > 0 && steps++ < MAX_STEPS) {
     let current = "";
     let bestF = Infinity;
     for (const key of open) {
@@ -53,7 +57,9 @@ export function findPath8(
       const path: GridPoint[] = [];
       let cur: string | undefined = current;
       while (cur && cur !== startK) {
-        const [cx, cy] = cur.split(",").map(Number);
+        const comma = cur.indexOf(",");
+        const cx = Number(cur.slice(0, comma));
+        const cy = Number(cur.slice(comma + 1));
         path.push({ x: cx, y: cy });
         cur = cameFrom.get(cur);
       }
@@ -62,16 +68,18 @@ export function findPath8(
     }
 
     open.delete(current);
-    const [cx, cy] = current.split(",").map(Number);
+    closed.add(current);
+    const comma = current.indexOf(",");
+    const cx = Number(current.slice(0, comma));
+    const cy = Number(current.slice(comma + 1));
     const curG = gScore.get(current) ?? Infinity;
 
     for (const [dx, dy, cost] of DIRS) {
       const nx = cx + dx;
       const ny = cy + dy;
       const nk = tileKey(nx, ny);
-      if (!walkable.has(nk)) continue;
+      if (closed.has(nk) || !walkable.has(nk)) continue;
 
-      // Prevent diagonal corner clipping through blocked tiles
       if (dx !== 0 && dy !== 0) {
         if (!walkable.has(tileKey(cx + dx, cy)) || !walkable.has(tileKey(cx, cy + dy))) {
           continue;
