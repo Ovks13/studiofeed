@@ -1159,3 +1159,6 @@ button {
     width: 100%;
   }
 }
+
+.ac-drawer-subtitle { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin-bottom: 5px; }
+.ac-body-head-drawer { min-width: 0; }

@@ -530,7 +530,7 @@ function StudioFeedWorld({
 
   // ------------- simulation refs (mutated by game loop)
   const player = useRef({ x: 6, y: 8, facing: "S" as Direction8, path: [] as { x: number; y: number }[], moving: false, walkPhase: 0, pendingDesk: false });
-  const npcs = useRef<(WorldNpc & { homeX: number; homeY: number; targetX: number; targetY: number; phase: number; bubbleUntil: number; bubbleText: string })[]>([]);
+  const npcs = useRef<(WorldNpc & { homeX: number; homeY: number; targetX: number; targetY: number; phase: number; bubbleUntil: number; bubbleText: string; waypoints?: { x: number; y: number }[] })[]>([]);
   const layoutRef = useRef<SceneLayout>(buildVenueLayout(DEFAULT_VENUE_ID));
   const keys = useRef(new Set<string>());
   const joy = useRef({ x: 0, y: 0, active: false, id: -1 });
@@ -1124,6 +1124,7 @@ function StudioFeedWorld({
       } else {
         const npc = npcs.current.find((n) => n.id === entry.id);
         if (npc) {
+          npc.waypoints = undefined;
           npc.targetX = sp.x;
           npc.targetY = sp.y;
           npc.facing = sp.facing;
@@ -1132,17 +1133,56 @@ function StudioFeedWorld({
     });
   };
 
-  const advanceStageQueue = () => {
+  /** Walk the player off the stage through the back-left corner exit stairs, then to an optional destination. */
+  const routePlayerOffStageViaExit = (dest?: { x: number; y: number }) => {
+    const layout = layoutRef.current;
+    const exit = layout.stageExitSpot;
+    const p = player.current;
+    if (!exit || locationRef.current.kind !== "venue") return;
+    const floor = layout.stageExitFloorSpot ?? { x: exit.x, y: exit.y + 1 };
+    const walk = new Set(layout.walkableTiles);
+    walk.add(tileKey(Math.round(p.x), Math.round(p.y)));
+    const path = findPath8({ x: p.x, y: p.y }, { x: exit.x, y: exit.y }, walk);
+    const after = findPath8({ x: exit.x, y: exit.y }, { x: floor.x, y: floor.y }, walk);
+    let full = [...path, ...after];
+    let end = floor;
+    if (dest && (Math.round(dest.x) !== floor.x || Math.round(dest.y) !== floor.y)) {
+      const rest = findPath8({ x: floor.x, y: floor.y }, { x: dest.x, y: dest.y }, walk);
+      if (rest.length > 0) {
+        full = [...full, ...rest];
+        end = dest;
+      }
+    }
+    p.pendingDesk = false;
+    pendingSeatRef.current = null;
+    if (full.length === 0) return;
+    p.path = full;
+    target.current = { x: end.x, y: end.y, t: performance.now() / 1000 };
+  };
+
+  /** Send an NPC performer off the stage via the back-left exit stairs, then home. */
+  const routeNpcOffStageViaExit = (npc: (typeof npcs.current)[number]) => {
+    const exit = layoutRef.current.stageExitSpot;
+    npc.facing = "SW";
+    if (!exit) {
+      npc.waypoints = undefined;
+      npc.targetX = npc.homeX;
+      npc.targetY = npc.homeY;
+      return;
+    }
+    npc.waypoints = [{ x: exit.x, y: exit.y }, { x: npc.homeX, y: npc.homeY }];
+    npc.targetX = exit.x;
+    npc.targetY = exit.y;
+  };
+
+  const advanceStageQueue = (playerExitViaStairs = false) => {
     const layout = layoutRef.current;
     const prev = stagePerformerRef.current;
     if (prev && prev.isNpc) {
       const oldNpc = npcs.current.find((n) => n.id === prev.id);
-      if (oldNpc) {
-        oldNpc.targetX = oldNpc.homeX;
-        oldNpc.targetY = oldNpc.homeY;
-        oldNpc.facing = "SW";
-      }
+      if (oldNpc) routeNpcOffStageViaExit(oldNpc);
     }
+    const prevWasPlayer = prev?.id === "player";
     stagePerformerRef.current = null;
 
     const next = stageQueueRef.current.shift() ?? null;
@@ -1163,6 +1203,7 @@ function StudioFeedWorld({
         };
         const npc = npcs.current.find((n) => n.id === next.id);
         if (npc) {
+          npc.waypoints = undefined;
           npc.targetX = layout.stageSpot.x;
           npc.targetY = layout.stageSpot.y;
           npc.facing = layout.stageSpot.facing;
@@ -1171,6 +1212,8 @@ function StudioFeedWorld({
     }
     positionQueueMembers();
     syncStageHud();
+    // Performer finished / was voted out: walk the player off via the back-left exit stairs.
+    if (playerExitViaStairs && prevWasPlayer) routePlayerOffStageViaExit();
   };
 
   const joinStageQueue = () => {
@@ -1216,7 +1259,8 @@ function StudioFeedWorld({
     if (locationRef.current.kind !== "venue") return;
     if (stagePerformerRef.current?.id === "player") {
       if (liveRef.current) stopLive("left");
-      advanceStageQueue();
+      // Explicit "step off" leaves via the back-left exit stairs; clicking elsewhere (silent) walks straight to the tapped tile.
+      advanceStageQueue(!silent);
       if (!silent) showToast("Stepped off stage — queue advanced.");
       return;
     }
@@ -1504,7 +1548,7 @@ function StudioFeedWorld({
       showToast("“" + cur.track.title + "” finished · " + cur.upvotes + " upvotes · " + cur.downvotes + " downvotes");
     }
     if ((reason === "completed" || reason === "downvotes") && locationRef.current.kind === "venue" && stagePerformerRef.current?.id === "player") {
-      advanceStageQueue();
+      advanceStageQueue(true);
     }
   }, [pushChat, showToast]);
 
@@ -1746,6 +1790,16 @@ function StudioFeedWorld({
           }
           for (const n of npcs.current) {
             n.phase += dt;
+            if (n.waypoints && n.waypoints.length > 0 && Math.hypot(n.targetX - n.x, n.targetY - n.y) <= 0.06) {
+              n.waypoints.shift();
+              const wp = n.waypoints[0];
+              if (wp) {
+                n.targetX = wp.x;
+                n.targetY = wp.y;
+              } else {
+                n.waypoints = undefined;
+              }
+            }
             const dx = n.targetX - n.x;
             const dy = n.targetY - n.y;
             const dist = Math.hypot(dx, dy);

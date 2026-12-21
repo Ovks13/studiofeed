@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   AvatarConfig,
   CharacterAction,
+  HeadShape,
   Direction8,
   resolveAvatarOutfit
 } from "@studiofeed/shared";
@@ -65,6 +66,7 @@ export function avatarConfigKey(a: AvatarConfig, isAtStudioPc = false): string {
     a.jewelry ?? "none",
     a.glasses ?? "none",
     a.hat ?? "none",
+    a.headShape ?? "oval",
     o.topStyle,
     o.topColor,
     o.bottomStyle,
@@ -154,21 +156,67 @@ function makeSculptedTorsoGeo(
 }
 
 /** Smooth stylized oval head profile with rounded crown, soft cheeks, and gentle chin contour. */
-function makeSculptedHeadGeo(r: number): THREE.LatheGeometry {
-  const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.001, -r * 1.04),
-    new THREE.Vector2(r * 0.34, -r * 0.98),
-    new THREE.Vector2(r * 0.62, -r * 0.80),
-    new THREE.Vector2(r * 0.83, -r * 0.50),
-    new THREE.Vector2(r * 0.94, -r * 0.16),
-    new THREE.Vector2(r * 0.98, r * 0.16),
-    new THREE.Vector2(r * 0.96, r * 0.48),
-    new THREE.Vector2(r * 0.83, r * 0.76),
-    new THREE.Vector2(r * 0.56, r * 0.96),
-    new THREE.Vector2(r * 0.24, r * 1.05),
-    new THREE.Vector2(0.001, r * 1.08)
-  ];
+const HEAD_PROFILE_Y = [-1.04, -0.98, -0.80, -0.50, -0.16, 0.16, 0.48, 0.76, 0.96, 1.05, 1.08];
+/** Radius multipliers per profile ring (chin -> crown) for each selectable head shape. */
+const HEAD_SHAPE_PROFILES: Record<HeadShape, number[]> = {
+  oval:    [0.001, 0.34, 0.62, 0.83, 0.94, 0.98, 0.96, 0.83, 0.56, 0.24, 0.001],
+  round:   [0.001, 0.44, 0.74, 0.92, 0.99, 1.00, 0.98, 0.88, 0.62, 0.28, 0.001],
+  square:  [0.001, 0.60, 0.82, 0.91, 0.96, 0.98, 0.97, 0.90, 0.66, 0.30, 0.001],
+  heart:   [0.001, 0.22, 0.46, 0.72, 0.92, 1.00, 1.00, 0.90, 0.62, 0.27, 0.001],
+  diamond: [0.001, 0.24, 0.48, 0.78, 0.99, 1.02, 0.93, 0.76, 0.50, 0.22, 0.001]
+};
+const HEAD_SHAPE_SCALE: Record<HeadShape, { x: number; y: number; z: number }> = {
+  oval:    { x: 0.95, y: 1.00, z: 0.96 },
+  round:   { x: 1.00, y: 0.95, z: 0.98 },
+  square:  { x: 0.99, y: 0.98, z: 0.96 },
+  heart:   { x: 0.97, y: 1.00, z: 0.96 },
+  diamond: { x: 0.96, y: 1.03, z: 0.96 }
+};
+
+function makeSculptedHeadGeo(r: number, shape: HeadShape = "oval"): THREE.LatheGeometry {
+  const prof = HEAD_SHAPE_PROFILES[shape] ?? HEAD_SHAPE_PROFILES.oval;
+  const pts: THREE.Vector2[] = prof.map((rf, i) => new THREE.Vector2(r * rf, r * HEAD_PROFILE_Y[i]));
   return new THREE.LatheGeometry(pts, 32);
+}
+
+let hairStrandTexture: THREE.CanvasTexture | null = null;
+/** Procedural fine directional hair-strand texture (grayscale streaks multiplied by the hair color). */
+function getHairStrandTexture(): THREE.CanvasTexture | null {
+  if (hairStrandTexture) return hairStrandTexture;
+  if (typeof document === "undefined") return null;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.fillStyle = "#d9d9d9";
+  ctx.fillRect(0, 0, size, size);
+  let seed = 1337;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 900; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const len = 30 + rnd() * 90;
+    const light = rnd() > 0.5;
+    const v = light ? 235 + Math.floor(rnd() * 20) : 120 + Math.floor(rnd() * 60);
+    ctx.strokeStyle = "rgba(" + v + "," + v + "," + v + "," + (0.35 + rnd() * 0.45) + ")";
+    ctx.lineWidth = 0.6 + rnd() * 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + (rnd() - 0.5) * 10, y + len * 0.5, x + (rnd() - 0.5) * 16, y + len);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  hairStrandTexture = tex;
+  return tex;
 }
 
 /** Smooth contoured trouser / leg tube with natural thigh-to-hem taper. */
@@ -221,8 +269,10 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const lipMat = mat(lipColor.getStyle(), 0.36, 0.04);
 
   const hairColor = avatar.hairColor || "#1f1a17";
-  const hairMat = mat(hairColor, 0.50, 0.07);
-  const hairHighlightMat = mat(lighten(hairColor, 0.14).getStyle(), 0.44, 0.08);
+  const strandTex = getHairStrandTexture();
+  const hairMat = mat(hairColor, 0.50, 0.07, strandTex ? { map: strandTex, bumpMap: strandTex, bumpScale: 0.012 } : undefined);
+  const hairHighlightMat = mat(lighten(hairColor, 0.14).getStyle(), 0.44, 0.08, strandTex ? { map: strandTex, bumpMap: strandTex, bumpScale: 0.012 } : undefined);
+  const hairLowlightMat = mat(darken(hairColor, 0.78).getStyle(), 0.55, 0.06, strandTex ? { map: strandTex } : undefined);
   const topMat = mat(outfit.topColor, 0.68, 0.04);
   const topDarkMat = mat(darken(outfit.topColor, 0.76).getStyle(), 0.72, 0.04);
   const topLightMat = mat(lighten(outfit.topColor, 0.16).getStyle(), 0.64, 0.04);
@@ -305,13 +355,27 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
     0.078,
     torsoH
   );
-  const chest = new THREE.Mesh(
-    chestGeo,
-    isOvershirt ? mat("#f3f4f6", 0.70, 0.02) : topMat
-  );
-  chest.scale.set(1.06, 1, 0.78);
+  // Open Layered Shirt: the outer colored overshirt IS the torso shell (back, sides, shoulders),
+  // so the white undershirt can never poke through from the back or sides.
+  const chest = new THREE.Mesh(chestGeo, topMat);
+  chest.scale.set(isOvershirt ? 1.10 : 1.06, 1, isOvershirt ? 0.82 : 0.78);
   chest.position.y = torsoBaseY;
   torso.add(chest);
+
+  if (isOvershirt) {
+    // White undershirt strictly limited to the open front center strip, sitting just proud of the outer shell.
+    const underMat = mat("#f3f4f6", 0.70, 0.02);
+    const strip = new THREE.Mesh(new THREE.CapsuleGeometry(0.050 * sizeMul.w, torsoH * 0.66, 8, 14), underMat);
+    strip.scale.set(1.0, 1.0, 0.30);
+    strip.position.set(0, torsoBaseY + torsoH * 0.50, 0.140 * sizeMul.d + 0.012);
+    torso.add(strip);
+    // Small white V at the collar where the undershirt shows
+    const underV = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.10, 16), underMat);
+    underV.rotation.x = Math.PI;
+    underV.scale.set(1.0, 1.0, 0.32);
+    underV.position.set(0, torsoBaseY + torsoH * 0.86, 0.128 * sizeMul.d + 0.012);
+    torso.add(underV);
+  }
 
   // Seamless contoured chest is sculpted directly into the LatheGeometry torso
 
@@ -354,11 +418,16 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
     const panelMat = isOvershirt ? topMat : topDarkMat;
     for (const s of [-1, 1]) {
       const panel = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.072 * sizeMul.w, torsoH * 0.72, 10, 16),
+        new THREE.CapsuleGeometry((isOvershirt ? 0.066 : 0.072) * sizeMul.w, torsoH * 0.72, 10, 16),
         panelMat
       );
       panel.scale.set(0.86, 1, 0.96);
-      panel.position.set(s * 0.108 * sizeMul.w, torsoBaseY + torsoH * 0.48, 0.058);
+      // Overshirt front lapel panels sit clearly outside the shell leaving the center strip open
+      panel.position.set(
+        s * (isOvershirt ? 0.088 : 0.108) * sizeMul.w,
+        torsoBaseY + torsoH * 0.48,
+        isOvershirt ? 0.150 * sizeMul.d : 0.058
+      );
       torso.add(panel);
 
       // Sculpted lapel fold
@@ -444,36 +513,83 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   neck.position.y = 0.45;
   torso.add(neck);
 
-  // Necklaces / Chains
+  // Necklaces / Chains — natural 3D catenary drape from the back/sides of the neck down onto the chest
   const jewelry = avatar.jewelry ?? "none";
-  if (
-    jewelry === "gold-chain" ||
-    jewelry === "silver-chain" ||
-    jewelry === "chain-watch" ||
-    jewelry === "layered-chain"
-  ) {
-    const chainColor = jewelry === "silver-chain" ? "#e2e8f0" : "#f5c542";
-    const chainMat = mat(chainColor, 0.18, 0.88);
-    const chain1 = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.011, 10, 26), chainMat);
-    chain1.position.set(0, 0.405, 0.040);
-    chain1.rotation.x = Math.PI * 0.42;
-    torso.add(chain1);
-    if (jewelry === "layered-chain") {
-      const chain2 = new THREE.Mesh(new THREE.TorusGeometry(0.116, 0.010, 10, 26), chainMat);
-      chain2.position.set(0, 0.36, 0.058);
-      chain2.rotation.x = Math.PI * 0.38;
-      torso.add(chain2);
-      const pendant = new THREE.Mesh(new THREE.OctahedronGeometry(0.020, 0), chainMat);
-      pendant.position.set(0, 0.28, 0.152);
-      torso.add(pendant);
-    }
-  } else if (jewelry === "pearl-necklace") {
-    const pearlMat = mat("#f8fafc", 0.20, 0.15);
-    for (let i = 0; i < 14; i++) {
-      const ang = -Math.PI * 0.65 + (i / 13) * Math.PI * 1.3;
-      const p = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 10), pearlMat);
-      p.position.set(Math.sin(ang) * 0.090, 0.398 - Math.cos(ang) * 0.02, Math.cos(ang) * 0.090 + 0.012);
-      torso.add(p);
+  {
+    const chestFrontZ = (y: number) => {
+      const h = Math.max(0, Math.min(1, y / 0.42));
+      const rr = h < 0.58 ? 0.15 + (h / 0.58) * 0.034 : 0.184 - ((h - 0.58) / 0.42) * 0.03;
+      return rr * sizeMul.w * 0.80 * sizeMul.d + 0.03;
+    };
+    const drapePoints = (neckY: number, dropY: number, halfW: number, backZ: number) => {
+      const pts: THREE.Vector3[] = [];
+      const N = 40;
+      const surf = (x: number, y: number, zDirX: number, zDirZ: number) => {
+        // ellipsoid torso surface radius in direction (zDirX, zDirZ)
+        const h = Math.max(0, Math.min(1, y / 0.42));
+        const rr = h < 0.58 ? 0.15 + (h / 0.58) * 0.034 : 0.184 - ((h - 0.58) / 0.42) * 0.03;
+        const rx = rr * sizeMul.w * 1.10 + 0.012;
+        const rz = rr * sizeMul.w * 0.80 * sizeMul.d + 0.014;
+        const k = 1 / Math.sqrt((zDirX * zDirX) / (rx * rx) + (zDirZ * zDirZ) / (rz * rz));
+        return k;
+      };
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI * 2; // 0 = back of neck
+        const frontness = (1 - Math.cos(a)) / 2;
+        const y = neckY - (neckY - dropY) * Math.pow(frontness, 0.85);
+        const dx = Math.sin(a);
+        const dz = Math.cos(a);
+        const neckR = 0.074;
+        const onNeck = Math.max(0, 1 - frontness * 2.2);
+        const kSurf = surf(0, y, dx, dz);
+        const k = Math.max(kSurf, neckR * 1.05) * (1 - onNeck) + neckR * 1.08 * onNeck;
+        const x = dx * Math.max(halfW, k * 0.98);
+        const z = dz * k;
+        pts.push(new THREE.Vector3(x, y, z));
+      }
+      return pts;
+    };
+    const addTube = (pts: THREE.Vector3[], radius: number, material: THREE.Material) => {
+      const curve = new THREE.CatmullRomCurve3(pts, true, "catmullrom", 0.5);
+      return new THREE.Mesh(new THREE.TubeGeometry(curve, 72, radius, 8, true), material);
+    };
+    const addPendant = (x: number, y: number, z: number, material: THREE.Material, r = 0.02) => {
+      const bail = new THREE.Mesh(new THREE.TorusGeometry(0.008, 0.003, 6, 12), material);
+      bail.position.set(x, y + r * 0.9, z);
+      torso.add(bail);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.007, 20), material);
+      disc.rotation.x = Math.PI / 2;
+      disc.position.set(x, y, z + 0.002);
+      torso.add(disc);
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 10, 8), mat("#fef3c7", 0.2, 0.4));
+      gem.scale.z = 0.5;
+      gem.position.set(x, y, z + 0.007);
+      torso.add(gem);
+    };
+
+    if (jewelry === "gold-chain" || jewelry === "silver-chain" || jewelry === "chain-watch") {
+      const chainColor = jewelry === "silver-chain" ? "#e2e8f0" : "#f5c542";
+      const chainMat = mat(chainColor, 0.18, 0.88);
+      torso.add(addTube(drapePoints(0.455, 0.30, 0.078, 0.072), 0.0105, chainMat));
+      addPendant(0, 0.276, chestFrontZ(0.292) + 0.004, chainMat, 0.021);
+    } else if (jewelry === "layered-chain") {
+      const goldMat = mat("#f5c542", 0.18, 0.88);
+      const silverMat = mat("#e2e8f0", 0.18, 0.9);
+      torso.add(addTube(drapePoints(0.462, 0.40, 0.070, 0.066), 0.0085, goldMat));
+      torso.add(addTube(drapePoints(0.452, 0.315, 0.082, 0.074), 0.010, silverMat));
+      torso.add(addTube(drapePoints(0.444, 0.225, 0.094, 0.080), 0.0105, goldMat));
+      addPendant(0, 0.20, chestFrontZ(0.226) + 0.004, goldMat, 0.023);
+    } else if (jewelry === "pearl-necklace") {
+      const pearlMat = mat("#f8fafc", 0.16, 0.12);
+      const pts = drapePoints(0.452, 0.325, 0.080, 0.072);
+      const curve = new THREE.CatmullRomCurve3(pts, true, "catmullrom", 0.5);
+      const count = 26;
+      for (let i = 0; i < count; i++) {
+        const p = curve.getPointAt(i / count);
+        const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.0135, 12, 10), pearlMat);
+        pearl.position.copy(p);
+        torso.add(pearl);
+      }
     }
   }
 
@@ -575,15 +691,17 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
 
   const headR = 0.244;
   // Sculpted stylized oval cranium + tapered cheeks + rounded jaw/chin
-  const skull = new THREE.Mesh(makeSculptedHeadGeo(headR), skinMat);
-  skull.scale.set(0.95, 1.0, 0.96);
+  const headShape: HeadShape = avatar.headShape ?? "oval";
+  const headScale = HEAD_SHAPE_SCALE[headShape] ?? HEAD_SHAPE_SCALE.oval;
+  const skull = new THREE.Mesh(makeSculptedHeadGeo(headR, headShape), skinMat);
+  skull.scale.set(headScale.x, headScale.y, headScale.z);
   head.add(skull);
 
   // Soft cheek contour warmth
   for (const s of [-1, 1]) {
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 10), cheekMat);
     cheek.scale.set(1.1, 0.65, 0.35);
-    cheek.position.set(s * 0.118, -0.042, headR * 0.82);
+    cheek.position.set(s * 0.118 * (headScale.x / 0.95) * (headShape === "diamond" ? 1.06 : 1), headShape === "diamond" ? -0.03 : -0.042, headR * 0.82);
     head.add(cheek);
   }
 
@@ -918,6 +1036,168 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
       sweep.scale.set(0.95, 0.84, 1.14);
       sweep.position.set(0, 0.078, -0.028);
       hairGroup.add(sweep);
+    }
+  }
+
+  // ==================== LAYERED HAIR DETAIL (strands, locks, part lines, back-of-head layers) ====================
+  {
+    const lock = (
+      r: number,
+      len: number,
+      x: number,
+      y: number,
+      z: number,
+      rx: number,
+      rz: number,
+      m: THREE.Material = hairMat,
+      ry = 0
+    ) => {
+      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 5, 8), m);
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, ry, rz);
+      hairGroup.add(mesh);
+      return mesh;
+    };
+    const R = headR;
+
+    // Natural part line on top (hidden under hats)
+    if (!hasHat && hs !== "afro") {
+      const part = new THREE.Mesh(new THREE.CapsuleGeometry(0.005, 0.17, 4, 6), hairLowlightMat);
+      part.rotation.x = Math.PI / 2;
+      part.position.set(hs === "slick" || hs === "bob" ? -0.055 : 0.05, R * (hs === "fade" ? 1.02 : 1.07), -0.01);
+      hairGroup.add(part);
+    }
+
+    // Back-of-head layered strands for every style (kept close to the skull so hats never clip)
+    const backCount = 9;
+    for (let i = 0; i < backCount; i++) {
+      const a = Math.PI * (0.62 + (0.76 * i) / (backCount - 1)); // around the back
+      const sx = Math.sin(a) * R * (hasHat ? 0.90 : 1.0);
+      const sz = Math.cos(a) * R * (hasHat ? 0.90 : 1.0) - 0.012;
+      const m = i % 3 === 1 ? hairHighlightMat : i % 3 === 2 ? hairLowlightMat : hairMat;
+      const strandLen = hasHat ? 0.05 : hs === "fade" || hs === "slick" ? 0.07 : 0.11;
+      lock(0.016, strandLen, sx, hasHat ? -0.035 : -0.015, sz, 0.18, -Math.sin(a) * 0.25, m);
+    }
+
+    // Temple framing wisps (all styles, tucked beside sideburns)
+    for (const sd of [-1, 1]) {
+      lock(0.014, 0.06, sd * R * 0.84, 0.055, R * 0.42, 0.35, sd * -0.35, hairHighlightMat);
+    }
+
+    if (hs === "fade") {
+      // Tapered fade: short layered side texture + extra crown tufts
+      for (const sd of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          lock(0.011, 0.045, sd * R * 0.93, 0.06 - i * 0.012, 0.02 - i * 0.06, 0.1, sd * 0.1, i === 1 ? hairLowlightMat : hairMat);
+        }
+      }
+      if (!hasHat) {
+        for (let i = -3; i <= 3; i++) {
+          lock(0.018, 0.05, i * 0.036, R * 0.9 - Math.abs(i) * 0.012, 0.0 - Math.abs(i) * 0.01, -1.05, -i * 0.08, i % 2 ? hairMat : hairHighlightMat);
+        }
+      }
+    } else if (hs === "slick") {
+      if (!hasHat) {
+        for (let i = -3; i <= 3; i++) {
+          lock(0.014, 0.16, i * 0.046, R * 0.86 - Math.abs(i) * 0.01, -0.02, -1.25, -i * 0.05, i % 2 ? hairHighlightMat : hairMat);
+        }
+      }
+    } else if (hs === "wavy") {
+      // Sculpted wave ridges across crown and sides
+      if (!hasHat) {
+        for (let i = -2; i <= 2; i++) {
+          lock(0.02, 0.09, i * 0.066 + 0.02, R * 0.93 - Math.abs(i) * 0.02, 0.06, -0.9, 0.5, i % 2 ? hairMat : hairHighlightMat);
+        }
+        for (const sd of [-1, 1]) {
+          lock(0.022, 0.07, sd * 0.07, R * 0.72, R * 0.72, 0.5, sd * -0.6, hairHighlightMat);
+        }
+      }
+      for (const sd of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          lock(0.02, 0.06, sd * R * 0.98, -0.0 - i * 0.045, -0.01 + (i % 2) * 0.03, 0.2, sd * (i % 2 ? 0.35 : -0.35), i === 1 ? hairHighlightMat : hairMat);
+        }
+      }
+    } else if (hs === "afro") {
+      if (!hasHat) {
+        for (let i = 0; i < 22; i++) {
+          const a = (i / 22) * Math.PI * 2;
+          const ring = i % 2 === 0 ? 0.2 : 0.12;
+          const yy = 0.1 + (i % 3) * 0.055 + (i % 2) * 0.02;
+          const curl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), i % 3 === 0 ? hairHighlightMat : i % 3 === 1 ? hairMat : hairLowlightMat);
+          curl.position.set(Math.cos(a) * (R * 1.05 + ring * 0.4), yy + Math.sin(a * 2) * 0.02, Math.sin(a) * (R * 1.0 + ring * 0.4) - 0.03);
+          hairGroup.add(curl);
+        }
+        for (let i = 0; i < 5; i++) {
+          const curl = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), i % 2 ? hairHighlightMat : hairMat);
+          curl.position.set((i - 2) * 0.07, R * 1.28 - Math.abs(i - 2) * 0.012, -0.02);
+          hairGroup.add(curl);
+        }
+      } else {
+        for (let i = 0; i < 10; i++) {
+          const a = Math.PI * (0.15 + (1.7 * i) / 9);
+          const curl = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), i % 2 ? hairHighlightMat : hairMat);
+          curl.position.set(Math.sin(a) * R * 0.95, 0.004, -Math.cos(a) * R * 0.95 - 0.02);
+          hairGroup.add(curl);
+        }
+      }
+    } else if (hs === "long") {
+      // Layered curtain strands down the back + face-framing front layers
+      for (let i = -3; i <= 3; i++) {
+        const a = Math.PI + i * 0.15;
+        lock(0.024, 0.36 - Math.abs(i) * 0.02, Math.sin(a) * 0.235, -0.17, Math.cos(a) * 0.22 - 0.03, 0.04, -i * 0.04, i % 2 ? hairHighlightMat : hairMat);
+      }
+      for (const sd of [-1, 1]) {
+        lock(0.018, 0.26, sd * 0.232, -0.13, 0.055, 0, sd * -0.06, hairLowlightMat);
+        if (!hasHat) lock(0.02, 0.14, sd * 0.17, 0.0, R * 0.62, 0.15, sd * -0.2, hairHighlightMat);
+      }
+    } else if (hs === "bob") {
+      for (let i = -3; i <= 3; i++) {
+        const a = Math.PI + i * 0.17;
+        lock(0.022, 0.19, Math.sin(a) * 0.236, -0.065, Math.cos(a) * 0.225 - 0.02, 0.03, -i * 0.05, i % 2 ? hairHighlightMat : hairMat);
+      }
+      for (const sd of [-1, 1]) {
+        lock(0.016, 0.12, sd * 0.222, -0.05, 0.075, 0, sd * 0.1, hairLowlightMat);
+      }
+      if (!hasHat) {
+        for (let i = 0; i < 3; i++) {
+          lock(0.016, 0.08, -0.09 + i * 0.055, R * 0.7 - i * 0.004, R * 0.74, 0.35, Math.PI * 0.42, i === 1 ? hairMat : hairHighlightMat);
+        }
+      }
+    } else if (hs === "ponytail") {
+      // Banded flowing multi-strand ponytail + loose framing wisps
+      const baseY = hasHat ? -0.075 : -0.0;
+      for (let i = 0; i < 5; i++) {
+        const off = (i - 2) * 0.026;
+        lock(0.022, 0.24, off, baseY - 0.07, -R * 1.2 - Math.abs(off) * 0.3, 0.3, off * 1.2, i % 2 ? hairHighlightMat : hairMat);
+      }
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.009, 8, 16), topAccentMat);
+      band.position.set(0, hasHat ? -0.2 : -0.13, -R * 1.24);
+      band.rotation.x = 1.25;
+      hairGroup.add(band);
+      for (const sd of [-1, 1]) {
+        lock(0.012, 0.11, sd * R * 0.8, -0.005, R * 0.5, 0.2, sd * -0.12, hairHighlightMat);
+      }
+      if (!hasHat) {
+        for (let i = -2; i <= 2; i++) {
+          lock(0.015, 0.12, i * 0.045, R * 0.92, -0.08, -1.2, -i * 0.04, i % 2 ? hairMat : hairHighlightMat);
+        }
+      }
+    } else if (hs === "buns") {
+      for (const sd of [-1, 1]) {
+        const yPos = hasHat ? -0.055 : 0.135;
+        const zPos = hasHat ? -0.12 : -0.045;
+        for (let i = 0; i < 3; i++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), i === 1 ? hairHighlightMat : hairMat);
+          puff.position.set(sd * (0.30 + (i - 1) * 0.02), yPos - 0.035 + (i - 1) * 0.045, zPos - 0.02 + (i === 1 ? -0.03 : 0.02));
+          hairGroup.add(puff);
+        }
+        lock(0.012, 0.1, sd * R * 0.82, -0.0, R * 0.48, 0.2, sd * -0.12, hairHighlightMat);
+      }
+      if (!hasHat) {
+        for (const sd of [-1, 1]) {
+          lock(0.02, 0.08, sd * 0.085, R * 0.72, R * 0.72, 0.4, sd * -0.55, hairHighlightMat);
+        }
+      }
     }
   }
 

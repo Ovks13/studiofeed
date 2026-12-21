@@ -11,6 +11,7 @@ import {
   GLASSES_CATALOG,
   HAIR_COLORS,
   HAIR_STYLES,
+  HEAD_SHAPES,
   HAT_CATALOG,
   JEWELRY_CATALOG,
   resolveAvatarOutfit,
@@ -509,7 +510,7 @@ export function AvatarCustomizerModal({
               ["glasses", "Glasses"],
               ["jewelry", "Jewelry"],
               ["facial", "Facial Hair"],
-              ["body", "Body Size"],
+              ["body", "Body & Head"],
               ["presets", "Presets"]
             ] as const
           ).map(([id, label]) => (
@@ -590,6 +591,8 @@ export function AvatarCustomizerModal({
           )}
 
           {activeDrawer === "body" && (
+            <div className="ac-body-head-drawer">
+            <div className="ac-drawer-subtitle">Body Size</div>
             <div className="chip-row">
               {BODY_SIZES.map((b) => (
                 <button
@@ -601,6 +604,23 @@ export function AvatarCustomizerModal({
                   {b.label}
                 </button>
               ))}
+            </div>
+            <div className="ac-drawer-subtitle" style={{ marginTop: 8 }}>Head Shape</div>
+            <div className="chip-row" role="radiogroup" aria-label="Head shape">
+              {HEAD_SHAPES.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={(avatar.headShape ?? "oval") === h.id}
+                  className={"chip" + ((avatar.headShape ?? "oval") === h.id ? " active" : "")}
+                  onClick={() => onChange({ headShape: h.id })}
+                  data-testid={"head-shape-" + h.id}
+                >
+                  {h.label}
+                </button>
+              ))}
+            </div>
             </div>
           )}
 

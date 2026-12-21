@@ -813,6 +813,64 @@ export class ThreeSceneRenderer {
         this.roomGroup.add(stepGlow);
       }
 
+      // BACK-LEFT CORNER STAGE EXIT STAIRS (mirror of the back-right entrance) with glowing exit-green trim + EXIT marker
+      if (layout.stageExitSpot) {
+        const exitGlowMat = new THREE.MeshStandardMaterial({
+          color: "#34d399",
+          emissive: new THREE.Color("#10b981"),
+          emissiveIntensity: 1.0,
+          roughness: 0.25
+        });
+        for (let i = 0; i < 3; i++) {
+          const sh = STAGE_Y * ((3 - i) / 3);
+          const sx = stageMinX - 0.65 - i * 0.30;
+          const step = new THREE.Mesh(new THREE.BoxGeometry(0.30, sh, 1.45), stageStepMat);
+          step.position.set(sx, sh / 2, 1.0);
+          step.receiveShadow = true;
+          step.castShadow = true;
+          this.roomGroup.add(step);
+
+          const stepGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 1.45), exitGlowMat);
+          stepGlow.position.set(sx - 0.14, sh - 0.02, 1.0);
+          this.roomGroup.add(stepGlow);
+        }
+        // Glowing exit trim running along the backstage corridor from the performer spot to the exit stairs
+        const spotX = layout.stageSpot?.x ?? 24;
+        const corridorTrim = new THREE.Mesh(new THREE.BoxGeometry(spotX - (stageMinX - 0.5) + 0.2, 0.012, 0.06), exitGlowMat);
+        corridorTrim.position.set((spotX + stageMinX - 0.5) / 2, STAGE_Y + 0.006, 0.42);
+        this.roomGroup.add(corridorTrim);
+
+        // Small "EXIT" floor marker on the tile just below the exit stairs
+        const exitCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
+        if (exitCanvas) {
+          exitCanvas.width = 128;
+          exitCanvas.height = 64;
+          const ectx = exitCanvas.getContext("2d");
+          if (ectx) {
+            ectx.fillStyle = "rgba(6, 40, 28, 0.92)";
+            ectx.fillRect(0, 0, 128, 64);
+            ectx.strokeStyle = "#34d399";
+            ectx.lineWidth = 6;
+            ectx.strokeRect(4, 4, 120, 56);
+            ectx.fillStyle = "#a7f3d0";
+            ectx.font = "900 34px -apple-system, Segoe UI, Roboto, sans-serif";
+            ectx.textAlign = "center";
+            ectx.textBaseline = "middle";
+            ectx.fillText("EXIT", 64, 34);
+          }
+          const exitTex = new THREE.CanvasTexture(exitCanvas);
+          exitTex.colorSpace = THREE.SRGBColorSpace;
+          const exitMarker = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.78, 0.39),
+            new THREE.MeshStandardMaterial({ map: exitTex, emissive: new THREE.Color("#ffffff"), emissiveMap: exitTex, emissiveIntensity: 0.55, roughness: 0.5 })
+          );
+          exitMarker.rotation.x = -Math.PI / 2;
+          const floorSpot = layout.stageExitFloorSpot ?? { x: layout.stageExitSpot.x, y: layout.stageExitSpot.y + 1 };
+          exitMarker.position.set(floorSpot.x, 0.012, floorSpot.y);
+          this.roomGroup.add(exitMarker);
+        }
+      }
+
       // RIGHT-SIDE STAGE QUEUE VELVET-ROPE STANCHIONS (flanking queueSpots along right side of stage!)
       if (layout.queueSpots && layout.queueSpots.length > 0) {
         const goldMat = new THREE.MeshStandardMaterial({ color: "#f5c542", roughness: 0.25, metalness: 0.85 });
