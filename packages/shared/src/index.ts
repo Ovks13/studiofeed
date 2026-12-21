@@ -577,7 +577,7 @@ export const FURNITURE_CATALOG: FurnitureItem[] = [
 
 export type BodySize = 'slim' | 'athletic' | 'curvy' | 'broad';
 export type ClothingGender = 'male' | 'female';
-export type HeadShape = 'oval' | 'round' | 'square' | 'heart' | 'diamond';
+export type HeadShape = 'oval' | 'round' | 'square' | 'heart' | 'diamond' | 'long' | 'broad';
 export type FaceStyle = 'friendly' | 'cool' | 'expressive' | 'classic' | 'fierce' | 'dreamy';
 export type HairStyle =
   | 'fade' | 'wavy' | 'long' | 'afro' | 'buns' | 'bob' | 'ponytail' | 'slick'
@@ -817,11 +817,13 @@ export function getHairStylesForGender(
 }
 
 export const HEAD_SHAPES: { id: HeadShape; label: string }[] = [
-  { id: 'oval', label: 'Classic Oval' },
-  { id: 'round', label: 'Soft Round' },
-  { id: 'square', label: 'Square Jaw' },
+  { id: 'oval', label: 'Oval' },
+  { id: 'round', label: 'Round' },
+  { id: 'square', label: 'Square' },
   { id: 'heart', label: 'Heart' },
-  { id: 'diamond', label: 'Diamond' }
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'long', label: 'Long' },
+  { id: 'broad', label: 'Broad' }
 ];
 
 export const BODY_SIZES: { id: BodySize; label: string }[] = [

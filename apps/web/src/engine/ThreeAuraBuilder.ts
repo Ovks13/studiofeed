@@ -164,20 +164,257 @@ const HEAD_SHAPE_PROFILES: Record<HeadShape, number[]> = {
   round:   [0.001, 0.44, 0.74, 0.92, 0.99, 1.00, 0.98, 0.88, 0.62, 0.28, 0.001],
   square:  [0.001, 0.60, 0.82, 0.91, 0.96, 0.98, 0.97, 0.90, 0.66, 0.30, 0.001],
   heart:   [0.001, 0.22, 0.46, 0.72, 0.92, 1.00, 1.00, 0.90, 0.62, 0.27, 0.001],
-  diamond: [0.001, 0.24, 0.48, 0.78, 0.99, 1.02, 0.93, 0.76, 0.50, 0.22, 0.001]
+  diamond: [0.001, 0.24, 0.48, 0.78, 0.99, 1.02, 0.93, 0.76, 0.50, 0.22, 0.001],
+  long:    [0.001, 0.34, 0.62, 0.83, 0.94, 0.98, 0.96, 0.83, 0.56, 0.24, 0.001],
+  broad:   [0.001, 0.34, 0.62, 0.83, 0.94, 0.98, 0.96, 0.83, 0.56, 0.24, 0.001]
 };
 const HEAD_SHAPE_SCALE: Record<HeadShape, { x: number; y: number; z: number }> = {
   oval:    { x: 0.95, y: 1.00, z: 0.96 },
   round:   { x: 1.00, y: 0.95, z: 0.98 },
   square:  { x: 0.99, y: 0.98, z: 0.96 },
   heart:   { x: 0.97, y: 1.00, z: 0.96 },
-  diamond: { x: 0.96, y: 1.03, z: 0.96 }
+  diamond: { x: 0.96, y: 1.03, z: 0.96 },
+  long:    { x: 0.95, y: 1.00, z: 0.96 },
+  broad:   { x: 0.95, y: 1.00, z: 0.96 }
 };
 
 function makeSculptedHeadGeo(r: number, shape: HeadShape = "oval"): THREE.LatheGeometry {
   const prof = HEAD_SHAPE_PROFILES[shape] ?? HEAD_SHAPE_PROFILES.oval;
   const pts: THREE.Vector2[] = prof.map((rf, i) => new THREE.Vector2(r * rf, r * HEAD_PROFILE_Y[i]));
   return new THREE.LatheGeometry(pts, 14);
+}
+
+
+// ==================== SCULPTED FACE SHAPES (vertex-level 3D deformation) ====================
+/**
+ * Each face shape is a real vertex deformation of a dense head mesh: per-height width / depth
+ * profiles shape the forehead, cheekbones, jaw width and chin taper, a superellipse
+ * cross-section exponent squares off jaw corners, and a front-only chin flattening sculpts
+ * flat squared chins vs. crisp pointed V-chins. `oval` reproduces the classic head exactly.
+ */
+interface FaceShapeSpec {
+  ys: number[];
+  w: number[];
+  d: number[];
+  n: number[];
+  yScale: number;
+}
+const FACE_YS = [-1.08, -1.02, -0.94, -0.84, -0.72, -0.58, -0.44, -0.30, -0.16, -0.02, 0.12, 0.26, 0.40, 0.54, 0.67, 0.79, 0.89, 0.97, 1.04, 1.09];
+const FACE_SHAPE_SPECS: Record<HeadShape, FaceShapeSpec> = {
+  // Classic balanced proportions with gently tapered chin (matches the original lathe head).
+  oval: {
+    ys: [-1.04, -0.98, -0.80, -0.50, -0.16, 0.16, 0.48, 0.76, 0.96, 1.05, 1.08],
+    w: [0.001, 0.323, 0.589, 0.7885, 0.893, 0.931, 0.912, 0.7885, 0.532, 0.228, 0.001],
+    d: [0.001, 0.3264, 0.5952, 0.7968, 0.9024, 0.9408, 0.9216, 0.7968, 0.5376, 0.2304, 0.001],
+    n: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    yScale: 1.0
+  },
+  // Fuller, softer cheeks, shorter vertical profile, smoothly rounded chin.
+  round: {
+    ys: FACE_YS,
+    w: [0.001, 0.36, 0.60, 0.78, 0.90, 0.985, 1.035, 1.06, 1.065, 1.055, 1.035, 1.005, 0.965, 0.91, 0.835, 0.73, 0.60, 0.45, 0.27, 0.001],
+    d: [0.001, 0.36, 0.60, 0.775, 0.895, 0.98, 1.03, 1.055, 1.06, 1.05, 1.03, 1.0, 0.96, 0.905, 0.83, 0.725, 0.60, 0.45, 0.27, 0.001],
+    n: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    yScale: 0.93
+  },
+  // Strong wide angular lower jaw, defined jaw corners, flatter squared-off chin.
+  square: {
+    ys: [-1.05, -1.035, -0.99, -0.9, -0.78, -0.64, -0.48, -0.32, -0.16, -0.02, 0.12, 0.26, 0.4, 0.54, 0.67, 0.79, 0.89, 0.97, 1.04, 1.09],
+    w: [0.001, 0.66, 0.86, 0.95, 0.985, 0.99, 0.975, 0.96, 0.945, 0.935, 0.93, 0.925, 0.915, 0.895, 0.855, 0.78, 0.66, 0.5, 0.29, 0.001],
+    d: [0.001, 0.6, 0.8, 0.9, 0.94, 0.955, 0.955, 0.95, 0.945, 0.94, 0.935, 0.93, 0.92, 0.9, 0.86, 0.785, 0.665, 0.5, 0.29, 0.001],
+    n: [4.2, 4.6, 4.6, 4.4, 4.0, 3.5, 3.0, 2.6, 2.3, 2.15, 2.05, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0],
+    yScale: 1.0
+  },
+  // Wider forehead / upper cheeks tapering sharply down to a crisp pointed V-chin.
+  heart: {
+    ys: FACE_YS,
+    w: [0.001, 0.05, 0.13, 0.24, 0.37, 0.51, 0.65, 0.78, 0.89, 0.97, 1.02, 1.035, 1.02, 0.985, 0.925, 0.83, 0.69, 0.52, 0.30, 0.001],
+    d: [0.001, 0.05, 0.14, 0.26, 0.40, 0.54, 0.67, 0.79, 0.895, 0.965, 1.005, 1.015, 1.0, 0.965, 0.905, 0.815, 0.68, 0.515, 0.30, 0.001],
+    n: [1.7, 1.7, 1.75, 1.8, 1.9, 1.95, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    yScale: 1.02
+  },
+  // Prominent cheekbones widest across the mid-face, narrower forehead, tapered chin.
+  diamond: {
+    ys: FACE_YS,
+    w: [0.001, 0.07, 0.18, 0.32, 0.48, 0.66, 0.84, 1.0, 1.1, 1.13, 1.08, 0.97, 0.85, 0.74, 0.64, 0.55, 0.45, 0.34, 0.2, 0.001],
+    d: [0.001, 0.07, 0.19, 0.34, 0.5, 0.67, 0.84, 0.98, 1.06, 1.08, 1.04, 0.95, 0.85, 0.745, 0.65, 0.56, 0.46, 0.345, 0.2, 0.001],
+    n: [1.85, 1.85, 1.9, 1.95, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    yScale: 1.05
+  },
+  // Taller, leaner face with elongated cheeks and a defined angular chin.
+  long: {
+    ys: FACE_YS,
+    w: [0.001, 0.27, 0.45, 0.56, 0.63, 0.68, 0.715, 0.74, 0.755, 0.765, 0.77, 0.77, 0.765, 0.75, 0.72, 0.665, 0.575, 0.44, 0.25, 0.001],
+    d: [0.001, 0.28, 0.46, 0.58, 0.66, 0.715, 0.75, 0.775, 0.79, 0.80, 0.805, 0.805, 0.80, 0.785, 0.75, 0.695, 0.60, 0.455, 0.26, 0.001],
+    n: [3.0, 3.4, 3.4, 3.2, 2.9, 2.6, 2.4, 2.25, 2.15, 2.1, 2.05, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0],
+    yScale: 1.17
+  },
+  // Fuller brow, broader mid/lower jaw, strong chiseled chin.
+  broad: {
+    ys: [-1.05, -1.035, -0.99, -0.9, -0.78, -0.64, -0.48, -0.32, -0.16, -0.02, 0.12, 0.26, 0.4, 0.54, 0.67, 0.79, 0.89, 0.97, 1.04, 1.09],
+    w: [0.001, 0.7, 0.92, 1.03, 1.09, 1.12, 1.125, 1.115, 1.1, 1.085, 1.075, 1.07, 1.07, 1.06, 1.025, 0.945, 0.8, 0.6, 0.35, 0.001],
+    d: [0.001, 0.62, 0.84, 0.95, 1.01, 1.05, 1.06, 1.065, 1.06, 1.05, 1.045, 1.04, 1.04, 1.03, 0.995, 0.915, 0.78, 0.585, 0.34, 0.001],
+    n: [4.0, 4.4, 4.4, 4.2, 3.8, 3.3, 2.9, 2.6, 2.35, 2.2, 2.1, 2.05, 2.05, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0],
+    yScale: 1.0
+  }
+};
+
+function faceShapeSpec(shape: HeadShape): FaceShapeSpec {
+  return FACE_SHAPE_SPECS[shape] ?? FACE_SHAPE_SPECS.oval;
+}
+
+/** Monotone cubic (Fritsch-Carlson) interpolation through the profile knots. */
+function interpProfile(ys: number[], vs: number[], y: number): number {
+  const n = ys.length;
+  if (y <= ys[0]) return vs[0];
+  if (y >= ys[n - 1]) return vs[n - 1];
+  const h: number[] = [], d: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    h.push(ys[i + 1] - ys[i]);
+    d.push((vs[i + 1] - vs[i]) / (ys[i + 1] - ys[i]));
+  }
+  const m: number[] = new Array(n).fill(0);
+  m[0] = d[0];
+  m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (d[i - 1] * d[i] <= 0) m[i] = 0;
+    else {
+      const w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1];
+      m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+    }
+  }
+  let i = 0;
+  while (i < n - 2 && y > ys[i + 1]) i++;
+  const t = (y - ys[i]) / h[i];
+  const t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * vs[i] + (t3 - 2 * t2 + t) * h[i] * m[i] + (-2 * t3 + 3 * t2) * vs[i + 1] + (t3 - t2) * h[i] * m[i + 1];
+}
+
+const faceEvalCache = new Map<HeadShape, (x: number, y: number, z: number) => number>();
+/**
+ * Implicit field of a face shape in head-local units of headR (skull-local, before head scale).
+ * Returns < 1 inside, 1 on the surface, > 1 outside.
+ */
+function faceField(shape: HeadShape): (x: number, y: number, z: number) => number {
+  const cached = faceEvalCache.get(shape);
+  if (cached) return cached;
+  const sp = faceShapeSpec(shape);
+  const f = (x: number, y: number, z: number) => {
+    const yy = y / sp.yScale;
+    if (yy <= sp.ys[0] || yy >= sp.ys[sp.ys.length - 1]) return 1e3;
+    const a = Math.max(1e-4, interpProfile(sp.ys, sp.w, yy));
+    const b = Math.max(1e-4, interpProfile(sp.ys, sp.d, yy));
+    const nn = Math.max(1.2, interpProfile(sp.ys, sp.n, yy));
+    return Math.pow(Math.abs(x) / a, nn) + Math.pow(Math.abs(z) / b, nn);
+  };
+  faceEvalCache.set(shape, f);
+  return f;
+}
+
+function makeFaceShapedHeadGeo(r: number, shape: HeadShape): THREE.BufferGeometry {
+  const sp = faceShapeSpec(shape);
+  const rings = 40;
+  const segs = 32;
+  const y0 = sp.ys[0], y1 = sp.ys[sp.ys.length - 1];
+  const positions: number[] = [];
+  const idx: number[] = [];
+  const ringPts: { x: number; y: number; z: number }[][] = [];
+  for (let j = 0; j <= rings; j++) {
+    // cosine spacing concentrates rings near the chin and crown for clean contours
+    const t = j / rings;
+    const yy = (y0 + y1) / 2 - ((y1 - y0) / 2) * Math.cos(Math.PI * t);
+    const a = Math.max(0, interpProfile(sp.ys, sp.w, yy));
+    const b = Math.max(0, interpProfile(sp.ys, sp.d, yy));
+    const nn = Math.max(1.2, interpProfile(sp.ys, sp.n, yy));
+    const pts: { x: number; y: number; z: number }[] = [];
+    for (let i = 0; i < segs; i++) {
+      const th = (i / segs) * Math.PI * 2; // th = 0 -> front (+z)
+      const c = Math.cos(th), sn = Math.sin(th);
+      const e = Math.pow(Math.pow(Math.abs(sn), nn) + Math.pow(Math.abs(c), nn), -1 / nn);
+      pts.push({ x: r * a * e * sn, y: r * yy * sp.yScale, z: r * b * e * c });
+    }
+    ringPts.push(pts);
+  }
+  for (const pts of ringPts) for (const p of pts) positions.push(p.x, p.y, p.z);
+  for (let j = 0; j < rings; j++) {
+    for (let i = 0; i < segs; i++) {
+      const i2 = (i + 1) % segs;
+      const a0 = j * segs + i, a1 = j * segs + i2, b0 = (j + 1) * segs + i, b1 = (j + 1) * segs + i2;
+      idx.push(a0, b0, a1, a1, b0, b1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const _fitDir = new THREE.Vector3();
+/** Radial distance from the head centre to a face shape's surface along `dir`. */
+function faceSurfaceRadius(shape: HeadShape, dir: THREE.Vector3): number {
+  const f = faceField(shape);
+  let lo = 0, hi = 2.2;
+  for (let k = 0; k < 28; k++) {
+    const mid = (lo + hi) / 2;
+    if (f(dir.x * mid, dir.y * mid, dir.z * mid) < 1) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * Fits every attachment on the head (eyes, brows, nose, mouth, ears, earrings, glasses,
+ * facial hair, all hairstyles and hats) to the chosen face shape: each vertex keeps its
+ * signed clearance from the classic oval skull and is moved onto the new sculpted surface.
+ */
+function fitHeadAttachmentsToFaceShape(head: THREE.Group, skull: THREE.Mesh, shape: HeadShape, headR: number) {
+  if (shape === "oval" || !FACE_SHAPE_SPECS[shape]) return;
+  head.updateMatrixWorld(true);
+  const headInv = new THREE.Matrix4().copy(head.matrixWorld).invert();
+  const toHead = new THREE.Matrix4();
+  const toMesh = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const nm = new THREE.Matrix3();
+  head.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || mesh === skull) return;
+    const geo = mesh.geometry as THREE.BufferGeometry;
+    const pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
+    if (!pos) return;
+    toHead.multiplyMatrices(headInv, mesh.matrixWorld);
+    toMesh.copy(toHead).invert();
+    nm.getNormalMatrix(toHead);
+    const nor = geo.getAttribute("normal") as THREE.BufferAttribute | undefined;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(toHead);
+      const len = v.length();
+      if (len < 1e-6) continue;
+      _fitDir.copy(v).divideScalar(len);
+      const rOval = faceSurfaceRadius("oval", _fitDir) * headR;
+      const rNew = faceSurfaceRadius(shape, _fitDir) * headR;
+      const clearance = len - rOval;
+      const newLen = Math.max(0.0005, rNew + clearance);
+      v.copy(_fitDir).multiplyScalar(newLen).applyMatrix4(toMesh);
+      pos.setXYZ(i, v.x, v.y, v.z);
+      if (nor) {
+        // approximate normal transport by inverse radial scaling
+        n.fromBufferAttribute(nor, i).applyNormalMatrix(nm);
+        const s = rOval / Math.max(1e-4, rNew);
+        const radial = n.dot(_fitDir);
+        n.addScaledVector(_fitDir, radial * (s - 1));
+        n.normalize();
+        // back to mesh space
+        n.transformDirection(toMesh);
+        nor.setXYZ(i, n.x, n.y, n.z);
+      }
+    }
+    pos.needsUpdate = true;
+    if (nor) nor.needsUpdate = true;
+    geo.computeBoundingSphere();
+    geo.computeBoundingBox();
+  });
 }
 
 let hairStrandTexture: THREE.CanvasTexture | null = null;
@@ -739,8 +976,13 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   // Sculpted stylized oval cranium + tapered cheeks + rounded jaw/chin
   const headShape: HeadShape = avatar.headShape ?? "oval";
   const headScale = HEAD_SHAPE_SCALE[headShape] ?? HEAD_SHAPE_SCALE.oval;
-  const skull = new THREE.Mesh(makeSculptedHeadGeo(headR, headShape), skinMat);
-  skull.scale.set(headScale.x, headScale.y, headScale.z);
+  const skull = new THREE.Mesh(
+    headShape === "oval" || !FACE_SHAPE_SPECS[headShape]
+      ? makeSculptedHeadGeo(headR, "oval")
+      : makeFaceShapedHeadGeo(headR, headShape),
+    skinMat
+  );
+  if (headShape === "oval" || !FACE_SHAPE_SPECS[headShape]) skull.scale.set(headScale.x, headScale.y, headScale.z);
   head.add(skull);
 
   // Soft cheek contour warmth
@@ -1616,6 +1858,8 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const leftL = buildLeg(-1);
   const rightL = buildLeg(1);
   hips.add(leftL.leg, rightL.leg);
+
+  fitHeadAttachmentsToFaceShape(head, skull, avatar.headShape ?? "oval", 0.244);
 
   apply64BitFacets(root, [whiteMat, irisMat, pupilMat, lipMat, cheekMat]);
 

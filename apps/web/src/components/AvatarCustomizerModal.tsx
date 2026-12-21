@@ -236,6 +236,9 @@ export function AvatarCustomizerModal({
 
   const currentHair = hairRoster[hairIdx >= 0 ? hairIdx : 0];
   const currentFace = FACE_STYLES[faceIdx >= 0 ? faceIdx : 0];
+  const headShapeFound = HEAD_SHAPES.findIndex((h) => h.id === (avatar.headShape ?? "oval"));
+  const headShapeIdx = headShapeFound >= 0 ? headShapeFound : 0;
+  const currentHeadShape = HEAD_SHAPES[headShapeIdx];
   const currentTop = TOP_CATALOG[topIdx >= 0 ? topIdx : 0];
   const currentBottom = BOTTOM_CATALOG[bottomIdx >= 0 ? bottomIdx : 0];
   const currentShoe = SHOE_CATALOG[shoeIdx >= 0 ? shoeIdx : 0];
@@ -358,6 +361,33 @@ export function AvatarCustomizerModal({
               className="ac-arrow-btn"
               aria-label="Next face style"
               onClick={() => onChange({ faceStyle: cycleItem(FACE_STYLES, faceIdx, 1).id })}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
+          {/* 2b. Face Shape */}
+          <div className="ac-stepper-row ac-face-shape-row">
+            <button
+              type="button"
+              className="ac-arrow-btn"
+              aria-label="Previous face shape"
+              data-testid="face-shape-prev"
+              onClick={() => onChange({ headShape: cycleItem(HEAD_SHAPES, headShapeIdx, -1).id })}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <div className="ac-part-box" title={`Face Shape: ${currentHeadShape.label}`}>
+              <span className="ac-part-caption">Face Shape</span>
+              <PartIcon kind="face" />
+              <span className="ac-part-label" data-testid="face-shape-label">{currentHeadShape.label}</span>
+            </div>
+            <button
+              type="button"
+              className="ac-arrow-btn"
+              aria-label="Next face shape"
+              data-testid="face-shape-next"
+              onClick={() => onChange({ headShape: cycleItem(HEAD_SHAPES, headShapeIdx, 1).id })}
             >
               <ChevronRight size={16} />
             </button>
@@ -606,8 +636,8 @@ export function AvatarCustomizerModal({
                 </button>
               ))}
             </div>
-            <div className="ac-drawer-subtitle" style={{ marginTop: 8 }}>Head Shape</div>
-            <div className="chip-row" role="radiogroup" aria-label="Head shape">
+            <div className="ac-drawer-subtitle" style={{ marginTop: 8 }}>Face Shape</div>
+            <div className="chip-row" role="radiogroup" aria-label="Face shape">
               {HEAD_SHAPES.map((h) => (
                 <button
                   key={h.id}

@@ -1,6 +1,6 @@
 import type { EmoteId, VoteBadge } from "@studiofeed/shared";
 // Smooth 64-bit isometric Auras (outline-free, soft-shaded) shared by the in-game renderer and avatar previews.
-import { AvatarConfig, BottomStyle, Direction8, FacialHairId, GlassesId, HatId, JewelryId, resolveAvatarOutfit, ShoeStyle, TopStyle } from "@studiofeed/shared";
+import { AvatarConfig, HeadShape, BottomStyle, Direction8, FacialHairId, GlassesId, HatId, JewelryId, resolveAvatarOutfit, ShoeStyle, TopStyle } from "@studiofeed/shared";
 import type { RenderCharacter } from "./IsoRenderer";
 import { gridToWorld, shade } from "./IsoRenderer";
 import { NEW_2D_HAIR_STYLES, drawNewHair2D } from "./SculptedHair2D";
@@ -2660,6 +2660,17 @@ function drawSeatedArm(
 }
 
 // ---------- main ----------
+/** 2D fallback head contours per Face Shape (right half, crown -> chin; x/y in units of head radius R). */
+const FACE_SHAPE_2D: Partial<Record<HeadShape, [number, number][]>> = {
+  oval: [[0, -1.1], [0.5, -1.04], [0.82, -0.78], [0.94, -0.35], [0.94, 0.05], [0.86, 0.45], [0.66, 0.8], [0.36, 1.02], [0, 1.1]],
+  round: [[0, -1.0], [0.56, -0.94], [0.9, -0.66], [1.03, -0.25], [1.04, 0.12], [0.96, 0.46], [0.74, 0.74], [0.42, 0.92], [0, 0.98]],
+  square: [[0, -1.08], [0.56, -1.04], [0.86, -0.82], [0.94, -0.4], [0.95, 0.05], [0.97, 0.5], [0.95, 0.82], [0.84, 1.0], [0.5, 1.05], [0, 1.06]],
+  heart: [[0, -1.1], [0.56, -1.05], [0.9, -0.82], [1.02, -0.45], [1.0, -0.1], [0.86, 0.28], [0.64, 0.62], [0.38, 0.92], [0.12, 1.1], [0, 1.13]],
+  diamond: [[0, -1.14], [0.36, -1.08], [0.6, -0.82], [0.82, -0.46], [1.06, -0.08], [1.0, 0.22], [0.78, 0.56], [0.5, 0.88], [0.2, 1.12], [0, 1.16]],
+  long: [[0, -1.26], [0.44, -1.2], [0.68, -0.94], [0.76, -0.45], [0.77, 0.1], [0.74, 0.6], [0.66, 0.98], [0.5, 1.2], [0.26, 1.28], [0, 1.3]],
+  broad: [[0, -1.08], [0.66, -1.03], [0.98, -0.78], [1.07, -0.36], [1.09, 0.05], [1.1, 0.5], [1.06, 0.84], [0.92, 1.02], [0.54, 1.07], [0, 1.08]]
+};
+
 export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const a = ch.avatar;
   const c = gridToWorld(ch.x, ch.y);
@@ -3431,7 +3442,26 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     Q(-0.92, 0.3, -0.9, -0.12);
     ctx.closePath();
   };
-  const headPath = profile ? profileHeadPath : () => {
+  const faceShape: HeadShape = a.headShape ?? "oval";
+  const shapedHeadPath = () => {
+    // Right-half outline from crown top down to chin bottom, fractions of R: [x, y]
+    const half = FACE_SHAPE_2D[faceShape] ?? FACE_SHAPE_2D.oval!;
+    const pts: [number, number][] = [];
+    for (const [x, y] of half) pts.push([hx + x * R, hy + y * R]);
+    for (let i = half.length - 2; i >= 1; i--) pts.push([hx - half[i][0] * R, hy + half[i][1] * R]);
+    ctx.beginPath();
+    // smooth closed curve through midpoints
+    const mid = (p: [number, number], q: [number, number]): [number, number] => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    const m0 = mid(pts[pts.length - 1], pts[0]);
+    ctx.moveTo(m0[0], m0[1]);
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      const m = mid(p, q);
+      ctx.quadraticCurveTo(p[0], p[1], m[0], m[1]);
+    }
+    ctx.closePath();
+  };
+  const headPath = profile ? profileHeadPath : faceShape !== "oval" && FACE_SHAPE_2D[faceShape] ? shapedHeadPath : () => {
     ctx.beginPath();
     ctx.moveTo(hx - hrx, hy - 1);
     ctx.bezierCurveTo(hx - hrx, hy - hry * 1.25, hx + hrx, hy - hry * 1.25, hx + hrx, hy - 1);
