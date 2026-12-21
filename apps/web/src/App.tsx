@@ -93,6 +93,8 @@ import {
   getCombinedTrackLikes
 } from "./data/PlayerProfiles";
 import { findPath8, tileKey } from "./engine/Pathfinding";
+import { ThreeSceneRenderer } from "./engine/ThreeSceneRenderer";
+import { AvatarPreview3D } from "./components/AvatarPreview3D";
 import {
   drawAvatarPreview,
   drawFurnitureThumbnail,
@@ -102,6 +104,7 @@ import {
   screenDirToGrid,
   worldToGrid,
   RenderCharacter,
+  RenderOptions,
   shade,
   TILE_W,
   TILE_H
@@ -520,6 +523,8 @@ function StudioFeedWorld({
   const [viewport, setViewport] = useState({ w: window.innerWidth, h: window.innerHeight });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const threeRef = useRef<ThreeSceneRenderer | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   // ------------- simulation refs (mutated by game loop)
@@ -1235,7 +1240,8 @@ function StudioFeedWorld({
   const onCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.pointerType === "mouse" && canvasRef.current) {
       const wpt = screenToWorld(e.clientX, e.clientY);
-      const over = hitDoorAt(wpt.x, wpt.y);
+      const pickMove = threeRef.current?.pickAt(e.clientX, e.clientY);
+      const over = Boolean(pickMove?.door) || hitDoorAt(wpt.x, wpt.y);
       if (over !== doorHoverRef.current) {
         doorHoverRef.current = over;
         setDoorHover(over);
@@ -1277,11 +1283,16 @@ function StudioFeedWorld({
     }
     const wpt = screenToWorld(e.clientX, e.clientY);
 
+    const pick3d = threeRef.current?.pickAt(e.clientX, e.clientY);
     // Click any other character / NPC to open their public Player Profile Card
-    const clickedNpc = npcs.current.find((n) => {
-      const c = gridToWorld(n.x, n.y);
-      return Math.abs(wpt.x - c.x) <= 22 && wpt.y <= c.y + 8 && wpt.y >= c.y - 62;
-    });
+    const clickedNpc =
+      (pick3d?.characterId && pick3d.characterId !== "player"
+        ? npcs.current.find((n) => n.id === pick3d.characterId)
+        : undefined) ??
+      npcs.current.find((n) => {
+        const c = gridToWorld(n.x, n.y);
+        return Math.abs(wpt.x - c.x) <= 22 && wpt.y <= c.y + 8 && wpt.y >= c.y - 62;
+      });
     if (clickedNpc) {
       const whereName =
         loc.kind === "venue"
@@ -1295,7 +1306,7 @@ function StudioFeedWorld({
     }
 
     // Click the entrance door / beach gate / rooftop penthouse door to leave
-    if (hitDoorAt(wpt.x, wpt.y)) {
+    if (pick3d?.door || hitDoorAt(wpt.x, wpt.y)) {
       if (selectedRef.current) setSelectedFurn(null);
       if (selectedVenuePropRef.current) setSelectedVenuePropId(null);
       leaveStageOrQueue(true);
@@ -1596,24 +1607,39 @@ function StudioFeedWorld({
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
+    let threeRenderer: ThreeSceneRenderer | null = null;
+    if (canvasRef.current) {
+      try {
+        threeRenderer = new ThreeSceneRenderer(canvasRef.current);
+        threeRef.current = threeRenderer;
+        (window as unknown as { __studiofeed3D?: boolean }).__studiofeed3D = true;
+      } catch (err) {
+        console.warn("WebGL 3D unavailable, falling back to 2D IsoRenderer:", err);
+        threeRenderer = null;
+        threeRef.current = null;
+        (window as unknown as { __studiofeed3D?: boolean }).__studiofeed3D = false;
+      }
+    }
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const canvas = canvasRef.current;
       if (canvas) {
         const rect = canvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const pw = Math.round(rect.width * dpr);
         const ph = Math.round(rect.height * dpr);
-        if (canvas.width !== pw || canvas.height !== ph) {
-          canvas.width = pw;
-          canvas.height = ph;
-        }
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
+        const ctx = threeRenderer ? null : canvas.getContext("2d");
+        if (!threeRenderer && ctx) {
+          if (canvas.width !== pw || canvas.height !== ph) {
+            canvas.width = pw;
+            canvas.height = ph;
+          }
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = "high";
+        }
+        if (threeRenderer || ctx) {
           const p = player.current;
           const speed = 3.4; // tiles / sec
           let vx = 0;
@@ -1817,7 +1843,7 @@ function StudioFeedWorld({
             }
           }
 
-          renderScene(ctx, rect.width, rect.height, {
+          const sceneOpts: RenderOptions = {
             layout: layoutRef.current,
             scene: venue ? { type: "venue", venue } : { type: "private", accent: "#a855f7" },
             furniture,
@@ -1848,13 +1874,35 @@ function StudioFeedWorld({
             stagePerformerId: stagePerformerRef.current?.id ?? null,
             roomStyle: activeRoomObj?.style ?? DEFAULT_ROOM_STYLE,
             unlockedPlaques: unlockedPlaquesNow
-          });
+          };
+          if (threeRenderer) {
+            const ov = overlayCanvasRef.current;
+            let octx: CanvasRenderingContext2D | null = null;
+            if (ov) {
+              if (ov.width !== pw || ov.height !== ph) {
+                ov.width = pw;
+                ov.height = ph;
+              }
+              octx = ov.getContext("2d");
+              if (octx) octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+            threeRenderer.render(rect.width, rect.height, sceneOpts, octx);
+          } else if (ctx) {
+            renderScene(ctx, rect.width, rect.height, sceneOpts);
+          }
         }
       }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (threeRenderer) {
+        threeRenderer.dispose();
+        threeRenderer = null;
+        threeRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -2365,6 +2413,7 @@ function StudioFeedWorld({
         onPointerUp={onCanvasPointerUp}
         onPointerCancel={() => (pointerDown.current = null)}
       />
+      <canvas ref={overlayCanvasRef} className="game-canvas-overlay" />
 
       {/* Top HUD */}
       <div className="top-hud">
@@ -3786,7 +3835,7 @@ function AvatarCustomizer({
   return (
     <div className="avatar-customizer">
       <div className="avatar-preview-wrap">
-        <AvatarPreview avatar={avatar} facing={facing} />
+        <AvatarPreview3D avatar={avatar} facing={facing} />
         <div className="avatar-preview-actions">
           <button
             type="button"
