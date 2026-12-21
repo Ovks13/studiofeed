@@ -36,7 +36,7 @@ export interface VenueInfo {
   city: string;
   country: string;
   tagline: string;
-  vibe: 'rooftop' | 'beach' | 'underground' | 'lounge';
+  vibe: 'rooftop' | 'beach' | 'outdoor' | 'underground' | 'lounge';
   accentColor: string;
   secondaryColor: string;
   skyTop: string;
@@ -52,11 +52,11 @@ export interface VenueInfo {
 export const VENUES: VenueInfo[] = [
   {
     id: 'bangkok-nightlife',
-    name: 'Bangkok Sky Market',
+    name: 'Bangkok Riverside Night Terrace',
     city: 'Bangkok, Thailand',
     country: 'Thailand',
-    tagline: 'Silom & Thonglor rooftop club perched above glowing night-market lanterns, temple-spire skyline & Songkran mist.',
-    vibe: 'rooftop',
+    tagline: 'Open-air Chao Phraya riverside night terrace with Thai sala canopies, golden lantern strings, long-tail boats & night-market stalls.',
+    vibe: 'outdoor',
     accentColor: '#f59e0b',
     secondaryColor: '#ec4899',
     skyTop: '#0d0921',
@@ -66,14 +66,14 @@ export const VENUES: VenueInfo[] = [
     stageAccent: '#fbbf24',
     baseCrowd: 74,
     signage: ['SILOM SKYLINE · THONGLOR NIGHTS', 'NIGHT MARKET BEATS'],
-    themeTags: ['Rooftop Club', 'Night Market', 'Songkran Glow']
+    themeTags: ['Outdoor', 'Riverside Terrace', 'Thai Sala & Lanterns']
   },
   {
     id: 'berlin-underground',
-    name: 'Berlin Concrete Basement',
+    name: 'Berlin Underground U-Bahn Club',
     city: 'Berlin, Germany',
     country: 'Germany',
-    tagline: 'Raw monolithic concrete warehouse rave with steel catwalks, deep sub-bass sound system & 48H marathon energy.',
+    tagline: 'Underground U-Bahn station platform club with checkered ceramic tiles, sunken tracks, brutalist concrete columns, transit signs & red/amber industrial strobes.',
     vibe: 'underground',
     accentColor: '#22d3ee',
     secondaryColor: '#f59e0b',
@@ -84,14 +84,14 @@ export const VENUES: VenueInfo[] = [
     stageAccent: '#22d3ee',
     baseCrowd: 68,
     signage: ['KRAFTWERK BASEMENT · 48H MARATHON', 'BERLIN RAW SOUND'],
-    themeTags: ['Warehouse Rave', '48H Marathon', 'Deep Sub-Bass']
+    themeTags: ['Underground', 'U-Bahn Platform', 'Brutalist Concrete']
   },
   {
     id: 'ibiza-superclub',
-    name: 'Ibiza Sunset Terrace',
+    name: 'Ibiza White Beach Club',
     city: 'Ibiza, Spain',
     country: 'Spain',
-    tagline: 'Whitewashed Mediterranean beachside superclub terrace, palm VIP cabanas & Balearic house/techno residency stage.',
+    tagline: 'Mediterranean white-and-azure beach club on warm sand beside the foaming shoreline, with a thatched stage canopy, striped umbrellas, cabanas & palms.',
     vibe: 'beach',
     accentColor: '#fb923c',
     secondaryColor: '#38bdf8',
@@ -102,7 +102,7 @@ export const VENUES: VenueInfo[] = [
     stageAccent: '#fb923c',
     baseCrowd: 65,
     signage: ['SUNSET RESIDENCY · IBIZA TERRACE', 'HOUSE & TECHNO ALL NIGHT'],
-    themeTags: ['Superclub Terrace', 'House & Techno', 'VIP Cabanas']
+    themeTags: ['Beach', 'Mediterranean White & Azure', 'Striped Umbrellas']
   },
   {
     id: 'rio-carnival',
@@ -124,11 +124,11 @@ export const VENUES: VenueInfo[] = [
   },
   {
     id: 'nyc-boroughs',
-    name: 'NYC Borough Listening Room',
+    name: 'NYC Manhattan Rooftop',
     city: 'New York City, USA',
     country: 'USA',
-    tagline: 'Acoustic wood & brick listening bar, vinyl-record wall shelving, velvet booths & all-night borough DJ stage.',
-    vibe: 'lounge',
+    tagline: 'Elevated Manhattan rooftop deck under the open night sky, ringed by stone parapets & railings, with brick neighbors and water towers below and a glowing Midtown skyline.',
+    vibe: 'rooftop',
     accentColor: '#f59e0b',
     secondaryColor: '#38bdf8',
     skyTop: '#0b132b',
@@ -138,7 +138,7 @@ export const VENUES: VenueInfo[] = [
     stageAccent: '#fbbf24',
     baseCrowd: 62,
     signage: ['BOROUGH LISTENING ROOM', 'ALL-NIGHT VINYL & LIVE'],
-    themeTags: ['Listening Bar', 'Speakeasy Loft', 'All-Night DJs']
+    themeTags: ['Rooftop', 'Manhattan Skyline', 'Water Towers']
   },
   {
     id: 'las-vegas-strip',
@@ -163,7 +163,7 @@ export const VENUES: VenueInfo[] = [
     name: 'Shibuya Neon Sky',
     city: 'Tokyo, Japan',
     country: 'Japan',
-    tagline: 'Shibuya cyber-neon rooftop & izakaya courtyard framed by sakura cherry-blossom trees, chochin lanterns & crosswalk dancefloor.',
+    tagline: 'Elevated Shibuya rooftop deck high above the neon Tokyo skyline, with concrete parapet ledges, sakura trees, chochin lanterns & a crosswalk dancefloor.',
     vibe: 'rooftop',
     accentColor: '#f43f5e',
     secondaryColor: '#22d3ee',
@@ -174,14 +174,14 @@ export const VENUES: VenueInfo[] = [
     stageAccent: '#f43f5e',
     baseCrowd: 78,
     signage: ['渋谷ナイト · SHIBUYA NIGHTS', '東京サウンド · TOKYO SOUND'],
-    themeTags: ['Shibuya Rooftop', 'Sakura Courtyard', 'Neon Nightlife']
+    themeTags: ['Rooftop', 'Shibuya Neon Skyline', 'Sakura & Lanterns']
   },
   {
     id: 'miami-wynwood',
-    name: 'Miami Wynwood Pool Club',
-    city: 'Miami, USA',
+    name: 'Miami Beach Art Deco Club',
+    city: 'Miami Beach, USA',
     country: 'USA',
-    tagline: 'Open-air Wynwood street-art mural courtyard & South Beach glowing pool deck with neon palms & Latin rhythms.',
+    tagline: 'Pastel Art Deco neon Miami Beach club on warm sand by the ocean surf, with a stepped pastel stage canopy, pink-striped umbrellas, beach cabanas, palms & a lifeguard tower.',
     vibe: 'beach',
     accentColor: '#ec4899',
     secondaryColor: '#06b6d4',
@@ -192,7 +192,7 @@ export const VENUES: VenueInfo[] = [
     stageAccent: '#f472b6',
     baseCrowd: 67,
     signage: ['WYNWOOD OPEN-AIR · SOUTH BEACH', 'LATIN RHYTHMS & POOL CLUB'],
-    themeTags: ['Mural Courtyard', 'Latin Rhythms', 'Pool Club']
+    themeTags: ['Beach', 'Miami Beach', 'Pastel Art Deco Neon']
   },
   {
     id: 'mexico-city-roma-plaza',
@@ -210,7 +210,7 @@ export const VENUES: VenueInfo[] = [
     stageAccent: '#f59e0b',
     baseCrowd: 63,
     signage: ['CDMX · NOCHES DE ROMA', 'MÉXICO SONIDO · EN VIVO'],
-    themeTags: ['Rooftop Terrace', 'Papel Picado', 'Talavera & Terracotta']
+    themeTags: ['Rooftop', 'Papel Picado', 'Talavera & Terracotta']
   },
   {
     id: 'seoul-hongdae-night',
@@ -235,8 +235,8 @@ export const VENUES: VenueInfo[] = [
     name: 'Sydney Harbour & Bondi Deck',
     city: 'Sydney, Australia',
     country: 'Australia',
-    tagline: 'Harbourside sunset terrace & Bondi coastal club framed by sculpted white sail canopies, golden timber decks & bay cabanas.',
-    vibe: 'beach',
+    tagline: 'Open-air Harbour Deck with coastal timber boardwalk, white shade sails, sandstone planters & balustrades overlooking the harbour water.',
+    vibe: 'outdoor',
     accentColor: '#38bdf8',
     secondaryColor: '#fbbf24',
     skyTop: '#0b2239',
@@ -246,14 +246,14 @@ export const VENUES: VenueInfo[] = [
     stageAccent: '#38bdf8',
     baseCrowd: 69,
     signage: ['HARBOUR BEATS · SYDNEY', 'BONDI SUNSET DECK'],
-    themeTags: ['Harbour Deck', 'Bondi Sunset', 'Sail Canopies']
+    themeTags: ['Outdoor', 'Harbour Deck', 'Shade Sails']
   },
   {
     id: 'london-soho-arches',
-    name: 'London Soho & East End Arches',
+    name: 'London Underground Arches Club',
     city: 'London, England',
     country: 'United Kingdom',
-    tagline: 'Victorian red-brick railway arches & Soho late-night music club with iron trusses, glowing neon marquees & leather booths.',
+    tagline: 'Underground London station platform & vaulted Victorian brick railway arches with checkered tiles, sunken tracks, transit signs, turnstiles & street-art murals.',
     vibe: 'underground',
     accentColor: '#ef4444',
     secondaryColor: '#f59e0b',
@@ -264,7 +264,7 @@ export const VENUES: VenueInfo[] = [
     stageAccent: '#ef4444',
     baseCrowd: 72,
     signage: ['SOHO LATE NIGHT · LONDON', 'EAST END ARCHES'],
-    themeTags: ['Railway Arches', 'Soho Neon', 'Sound System']
+    themeTags: ['Underground', 'Station Platform', 'Victorian Brick Arches']
   },
   {
     id: 'iceland-aurora-lagoon',

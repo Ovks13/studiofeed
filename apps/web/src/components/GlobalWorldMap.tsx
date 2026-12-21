@@ -141,6 +141,7 @@ const VENUE_PINS: VenuePinMeta[] = [
 const VIBE_LABELS: Record<VenueInfo["vibe"], string> = {
   rooftop: "Open-Air Rooftop",
   beach: "Beachfront Stage",
+  outdoor: "Open-Air Outdoor",
   underground: "Underground Club",
   lounge: "Music Lounge"
 };

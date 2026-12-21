@@ -19,6 +19,7 @@ import {
 } from "./ThreeAuraBuilder";
 import { buildFurnitureMesh, buildVenuePropMesh } from "./ThreeFurnitureBuilder";
 import { VENUE_CULTURE, buildVenueCultureLandmarks, makeVenueFloorTexture } from "./VenueCultureBuilder";
+import { buildVenueArchetype } from "./VenueArchetypeBuilder";
 
 const FURN_BY_ID = new Map<string, FurnitureItem>(FURNITURE_CATALOG.map((f) => [f.id, f]));
 const STAGE_Y = 0.48;
@@ -898,6 +899,7 @@ export class ThreeSceneRenderer {
       this.buildDjStageRig(stageMinX, stageMaxX, stageMaxY, screenLabel, culture ? culture.stageAccent : accent);
       if (venue) {
         this.roomGroup.add(buildVenueCultureLandmarks(venue.id));
+        this.roomGroup.add(buildVenueArchetype(venue.id));
       }
       this.accentLight1.position.set(scx, STAGE_Y + 3.4, 2.5);
       this.accentLight2.position.set(scx + 5, STAGE_Y + 3.0, 5.5);

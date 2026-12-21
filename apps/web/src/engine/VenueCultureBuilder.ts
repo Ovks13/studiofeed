@@ -229,7 +229,23 @@ export function makeVenueFloorTexture(venueId: VenueId): THREE.CanvasTexture {
       ctx.closePath();
       ctx.fill();
     }
-  } else if (venueId === "bangkok-nightlife" || venueId === "nyc-boroughs") {
+  } else if (venueId === "nyc-boroughs") {
+    // NYC rooftop: clean warm grey rooftop paver tiles
+    ctx.fillStyle = "#8f8a84";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 64) {
+      for (let x = 0; x < 256; x += 64) {
+        ctx.fillStyle = ((x + y) / 64) % 2 === 0 ? "#9a948c" : "#87817a";
+        ctx.fillRect(x + 3, y + 3, 58, 58);
+      }
+    }
+    ctx.strokeStyle = "rgba(40,36,32,0.45)";
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 256; i += 64) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+    }
+  } else if (venueId === "bangkok-nightlife") {
     // Warm teak rooftop / Manhattan loft hardwood planks
     ctx.strokeStyle = "rgba(0,0,0,0.28)";
     ctx.lineWidth = 2;
@@ -247,6 +263,17 @@ export function makeVenueFloorTexture(venueId: VenueId): THREE.CanvasTexture {
       ctx.stroke();
     }
   } else if (venueId === "berlin-underground") {
+    // Underground U-Bahn station: light-and-grey checkered ceramic station floor tiles
+    for (let y = 0; y < 256; y += 32) {
+      for (let x = 0; x < 256; x += 32) {
+        ctx.fillStyle = ((x + y) / 32) % 2 === 0 ? "#d4d4d8" : "#8b8f98";
+        ctx.fillRect(x, y, 32, 32);
+        ctx.strokeStyle = "rgba(60,60,66,0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 0.75, y + 0.75, 30.5, 30.5);
+      }
+    }
+  } else if ((venueId as string) === "__never_berlin__") {
     // Raw industrial concrete slabs with dark expansion seams
     ctx.strokeStyle = "#111827";
     ctx.lineWidth = 4;
@@ -350,6 +377,17 @@ export function makeVenueFloorTexture(venueId: VenueId): THREE.CanvasTexture {
       }
     }
   } else if (venueId === "london-soho-arches") {
+    // London Underground station: cream-and-grey checkered ceramic platform tiles
+    for (let y = 0; y < 256; y += 32) {
+      for (let x = 0; x < 256; x += 32) {
+        ctx.fillStyle = ((x + y) / 32) % 2 === 0 ? "#e7e0cf" : "#9a948a";
+        ctx.fillRect(x, y, 32, 32);
+        ctx.strokeStyle = "rgba(80,60,50,0.3)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 0.75, y + 0.75, 30.5, 30.5);
+      }
+    }
+  } else if ((venueId as string) === "__never_london__") {
     // Dutch courtyard cobbles / Budapest weathered Austro-Hungarian brick pavers
     ctx.strokeStyle = "rgba(0,0,0,0.35)";
     ctx.lineWidth = 2;
@@ -1075,11 +1113,11 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
         g.add(flag);
       }
     };
-    bannerString(16.5, 5.6, 33.5, 5.6, 5.9, 0.7, 0);
-    bannerString(12.5, 9.5, 12.5, 24.5, 5.7, 0.65, 3);
-    bannerString(37.5, 9.5, 37.5, 24.5, 5.7, 0.65, 5);
-    bannerString(14.0, 26.5, 36.0, 26.5, 5.8, 0.75, 2);
-    bannerString(15.0, 17.5, 35.0, 17.5, 6.0, 0.75, 6);
+    bannerString(16.5, 5.6, 33.5, 5.6, 6.9, 0.7, 0);
+    bannerString(12.5, 9.5, 12.5, 24.5, 6.7, 0.65, 3);
+    bannerString(37.5, 9.5, 37.5, 24.5, 6.7, 0.65, 5);
+    bannerString(14.0, 26.5, 36.0, 26.5, 6.8, 0.75, 2);
+    bannerString(15.0, 17.5, 35.0, 17.5, 7.0, 0.75, 6);
 
     // --- Talavera cobalt, white & gold ceramic fountain centerpiece on the east terrace ---
     const fountain = new THREE.Group();

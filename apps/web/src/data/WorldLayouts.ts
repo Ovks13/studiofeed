@@ -112,6 +112,9 @@ export function buildVenueLayout(
     venueId === "mexico-city-roma-plaza" ||
     venueId === "las-vegas-strip" ||
     venueId === "sydney-harbour-deck" ||
+    venueId === "tokyo-shibuya-sky" ||
+    venueId === "nyc-boroughs" ||
+    venueId === "bangkok-nightlife" ||
     venueId === "iceland-aurora-lagoon";
 
   // 50x50 expansive public venue grid
@@ -146,16 +149,13 @@ export function buildVenueLayout(
         else if ((x === 18 || x === 31) && y >= 6 && y <= 38) kind = "accent";
         else if (y === 16 && x >= 12 && x <= 37) kind = "accent";
       } else if (venueId === "ibiza-superclub") {
-        // Ibiza: Cliffside Mediterranean ocean edge (west) + sweeping turquoise infinity pool + sunset terrace
-        if (x <= 3) {
+        // Ibiza: Mediterranean white-and-azure beach club — foaming shoreline along the front-left edges, warm sand floor
+        if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27)) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
-        } else if (x === 4 || x === 5) kind = "deck";
-        else if (x >= 6 && x <= 13 && y >= 6 && y <= 17) {
-          kind = "water";
-          blocked.add(tileKey(x, y));
         } else if (x >= 19 && x <= 31 && y >= 6 && y <= 13) kind = "dancefloor";
-        else if (y >= 38) kind = "sand";
+        else if (x >= 46 || (y <= 1 && x >= 12)) kind = "accent";
+        else kind = "sand";
       } else if (venueId === "rio-carnival") {
         // Rio: Copacabana mosaic plaza + circular Carnival dancefloor + southern golden beach & ocean surf
         const dist = Math.hypot(x - 24.5, y - 10);
@@ -196,14 +196,14 @@ export function buildVenueLayout(
           kind = "deck";
         }
       } else if (venueId === "miami-wynwood") {
-        // Miami: South Beach turquoise resort pool (west) + Art Deco chevron dancefloor + Wynwood mural east deck
-        if (x >= 9 && x <= 15 && y >= 8 && y <= 16) {
-          kind = "water";
+        // Miami Beach: pastel Art Deco beach club — foaming shoreline along the front-left edges, warm sand floor
+        if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27)) {
+          kind = "ocean";
           blocked.add(tileKey(x, y));
-        } else if (x >= 8 && x <= 16 && y >= 7 && y <= 17) kind = "deck";
+        } else if (x >= 8 && x <= 16 && y >= 7 && y <= 17) kind = "sand";
         else if (x >= 19 && x <= 30 && y >= 6 && y <= 14) kind = "dancefloor";
-        else if (y >= 36) kind = "sand";
-        else if (x >= 36 && x <= 44 && y >= 8 && y <= 20) kind = "accent";
+        else if (x >= 46 || (y <= 1 && x >= 12)) kind = "accent";
+        else kind = "sand";
       } else if (venueId === "mexico-city-roma-plaza") {
         // Mexico City: CDMX Roma rooftop terrace — sunken central mosaic dancefloor ringed by talavera tile borders,
         // terracotta colonnade terrace strips along both sides & ochre terrace bands front and back.

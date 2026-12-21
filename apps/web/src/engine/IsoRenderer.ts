@@ -348,6 +348,11 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
 // ---------- atmospheric backdrop ----------
 function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, opts: RenderOptions) {
   const v0 = opts.scene.type === "venue" ? opts.scene.venue : null;
+  if (v0 && v0.vibe === "outdoor") {
+    drawCelCity(ctx, w, h, opts.time, v0.id === "bangkok-nightlife" ? "la" : "ny");
+    drawCityBackdropAccents(ctx, w, h, opts.time, v0.id);
+    return;
+  }
   if (v0 && v0.vibe === "rooftop") {
     const kind = v0.id === "bangkok-nightlife" ? "la" : "ny";
     drawCelCity(ctx, w, h, opts.time, kind);
@@ -4070,8 +4075,10 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
   ctx.scale(zoom, zoom);
   ctx.translate(-camScreen.x, -camScreen.y);
 
-  const isRooftopScene = theme.style === "bangkok" || theme.style === "vegas" || theme.style === "amsterdam";
-  const isBeachScene = theme.style === "ibiza" || theme.style === "rio" || theme.style === "miami" || theme.style === "cdmx";
+  const previewVenueId = opts.scene.type === "venue" ? opts.scene.venue.id : null;
+  const isRooftopScene =
+    theme.style === "vegas" || theme.style === "amsterdam" || theme.style === "cdmx" || previewVenueId === "nyc-boroughs";
+  const isBeachScene = theme.style === "ibiza" || theme.style === "rio" || theme.style === "miami";
 
   if (isBeachScene) drawBeachSurround(ctx, layout, theme, opts.time);
 
