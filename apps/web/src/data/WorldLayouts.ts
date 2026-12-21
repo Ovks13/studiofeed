@@ -109,7 +109,7 @@ export function buildVenueLayout(
     venueId === "ibiza-superclub" ||
     venueId === "rio-carnival" ||
     venueId === "miami-wynwood" ||
-    venueId === "barcelona-mediterranean" ||
+    venueId === "mexico-city-roma-plaza" ||
     venueId === "las-vegas-strip" ||
     venueId === "sydney-harbour-deck" ||
     venueId === "iceland-aurora-lagoon";
@@ -204,15 +204,22 @@ export function buildVenueLayout(
         else if (x >= 19 && x <= 30 && y >= 6 && y <= 14) kind = "dancefloor";
         else if (y >= 36) kind = "sand";
         else if (x >= 36 && x <= 44 && y >= 8 && y <= 20) kind = "accent";
-      } else if (venueId === "barcelona-mediterranean") {
-        // Barcelona: Oval Gaudí dancefloor + diagonal sea-breeze boardwalk + Mediterranean beach & cove (east)
-        const oval = Math.pow((x - 24.5) / 6.2, 2) + Math.pow((y - 10) / 4.4, 2);
-        if (oval <= 1) kind = "dancefloor";
-        else if (x >= 45) {
-          kind = "ocean";
-          blocked.add(tileKey(x, y));
-        } else if (x >= 38) kind = "sand";
-        else if (Math.abs(x - (16 + Math.floor(y * 0.55))) <= 1 && y >= 14 && y <= 36) kind = "deck";
+      } else if (venueId === "mexico-city-roma-plaza") {
+        // Mexico City: CDMX Roma rooftop terrace — sunken central mosaic dancefloor ringed by talavera tile borders,
+        // terracotta colonnade terrace strips along both sides & ochre terrace bands front and back.
+        const cdmxOval = Math.pow((x - 24.5) / 6.4, 2) + Math.pow((y - 10.5) / 4.6, 2);
+        const cdmxRing = Math.pow((x - 24.5) / 8.2, 2) + Math.pow((y - 10.5) / 6.2, 2);
+        if (cdmxOval <= 1) {
+          kind = "dancefloor";
+        } else if (cdmxRing <= 1) {
+          kind = "accent";
+        } else if ((x >= 4 && x <= 7) || (x >= 42 && x <= 45)) {
+          if (y >= 6 && y <= 44) kind = "deck";
+        } else if ((y >= 45 && y <= 47 && x >= 8 && x <= 41) || (y === 5 && ((x >= 9 && x <= 17) || (x >= 33 && x <= 40)))) {
+          kind = "deck";
+        } else if ((x === 9 || x === 40) && y >= 20 && y <= 42 && y % 3 === 0) {
+          kind = "accent";
+        }
       } else if (venueId === "seoul-hongdae-night") {
         // Seoul: Hongdae curved-edge LED K-club center dancefloor + modern hanok courtyard timber decks!
         const kCurve = Math.pow((x - 24.5) / 6.8, 2) + Math.pow((y - 10) / 4.6, 2);
@@ -440,22 +447,29 @@ export function buildVenueLayout(
     for (const [px, py] of [[15, 5], [34, 5], [8, 19], [38, 19], [16, 33], [33, 33]] as [number, number][]) {
       addProp({ id: "mia-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
     }
-  } else if (venueId === "barcelona-mediterranean") {
-    for (const [lx, ly, facing] of [
-      [14, 13, "NE"], [15, 17, "NE"], [20, 18, "N"], [24, 18, "N"], [28, 18, "N"],
-      [33, 14, "NW"], [34, 18, "NW"], [35, 23, "NW"], [39, 16, "NW"], [39, 21, "NW"]
+  } else if (venueId === "mexico-city-roma-plaza") {
+    // CDMX Roma Rooftop: terracotta / turquoise talavera / marigold lounge sofas facing the stage, mixed chairs, rooftop bars
+    for (const [gx, gy, facing] of [
+      [13, 9, "NE"], [12, 16, "NE"], [12, 22, "NE"],
+      [34, 9, "NW"], [35, 16, "NW"], [35, 22, "NW"],
+      [18, 20, "N"], [28, 20, "N"], [19, 27, "N"], [27, 27, "N"]
     ] as [number, number, Direction8][]) {
-      addProp({ id: "bcn-lng-" + lx + "-" + ly, kind: "lounge", x: lx, y: ly, sittable: true, facing, seat: "lounger" });
+      addMultiSeat(props, blocked, "cdmx-sofa-" + gx + "-" + gy, [[gx, gy], [gx + 1, gy], [gx + 2, gy]], facing, "couch");
+      addProp({ id: "cdmx-tbl-" + gx + "-" + gy, kind: "table", x: gx + 1, y: gy + 1, table: (gx + gy) % 2 === 0 ? "teak" : "marble" });
     }
-    for (const [cx, cy, facing] of [
-      [10, 21, "NE"], [17, 23, "N"], [26, 23, "N"], [33, 28, "NW"], [22, 30, "N"]
-    ] as [number, number, Direction8][]) {
-      addMultiSeat(props, blocked, "bcn-cab-" + cx + "-" + cy, [[cx, cy], [cx + 1, cy]], facing, "cabana");
-      addProp({ id: "bcn-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "teak" });
+    for (const [sx, sy, seat, facing] of [
+      [17, 17, "bistro", "NE"], [32, 17, "chrome", "NW"], [20, 23, "ottoman", "N"], [29, 23, "pouf", "N"],
+      [16, 24, "chrome", "NE"], [33, 24, "bistro", "NW"], [22, 31, "pouf", "N"], [27, 31, "ottoman", "N"]
+    ] as [number, number, VenueProp["seat"], Direction8][]) {
+      addProp({ id: "cdmx-mix-" + sx + "-" + sy, kind: "lounge", x: sx, y: sy, sittable: true, facing, seat });
     }
-    addProp({ id: "bar-rambla", kind: "bar", x: 8, y: 12 });
-    for (const [px, py] of [[15, 5], [34, 5], [11, 16], [37, 11], [37, 26], [16, 30]] as [number, number][]) {
-      addProp({ id: "bcn-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+    addProp({ id: "bar-roma", kind: "bar", x: 8, y: 13 });
+    addProp({ id: "bar-cdmx", kind: "bar", x: 41, y: 13 });
+    for (const [lx, ly] of [[15, 5], [34, 5], [11, 27], [38, 27], [17, 33], [32, 33]] as [number, number][]) {
+      addProp({ id: "cdmx-lamp-" + lx + "-" + ly, kind: "lamp", x: lx, y: ly });
+    }
+    for (const [px, py] of [[10, 7], [39, 7], [10, 36], [39, 36]] as [number, number][]) {
+      addProp({ id: "cdmx-plant-" + px + "-" + py, kind: "plant", x: px, y: py });
     }
   } else if (venueId === "seoul-hongdae-night") {
     for (const [gx, gy, facing] of [
@@ -545,8 +559,8 @@ export function buildVenueLayout(
 
   // Mix in slatted bistro chairs, chrome café chairs, ottomans & woven poufs near the front lounges across all venues!
   const mixSpots: [number, number, VenueProp["seat"]][] = [
-    [17, 12, venueId === "tokyo-shibuya-sky" || venueId === "barcelona-mediterranean" || venueId === "nyc-boroughs" ? "bistro" : "chrome"],
-    [32, 12, venueId === "tokyo-shibuya-sky" || venueId === "barcelona-mediterranean" ? "bistro" : "chrome"],
+    [17, 12, venueId === "tokyo-shibuya-sky" || venueId === "mexico-city-roma-plaza" || venueId === "nyc-boroughs" ? "bistro" : "chrome"],
+    [32, 12, venueId === "tokyo-shibuya-sky" || venueId === "mexico-city-roma-plaza" ? "bistro" : "chrome"],
     [18, 15, "ottoman"],
     [31, 15, "pouf"]
   ];
@@ -724,18 +738,18 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       tops: ["#ec4899", "#06b6d4", "#f8fafc", "#facc15"],
       hats: ["snapback", "none", "backwards-snapback", "none"]
     },
-    "barcelona-mediterranean": {
-      names: ["Marc", "Laia", "Pau", "Clara"],
+    "mexico-city-roma-plaza": {
+      names: ["Mateo", "Sofía", "Diego", "Valentina"],
       lines: [
-        ["Late-starting Mediterranean nights under sandstone arches!", "Join the coastal stage queue whenever you're ready."],
-        ["Up next on the Indie & Electronic Plaza — warm twilight synths!", "That sea breeze off the boardwalk feels amazing."],
-        ["Take a seat on the terrace sofa — awesome view of the stage!", "Amber and electric-blue lights over the coast."],
-        ["The night is just getting started in Barcelona!"]
+        ["¡Bienvenidos a la azotea de la Roma! Papel picado overhead and the CDMX skyline glowing.", "Hop in the stage queue — the rooftop crowd is ready for your set!"],
+        ["Next up on the Escenario Central — bringing cumbia electrónica and live horns!", "Everyone gets 30 seconds on the rooftop deck, so make it count."],
+        ["Hay lugar en el sofá de la terraza — come sit with a view of the stage!", "The talavera fountain and bougainvillea look beautiful tonight."],
+        ["Noches de Roma are the best in Mexico City. ¿Qué vas a tocar?"]
       ],
-      skin: ["#e6b896", "#f1c7a6", "#d89b6a", "#e8b48c"],
-      hair: ["wavy", "ponytail", "slick", "bob"],
-      hairCol: ["#291810", "#452414", "#18181b", "#5c341f"],
-      tops: ["#38bdf8", "#f59e0b", "#1e293b", "#f43f5e"],
+      skin: ["#c98b5b", "#d89b6a", "#b57445", "#e6b896"],
+      hair: ["slick", "long", "fade", "wavy"],
+      hairCol: ["#18181b", "#291810", "#1c1917", "#3b2314"],
+      tops: ["#c2410c", "#14b8a6", "#facc15", "#db2777"],
       hats: ["none", "none", "fedora", "cap"]
     },
     "seoul-hongdae-night": {

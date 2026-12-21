@@ -131,7 +131,7 @@ const VENUE_PINS: VenuePinMeta[] = [
   { id: "las-vegas-strip", lon: -115.14, lat: 36.17, shortLabel: "Las Vegas", region: "Southwest, USA", labelDx: -12, labelDy: 4, anchor: "end" },
   { id: "tokyo-shibuya-sky", lon: 139.69, lat: 35.68, shortLabel: "Tokyo", region: "East Asia", labelDx: 12, labelDy: 6, anchor: "start" },
   { id: "miami-wynwood", lon: -80.19, lat: 25.76, shortLabel: "Miami", region: "South Florida, USA", labelDx: 12, labelDy: 12, anchor: "start" },
-  { id: "barcelona-mediterranean", lon: 2.17, lat: 41.39, shortLabel: "Barcelona", region: "Mediterranean Coast", labelDx: -13, labelDy: 2, anchor: "end" },
+  { id: "mexico-city-roma-plaza", lon: -99.13, lat: 19.43, shortLabel: "Mexico City", region: "Central Mexico", labelDx: 12, labelDy: 6, anchor: "start" },
   { id: "seoul-hongdae-night", lon: 126.98, lat: 37.57, shortLabel: "Seoul", region: "East Asia", labelDx: -12, labelDy: -8, anchor: "end" },
   { id: "sydney-harbour-deck", lon: 151.21, lat: -33.87, shortLabel: "Sydney", region: "Australia & Oceania", labelDx: -12, labelDy: -6, anchor: "end" },
   { id: "london-soho-arches", lon: -0.13, lat: 51.51, shortLabel: "London", region: "United Kingdom", labelDx: -12, labelDy: -2, anchor: "end" },

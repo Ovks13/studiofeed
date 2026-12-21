@@ -22,7 +22,7 @@ export type VenueId =
   | 'las-vegas-strip'
   | 'tokyo-shibuya-sky'
   | 'miami-wynwood'
-  | 'barcelona-mediterranean'
+  | 'mexico-city-roma-plaza'
   | 'seoul-hongdae-night'
   | 'sydney-harbour-deck'
   | 'london-soho-arches'
@@ -195,22 +195,22 @@ export const VENUES: VenueInfo[] = [
     themeTags: ['Mural Courtyard', 'Latin Rhythms', 'Pool Club']
   },
   {
-    id: 'barcelona-mediterranean',
-    name: 'Barcelona Coastal Plaza',
-    city: 'Barcelona, Spain',
-    country: 'Spain',
-    tagline: 'Late-starting Mediterranean beachfront plaza with sandstone arches, sea-breeze boardwalk & indie/electronic stage.',
-    vibe: 'beach',
-    accentColor: '#38bdf8',
-    secondaryColor: '#f59e0b',
-    skyTop: '#0f172a',
-    skyBottom: '#1e4e6e',
-    floorPrimary: '#d4c3a8',
-    floorSecondary: '#c7b598',
-    stageAccent: '#38bdf8',
-    baseCrowd: 61,
-    signage: ['MEDITERRANEAN NIGHTS · COASTAL STAGE', 'INDIE & ELECTRONIC PLAZA'],
-    themeTags: ['Beachfront Club', 'Coastal Festival', 'Late Nights']
+    id: 'mexico-city-roma-plaza',
+    name: 'CDMX Roma Rooftop',
+    city: 'Mexico City, Mexico',
+    country: 'Mexico',
+    tagline: 'Elevated Roma rooftop terrace under a starry night sky with papel picado banners, talavera ceramic accents, terracotta colonnade arches & a distant CDMX skyline.',
+    vibe: 'rooftop',
+    accentColor: '#f59e0b',
+    secondaryColor: '#14b8a6',
+    skyTop: '#070a1f',
+    skyBottom: '#1e1b4b',
+    floorPrimary: '#c2703f',
+    floorSecondary: '#b5653a',
+    stageAccent: '#f59e0b',
+    baseCrowd: 63,
+    signage: ['CDMX · NOCHES DE ROMA', 'MÉXICO SONIDO · EN VIVO'],
+    themeTags: ['Rooftop Terrace', 'Papel Picado', 'Talavera & Terracotta']
   },
   {
     id: 'seoul-hongdae-night',
@@ -291,6 +291,7 @@ export const VENUE_IDS = new Set<string>(VENUES.map((v) => v.id));
 export function resolveVenueId(id: string | null | undefined): VenueId {
   if (id === 'amsterdam-canals') return 'tokyo-shibuya-sky';
   if (id === 'budapest-ruin-sparty') return 'seoul-hongdae-night';
+  if (id === 'barcelona-mediterranean') return 'mexico-city-roma-plaza';
   if (id && VENUE_IDS.has(id)) return id as VenueId;
   return DEFAULT_VENUE_ID;
 }

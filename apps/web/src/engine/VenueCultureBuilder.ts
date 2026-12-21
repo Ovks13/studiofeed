@@ -129,19 +129,19 @@ export const VENUE_CULTURE: Record<VenueId, VenueCultureSpec> = {
     billboards: ["RITMO DE MIAMI • SOUTH BEACH", "WYNWOOD MURAL STAGE", "NOCHE TROPICAL"],
     screenSubtitle: "MIAMI • ART DECO & WYNWOOD"
   },
-  "barcelona-mediterranean": {
-    id: "barcelona-mediterranean",
-    bgHex: "#13182b",
-    wallHex: "#9a6b48",
-    floorHex: "#c27852",
-    danceHex: "#1d4ed8",
-    stageAccent: "#38bdf8",
-    secondaryAccent: "#f59e0b",
-    hemiSky: 0xffedd5,
-    hemiGround: 0x1e3a8a,
-    hemiIntensity: 1.48,
-    billboards: ["NIT DE BARCELONA", "MÚSICA A LA PLATJA", "FESTIVAL MEDITERRANI"],
-    screenSubtitle: "BARCELONA • CATALUNYA"
+  "mexico-city-roma-plaza": {
+    id: "mexico-city-roma-plaza",
+    bgHex: "#070a1f",
+    wallHex: "#b5653a",
+    floorHex: "#c2703f",
+    danceHex: "#9d174d",
+    stageAccent: "#f59e0b",
+    secondaryAccent: "#14b8a6",
+    hemiSky: 0xdbeafe,
+    hemiGround: 0x7c2d12,
+    hemiIntensity: 1.42,
+    billboards: ["CDMX • NOCHES DE ROMA", "MÉXICO SONIDO • EN VIVO", "ESCENARIO CENTRAL • LIVE"],
+    screenSubtitle: "CDMX • MÉXICO"
   },
   "seoul-hongdae-night": {
     id: "seoul-hongdae-night",
@@ -372,19 +372,32 @@ export function makeVenueFloorTexture(venueId: VenueId): THREE.CanvasTexture {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-  } else if (venueId === "barcelona-mediterranean") {
-    // Warm terracotta plaza tiles with Gaudí trencadís mosaic border specks
-    ctx.strokeStyle = "#8c4a2b";
+  } else if (venueId === "mexico-city-roma-plaza") {
+    // Warm sunlit terracotta plaza tiles framed by hand-painted cobalt, turquoise & gold talavera tile borders
+    ctx.strokeStyle = "rgba(92,38,18,0.55)";
     ctx.lineWidth = 3;
     for (let y = 0; y < 256; y += 64) {
       for (let x = 0; x < 256; x += 64) {
         ctx.strokeRect(x + 2, y + 2, 60, 60);
+        ctx.fillStyle = ((x + y) / 64) % 2 === 0 ? "rgba(255,214,170,0.08)" : "rgba(60,20,8,0.08)";
+        ctx.fillRect(x + 4, y + 4, 56, 56);
       }
     }
-    const gaudi = ["#38bdf8", "#facc15", "#ef4444", "#f8fafc"];
-    for (let i = 0; i < 36; i++) {
-      ctx.fillStyle = gaudi[i % gaudi.length];
-      ctx.fillRect(((i * 64) % 256) + 24, ((i * 37) % 256), 10, 10);
+    // Talavera border band along the top & left edges of each 128px block
+    for (let by = 0; by < 256; by += 128) {
+      for (let bx = 0; bx < 256; bx += 128) {
+        for (let i = 0; i < 128; i += 16) {
+          const cobalt = ((i / 16) % 2) === 0;
+          ctx.fillStyle = cobalt ? "#1d4ed8" : "#f8fafc";
+          ctx.fillRect(bx + i, by, 16, 9);
+          ctx.fillRect(bx, by + i, 9, 16);
+          ctx.fillStyle = cobalt ? "#facc15" : "#0d9488";
+          ctx.beginPath();
+          ctx.arc(bx + i + 8, by + 4.5, 2.6, 0, Math.PI * 2);
+          ctx.arc(bx + 4.5, by + i + 8, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     }
   }
 
@@ -788,26 +801,471 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
       pil.position.set(px, 1.7, pz);
       g.add(pil);
     }
-  } else if (venueId === "barcelona-mediterranean") {
-    // Gaudí-inspired trencadís broken-tile mosaic planters & warm sandstone Mediterranean arches!
-    const sandstone = new THREE.MeshStandardMaterial({ color: "#d6a77a", roughness: 0.75 });
-    const mosaicColors = ["#38bdf8", "#facc15", "#ef4444", "#10b981"];
-    for (const [bx, bz] of [[17.5, 6.5], [31.5, 6.5], [17.5, 15.5], [31.5, 15.5]] as [number, number][]) {
-      const planter = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.56, 0.75, 14), sandstone);
-      planter.position.set(bx, 0.375, bz);
-      planter.castShadow = true;
-      g.add(planter);
-      for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2;
-        const tile = new THREE.Mesh(
-          new THREE.BoxGeometry(0.22, 0.22, 0.06),
-          new THREE.MeshStandardMaterial({ color: mosaicColors[i % mosaicColors.length], roughness: 0.25 })
-        );
-        tile.position.set(bx + Math.cos(ang) * 0.65, 0.45, bz + Math.sin(ang) * 0.65);
-        tile.rotation.y = -ang + Math.PI / 2;
-        g.add(tile);
+  } else if (venueId === "mexico-city-roma-plaza") {
+    // Mexico City: elevated CDMX Roma ROOFTOP terrace — terracotta & glass parapet railings, starry night sky,
+    // distant CDMX skyline silhouette, festive papel picado banner strings, talavera fountain, terracotta colonnade
+    // arches, agave/nopal & bougainvillea planters and an original geometric Mexican mural backdrop.
+    const terracotta = new THREE.MeshStandardMaterial({ color: "#b5562f", roughness: 0.78 });
+    const ochre = new THREE.MeshStandardMaterial({ color: "#d99a4e", roughness: 0.72 });
+    const stucco = new THREE.MeshStandardMaterial({ color: "#e8b06a", roughness: 0.8 });
+    const cobalt = new THREE.MeshStandardMaterial({ color: "#1d4ed8", roughness: 0.25, metalness: 0.05 });
+    const talaveraWhite = new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.25 });
+    const gold = new THREE.MeshStandardMaterial({ color: "#f2c14e", roughness: 0.3, metalness: 0.55 });
+    const turquoise = new THREE.MeshStandardMaterial({ color: "#0d9488", roughness: 0.3 });
+
+    // --- Thick concrete/stone rooftop parapet ledges (reference-inspired) with terracotta coping & a slim glass rail on top ---
+    const glass = new THREE.MeshStandardMaterial({ color: "#bae6fd", transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide });
+    const stone = new THREE.MeshStandardMaterial({ color: "#b9b3a6", roughness: 0.88 });
+    const stoneCap = new THREE.MeshStandardMaterial({ color: "#d3cec2", roughness: 0.8 });
+    const parapet = (x0: number, z0: number, x1: number, z1: number) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const horiz = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+      const grp = new THREE.Group();
+      // thick ledge, extending below the terrace floor so the rooftop reads as elevated
+      const base = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len : 1.0, 2.3, horiz ? 1.0 : len), stone);
+      base.position.y = 0.8 - 1.15;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      grp.add(base);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len + 0.1 : 1.22, 0.16, horiz ? 1.22 : len + 0.1), stoneCap);
+      cap.position.y = 0.86;
+      grp.add(cap);
+      const coping = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len + 0.12 : 0.5, 0.08, horiz ? 0.5 : len + 0.12), terracotta);
+      coping.position.y = 0.97;
+      grp.add(coping);
+      // talavera cobalt & white tile band on the inner parapet face
+      const n = Math.floor(len / 0.9);
+      for (let i = 0; i < n; i++) {
+        const t = -len / 2 + (i + 0.5) * (len / n);
+        const tile = new THREE.Mesh(new THREE.BoxGeometry(horiz ? 0.42 : 0.03, 0.26, horiz ? 0.03 : 0.42), i % 2 === 0 ? cobalt : talaveraWhite);
+        if (horiz) tile.position.set(t, 0.4, z0 < 0 ? 0.515 : -0.515);
+        else tile.position.set(x0 < 0 ? 0.515 : -0.515, 0.4, t);
+        grp.add(tile);
+      }
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len : 0.05, 0.5, horiz ? 0.05 : len), glass);
+      pane.position.y = 1.27;
+      grp.add(pane);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len : 0.07, 0.06, horiz ? 0.07 : len), gold);
+      rail.position.y = 1.54;
+      grp.add(rail);
+      for (let i = 0; i <= n; i += 2) {
+        const t = -len / 2 + i * (len / n);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), stoneCap);
+        post.position.set(horiz ? t : 0, 1.27, horiz ? 0 : t);
+        grp.add(post);
+      }
+      grp.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      g.add(grp);
+    };
+    parapet(-0.5, -0.55, 49.5, -0.55); // back edge behind the stage
+    parapet(-0.55, -0.5, -0.55, 49.5); // left edge
+    parapet(49.55, -0.5, 49.55, 49.5); // right edge
+    parapet(-0.5, 49.55, 49.5, 49.55); // front edge
+
+    // --- Surrounding neighboring CDMX apartment buildings & rooftops visible BELOW the parapet ledge ---
+    const brickA = new THREE.MeshStandardMaterial({ color: "#9a4a2c", roughness: 0.85 });
+    const brickB = new THREE.MeshStandardMaterial({ color: "#b5653a", roughness: 0.85 });
+    const ochreWall = new THREE.MeshStandardMaterial({ color: "#c9924f", roughness: 0.85 });
+    const roseWall = new THREE.MeshStandardMaterial({ color: "#a8526a", roughness: 0.85 });
+    const roofTile = new THREE.MeshStandardMaterial({ color: "#8a3b22", roughness: 0.8 });
+    const flatRoof = new THREE.MeshStandardMaterial({ color: "#6b6258", roughness: 0.9 });
+    const winDark = new THREE.MeshStandardMaterial({ color: "#1f2a44", roughness: 0.3 });
+    const winLit = new THREE.MeshStandardMaterial({ color: "#fde68a", emissive: "#fbbf24", emissiveIntensity: 0.9 });
+    const neighbor = (cx: number, cz: number, w: number, d: number, top: number, wall: THREE.Material, pitched: boolean, face: "x+" | "x-" | "z+" | "z-") => {
+      const bottom = -9;
+      const h = top - bottom;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall);
+      b.position.set(cx, bottom + h / 2, cz);
+      b.receiveShadow = true;
+      g.add(b);
+      if (pitched) {
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, 1.6, 4), roofTile);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
+        roof.position.set(cx, top + 0.8, cz);
+        g.add(roof);
+      } else {
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.25, d + 0.3), flatRoof);
+        roof.position.set(cx, top + 0.12, cz);
+        g.add(roof);
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 12), new THREE.MeshStandardMaterial({ color: "#1f2937", roughness: 0.5 }));
+        tank.position.set(cx + w * 0.22, top + 0.7, cz - d * 0.2);
+        g.add(tank);
+      }
+      for (let fy = top - 1.6; fy > bottom + 1; fy -= 1.9) {
+        for (let k = -1; k <= 1; k++) {
+          const lit = (Math.round(fy * 3) + k + Math.round(cx)) % 3 === 0;
+          const along = face === "x+" || face === "x-" ? d : w;
+          const off = k * along * 0.28;
+          const side = face === "x+" || face === "x-";
+          const win = new THREE.Mesh(new THREE.BoxGeometry(side ? 0.05 : 0.7, 0.95, side ? 0.7 : 0.05), lit ? winLit : winDark);
+          if (face === "x+") win.position.set(cx + w / 2 + 0.03, fy, cz + off);
+          else if (face === "x-") win.position.set(cx - w / 2 - 0.03, fy, cz + off);
+          else if (face === "z+") win.position.set(cx + off, fy, cz + d / 2 + 0.03);
+          else win.position.set(cx + off, fy, cz - d / 2 - 0.03);
+          g.add(win);
+        }
+      }
+    };
+    // front (+z) and right (+x) are the camera-facing sides where lower neighbors show below the ledge
+    neighbor(6, 54.5, 9, 8, -2.2, brickA, true, "z+");
+    neighbor(17, 55.5, 10, 9, -3.4, ochreWall, false, "z+");
+    neighbor(29, 54.2, 9, 8, -1.8, brickB, true, "z+");
+    neighbor(40, 55.8, 10, 9, -3.0, roseWall, false, "z+");
+    neighbor(49, 54.0, 7, 8, -2.4, brickA, true, "z+");
+    neighbor(54.5, 8, 8, 9, -2.6, ochreWall, false, "x+");
+    neighbor(55.5, 19, 9, 10, -1.9, brickB, true, "x+");
+    neighbor(54.2, 31, 8, 9, -3.2, brickA, false, "x+");
+    neighbor(55.6, 42, 9, 9, -2.3, roseWall, true, "x+");
+    neighbor(55.0, 54.5, 9, 9, -2.8, brickB, true, "z+");
+
+    // --- Rooftop stairwell penthouse (concrete block with doorway) in the back-left corner ---
+    const pent = new THREE.Group();
+    const pentWall = new THREE.MeshStandardMaterial({ color: "#a8a296", roughness: 0.86 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.4, 3.6), pentWall);
+    body.position.y = 1.7;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    pent.add(body);
+    const pentRoof = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.28, 4.0), stoneCap);
+    pentRoof.position.y = 3.54;
+    pent.add(pentRoof);
+    const doorway = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.3, 0.08), new THREE.MeshStandardMaterial({ color: "#1c1917", roughness: 0.6 }));
+    doorway.position.set(0.4, 1.15, 1.83);
+    pent.add(doorway);
+    const doorGlow = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.04), new THREE.MeshStandardMaterial({ color: "#fcd9a0", emissive: "#f59e0b", emissiveIntensity: 0.55 }));
+    doorGlow.position.set(0.4, 1.1, 1.88);
+    pent.add(doorGlow);
+    const ventWin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.06), winLit);
+    ventWin.position.set(-1.25, 2.5, 1.83);
+    pent.add(ventWin);
+    const pentBand = new THREE.Mesh(new THREE.BoxGeometry(4.24, 0.22, 3.64), cobalt);
+    pentBand.position.y = 0.5;
+    pent.add(pentBand);
+    pent.position.set(3.2, 0, 2.4);
+    g.add(pent);
+
+    // --- Metal parapet neon sign frame with original "CDMX • ROMA" lettering (back-left parapet) ---
+    const neonFrame = new THREE.Group();
+    const metal = new THREE.MeshStandardMaterial({ color: "#2b2f3a", roughness: 0.35, metalness: 0.8 });
+    for (const sx of [-2.3, 2.3]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 0.12), metal);
+      leg.position.set(sx, 1.6, 0);
+      neonFrame.add(leg);
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.4, 0.08), metal);
+      brace.position.set(sx, 1.4, -0.55);
+      brace.rotation.x = -0.38;
+      neonFrame.add(brace);
+    }
+    for (const sy of [1.25, 3.15]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.1, 0.1), metal);
+      bar.position.set(0, sy, 0);
+      neonFrame.add(bar);
+    }
+    const nc = document.createElement("canvas");
+    nc.width = 640;
+    nc.height = 220;
+    const nctx = nc.getContext("2d")!;
+    nctx.clearRect(0, 0, 640, 220);
+    nctx.font = "italic 900 118px 'Brush Script MT', 'Segoe Script', cursive, sans-serif";
+    nctx.textAlign = "center";
+    nctx.textBaseline = "middle";
+    nctx.shadowColor = "#fb7185";
+    nctx.shadowBlur = 34;
+    nctx.strokeStyle = "#fb923c";
+    nctx.lineWidth = 10;
+    nctx.strokeText("CDMX • ROMA", 320, 112);
+    nctx.fillStyle = "#fff1e6";
+    nctx.fillText("CDMX • ROMA", 320, 112);
+    const neonTex = new THREE.CanvasTexture(nc);
+    neonTex.colorSpace = THREE.SRGBColorSpace;
+    const neonSign = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 1.55), new THREE.MeshBasicMaterial({ map: neonTex, transparent: true, side: THREE.DoubleSide }));
+    neonSign.position.set(0, 2.2, 0.08);
+    neonFrame.add(neonSign);
+    const neonGlow = new THREE.PointLight(0xfb7185, 6, 9, 1.6);
+    neonGlow.position.set(0, 2.2, 1.0);
+    neonFrame.add(neonGlow);
+    neonFrame.position.set(11.2, 0.95, -0.55);
+    g.add(neonFrame);
+
+    // --- Distant Mexico City skyline silhouette beyond the back & side parapets ---
+    const skyMat = new THREE.MeshStandardMaterial({ color: "#141a3a", roughness: 0.9 });
+    const winMat = new THREE.MeshStandardMaterial({ color: "#fde68a", emissive: "#fbbf24", emissiveIntensity: 1.1 });
+    const tower = (x: number, z: number, w: number, h: number, d: number, rot = 0) => {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), skyMat);
+      b.position.set(x, h / 2 - 1.2, z);
+      b.rotation.y = rot;
+      g.add(b);
+      const rows = Math.floor(h / 1.1);
+      for (let r = 1; r < rows; r++) {
+        if ((r * 7 + Math.round(x)) % 3 === 0) continue;
+        const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.16, 0.04), winMat);
+        win.position.set(x, r * 1.1 - 1.2, z + d / 2 + 0.02);
+        g.add(win);
+      }
+    };
+    const backSky: [number, number, number][] = [
+      [-4, 3.2, 4.2], [0, 4.0, 7.5], [4.5, 3.0, 5.2], [8, 4.6, 9.4], [12.5, 3.4, 6.0], [16.5, 5.2, 11.5],
+      [21, 3.6, 5.0], [25, 4.4, 8.2], [29.5, 3.2, 6.4], [33.5, 5.0, 10.2], [38, 3.8, 5.6], [42, 4.2, 7.8],
+      [46.5, 3.4, 4.8], [51, 4.0, 6.6], [55, 3.0, 4.0]
+    ];
+    for (const [x, w, h] of backSky) tower(x, -7.5 - ((Math.round(x) % 3) * 1.4), w, h, 3.2);
+    // slender original communications tower silhouette (no real landmark likeness)
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 15, 8), skyMat);
+    mast.position.set(29.5, 6.3, -9.5);
+    g.add(mast);
+    const mastLight = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshStandardMaterial({ color: "#f87171", emissive: "#ef4444", emissiveIntensity: 1.6 }));
+    mastLight.position.set(29.5, 13.9, -9.5);
+    g.add(mastLight);
+    for (const [z, w, h] of [[2, 3.4, 5.5], [8, 4.2, 8.0], [15, 3.2, 4.6], [22, 4.4, 7.2], [30, 3.6, 6.0], [38, 4.0, 8.6], [46, 3.4, 5.0]] as [number, number, number][]) {
+      tower(-8.5, z, 3.0, h, w);
+      tower(57.5, z + 3, 3.0, h * 0.85, w);
+    }
+
+    // --- Starry night sky: scattered glowing stars high above & behind the rooftop ---
+    const starMat = new THREE.MeshBasicMaterial({ color: "#f8fafc" });
+    const starWarm = new THREE.MeshBasicMaterial({ color: "#fde68a" });
+    for (let i = 0; i < 140; i++) {
+      const sx = -14 + ((i * 37.7) % 78);
+      const sy = 7 + ((i * 13.3) % 22);
+      const sz = -26 + ((i * 19.1) % 30);
+      const star = new THREE.Mesh(new THREE.SphereGeometry(0.07 + ((i * 7) % 5) * 0.025, 6, 6), i % 4 === 0 ? starWarm : starMat);
+      star.position.set(sx, sy, sz);
+      g.add(star);
+    }
+
+    // --- Festive multicolor papel picado cut-paper banner strings overhead ---
+    const papelColors = ["#ec4899", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#a855f7", "#ef4444", "#14b8a6"];
+    const papelMats = papelColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.18 }));
+    const cordMat = new THREE.MeshStandardMaterial({ color: "#e7d3b0", roughness: 0.8 });
+    const bannerString = (x0: number, z0: number, x1: number, z1: number, h: number, sag: number, seed: number) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const count = Math.floor(len / 0.95);
+      const ang = Math.atan2(z1 - z0, x1 - x0);
+      for (let i = 0; i <= count; i++) {
+        const t = i / count;
+        const px = x0 + (x1 - x0) * t;
+        const pz = z0 + (z1 - z0) * t;
+        const py = h - Math.sin(t * Math.PI) * sag;
+        if (i < count) {
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(len / count + 0.02, 0.025, 0.025), cordMat);
+          seg.position.set(px + (x1 - x0) / count / 2, py + 0.01, pz + (z1 - z0) / count / 2);
+          seg.rotation.y = -ang;
+          g.add(seg);
+        }
+        if (i === 0 || i === count) continue;
+        const flag = new THREE.Group();
+        const mat = papelMats[(i + seed) % papelMats.length];
+        const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.56), mat);
+        sheet.position.y = -0.29;
+        flag.add(sheet);
+        // cut-paper fringe along the bottom edge
+        for (let k = 0; k < 5; k++) {
+          const tri = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.14, 3), mat);
+          tri.rotation.z = Math.PI;
+          tri.position.set(-0.28 + k * 0.14, -0.64, 0);
+          flag.add(tri);
+        }
+        // punched cut-out motif (lighter diamond) in the middle
+        const hole = new THREE.Mesh(new THREE.CircleGeometry(0.11, 4), cordMat);
+        hole.position.set(0, -0.29, 0.006);
+        flag.add(hole);
+        flag.position.set(px, py, pz);
+        flag.rotation.y = -ang;
+        g.add(flag);
+      }
+    };
+    bannerString(16.5, 5.6, 33.5, 5.6, 5.9, 0.7, 0);
+    bannerString(12.5, 9.5, 12.5, 24.5, 5.7, 0.65, 3);
+    bannerString(37.5, 9.5, 37.5, 24.5, 5.7, 0.65, 5);
+    bannerString(14.0, 26.5, 36.0, 26.5, 5.8, 0.75, 2);
+    bannerString(15.0, 17.5, 35.0, 17.5, 6.0, 0.75, 6);
+
+    // --- Talavera cobalt, white & gold ceramic fountain centerpiece on the east terrace ---
+    const fountain = new THREE.Group();
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.65, 0.55, 8), cobalt);
+    basin.position.y = 0.275;
+    basin.castShadow = true;
+    fountain.add(basin);
+    const basinRim = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.09, 8, 8), gold);
+    basinRim.rotation.x = Math.PI / 2;
+    basinRim.rotation.z = Math.PI / 8;
+    basinRim.position.y = 0.56;
+    fountain.add(basinRim);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 0.06, 16), new THREE.MeshStandardMaterial({ color: "#38bdf8", emissive: "#0ea5e9", emissiveIntensity: 0.45, roughness: 0.1, transparent: true, opacity: 0.85 }));
+    water.position.y = 0.56;
+    fountain.add(water);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const tile = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.3, 0.04), i % 2 === 0 ? talaveraWhite : turquoise);
+      tile.position.set(Math.cos(a) * 1.6, 0.28, Math.sin(a) * 1.6);
+      tile.rotation.y = -a + Math.PI / 2;
+      fountain.add(tile);
+    }
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 1.3, 10), talaveraWhite);
+    column.position.y = 1.2;
+    fountain.add(column);
+    const upperBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.4, 0.28, 12), cobalt);
+    upperBowl.position.y = 1.9;
+    fountain.add(upperBowl);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), gold);
+    finial.position.y = 2.25;
+    fountain.add(finial);
+    fountain.position.set(40.5, 0, 21.5);
+    g.add(fountain);
+
+    // --- Warm terracotta colonnade arches along the side terraces ---
+    const colonnade = (x: number, z0: number, z1: number) => {
+      const span = 3.2;
+      const n = Math.round((z1 - z0) / span);
+      for (let i = 0; i <= n; i++) {
+        const z = z0 + i * span;
+        const colBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.62), ochre);
+        colBase.position.set(x, 0.11, z);
+        g.add(colBase);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 2.5, 12), terracotta);
+        col.position.set(x, 1.47, z);
+        col.castShadow = true;
+        g.add(col);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.6), ochre);
+        cap.position.set(x, 2.8, z);
+        g.add(cap);
+        if (i < n) {
+          const arch = new THREE.Mesh(new THREE.TorusGeometry(span / 2 - 0.22, 0.17, 8, 20, Math.PI), stucco);
+          arch.position.set(x, 2.88, z + span / 2);
+          arch.rotation.y = Math.PI / 2;
+          arch.castShadow = true;
+          g.add(arch);
+        }
+      }
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, z1 - z0 + 0.6), terracotta);
+      beam.position.set(x, 2.88 + span / 2 - 0.1, (z0 + z1) / 2);
+      g.add(beam);
+    };
+    colonnade(5.5, 8.0, 27.2);
+    colonnade(43.5, 8.0, 27.2);
+
+    // --- Sculpted agave & nopal cacti with magenta bougainvillea in terracotta planters ---
+    const potMat = new THREE.MeshStandardMaterial({ color: "#c2622f", roughness: 0.7 });
+    const agaveMat = new THREE.MeshStandardMaterial({ color: "#4d8b6a", roughness: 0.55 });
+    const agaveTip = new THREE.MeshStandardMaterial({ color: "#86b89a", roughness: 0.55 });
+    const nopalMat = new THREE.MeshStandardMaterial({ color: "#3f7d4a", roughness: 0.6 });
+    const bougain = new THREE.MeshStandardMaterial({ color: "#d6247e", roughness: 0.5, emissive: "#be185d", emissiveIntensity: 0.2 });
+    const bougainLight = new THREE.MeshStandardMaterial({ color: "#f472b6", roughness: 0.5 });
+    const planter = (x: number, z: number, kind: "agave" | "nopal" | "bougain") => {
+      const grp = new THREE.Group();
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.42, 0.7, 12), potMat);
+      pot.position.y = 0.35;
+      pot.castShadow = true;
+      grp.add(pot);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 8, 16), cobalt);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.7;
+      grp.add(rim);
+      if (kind === "agave") {
+        for (let ring = 0; ring < 2; ring++) {
+          const leaves = ring === 0 ? 9 : 6;
+          for (let i = 0; i < leaves; i++) {
+            const a = (i / leaves) * Math.PI * 2 + ring * 0.4;
+            const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.11, ring === 0 ? 1.25 : 0.95, 5), ring === 0 ? agaveMat : agaveTip);
+            leaf.scale.set(1, 1, 0.35);
+            const tilt = ring === 0 ? 0.95 : 0.45;
+            leaf.position.set(Math.cos(a) * Math.sin(tilt) * 0.5, 0.7 + Math.cos(tilt) * 0.5, Math.sin(a) * Math.sin(tilt) * 0.5);
+            leaf.rotation.z = -Math.cos(a) * tilt;
+            leaf.rotation.x = Math.sin(a) * tilt;
+            grp.add(leaf);
+          }
+        }
+      } else if (kind === "nopal") {
+        const pads: [number, number, number, number][] = [[0, 1.15, 0, 0], [-0.28, 1.75, 0.05, -0.5], [0.3, 1.8, -0.05, 0.5], [0.02, 2.25, 0, 0.1]];
+        for (const [px, py, pz, rz] of pads) {
+          const pad = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8), nopalMat);
+          pad.scale.set(0.75, 1.15, 0.18);
+          pad.position.set(px, py, pz);
+          pad.rotation.z = rz;
+          grp.add(pad);
+        }
+        const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshStandardMaterial({ color: "#be123c", roughness: 0.5 }));
+        fruit.position.set(0.02, 2.62, 0);
+        grp.add(fruit);
+      } else {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.3, 8), new THREE.MeshStandardMaterial({ color: "#6b4226", roughness: 0.8 }));
+        trunk.position.y = 1.3;
+        grp.add(trunk);
+        for (const [bx, by, bz, r, m] of [[0, 2.15, 0, 0.62, 0], [-0.45, 1.85, 0.2, 0.42, 1], [0.42, 1.9, -0.2, 0.45, 0], [0.1, 2.5, 0.25, 0.4, 1]] as [number, number, number, number, number][]) {
+          const bloom = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), m === 0 ? bougain : bougainLight);
+          bloom.position.set(bx, by, bz);
+          bloom.castShadow = true;
+          grp.add(bloom);
+        }
+      }
+      grp.position.set(x, 0, z);
+      g.add(grp);
+    };
+    planter(17.6, 6.2, "agave");
+    planter(31.6, 6.2, "agave");
+    planter(17.4, 15.6, "bougain");
+    planter(31.8, 15.6, "bougain");
+    planter(10.5, 20.5, "nopal");
+    planter(38.8, 30.5, "nopal");
+    planter(10.5, 31.5, "bougain");
+    planter(38.8, 36.5, "agave");
+    planter(10.5, 40.5, "agave");
+    planter(20.5, 37.5, "bougain");
+    planter(29.5, 37.5, "nopal");
+
+    // --- Vibrant original geometric Mexican mural backdrop on the west terrace wall ---
+    const mc = document.createElement("canvas");
+    mc.width = 512;
+    mc.height = 256;
+    const mctx = mc.getContext("2d")!;
+    mctx.fillStyle = "#f4e3c1";
+    mctx.fillRect(0, 0, 512, 256);
+    const mcols = ["#c2410c", "#1d4ed8", "#0d9488", "#db2777", "#f59e0b", "#7c2d12"];
+    for (let y = 0; y < 256; y += 64) {
+      for (let x = 0; x < 512; x += 64) {
+        const k = ((x + y) / 64) % mcols.length;
+        mctx.fillStyle = mcols[k];
+        mctx.beginPath();
+        mctx.moveTo(x + 32, y + 4); mctx.lineTo(x + 60, y + 32); mctx.lineTo(x + 32, y + 60); mctx.lineTo(x + 4, y + 32);
+        mctx.closePath();
+        mctx.fill();
+        mctx.fillStyle = mcols[(k + 3) % mcols.length];
+        mctx.beginPath();
+        mctx.arc(x + 32, y + 32, 12, 0, Math.PI * 2);
+        mctx.fill();
       }
     }
+    mctx.fillStyle = "#f59e0b";
+    mctx.beginPath();
+    mctx.arc(256, 128, 46, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.strokeStyle = "#7c2d12";
+    mctx.lineWidth = 6;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      mctx.beginPath();
+      mctx.moveTo(256 + Math.cos(a) * 52, 128 + Math.sin(a) * 52);
+      mctx.lineTo(256 + Math.cos(a) * 70, 128 + Math.sin(a) * 70);
+      mctx.stroke();
+    }
+    mctx.strokeStyle = "#7c2d12";
+    mctx.lineWidth = 10;
+    mctx.strokeRect(5, 5, 502, 246);
+    const muralTex = new THREE.CanvasTexture(mc);
+    muralTex.colorSpace = THREE.SRGBColorSpace;
+    const muralWall = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.9, 6.4), terracotta);
+    muralWall.position.set(2.2, 1.45, 33.5);
+    muralWall.castShadow = true;
+    g.add(muralWall);
+    const muralArt = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 2.5), new THREE.MeshBasicMaterial({ map: muralTex }));
+    muralArt.position.set(2.34, 1.5, 33.5);
+    muralArt.rotation.y = Math.PI / 2;
+    g.add(muralArt);
+    const muralArtBack = muralArt.clone();
+    muralArtBack.position.x = 2.06;
+    muralArtBack.rotation.y = -Math.PI / 2;
+    g.add(muralArtBack);
   } else if (venueId === "seoul-hongdae-night") {
     // Seoul: Modern curved hanok timber roof pavilions, electric-violet & magenta K-club LED arches & warm glowing hanji floor lanterns!
     const hanokWood = new THREE.MeshStandardMaterial({ color: "#5c3a21", roughness: 0.65 });
@@ -985,7 +1443,7 @@ export function makeLocalFabricTexture(venueId: VenueId | null, variantIdx: numb
     "las-vegas-strip": [["#581c87", "#fbbf24", "#f0abfc"], ["#0e7490", "#fde047", "#a5f3fc"], ["#9d174d", "#f59e0b", "#fbcfe8"], ["#1e1b4b", "#22d3ee", "#c7d2fe"], ["#854d0e", "#f472b6", "#fef08a"]],
     "tokyo-shibuya-sky": [["#1e3a8a", "#f8fafc", "#93c5fd"], ["#9f1239", "#fbcfe8", "#fbbf24"], ["#312e81", "#22d3ee", "#e0e7ff"], ["#881337", "#f472b6", "#fef3c7"], ["#0f172a", "#f43f5e", "#38bdf8"]],
     "miami-wynwood": [["#ec4899", "#22d3ee", "#fdf2f8"], ["#06b6d4", "#f472b6", "#ecfeff"], ["#f59e0b", "#ec4899", "#fef3c7"], ["#8b5cf6", "#34d399", "#f5f3ff"], ["#fb7185", "#38bdf8", "#fff1f2"]],
-    "barcelona-mediterranean": [["#c2410c", "#38bdf8", "#fde047"], ["#0369a1", "#fb923c", "#fef08a"], ["#0f766e", "#f97316", "#fed7aa"], ["#b91c1c", "#facc15", "#7dd3fc"], ["#1d4ed8", "#f59e0b", "#fed7aa"]],
+    "mexico-city-roma-plaza": [["#c2410c", "#14b8a6", "#facc15"], ["#0f766e", "#f59e0b", "#fef3c7"], ["#be185d", "#facc15", "#fbcfe8"], ["#1d4ed8", "#f8fafc", "#fbbf24"], ["#b45309", "#db2777", "#fed7aa"]],
     "seoul-hongdae-night": [["#6b21a8", "#e879f9", "#fae8ff"], ["#0f766e", "#f43f5e", "#ccfbf1"], ["#1e3a8a", "#d946ef", "#bfdbfe"], ["#9d174d", "#38bdf8", "#fce7f3"], ["#3b0764", "#fbbf24", "#e9d5ff"]],
     "sydney-harbour-deck": [["#0284c7", "#f8fafc", "#fbbf24"], ["#0d9488", "#fffbeb", "#38bdf8"], ["#f59e0b", "#f8fafc", "#0284c7"], ["#2563eb", "#fef3c7", "#7dd3fc"], ["#0369a1", "#fde68a", "#e0f2fe"]],
     "london-soho-arches": [["#991b1b", "#f59e0b", "#1e293b"], ["#1e3a5f", "#dc2626", "#fef3c7"], ["#14532d", "#b91c1c", "#fde68a"], ["#4c1d95", "#ef4444", "#e2e8f0"], ["#78350f", "#dc2626", "#fef3c7"]],
@@ -1049,13 +1507,27 @@ export function makeLocalFabricTexture(venueId: VenueId | null, variantIdx: numb
       }
       ctx.stroke();
     }
-  } else if (venueId === "barcelona-mediterranean") {
-    // Gaudí trencadís colorful mosaic shards
-    const cols = [accent, hi, "#38bdf8", "#facc15", "#fb923c"];
-    for (let i = 0; i < 36; i++) {
-      ctx.fillStyle = cols[i % cols.length];
-      ctx.globalAlpha = 0.58;
-      ctx.fillRect((i * 37) % 116, (i * 53) % 116, 12 + (i % 8), 10 + (i % 6));
+  } else if (venueId === "mexico-city-roma-plaza") {
+    // Embroidered serape-inspired stripes with stepped diamond bands
+    const bands = [accent, hi, "#14b8a6", "#db2777", "#facc15", "#f8fafc"];
+    let yy = 0;
+    let bi = 0;
+    while (yy < 128) {
+      const h = bi % 3 === 0 ? 14 : 6;
+      ctx.fillStyle = bands[bi % bands.length];
+      ctx.globalAlpha = 0.62;
+      ctx.fillRect(0, yy, 128, h);
+      if (bi % 3 === 0) {
+        ctx.fillStyle = base;
+        for (let x = 8; x < 128; x += 20) {
+          ctx.beginPath();
+          ctx.moveTo(x, yy + h / 2 - 4); ctx.lineTo(x + 5, yy + h / 2); ctx.lineTo(x, yy + h / 2 + 4); ctx.lineTo(x - 5, yy + h / 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      yy += h;
+      bi++;
     }
   } else if (venueId === "iceland-aurora-lagoon") {
     // Nordic Lopapeysa knit diamonds & stars

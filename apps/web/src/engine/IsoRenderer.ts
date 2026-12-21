@@ -355,7 +355,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, w: number, h: number, opts:
     return;
   }
   if (v0 && v0.vibe === "beach") {
-    const warmMed = v0.id === "ibiza-superclub" || v0.id === "barcelona-mediterranean";
+    const warmMed = v0.id === "ibiza-superclub" || v0.id === "mexico-city-roma-plaza";
     drawCelBeachBackdrop(ctx, w, h, opts.time, warmMed);
     drawCityBackdropAccents(ctx, w, h, opts.time, v0.id);
     return;
@@ -456,7 +456,7 @@ interface DioramaTheme {
     | "vegas"
     | "amsterdam"
     | "miami"
-    | "barcelona"
+    | "cdmx"
     | "budapest"
     | "private";
 }
@@ -618,7 +618,7 @@ function getTheme(opts: RenderOptions): DioramaTheme {
         neonB: "#06b6d4",
         style: "miami"
       };
-    case "barcelona-mediterranean":
+    case "mexico-city-roma-plaza":
       return {
         wallLeft: "#8c7456",
         wallRight: "#735e44",
@@ -633,7 +633,7 @@ function getTheme(opts: RenderOptions): DioramaTheme {
         windowSkyBot: "#1e4e6e",
         neonA: "#38bdf8",
         neonB: "#f59e0b",
-        style: "barcelona"
+        style: "cdmx"
       };
     case "seoul-hongdae-night":
     default:
@@ -1533,7 +1533,7 @@ function drawWallDetail(
         wallQuad(0.26, 0.32, 42, 46);
         ctx.fillStyle = "#fbbf24";
         ctx.fill();
-      } else if (theme.style === "miami" || theme.style === "ibiza" || theme.style === "rio" || theme.style === "barcelona") {
+      } else if (theme.style === "miami" || theme.style === "ibiza" || theme.style === "rio" || theme.style === "cdmx") {
         // Turquoise ocean horizon line inside window
         wallQuad(0.12, 0.88, 24, 42);
         ctx.fillStyle = theme.style === "miami" ? "#ec4899" : theme.style === "rio" ? "#10b981" : "#38bdf8";
@@ -1561,7 +1561,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
   const hh = TILE_H / 2;
 
   const sorted = [...layout.tiles].sort((a, b) => a.x + a.y - (b.x + b.y));
-  const isBeach = theme.style === "ibiza" || theme.style === "rio" || theme.style === "miami" || theme.style === "barcelona";
+  const isBeach = theme.style === "ibiza" || theme.style === "rio" || theme.style === "miami" || theme.style === "cdmx";
   const stageSet = new Set<string>(layout.tiles.filter((t) => t.kind === "stage").map((t) => t.x + "," + t.y));
 
   for (const t of sorted) {
@@ -1762,7 +1762,7 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
       const wave = 0.5 + 0.5 * Math.sin(time * 1.4 + t.x * 0.65 + t.y * 0.45);
       const foam = t.y === 10;
       diamond(ctx, c.x, c.y, TILE_W + 0.8, TILE_H + 0.8);
-      const baseWater = theme.style === "ibiza" || theme.style === "barcelona" ? "#1e6794" : "#113854";
+      const baseWater = theme.style === "ibiza" || theme.style === "cdmx" ? "#1e6794" : "#113854";
       ctx.fillStyle = shade(baseWater, (wave - 0.5) * 0.08 + (hVal - 0.5) * 0.03);
       ctx.fill();
       if (foam) {
@@ -1784,14 +1784,14 @@ function drawTiles(ctx: CanvasRenderingContext2D, opts: RenderOptions, tileSet: 
     if (t.kind === "sand" || t.kind === "deck") {
       diamond(ctx, c.x, c.y, TILE_W + 0.6, TILE_H + 0.6);
       if (t.kind === "sand") {
-        const sandBase = theme.style === "ibiza" ? "#e5dccb" : theme.style === "barcelona" ? "#d6c4a5" : "#cbb38a";
+        const sandBase = theme.style === "ibiza" ? "#e5dccb" : theme.style === "cdmx" ? "#d6c4a5" : "#cbb38a";
         const delta = (hVal - 0.5) * 0.065 + Math.sin(t.x * 0.45 + t.y * 0.35) * 0.025;
         ctx.fillStyle = shade(sandBase, delta);
         ctx.fill();
         ctx.fillStyle = "rgba(120,88,48,0.12)";
         ctx.fillRect(c.x - 9 + Math.floor(hVal * 12), c.y - 2 + Math.floor((hVal * 7) % 5), 1.5, 1.2);
         ctx.fillRect(c.x + 5 - Math.floor(hVal * 9), c.y + 3, 1.4, 1.1);
-      } else if (theme.style === "ibiza" || theme.style === "barcelona") {
+      } else if (theme.style === "ibiza" || theme.style === "cdmx") {
         const teakBase = "#c8b392";
         ctx.fillStyle = shade(teakBase, (hVal - 0.5) * 0.05);
         ctx.fill();
@@ -2360,7 +2360,7 @@ function getVenueSeatPalette(venue: VenueInfo | null, style: "chair" | "couch" |
       return { base: "#4d3629", cushion: "#c4622b", back: "#a65122", accent: "#e5c391" };
     case "miami-wynwood":
       return { base: "#63462f", cushion: "#2b7e91", back: "#226778", accent: "#f472b6" };
-    case "barcelona-mediterranean":
+    case "mexico-city-roma-plaza":
       return { base: "#6e5339", cushion: "#3b6e8c", back: "#305b75", accent: "#f59e0b" };
     case "seoul-hongdae-night":
       return { base: "#4a3228", cushion: "#2d7a73", back: "#23635d", accent: "#f59e0b" };
@@ -4071,7 +4071,7 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
   ctx.translate(-camScreen.x, -camScreen.y);
 
   const isRooftopScene = theme.style === "bangkok" || theme.style === "vegas" || theme.style === "amsterdam";
-  const isBeachScene = theme.style === "ibiza" || theme.style === "rio" || theme.style === "miami" || theme.style === "barcelona";
+  const isBeachScene = theme.style === "ibiza" || theme.style === "rio" || theme.style === "miami" || theme.style === "cdmx";
 
   if (isBeachScene) drawBeachSurround(ctx, layout, theme, opts.time);
 
@@ -5446,7 +5446,7 @@ function drawRooftopPenthouse(ctx: CanvasRenderingContext2D, layout: SceneLayout
 function drawBeachGate(ctx: CanvasRenderingContext2D, layout: SceneLayout, theme: DioramaTheme, hover: boolean, time: number) {
   const door = layout.doorTile ?? { x: 0, y: 3 };
   const c = gridToWorld(door.x, door.y);
-  const monaco = theme.style === "ibiza" || theme.style === "barcelona";
+  const monaco = theme.style === "ibiza" || theme.style === "cdmx";
   const post = monaco ? "#ebe5d8" : "#9c6a3b";
   const postSide = monaco ? "#c9c0ae" : "#734b26";
   const plinth = monaco ? "#d4ccb8" : "#6b5d4e";
@@ -5510,7 +5510,7 @@ function drawBeachGate(ctx: CanvasRenderingContext2D, layout: SceneLayout, theme
 function drawBeachStageCanopy(ctx: CanvasRenderingContext2D, layout: SceneLayout, theme: DioramaTheme, time: number) {
   const stage = layout.props.find((p) => p.kind === "stage");
   if (!stage) return;
-  const monaco = theme.style === "ibiza" || theme.style === "barcelona";
+  const monaco = theme.style === "ibiza" || theme.style === "cdmx";
   const wood = monaco ? "#c8a26a" : "#9a6434";
   const posts = [gridToWorld(4, 0), gridToWorld(9, 0), gridToWorld(4, 2), gridToWorld(9, 2)];
   const postH = 96;
@@ -5558,7 +5558,7 @@ function drawBeachSurround(ctx: CanvasRenderingContext2D, layout: SceneLayout, t
     maxY = Math.max(maxY, t.y);
   }
   const pad = 3;
-  const monaco = theme.style === "ibiza" || theme.style === "barcelona";
+  const monaco = theme.style === "ibiza" || theme.style === "cdmx";
   const sandBase = monaco ? "#ded3be" : "#cbb38a";
   const waterBase = monaco ? "#1d6591" : "#103550";
 
@@ -6226,7 +6226,7 @@ function drawVenueSignageAndDressing(
       ctx.closePath();
       ctx.fill();
     }
-  } else if (venue.id === "ibiza-superclub" || venue.id === "barcelona-mediterranean") {
+  } else if (venue.id === "ibiza-superclub" || venue.id === "mexico-city-roma-plaza") {
     const archCol = venue.id === "ibiza-superclub" ? "#f1ece3" : "#c7aa82";
     const archStroke = venue.id === "ibiza-superclub" ? "#d6cbb8" : "#9c7e57";
     for (const gx of [2.5, 14.5]) {
