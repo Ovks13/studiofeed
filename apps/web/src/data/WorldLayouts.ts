@@ -570,6 +570,8 @@ export function buildVenueLayout(
     }
   }
 
+  addExtraStageSeating(venueId, props, blocked, tileMap, isClearFloor);
+
   // Apply Founder custom venue prop relocations (if any)
   if (propOverrides) {
     for (const p of props) {
@@ -882,6 +884,228 @@ function buildVenueNpcs(venueId: VenueId): WorldNpc[] {
       initialRole: "floor"
     }
   ];
+}
+
+
+/** Substantially more stage-focused seating: extra lounge clusters, VIP rows, side arcs & back-terrace areas. */
+type ExtraSeat = NonNullable<VenueProp["seat"]>;
+type ExtraCluster =
+  | { t: "multi"; x: number; y: number; n: 2 | 3; seat: "couch" | "booth" | "cabana"; table?: VenueProp["table"] }
+  | { t: "single"; x: number; y: number; seat: ExtraSeat };
+
+const EXTRA_DECOR: Partial<Record<string, [number, number][]>> = {
+  // Visual-only archetype furniture / landmarks (not layout props) that new seats must not overlap.
+  rooftop: [
+    [8.5, 43.5], [10, 44.2], [39.5, 44], [41, 43.4], [4, 30], [4, 33], [46, 32], [46, 35], [14, 46.5], [35, 46.5],
+    [6.5, 45.5], [43.5, 45.5], [3, 26], [47, 28], [12.5, 44], [9.2, 42.2], [8.4, 42.2], [10, 42.2], [40.2, 42.2],
+    [39.4, 42.2], [41, 42.2], [40.5, 2], [3.2, 2.4]
+  ],
+  beach: [
+    [14, 20], [20, 23], [29, 23], [35, 20], [12, 29], [37, 29], [18, 33], [31, 33],
+    [8, 24], [41.5, 25], [9, 36], [40, 36], [16, 38], [24.5, 40], [33, 38], [43, 17], [41.5, 9.5],
+    [6, 8], [44, 40], [5, 42], [36, 43], [12, 44], [43, 31], [6, 16], [33, 42.5], [1.2, 12]
+  ],
+  bangkok: [
+    [8, 30], [41, 31], [8, 40], [41, 40], [24.5, 43], [14, 33], [17, 33.5], [32, 33.5], [35, 33], [15, 37], [34, 37],
+    [3, 8], [46, 8], [3, 34], [46.5, 35], [20, 48], [30, 48], [12.5, 12], [37.5, 15]
+  ],
+  sydney: [
+    [10, 34], [39, 34], [24.5, 41], [9, 37], [11.5, 37.5], [38, 37.5], [40.5, 37], [22, 44], [27, 44],
+    [4, 12], [45.5, 12], [4, 26], [45.5, 26], [4, 42], [45.5, 42], [17, 47.5], [32, 47.5], [15.5, 9.5], [34.5, 9.5], [15.5, 16.5]
+  ],
+  underground: [
+    [12, 30], [37, 30], [14, 38], [35, 38], [24.5, 43], [8, 24], [42, 36], [46.5, 6.5], [46.5, 8], [42.5, 49.2],
+    [7.5, 0], [5.2, 1.6], [10, 12], [39, 12], [10, 28], [39, 28], [24.5, 22], [15.5, 10.5], [34.5, 10.5], [15.5, 18.5], [34.5, 18.5], [17.5, 6.5]
+  ],
+  "mexico-city-roma-plaza": [[40.5, 21.5], [3.2, 2.4], [2.2, 33.5]],
+  "las-vegas-strip": [[17.5, 6.5], [31.5, 6.5], [17.5, 16.5], [31.5, 16.5]],
+  "seoul-hongdae-night": [[15.2, 10.2], [34.5, 10.2]],
+  "rio-carnival": [],
+  "iceland-aurora-lagoon": []
+};
+
+function extraDecorKey(venueId: string): string {
+  if (venueId === "tokyo-shibuya-sky" || venueId === "nyc-boroughs") return "rooftop";
+  if (venueId === "ibiza-superclub" || venueId === "miami-wynwood") return "beach";
+  if (venueId === "berlin-underground" || venueId === "london-soho-arches") return "underground";
+  if (venueId === "bangkok-nightlife") return "bangkok";
+  if (venueId === "sydney-harbour-deck") return "sydney";
+  return venueId;
+}
+
+function extraClustersFor(venueId: string): ExtraCluster[] {
+  const M = (x: number, y: number, n: 2 | 3, seat: "couch" | "booth" | "cabana", table?: VenueProp["table"]): ExtraCluster => ({ t: "multi", x, y, n, seat, table });
+  const S = (x: number, y: number, seat: ExtraSeat): ExtraCluster => ({ t: "single", x, y, seat });
+  switch (venueId) {
+    case "mexico-city-roma-plaza":
+      return [
+        M(9, 31, 3, "couch", "teak"), M(19, 35, 3, "couch", "marble"), M(28, 35, 3, "couch", "teak"), M(38, 31, 3, "couch", "marble"),
+        M(10, 38, 3, "couch", "marble"), M(37, 38, 3, "couch", "teak"), M(19, 42, 3, "couch", "teak"), M(28, 42, 3, "couch", "marble"),
+        S(16, 35, "bistro"), S(33, 35, "chrome"), S(16, 39, "ottoman"), S(33, 39, "pouf"), S(24, 39, "pouf"),
+        S(24, 32, "ottoman"), S(13, 35, "chrome"), S(36, 35, "bistro"), S(9, 42, "bistro"), S(40, 42, "chrome"), S(24, 45, "pouf"), S(25, 45, "ottoman"), S(20, 45, "bistro"), S(29, 45, "chrome")
+      ];
+    case "tokyo-shibuya-sky":
+      return [
+        M(9, 31, 3, "couch", "wood"), M(19, 34, 3, "couch", "wood"), M(28, 34, 3, "couch", "wood"), M(38, 31, 3, "couch", "wood"),
+        M(10, 38, 3, "couch", "wood"), M(37, 38, 3, "couch", "wood"),
+        S(16, 34, "bistro"), S(33, 34, "chrome"), S(24, 37, "pouf"), S(16, 38, "ottoman"), S(33, 38, "pouf"),
+        S(24, 31, "ottoman"), S(13, 34, "chrome"), S(36, 34, "bistro")
+      ];
+    case "nyc-boroughs":
+      return [
+        M(9, 32, 3, "booth", "wood"), M(19, 34, 3, "booth", "wood"), M(28, 34, 3, "booth", "wood"), M(38, 32, 3, "booth", "wood"),
+        M(10, 38, 3, "booth", "wood"), M(37, 38, 3, "booth", "wood"),
+        S(16, 34, "bistro"), S(33, 34, "chrome"), S(24, 37, "pouf"), S(16, 38, "ottoman"), S(33, 38, "chrome"),
+        S(24, 31, "ottoman"), S(13, 34, "bistro"), S(36, 34, "bistro")
+      ];
+    case "ibiza-superclub":
+    case "miami-wynwood": {
+      const tb = venueId === "ibiza-superclub" ? "marble" : "glass";
+      return [
+        M(4, 32, 2, "cabana", tb as VenueProp["table"]), M(44, 34, 2, "cabana", tb as VenueProp["table"]),
+        M(4, 39, 2, "cabana", tb as VenueProp["table"]), M(44, 40, 2, "cabana", tb as VenueProp["table"]),
+        M(21, 36, 2, "cabana", tb as VenueProp["table"]), M(27, 36, 2, "cabana", tb as VenueProp["table"]),
+        S(15, 36, "lounger"), S(34, 36, "lounger"), S(21, 41, "lounger"), S(28, 41, "lounger"),
+        S(17, 36, "lounger"), S(32, 36, "lounger"), S(24, 41, "lounger"), S(25, 41, "lounger"),
+        S(13, 40, "lounger"), S(36, 40, "lounger"), S(10, 29, "lounger"), S(40, 29, "lounger"),
+        S(20, 29, "lounger"), S(29, 29, "lounger"), S(24, 30, "pouf"), S(25, 30, "ottoman")
+      ];
+    }
+    case "bangkok-nightlife":
+      return [
+        M(19, 33, 3, "couch", "teak"), M(28, 33, 3, "couch", "teak"), M(19, 39, 3, "couch", "teak"), M(28, 39, 3, "couch", "teak"),
+        M(11, 35, 2, "cabana", "teak"), M(37, 35, 2, "cabana", "teak"),
+        S(15, 30, "lounger"), S(34, 30, "lounger"), S(20, 30, "lounger"), S(29, 30, "lounger"),
+        S(16, 36, "lounger"), S(33, 36, "lounger"), S(24, 36, "pouf"), S(25, 36, "ottoman"),
+        S(13, 43, "lounger"), S(36, 43, "lounger"), S(19, 44, "lounger"), S(30, 44, "lounger")
+      ];
+    case "sydney-harbour-deck":
+      return [
+        M(18, 33, 2, "cabana", "teak"), M(29, 33, 2, "cabana", "teak"), M(18, 38, 2, "cabana", "teak"), M(29, 38, 2, "cabana", "teak"),
+        M(5, 31, 2, "cabana", "teak"), M(34, 30, 2, "cabana", "teak"),
+        S(24, 33, "lounger"), S(25, 33, "lounger"), S(15, 33, "lounger"), S(33, 34, "lounger"),
+        S(24, 38, "pouf"), S(25, 38, "ottoman"), S(14, 40, "lounger"), S(34, 40, "lounger"),
+        S(16, 41, "chrome"), S(32, 41, "chrome"), S(6, 36, "lounger"), S(5, 40, "lounger")
+      ];
+    case "berlin-underground":
+    case "london-soho-arches": {
+      const tb: VenueProp["table"] = venueId === "berlin-underground" ? "glass" : "wood";
+      return [
+        M(19, 34, 3, "booth", tb), M(28, 34, 3, "booth", tb), M(9, 34, 3, "booth", tb), M(38, 34, 3, "booth", tb),
+        M(20, 40, 3, "booth", tb), M(27, 40, 3, "booth", tb),
+        S(16, 34, "ottoman"), S(33, 34, "ottoman"), S(24, 37, "pouf"), S(16, 40, "chrome"), S(33, 40, "bistro"),
+        S(24, 31, "ottoman"), S(13, 31, "bistro"), S(36, 31, "chrome")
+      ];
+    }
+    case "rio-carnival":
+      return [
+        M(5, 36, 2, "cabana", "teak"), M(43, 36, 2, "cabana", "teak"), M(20, 38, 2, "cabana", "teak"), M(28, 38, 2, "cabana", "teak"),
+        M(10, 31, 2, "cabana", "teak"), M(38, 31, 2, "cabana", "teak"),
+        S(16, 31, "lounger"), S(33, 31, "lounger"), S(20, 31, "lounger"), S(29, 31, "lounger"),
+        S(24, 35, "pouf"), S(25, 35, "ottoman"), S(15, 38, "lounger"), S(34, 38, "lounger"),
+        S(18, 41, "lounger"), S(23, 41, "lounger"), S(26, 41, "lounger"), S(31, 41, "lounger"), S(10, 40, "lounger"), S(39, 40, "lounger")
+      ];
+    case "las-vegas-strip":
+      return [
+        M(9, 32, 2, "cabana", "marble"), M(39, 32, 2, "cabana", "marble"), M(19, 34, 2, "cabana", "marble"), M(29, 34, 2, "cabana", "marble"),
+        M(9, 39, 2, "cabana", "marble"), M(39, 39, 2, "cabana", "marble"), M(19, 40, 2, "cabana", "marble"), M(29, 40, 2, "cabana", "marble"),
+        S(15, 34, "lounger"), S(34, 34, "lounger"), S(24, 34, "lounger"), S(25, 34, "lounger"),
+        S(15, 40, "chrome"), S(34, 40, "chrome"), S(24, 37, "ottoman"), S(25, 37, "pouf"),
+        S(16, 31, "lounger"), S(33, 31, "lounger"), S(20, 44, "lounger"), S(29, 44, "lounger")
+      ];
+    case "seoul-hongdae-night":
+      return [
+        M(9, 32, 3, "booth", "glass"), M(19, 33, 3, "booth", "glass"), M(28, 33, 3, "booth", "glass"), M(38, 32, 3, "booth", "glass"),
+        M(10, 38, 3, "booth", "glass"), M(37, 38, 3, "booth", "glass"),
+        S(16, 33, "chrome"), S(33, 33, "chrome"), S(24, 36, "ottoman"), S(25, 36, "pouf"),
+        S(16, 39, "ottoman"), S(33, 39, "pouf"), S(24, 43, "chrome"), S(25, 43, "chrome")
+      ];
+    default: // iceland-aurora-lagoon
+      return [
+        M(9, 32, 2, "cabana", "wood"), M(39, 32, 2, "cabana", "wood"), M(19, 33, 3, "couch", "wood"), M(28, 33, 3, "couch", "wood"),
+        M(10, 38, 2, "cabana", "wood"), M(38, 38, 2, "cabana", "wood"),
+        S(15, 33, "lounger"), S(34, 33, "lounger"), S(24, 36, "pouf"), S(25, 36, "ottoman"),
+        S(16, 39, "pouf"), S(33, 39, "ottoman"), S(24, 43, "lounger"), S(25, 43, "lounger")
+      ];
+  }
+}
+
+function stageFacing(cx: number, cy: number): Direction8 {
+  const dx = 24.5 - cx;
+  const dy = 2 - cy;
+  const ang = Math.atan2(dx, -dy); // 0 = straight toward stage (north)
+  const deg = (ang * 180) / Math.PI;
+  if (deg > 60) return "E";
+  if (deg > 20) return "NE";
+  if (deg < -60) return "W";
+  if (deg < -20) return "NW";
+  return "N";
+}
+
+function addExtraStageSeating(
+  venueId: string,
+  props: VenueProp[],
+  blocked: Set<string>,
+  tileMap: Map<string, TileKind>,
+  isClearFloor: (x: number, y: number) => boolean
+) {
+  const occupied = new Set<string>();
+  for (const p of props) occupied.add(tileKey(p.x, p.y));
+  const reserved: [number, number][] = [];
+  for (const d of EXTRA_DECOR[extraDecorKey(venueId)] ?? []) {
+    // reserve a small footprint around each decorative piece
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) reserved.push([Math.round(d[0]) + ox, Math.round(d[1]) + oy]);
+  }
+  if (venueId === "mexico-city-roma-plaza") {
+    for (let z = 7; z <= 28; z++) { reserved.push([5.5, z], [43.5, z]); }
+  }
+  const reservedSet = new Set(reserved.map(([x, y]) => tileKey(Math.round(x), Math.round(y))));
+  // Keep stage access, queue, exits, door & spawn approaches open
+  const keepOpen = (x: number, y: number) =>
+    (x >= 16 && x <= 33 && y <= 6) || (x <= 2 && y >= 8 && y <= 14) || (Math.abs(x - 24) <= 1 && y >= 8 && y <= 11) ||
+    (x >= 31 && x <= 33 && y <= 8) || (x >= 17 && x <= 19 && y <= 4);
+
+  const clusters = extraClustersFor(venueId);
+  const newTiles: [number, number][] = [];
+  let idx = 0;
+  for (const c of clusters) {
+    const tiles: [number, number][] = [];
+    if (c.t === "multi") {
+      for (let i = 0; i < c.n; i++) tiles.push([c.x + i, c.y]);
+    } else tiles.push([c.x, c.y]);
+    const table: [number, number] | null = c.t === "multi" && c.table ? [c.x + (c.n === 3 ? 1 : 0), c.y - 1] : null;
+    const all = table ? [...tiles, table] : tiles;
+    let ok = true;
+    for (const [x, y] of all) {
+      if (x < 2 || x > 47 || y < 7 || y > 45) ok = false;
+      if (!isClearFloor(x, y) || blocked.has(tileKey(x, y)) || occupied.has(tileKey(x, y))) ok = false;
+      if (tileMap.get(tileKey(x, y)) === "dancefloor") ok = false;
+      if (reservedSet.has(tileKey(x, y)) || keepOpen(x, y)) ok = false;
+      // 2-tile walking aisle: no existing/new obstacle within chebyshev distance 2 (except own cluster)
+      for (let ox = -2; ox <= 2 && ok; ox++) for (let oy = -2; oy <= 2; oy++) {
+        const k = tileKey(x + ox, y + oy);
+        if (all.some(([ax, ay]) => ax === x + ox && ay === y + oy)) continue;
+        if (occupied.has(k)) ok = false;
+      }
+    }
+    if (!ok) {
+      continue;
+    }
+    const cx = tiles.reduce((s, t) => s + t[0], 0) / tiles.length;
+    const facing = stageFacing(cx, c.y);
+    const gid = "extra-" + venueId + "-" + idx++;
+    if (c.t === "multi") {
+      addMultiSeat(props, blocked, gid, tiles, facing, c.seat);
+      if (table) {
+        props.push({ id: gid + "-tbl", kind: "table", x: table[0], y: table[1], table: c.table });
+        blocked.add(tileKey(table[0], table[1]));
+      }
+    } else {
+      props.push({ id: gid, kind: "lounge", x: c.x, y: c.y, sittable: true, facing, seat: c.seat });
+      blocked.add(tileKey(c.x, c.y));
+    }
+    for (const [x, y] of all) { occupied.add(tileKey(x, y)); newTiles.push([x, y]); }
+  }
 }
 
 export function buildPrivateRoomLayout(
