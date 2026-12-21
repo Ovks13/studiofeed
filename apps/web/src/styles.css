@@ -704,3 +704,458 @@ button {
     bottom: calc(136px + var(--safe-bottom));
   }
 }
+
+/* ==================== AVATAR CUSTOMIZER V4 (SIDE-BY-SIDE) ==================== */
+.ac-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.ac-profile-bar {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(22, 32, 54, 0.78));
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.ac-profile-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ac-name-gender-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ac-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ac-name-field {
+  flex: 1 1 180px;
+}
+
+.ac-vibe-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ac-vibe-field {
+  flex: 1 1 200px;
+}
+
+.ac-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.ac-input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(9, 13, 22, 0.72);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ac-input:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+}
+
+.ac-gender-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: rgba(9, 13, 22, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  flex-shrink: 0;
+}
+
+.ac-radio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 7px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.ac-radio-label input {
+  accent-color: #38bdf8;
+  margin: 0;
+  cursor: pointer;
+}
+
+.ac-radio-label.active {
+  color: #f8fafc;
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.ac-done-btn {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 3-Column Centerpiece Stage */
+.ac-stage-grid {
+  display: grid;
+  grid-template-columns: 158px minmax(0, 1fr) 158px;
+  gap: 12px;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.ac-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ac-col-center {
+  justify-content: flex-start;
+  align-items: stretch;
+}
+
+.ac-stepper-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 5px;
+  height: 58px;
+  min-width: 0;
+}
+
+.ac-arrow-btn {
+  width: 28px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #cbd5e1;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.ac-arrow-btn:hover {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #ffffff;
+}
+
+.ac-arrow-btn:active {
+  transform: scale(0.94);
+}
+
+.ac-part-box {
+  height: 56px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #e2e8f0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ac-part-svg {
+  width: 26px;
+  height: 26px;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.ac-part-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #cbd5e1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.ac-color-box {
+  position: relative;
+  width: 100%;
+  height: 56px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  overflow: hidden;
+  transition: transform 0.12s ease, border-color 0.14s ease;
+}
+
+.ac-color-box:hover {
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+.ac-color-gloss {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 52%);
+  pointer-events: none;
+}
+
+.ac-color-hidden-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+}
+
+/* Center 3D Turntable */
+.ac-turntable-frame {
+  position: relative;
+  flex: 1;
+  min-height: 286px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 34%, rgba(56, 189, 248, 0.14), rgba(15, 23, 42, 0.88) 70%);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  box-shadow: inset 0 0 36px rgba(56, 189, 248, 0.08);
+  overflow: hidden;
+  display: flex;
+}
+
+.ac-preview-3d {
+  width: 100%;
+  height: 100%;
+  min-height: 286px;
+  display: block;
+}
+
+.ac-drag-hint {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(226, 232, 240, 0.72);
+  background: rgba(9, 13, 22, 0.54);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  padding: 2px 9px;
+  border-radius: 999px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.ac-turntable-actions {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+
+.ac-turn-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ac-turn-btn.active {
+  border-color: #38bdf8;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+}
+
+/* Secondary Pill Strip & Drawer */
+.ac-drawer-section {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ac-drawer-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ac-drawer-tab {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: all 0.14s ease;
+}
+
+.ac-drawer-tab:hover {
+  color: #f8fafc;
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.ac-drawer-tab.active {
+  color: #090d16;
+  background: linear-gradient(135deg, #38bdf8, #818cf8);
+  border-color: transparent;
+}
+
+.ac-drawer-body {
+  min-width: 0;
+}
+
+/* Compact fit inside PhoneFrameModal and Mobile (390x844) with ZERO horizontal overflow */
+.phone-screen-body .ac-stage-grid,
+.ac-stage-grid.compact {
+  grid-template-columns: 96px minmax(0, 1fr) 92px;
+  gap: 6px;
+}
+
+.phone-screen-body .ac-stepper-row {
+  grid-template-columns: 22px minmax(0, 1fr) 22px;
+  gap: 3px;
+  height: 50px;
+}
+
+.phone-screen-body .ac-arrow-btn {
+  width: 22px;
+  height: 38px;
+}
+
+.phone-screen-body .ac-part-box,
+.phone-screen-body .ac-color-box {
+  height: 48px;
+  border-radius: 10px;
+}
+
+.phone-screen-body .ac-part-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.phone-screen-body .ac-part-label {
+  font-size: 9px;
+}
+
+.phone-screen-body .ac-turntable-frame,
+.phone-screen-body .ac-preview-3d {
+  min-height: 238px;
+}
+
+@media (max-width: 640px) {
+  .ac-profile-bar {
+    padding: 10px;
+  }
+  .ac-stage-grid {
+    grid-template-columns: 86px minmax(0, 1fr) 82px;
+    gap: 5px;
+  }
+  .ac-turntable-actions {
+    gap: 4px;
+  }
+  .ac-turn-btn {
+    height: 30px;
+    padding: 0 4px;
+    font-size: 10px;
+    gap: 2px;
+  }
+  .ac-turn-btn svg {
+    width: 11px;
+    height: 11px;
+    flex-shrink: 0;
+  }
+  .ac-stepper-row {
+    grid-template-columns: 22px minmax(0, 1fr) 22px;
+    gap: 3px;
+    height: 48px;
+  }
+  .ac-arrow-btn {
+    width: 22px;
+    height: 36px;
+    border-radius: 7px;
+  }
+  .ac-part-box,
+  .ac-color-box {
+    height: 46px;
+    border-radius: 9px;
+    padding: 2px 3px;
+  }
+  .ac-part-svg {
+    width: 21px;
+    height: 21px;
+  }
+  .ac-part-label {
+    font-size: 8.5px;
+  }
+  .ac-turntable-frame,
+  .ac-preview-3d {
+    min-height: 228px;
+  }
+  .ac-drag-hint {
+    font-size: 9px;
+    padding: 2px 7px;
+  }
+  .ac-done-btn {
+    width: 100%;
+  }
+}

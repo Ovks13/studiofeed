@@ -19,8 +19,8 @@ export interface AvatarPreview3DProps {
 
 /**
  * Interactive 3D WebGL preview for the Avatar Customizer.
- * Supports smooth 360° pointer drag rotation + synced Front/Back/Turn button facing.
- * Uses 1 WebGL context while mounted and cleanly disposes it on unmount.
+ * Stands the live 3D Aura on a sleek circular studio pedestal with warm 3-point lighting,
+ * smooth 360° pointer drag rotation, and synced Front/Back/Turn facing.
  */
 export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, className }: AvatarPreview3DProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -34,7 +34,7 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
   const rigRef = useRef<AuraRig | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
 
-  // Sync facing prop changes (reset drag offset so Front/Back/Turn snap cleanly)
+  // Sync facing prop changes (reset drag offset so Back/Turn snap cleanly)
   useEffect(() => {
     dragOffsetRef.current = 0;
     targetYawRef.current = direction8ToPreviewYaw(facing);
@@ -68,10 +68,9 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
     }
 
     if (!renderer) {
-      // Clean 2D fallback if WebGL is unavailable
       const fallback = document.createElement("canvas");
-      fallback.width = 220;
-      fallback.height = 240;
+      fallback.width = 240;
+      fallback.height = 300;
       fallback.className = "avatar-preview-canvas";
       wrap.innerHTML = "";
       wrap.appendChild(fallback);
@@ -83,7 +82,7 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.15;
     renderer.domElement.className = "avatar-preview-canvas";
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -95,52 +94,76 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
-    camera.position.set(0, 1.05, 2.75);
-    camera.lookAt(0, 0.84, 0);
+    // Slightly elevated 3/4 portrait camera so the full Aura + circular pedestal frame cleanly
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
+    camera.position.set(0, 1.06, 3.45);
+    camera.lookAt(0, 0.82, 0);
 
-    // Warm studio 3-point lighting
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x3b2f5c, 1.1);
+    // Warm 3-point studio portrait lighting
+    const hemi = new THREE.HemisphereLight(0xfffaf0, 0x2a2448, 1.18);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff6e5, 1.55);
-    key.position.set(2.4, 4.2, 3.0);
+    const key = new THREE.DirectionalLight(0xfff5e4, 1.6);
+    key.position.set(2.3, 4.4, 3.2);
     key.castShadow = true;
     key.shadow.mapSize.set(512, 512);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 12;
     key.shadow.camera.left = -1.5;
     key.shadow.camera.right = 1.5;
-    key.shadow.camera.top = 2.2;
+    key.shadow.camera.top = 2.3;
     key.shadow.camera.bottom = -0.5;
     key.shadow.bias = -0.001;
     scene.add(key);
 
-    const rim = new THREE.DirectionalLight(0x7dd3fc, 0.65);
-    rim.position.set(-2.6, 2.2, -2.5);
+    const fill = new THREE.DirectionalLight(0xe0f2fe, 0.55);
+    fill.position.set(-2.4, 1.8, 2.0);
+    scene.add(fill);
+
+    const rim = new THREE.DirectionalLight(0x38bdf8, 0.72);
+    rim.position.set(-2.2, 2.6, -2.8);
     scene.add(rim);
 
-    // Studio turntable pedestal
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.56, 0.62, 0.08, 32),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.3 })
+    // Sleek circular studio pedestal (inspired by the classic round stand, in StudioFeed glass/slate styling)
+    const pedestalGroup = new THREE.Group();
+    const pedTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.56, 0.59, 0.075, 48),
+      new THREE.MeshStandardMaterial({ color: 0x243045, roughness: 0.36, metalness: 0.38 })
     );
-    pedestal.position.y = -0.04;
-    pedestal.receiveShadow = true;
-    scene.add(pedestal);
+    pedTop.position.y = -0.038;
+    pedTop.receiveShadow = true;
+    pedestalGroup.add(pedTop);
+
+    const pedInlay = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.49, 0.49, 0.012, 48),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.22 })
+    );
+    pedInlay.position.y = -0.001;
+    pedInlay.receiveShadow = true;
+    pedestalGroup.add(pedInlay);
+
+    const pedBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.61, 0.65, 0.045, 48),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.52, metalness: 0.45 })
+    );
+    pedBase.position.y = -0.095;
+    pedBase.receiveShadow = true;
+    pedestalGroup.add(pedBase);
 
     const pedRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.57, 0.014, 8, 40),
+      new THREE.TorusGeometry(0.565, 0.014, 12, 48),
       new THREE.MeshStandardMaterial({
-        color: 0xa855f7,
-        emissive: 0x7c3aed,
-        emissiveIntensity: 0.7,
-        roughness: 0.25
+        color: 0x38bdf8,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.75,
+        roughness: 0.22
       })
     );
     pedRing.rotation.x = Math.PI / 2;
     pedRing.position.y = 0.002;
-    scene.add(pedRing);
+    pedestalGroup.add(pedRing);
+
+    scene.add(pedestalGroup);
 
     const rig = buildAuraRig(avatarRef.current, studioPcRef.current);
     rig.currentYaw = targetYawRef.current;
@@ -150,8 +173,8 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
 
     const resize = () => {
       if (!renderer || !wrap) return;
-      const w = Math.max(120, wrap.clientWidth || 190);
-      const h = Math.max(140, wrap.clientHeight || 220);
+      const w = Math.max(120, wrap.clientWidth || 210);
+      const h = Math.max(160, wrap.clientHeight || 280);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();

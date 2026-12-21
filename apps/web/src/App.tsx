@@ -95,6 +95,7 @@ import {
 import { findPath8, tileKey } from "./engine/Pathfinding";
 import { ThreeSceneRenderer } from "./engine/ThreeSceneRenderer";
 import { AvatarPreview3D } from "./components/AvatarPreview3D";
+import { AvatarCustomizerModal } from "./components/AvatarCustomizerModal";
 import {
   drawAvatarPreview,
   drawFurnitureThumbnail,
@@ -3219,11 +3220,13 @@ function StudioFeedWorld({
                 ))}
               </div>
               {shirtTab === "avatar" && (
-                <AvatarCustomizer
+                <AvatarCustomizerModal
                   avatar={save.avatar}
                   owned={save.ownedClothing}
                   onChange={(patch) => setSave((s) => ({ ...s, avatar: { ...s.avatar, ...patch } }))}
                   onPickClothing={buyClothing}
+                  onDone={() => setModal(null)}
+                  doneLabel="I'm Done"
                 />
               )}
               {shirtTab === "clothes" && (
@@ -3558,11 +3561,20 @@ function StudioFeedWorld({
                   </span>
                 </div>
               )}
-              <AvatarCustomizer
+              <AvatarCustomizerModal
                 avatar={save.avatar}
                 owned={save.ownedClothing}
                 onChange={(patch) => setSave((s) => ({ ...s, avatar: { ...s.avatar, ...patch } }))}
                 onPickClothing={(id) => buyClothing(id)}
+                onDone={() => {
+                  setCharacterSetupOpen(false);
+                  showToast(
+                    isFounder
+                      ? "Founder perks active: 1,000,000 Likes & all 12 plaques unlocked!"
+                      : "Welcome to StudioFeed, " + save.avatar.displayName + "!"
+                  );
+                }}
+                doneLabel="Enter StudioFeed"
               />
             </div>
           </div>
