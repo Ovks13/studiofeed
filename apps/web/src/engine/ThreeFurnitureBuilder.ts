@@ -71,6 +71,227 @@ function addLegs(
   }
 }
 
+const STUDIO_ESSENTIAL_IDS = new Set([
+  "gear-rack-tech",
+  "sampler-vinyl-rack",
+  "monitor-speakers",
+  "mic-stand-studio",
+  "cables-wires",
+  "oscilloscope-monitor",
+  "lamp-studio-desk",
+  "cd-stack-blank"
+]);
+
+/** Original StudioFeed Studio Essentials pieces for the Online Catalogue. */
+function buildStudioEssential(g: THREE.Group, item: FurnitureItem, primaryHex: string, accentHex: string) {
+  const m = styleMaterials(item.style, primaryHex, accentHex);
+  const glow = (hex: string, intensity = 1.0) =>
+    stdMat(hex, 0.25, 0.1, { emissive: new THREE.Color(hex), emissiveIntensity: intensity });
+  switch (item.id) {
+    case "gear-rack-tech": {
+      // Tall rack cabinet with stacked rack units, knobs and glowing LED meters
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.2, 0.5), m.primary);
+      cab.position.y = 0.6;
+      g.add(cab);
+      const face = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.1, 0.02), m.dark);
+      face.position.set(0, 0.62, 0.255);
+      g.add(face);
+      for (let i = 0; i < 6; i++) {
+        const y = 0.16 + i * 0.18;
+        const unit = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.025), i % 2 ? m.primaryDark : stdMat("#1e293b", 0.5, 0.4));
+        unit.position.set(0, y, 0.27);
+        g.add(unit);
+        for (let k = 0; k < 3; k++) {
+          const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 10), m.metal);
+          knob.rotation.x = Math.PI / 2;
+          knob.position.set(-0.16 + k * 0.06, y, 0.29);
+          g.add(knob);
+        }
+        const meter = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.01), glow(i % 3 === 0 ? "#f43f5e" : i % 3 === 1 ? "#22c55e" : accentHex, 0.9));
+        meter.position.set(0.11, y, 0.29);
+        g.add(meter);
+      }
+      break;
+    }
+    case "sampler-vinyl-rack": {
+      // Wooden crate rack with rows of vinyl records and a sampler on top
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.62, 0.42), m.primary);
+      body.position.y = 0.31;
+      g.add(body);
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.035, 0.46), m.primaryDark);
+      shelf.position.y = 0.3;
+      g.add(shelf);
+      const vinylCols = ["#111827", "#1f2937", "#0b1120"];
+      for (const row of [0, 1]) {
+        for (let i = 0; i < 9; i++) {
+          const rec = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.25, 0.34), stdMat(vinylCols[i % 3], 0.4, 0.1));
+          rec.position.set(-0.33 + i * 0.08, row === 0 ? 0.15 : 0.45, 0.02);
+          rec.rotation.z = i === 4 ? 0.12 : 0;
+          g.add(rec);
+          const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.2, 0.02), stdMat(i % 2 ? accentHex : "#f8fafc", 0.6));
+          sleeve.position.set(-0.33 + i * 0.08, row === 0 ? 0.15 : 0.45, 0.18);
+          g.add(sleeve);
+        }
+      }
+      const sampler = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.34), m.dark);
+      sampler.position.set(0, 0.66, 0);
+      g.add(sampler);
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.015, 0.08), glow(accentHex, 0.55));
+        pad.position.set(-0.16 + c * 0.1, 0.7, -0.06 + r * 0.11);
+        g.add(pad);
+      }
+      break;
+    }
+    case "monitor-speakers": {
+      // Pair of near-field studio monitors on slim stands
+      for (const s of [-1, 1]) {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.025, 14), m.dark);
+        base.position.set(s * 0.27, 0.012, 0);
+        g.add(base);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.62, 10), m.metal);
+        pole.position.set(s * 0.27, 0.32, 0);
+        g.add(pole);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.38, 0.26), m.primary);
+        cab.position.set(s * 0.27, 0.82, 0);
+        g.add(cab);
+        const baffle = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.35, 0.015), m.dark);
+        baffle.position.set(s * 0.27, 0.82, 0.132);
+        g.add(baffle);
+        const woofer = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.02, 18), stdMat(accentHex, 0.45, 0.2));
+        woofer.rotation.x = Math.PI / 2;
+        woofer.position.set(s * 0.27, 0.76, 0.145);
+        g.add(woofer);
+        const tweeter = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), m.metal);
+        tweeter.position.set(s * 0.27, 0.93, 0.14);
+        g.add(tweeter);
+      }
+      break;
+    }
+    case "mic-stand-studio": {
+      // Tripod boom mic stand with studio microphone and shock mount
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 8), m.dark);
+        leg.position.set(Math.cos(a) * 0.14, 0.07, Math.sin(a) * 0.14);
+        leg.rotation.z = Math.cos(a) * 1.15;
+        leg.rotation.x = -Math.sin(a) * 1.15;
+        g.add(leg);
+      }
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 1.25, 10), m.metal);
+      pole.position.y = 0.64;
+      g.add(pole);
+      const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 8), m.metal);
+      boom.position.set(0.16, 1.25, 0);
+      boom.rotation.z = Math.PI / 2 - 0.35;
+      g.add(boom);
+      const shock = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 8, 18), m.dark);
+      shock.position.set(0.38, 1.2, 0);
+      g.add(shock);
+      const mic = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.03, 0.16, 14), m.dark);
+      mic.position.set(0.38, 1.2, 0);
+      g.add(mic);
+      const grille = new THREE.Mesh(new THREE.SphereGeometry(0.045, 14, 12), stdMat(accentHex, 0.35, 0.7));
+      grille.position.set(0.38, 1.29, 0);
+      g.add(grille);
+      break;
+    }
+    case "cables-wires": {
+      // Coiled cables and loose wires lying on the studio floor
+      const cols = [primaryHex, accentHex, "#111827", "#e2e8f0"];
+      for (let i = 0; i < 4; i++) {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.2 - i * 0.035, 0.018, 8, 28), stdMat(cols[i % cols.length], 0.55, 0.05));
+        coil.rotation.x = Math.PI / 2;
+        coil.position.set(-0.08, 0.02 + i * 0.03, -0.04);
+        g.add(coil);
+      }
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.1, 0.02, 0.05),
+        new THREE.Vector3(0.3, 0.02, 0.2),
+        new THREE.Vector3(0.42, 0.02, -0.05),
+        new THREE.Vector3(0.25, 0.02, -0.3),
+        new THREE.Vector3(0.05, 0.02, -0.36)
+      ]);
+      const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.014, 8, false), stdMat(accentHex, 0.5));
+      g.add(wire);
+      const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.08, 10), m.metal);
+      plug.rotation.x = Math.PI / 2;
+      plug.position.set(0.05, 0.02, -0.4);
+      g.add(plug);
+      break;
+    }
+    case "oscilloscope-monitor": {
+      // Retro TV-style monitor on a low stand with glowing waveform
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.36, 0.4), m.wood);
+      stand.position.y = 0.18;
+      g.add(stand);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, 0.44), m.primary);
+      body.position.y = 0.61;
+      g.add(body);
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.38, 0.02), m.dark);
+      bezel.position.set(-0.05, 0.62, 0.225);
+      g.add(bezel);
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.32), stdMat("#052e16", 0.2, 0.1, { emissive: new THREE.Color("#064e3b"), emissiveIntensity: 0.8 }));
+      screen.position.set(-0.05, 0.62, 0.237);
+      g.add(screen);
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24;
+        pts.push(new THREE.Vector3(-0.26 + t * 0.42, 0.62 + Math.sin(t * Math.PI * 4) * 0.09, 0.241));
+      }
+      const wave = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.006, 6, false), glow(accentHex, 1.4));
+      g.add(wave);
+      for (let i = 0; i < 3; i++) {
+        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 10), m.metal);
+        knob.rotation.x = Math.PI / 2;
+        knob.position.set(0.27, 0.72 - i * 0.1, 0.23);
+        g.add(knob);
+      }
+      break;
+    }
+    case "lamp-studio-desk": {
+      // Premium adjustable studio floor lamp with angled shade
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.04, 18), m.metal);
+      base.position.y = 0.02;
+      g.add(base);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 1.15, 10), m.primary);
+      pole.position.y = 0.6;
+      g.add(pole);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.36, 8), m.primary);
+      arm.position.set(0.12, 1.2, 0);
+      arm.rotation.z = -1.0;
+      g.add(arm);
+      const shadeMesh = new THREE.Mesh(
+        new THREE.ConeGeometry(0.17, 0.22, 18, 1, true),
+        stdMat(primaryHex, 0.35, 0.3, { side: THREE.DoubleSide })
+      );
+      shadeMesh.position.set(0.28, 1.1, 0);
+      shadeMesh.rotation.z = 0.5;
+      g.add(shadeMesh);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), glow(accentHex, 1.3));
+      bulb.position.set(0.31, 1.04, 0);
+      g.add(bulb);
+      break;
+    }
+    case "cd-stack-blank": {
+      // Stack of blank CDs with iridescent edges
+      for (let i = 0; i < 10; i++) {
+        const cd = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.014, 28), stdMat(i % 2 ? primaryHex : lighten(primaryHex, 0.15), 0.2, 0.6));
+        cd.position.set((i % 3) * 0.006 - 0.006, 0.008 + i * 0.015, ((i * 7) % 3) * 0.005 - 0.005);
+        g.add(cd);
+        const edge = new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.004, 6, 28), stdMat(i % 3 === 0 ? accentHex : i % 3 === 1 ? "#67e8f9" : "#f9a8d4", 0.2, 0.5));
+        edge.rotation.x = Math.PI / 2;
+        edge.position.copy(cd.position);
+        g.add(edge);
+      }
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.016, 18), stdMat("#f8fafc", 0.4));
+      top.position.y = 0.008 + 10 * 0.015;
+      g.add(top);
+      break;
+    }
+  }
+}
+
 /** Build a sculpted solid 3D mesh for any of the 43 items in FURNITURE_CATALOG. */
 export function buildFurnitureMesh(
   item: FurnitureItem,
@@ -84,6 +305,10 @@ export function buildFurnitureMesh(
   const m = styleMaterials(item.style, primaryHex, accentHex);
   const splayed = item.style === "mid-century";
   const legMat = item.style === "modern" ? m.metal : m.wood;
+
+  if (STUDIO_ESSENTIAL_IDS.has(item.id)) {
+    buildStudioEssential(g, item, primaryHex, accentHex);
+  } else
 
   switch (item.category) {
     case "desk-pc": {

@@ -3384,6 +3384,159 @@ function drawThemedCoffeeTable(
   }
 }
 
+const STUDIO_ESSENTIAL_2D = new Set([
+  "gear-rack-tech",
+  "sampler-vinyl-rack",
+  "monitor-speakers",
+  "mic-stand-studio",
+  "cables-wires",
+  "oscilloscope-monitor",
+  "lamp-studio-desk",
+  "cd-stack-blank"
+]);
+
+/** Isometric drawings for the original StudioFeed Studio Essentials catalogue pieces. */
+function drawStudioEssential2D(ctx: CanvasRenderingContext2D, item: FurnitureItem, cx: number, cy: number) {
+  const P = item.primaryColor;
+  const A = item.accentColor;
+  switch (item.id) {
+    case "gear-rack-tech": {
+      contactShadow(ctx, cx, cy + 3, 22, 11, 0.44);
+      isoBeveledBox(ctx, cx, cy, 34, 22, 56, shade(P, 0.16), P, shade(P, -0.22), 2);
+      drawFaceQuad(ctx, cx, cy, 34, 22, 2, -0.82, 0.82, 4, 52, "#0f172a", "rgba(255,255,255,0.08)");
+      for (let r = 0; r < 6; r++) {
+        const h0 = 6 + r * 7.6;
+        drawFaceQuad(ctx, cx, cy, 34, 22, 2, -0.74, 0.74, h0, h0 + 5.4, r % 2 ? "#1e293b" : "#263244");
+        for (let k = 0; k < 3; k++) drawFaceQuad(ctx, cx, cy, 34, 22, 2, -0.66 + k * 0.14, -0.58 + k * 0.14, h0 + 1.6, h0 + 3.8, "#cbd5e1");
+        drawFaceQuad(ctx, cx, cy, 34, 22, 2, 0.12, 0.62, h0 + 1.8, h0 + 3.6, r % 3 === 0 ? "#f43f5e" : r % 3 === 1 ? "#22c55e" : A);
+      }
+      break;
+    }
+    case "sampler-vinyl-rack": {
+      contactShadow(ctx, cx, cy + 3, 28, 13, 0.42);
+      isoBeveledBox(ctx, cx, cy, 46, 22, 30, shade(P, 0.18), P, shade(P, -0.22), 2);
+      for (const [h0, h1] of [[3, 14], [17, 28]]) {
+        drawFaceQuad(ctx, cx, cy, 46, 22, 2, -0.9, 0.9, h0, h1, "#2a1a10");
+        for (let i = 0; i < 8; i++) {
+          const u = -0.84 + i * 0.22;
+          drawFaceQuad(ctx, cx, cy, 46, 22, 2, u, u + 0.12, h0 + 0.8, h1 - 0.8, i % 2 ? "#111827" : "#1f2937");
+          drawFaceQuad(ctx, cx, cy, 46, 22, 2, u + 0.03, u + 0.09, h0 + 3.5, h0 + 6.5, i % 2 ? A : "#f8fafc");
+        }
+      }
+      drawFaceQuad(ctx, cx, cy, 46, 22, 2, -0.92, 0.92, 14.5, 16.5, shade(P, -0.3));
+      // Sampler on top
+      isoBeveledBox(ctx, cx, cy - 30, 30, 16, 4, "#1f2937", "#111827", "#0b1120", 1);
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) {
+        ctx.fillStyle = A;
+        ctx.fillRect(cx - 11 + c * 6, cy - 36 + r * 3.2 - c * 0.0, 4, 2.2);
+      }
+      break;
+    }
+    case "monitor-speakers": {
+      for (const s of [-1, 1]) {
+        const x = cx + s * 15;
+        contactShadow(ctx, x, cy + 3, 11, 6, 0.38);
+        isoCylinder(ctx, x, cy, 7, 3.6, 2.5, "#334155", "#1e293b");
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(x, cy - 2); ctx.lineTo(x, cy - 28); ctx.stroke();
+        isoBeveledBox(ctx, x, cy - 28, 17, 12, 24, shade(P, 0.16), P, shade(P, -0.22), 1.6);
+        drawFaceQuad(ctx, x, cy - 28, 17, 12, 2, -0.8, 0.8, 2, 22, "#0f172a");
+        ellipse(ctx, x, cy - 28 - 8, 4.6, 5.2); ctx.fillStyle = A; ctx.fill();
+        ellipse(ctx, x, cy - 28 - 18, 2.2, 2.4); ctx.fillStyle = "#cbd5e1"; ctx.fill();
+      }
+      break;
+    }
+    case "mic-stand-studio": {
+      contactShadow(ctx, cx, cy + 2, 14, 7, 0.36);
+      ctx.strokeStyle = "#1f2937";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 2); ctx.lineTo(cx - 12, cy + 3); ctx.moveTo(cx, cy - 2); ctx.lineTo(cx + 12, cy + 3); ctx.moveTo(cx, cy - 2); ctx.lineTo(cx + 2, cy - 7); ctx.stroke();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 2); ctx.lineTo(cx, cy - 58); ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 56); ctx.lineTo(cx + 18, cy - 62); ctx.stroke();
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(cx + 19, cy - 60, 5.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(cx + 16.5, cy - 64, 5, 10);
+      ctx.beginPath(); ctx.arc(cx + 19, cy - 65, 4, 0, Math.PI * 2); ctx.fillStyle = A; ctx.fill();
+      ctx.strokeStyle = "rgba(15,23,42,0.5)"; ctx.stroke();
+      break;
+    }
+    case "cables-wires": {
+      for (let i = 0; i < 4; i++) {
+        ellipse(ctx, cx - 4, cy - i * 1.6, 20 - i * 3.2, 10 - i * 1.6);
+        ctx.strokeStyle = [P, A, "#111827", "#e2e8f0"][i];
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = A;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + 8, cy + 2);
+      ctx.bezierCurveTo(cx + 26, cy + 10, cx + 30, cy - 8, cx + 16, cy - 12);
+      ctx.bezierCurveTo(cx + 6, cy - 15, cx + 2, cy - 6, cx + 10, cy - 4);
+      ctx.stroke();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(cx + 8, cy - 6, 5, 3);
+      break;
+    }
+    case "oscilloscope-monitor": {
+      contactShadow(ctx, cx, cy + 3, 24, 12, 0.42);
+      isoBeveledBox(ctx, cx, cy, 32, 20, 16, "#9c6b3f", "#7c4a26", "#5b351b", 1.6);
+      isoBeveledBox(ctx, cx, cy - 16, 40, 22, 30, shade(P, 0.18), P, shade(P, -0.22), 2);
+      drawFaceQuad(ctx, cx, cy - 16, 40, 22, 2, -0.86, 0.56, 4, 26, "#052e16", "rgba(255,255,255,0.1)");
+      ctx.save();
+      ctx.strokeStyle = A;
+      ctx.lineWidth = 1.6;
+      ctx.shadowColor = A;
+      ctx.shadowBlur = 4;
+      ctx.beginPath();
+      for (let i = 0; i <= 30; i++) {
+        const t = i / 30;
+        const px = cx - 17 + t * 26;
+        const py = cy - 16 - 15 + Math.sin(t * Math.PI * 4) * 5 + t * 6;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+      for (let i = 0; i < 3; i++) {
+        ellipse(ctx, cx + 15, cy - 16 - 22 + i * 7 + 3, 2.2, 2.4);
+        ctx.fillStyle = "#cbd5e1"; ctx.fill();
+      }
+      break;
+    }
+    case "lamp-studio-desk": {
+      contactShadow(ctx, cx, cy + 3, 14, 7, 0.36);
+      isoCylinder(ctx, cx, cy, 10, 5.2, 3.5, shade(P, 0.1), shade(P, -0.2));
+      ctx.strokeStyle = P;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 3); ctx.lineTo(cx, cy - 54); ctx.lineTo(cx + 12, cy - 50); ctx.stroke();
+      glow(ctx, cx + 14, cy - 40, 26, A, 0.4);
+      ctx.fillStyle = shade(P, 0.12);
+      ctx.beginPath();
+      ctx.moveTo(cx + 8, cy - 50); ctx.lineTo(cx + 18, cy - 47); ctx.lineTo(cx + 22, cy - 38); ctx.lineTo(cx + 6, cy - 41);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = A;
+      ctx.beginPath(); ctx.ellipse(cx + 14, cy - 39.5, 7, 2.6, 0.15, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case "cd-stack-blank": {
+      contactShadow(ctx, cx, cy + 2, 14, 7, 0.34);
+      for (let i = 0; i < 9; i++) {
+        const y = cy - i * 1.9;
+        isoCylinder(ctx, cx + (i % 3) * 0.4 - 0.4, y, 13, 6.6, 1.6, i % 2 ? P : shade(P, 0.12), i % 3 === 0 ? A : i % 3 === 1 ? "#67e8f9" : "#f9a8d4");
+      }
+      ellipse(ctx, cx, cy - 9 * 1.9 - 1.4, 4, 2);
+      ctx.fillStyle = "#f8fafc"; ctx.fill();
+      break;
+    }
+  }
+}
+
 function drawFurnitureCore(
   ctx: CanvasRenderingContext2D,
   item: FurnitureItem,
@@ -3399,6 +3552,11 @@ function drawFurnitureCore(
   const A = item.accentColor;
   const face = faceFromRotation(rotation);
   const frontVisible = facesViewer(face);
+
+  if (STUDIO_ESSENTIAL_2D.has(item.id)) {
+    drawStudioEssential2D(ctx, item, cx, cy);
+    return;
+  }
 
   switch (item.category) {
     case "rug": {

@@ -52,6 +52,8 @@ export interface SaveData {
   mutedIds?: string[];
   /** Per-item custom hex colors saved for owned furniture in the Backpack. */
   backpackColors?: Record<string, string>;
+  /** Owned wall/floor design keys ("wall:<pattern>" / "floor:<pattern>") bought in the Online Catalogue. */
+  ownedRoomDesigns?: string[];
   reports: Report[];
   /** Linked social media accounts (TikTok, Instagram, Apple Music, SoundCloud, Spotify, Snapchat). */
   socialLinks?: SocialLink[];

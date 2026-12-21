@@ -559,6 +559,16 @@ export const FURNITURE_CATALOG: FurnitureItem[] = [
   { id: 'lamp-mid', name: 'Warm Brass Arch Lamp', style: 'mid-century', category: 'lamp', priceLikes: 13, primaryColor: '#b45309', accentColor: '#fde68a', description: 'Curved brass mid-century studio spotlight lamp.' },
   { id: 'lamp-uplight', name: 'Tall Studio Uplight', style: 'modern', category: 'lamp', priceLikes: 15, primaryColor: '#cbd5e1', accentColor: '#38bdf8', description: 'Chrome architectural torchère casting warm ambient glow.' },
 
+  // Studio Essentials (original StudioFeed gear for the Online Catalogue)
+  { id: 'gear-rack-tech', name: 'Tech Gear Rack', style: 'modern', category: 'speaker', priceLikes: 28, primaryColor: '#1f2937', accentColor: '#38bdf8', description: 'A rack full of the latest studio tech gear with glowing meters.' },
+  { id: 'sampler-vinyl-rack', name: 'Vintage Vinyl Sampler Rack', style: 'retro', category: 'speaker', priceLikes: 24, primaryColor: '#7c4a26', accentColor: '#f59e0b', description: 'A vintage vinyl sampler rack stacked with classic records.' },
+  { id: 'monitor-speakers', name: 'Studio Monitor Speakers', style: 'modern', category: 'speaker', priceLikes: 18, primaryColor: '#334155', accentColor: '#facc15', description: 'A pair of near-field studio monitor speakers on stands.' },
+  { id: 'mic-stand-studio', name: 'Studio Mic Stand', style: 'modern', category: 'lamp', priceLikes: 9, primaryColor: '#475569', accentColor: '#e2e8f0', description: 'Everybody needs a mic to hold - boom stand with studio microphone.' },
+  { id: 'cables-wires', name: 'Studio Cables & Wires', style: 'retro', category: 'plant', priceLikes: 5, primaryColor: '#16a34a', accentColor: '#f97316', isFloorDecal: true, description: 'Coiled cables and wires for your messy studio floor.' },
+  { id: 'oscilloscope-monitor', name: 'Oscilloscope Monitor', style: 'retro', category: 'speaker', priceLikes: 22, primaryColor: '#0f766e', accentColor: '#4ade80', description: 'A TV-style monitor with a glowing oscilloscope waveform.' },
+  { id: 'lamp-studio-desk', name: 'Studio Lamp', style: 'mid-century', category: 'lamp', priceLikes: 12, primaryColor: '#b45309', accentColor: '#fde68a', description: 'A premium adjustable studio lamp with a warm glow.' },
+  { id: 'cd-stack-blank', name: 'Blank CD Stack', style: 'modern', category: 'side-table', priceLikes: 6, primaryColor: '#cbd5e1', accentColor: '#a78bfa', description: 'A stack of blank CDs for your masterpieces.' },
+
   // Potted Studio Plants
   { id: 'plant-retro', name: 'Terracotta Studio Palm', style: 'retro', category: 'plant', priceLikes: 7, primaryColor: '#16a34a', accentColor: '#c2410c', description: 'Lush indoor palm in a warm hand-thrown terracotta pot.' },
   { id: 'plant-mid', name: 'Potted Monstera Plant', style: 'mid-century', category: 'plant', priceLikes: 10, primaryColor: '#15803d', accentColor: '#92400e', description: 'Broad-leaf monstera on a walnut mid-century planter stand.' },

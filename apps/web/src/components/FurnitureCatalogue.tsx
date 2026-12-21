@@ -1,15 +1,28 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { FurnitureItem, FurnitureStyle } from "@studiofeed/shared";
+import {
+  DEFAULT_ROOM_STYLE,
+  FloorPatternId,
+  FurnitureItem,
+  RoomStyle,
+  WallPatternId
+} from "@studiofeed/shared";
 import { drawFurnitureThumbnail } from "../engine/IsoRenderer";
 import { FURNITURE_COLLECTIONS, collectionItems } from "../data/FurnitureCollections";
 import { FURNITURE_COLOR_SWATCHES } from "../data/FurnitureColors";
-import { Heart, Palette, RotateCcw } from "lucide-react";
-
-const STYLE_LABELS: Record<FurnitureStyle, string> = {
-  retro: "Retro",
-  "mid-century": "Mid-Century",
-  modern: "Modern"
-};
+import {
+  FLOOR_COLORS,
+  FLOOR_TEXTURE_NAMES,
+  FLOOR_TEXTURE_ORDER,
+  FLOOR_TEXTURE_PRICES,
+  WALL_COLORS,
+  WALL_TEXTURE_NAMES,
+  WALL_TEXTURE_ORDER,
+  WALL_TEXTURE_PRICES,
+  floorDesignKey,
+  wallDesignKey
+} from "../data/RoomDesigns";
+import { drawDesignSwatch, drawRoomCornerPreview } from "../engine/RoomPreview";
+import { Heart, X } from "lucide-react";
 
 function Thumb({ item, customColor, className }: { item: FurnitureItem; customColor?: string; className: string }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -23,35 +36,94 @@ function Thumb({ item, customColor, className }: { item: FurnitureItem; customCo
   return <canvas ref={ref} className={className} width={208} height={168} />;
 }
 
-function seatLabel(item: FurnitureItem): string {
-  if (item.seatCapacity) return item.seatCapacity > 1 ? `Seats 2–${item.seatCapacity}` : "Seats 1";
-  if (item.category === "divider") return "Rotatable partition";
-  if (item.isFloorDecal) return "Walkable rug";
-  if (item.isWallMount) return "Wall decor";
-  if (item.category === "desk-pc") return "Music production desk";
-  return "Studio decor";
+function CornerPreview({ style }: { style: RoomStyle }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    drawRoomCornerPreview(c, style);
+    const raf = requestAnimationFrame(() => drawRoomCornerPreview(c, style));
+    return () => cancelAnimationFrame(raf);
+  }, [style]);
+  return <canvas ref={ref} className="fc-corner-canvas" aria-label="Live isometric room corner preview" />;
+}
+
+function Swatch({ kind, style }: { kind: "wall" | "floor"; style: RoomStyle }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (c) drawDesignSwatch(c, kind, style);
+  }, [kind, style]);
+  return <canvas ref={ref} className="fc-design-swatch" width={68} height={68} />;
+}
+
+function Stepper({ label, onPrev, onNext, kind }: { label: string; onPrev: () => void; onNext: () => void; kind: string }) {
+  return (
+    <div className="fc-stepper" role="group" aria-label={kind + " " + label}>
+      <button type="button" className="fc-step-arrow" onClick={onPrev} aria-label={"Previous " + kind.toLowerCase() + " " + label.toLowerCase()}>&lsaquo;</button>
+      <span className="fc-step-label">{label}</span>
+      <button type="button" className="fc-step-arrow" onClick={onNext} aria-label={"Next " + kind.toLowerCase() + " " + label.toLowerCase()}>&rsaquo;</button>
+    </div>
+  );
+}
+
+export interface RoomDesignRequest {
+  startPage?: "walls" | "first";
+  nonce: number;
 }
 
 export function FurnitureCatalogue({
   likes,
   ownedCounts,
   onBuy,
+  roomStyle,
+  ownedDesigns,
+  onApplyDesign,
+  onClose,
+  startPage = "first",
+  pageNonce = 0,
   compact = false
 }: {
   likes: number;
   ownedCounts: Record<string, number>;
   onBuy: (itemId: string, customColor?: string) => void;
+  roomStyle: RoomStyle;
+  ownedDesigns: string[];
+  onApplyDesign: (kind: "wall" | "floor", patch: Partial<RoomStyle>, priceLikes: number, designKey: string, label: string) => boolean;
+  onClose?: () => void;
+  startPage?: "walls" | "first";
+  pageNonce?: number;
   compact?: boolean;
 }) {
+  // Page 0 = Walls and Floors, pages 1..N = furniture collections.
+  const total = FURNITURE_COLLECTIONS.length + 1;
   const [page, setPage] = useState(0);
+  useEffect(() => {
+    setPage(0);
+    setPreviewId(null);
+  }, [startPage, pageNonce]);
+
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewColors, setPreviewColors] = useState<Record<string, string>>({});
   const [flashId, setFlashId] = useState<string | null>(null);
-  const total = FURNITURE_COLLECTIONS.length;
-  const collection = FURNITURE_COLLECTIONS[page];
-  const items = useMemo(() => collectionItems(collection), [collection]);
+
+  const applied: RoomStyle = { ...DEFAULT_ROOM_STYLE, ...roomStyle };
+  const [wallTex, setWallTex] = useState<WallPatternId>(applied.wallPattern);
+  const [wallCol, setWallCol] = useState<string>(applied.wallColor);
+  const [floorTex, setFloorTex] = useState<FloorPatternId>(applied.floorPattern);
+  const [floorCol, setFloorCol] = useState<string>(applied.floorColor);
+  const [designFlash, setDesignFlash] = useState<string | null>(null);
+
+  const collection = page > 0 ? FURNITURE_COLLECTIONS[page - 1] : null;
+  const items = useMemo(() => (collection ? collectionItems(collection) : []), [collection]);
   const preview = items.find((i) => i.id === previewId) ?? null;
   const activeColor = preview ? previewColors[preview.id] : undefined;
+  const title = collection ? collection.title : "Walls and Floors";
+
+  const go = (next: number) => {
+    setPage((next + total) % total);
+    setPreviewId(null);
+  };
 
   const setColorFor = (itemId: string, color?: string) => {
     setPreviewColors((prev) => {
@@ -62,160 +134,225 @@ export function FurnitureCatalogue({
     });
   };
 
-  const go = (next: number) => {
-    setPage((next + total) % total);
-    setPreviewId(null);
-  };
-
   const buy = (item: FurnitureItem) => {
     const chosen = previewColors[item.id];
-    if (likes < item.priceLikes) {
-      onBuy(item.id, chosen); // surfaces the "Need N more Likes" toast
-      return;
-    }
     onBuy(item.id, chosen);
-    setFlashId(item.id);
-    window.setTimeout(() => setFlashId((cur) => (cur === item.id ? null : cur)), 1100);
+    if (likes >= item.priceLikes) {
+      setFlashId(item.id);
+      window.setTimeout(() => setFlashId((cur) => (cur === item.id ? null : cur)), 1100);
+    }
   };
+
+  const cycle = <T,>(arr: T[], cur: T, dir: number): T => {
+    const i = Math.max(0, arr.indexOf(cur));
+    return arr[(i + dir + arr.length) % arr.length];
+  };
+  const cycleColor = (arr: { hex: string }[], cur: string, dir: number) => {
+    const i = arr.findIndex((c) => c.hex.toLowerCase() === cur.toLowerCase());
+    const base = i < 0 ? 0 : i;
+    return arr[(base + dir + arr.length) % arr.length].hex;
+  };
+
+  const wallOwned = WALL_TEXTURE_PRICES[wallTex] === 0 || ownedDesigns.includes(wallDesignKey(wallTex)) || applied.wallPattern === wallTex;
+  const floorOwned = FLOOR_TEXTURE_PRICES[floorTex] === 0 || ownedDesigns.includes(floorDesignKey(floorTex)) || applied.floorPattern === floorTex;
+  const wallColorIdx = WALL_COLORS.findIndex((c) => c.hex.toLowerCase() === wallCol.toLowerCase());
+  const floorColorIdx = FLOOR_COLORS.findIndex((c) => c.hex.toLowerCase() === floorCol.toLowerCase());
+
+  const applyDesign = (kind: "wall" | "floor") => {
+    const ok =
+      kind === "wall"
+        ? onApplyDesign("wall", { wallPattern: wallTex, wallColor: wallCol }, wallOwned ? 0 : WALL_TEXTURE_PRICES[wallTex], wallDesignKey(wallTex), WALL_TEXTURE_NAMES[wallTex])
+        : onApplyDesign("floor", { floorPattern: floorTex, floorColor: floorCol }, floorOwned ? 0 : FLOOR_TEXTURE_PRICES[floorTex], floorDesignKey(floorTex), FLOOR_TEXTURE_NAMES[floorTex]);
+    if (ok) {
+      setDesignFlash(kind);
+      window.setTimeout(() => setDesignFlash((c) => (c === kind ? null : c)), 1100);
+    }
+  };
+
+  const previewStyle: RoomStyle = { wallPattern: wallTex, wallColor: wallCol, floorPattern: floorTex, floorColor: floorCol };
 
   return (
     <div
-      className={"fc-catalogue" + (compact ? " compact" : "")}
-      style={{ ["--fc-accent" as string]: collection.accent } as React.CSSProperties}
-      aria-label="Online Furniture Catalogue"
+      className={"fc-catalogue fc-window" + (compact ? " compact" : "")}
+      style={{ ["--fc-accent" as string]: collection ? collection.accent : "#38bdf8" } as React.CSSProperties}
+      aria-label="Online Catalogue"
     >
-      <div className="fc-banner">
-        <span className="fc-banner-title">{collection.title}</span>
-        <span className="fc-banner-likes" title="Spendable Likes">
-          <Heart size={12} fill="#fb7185" color="#fb7185" /> {likes.toLocaleString()} Likes
+      <div className="fc-window-head">
+        <span className="fc-window-title">Online Catalogue</span>
+        <span className="fc-window-likes" title="Spendable Likes">
+          <Heart size={11} fill="#fb7185" color="#fb7185" /> {likes.toLocaleString()}
         </span>
+        {onClose && (
+          <button type="button" className="fc-window-close" onClick={onClose} aria-label="Close Online Catalogue">
+            <X size={13} strokeWidth={3} />
+          </button>
+        )}
       </div>
 
-      <div className="fc-columns">
-        <div className="fc-list" role="list">
-          {items.map((item) => {
-            const owned = ownedCounts[item.id] ?? 0;
-            const selected = previewId === item.id;
-            const canAfford = likes >= item.priceLikes;
-            return (
-              <div
-                key={item.id}
-                role="listitem"
-                className={"fc-row" + (selected ? " selected" : "")}
-                onClick={() => setPreviewId(item.id)}
-              >
-                <button
-                  type="button"
-                  className="fc-row-thumb"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPreviewId(item.id);
-                  }}
-                  aria-label={`Preview ${item.name}`}
-                >
-                  <Thumb item={item} customColor={previewColors[item.id]} className="fc-thumb-canvas" />
-                </button>
-                <button
-                  type="button"
-                  className="fc-row-info"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPreviewId(item.id);
-                  }}
-                >
-                  <span className="fc-row-name">{item.name}</span>
-                  <span className="fc-row-price">
-                    {item.priceLikes} {item.priceLikes === 1 ? "Like" : "Likes"}
-                    {owned > 0 && <span className="fc-owned">Owned x{owned}</span>}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className={"fc-buy" + (flashId === item.id ? " added" : "")}
-                  disabled={!canAfford && flashId !== item.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    buy(item);
-                  }}
-                >
-                  {flashId === item.id ? "Added!" : "Buy"}
-                </button>
+      <div className="fc-window-body">
+        <div className="fc-banner">
+          <span className="fc-banner-title">{title}</span>
+        </div>
+
+        {page === 0 ? (
+          <div className="fc-columns fc-walls-columns">
+            <div className="fc-design-col">
+              <div className="fc-design-section">
+                <div className="fc-design-top">
+                  <Swatch kind="wall" style={previewStyle} />
+                  <p className="fc-design-help">Use the arrows to select your wall design</p>
+                  <div className="fc-steppers">
+                    <Stepper kind="Wall" label="Texture" onPrev={() => setWallTex((t) => cycle(WALL_TEXTURE_ORDER, t, -1))} onNext={() => setWallTex((t) => cycle(WALL_TEXTURE_ORDER, t, 1))} />
+                    <Stepper kind="Wall" label="Color" onPrev={() => setWallCol((c) => cycleColor(WALL_COLORS, c, -1))} onNext={() => setWallCol((c) => cycleColor(WALL_COLORS, c, 1))} />
+                  </div>
+                </div>
+                <div className="fc-design-bottom">
+                  <div className="fc-design-name">
+                    <span>{WALL_TEXTURE_NAMES[wallTex]}: {wallColorIdx >= 0 ? wallColorIdx + 1 : "Custom"}</span>
+                    <small>{wallOwned ? "Owned" : WALL_TEXTURE_PRICES[wallTex] + " Likes"}{wallColorIdx >= 0 ? " · " + WALL_COLORS[wallColorIdx].label : ""}</small>
+                  </div>
+                  <button type="button" className={"fc-buy" + (designFlash === "wall" ? " added" : "")} onClick={() => applyDesign("wall")}>
+                    {designFlash === "wall" ? "Applied!" : wallOwned ? "Apply" : "Buy"}
+                  </button>
+                </div>
               </div>
-            );
-          })}
-        </div>
 
-        <div className="fc-side">
-          <p className="fc-blurb">{collection.blurb}</p>
-          <div className={"fc-preview" + (preview ? " filled" : "") + (compact && !preview ? " hide-empty" : "")}>
-            <div className="fc-preview-label">Preview</div>
-            {preview ? (
-              <>
-                <div className="fc-preview-stage">
-                  <Thumb item={preview} customColor={activeColor} className="fc-preview-canvas" />
-                </div>
-                <div className="fc-preview-name">{preview.name}</div>
-                <div className="fc-preview-tags">
-                  <span className={"fc-era " + preview.style}>{STYLE_LABELS[preview.style]}</span>
-                  <span className="fc-seat">{seatLabel(preview)}</span>
-                </div>
-                <div className="fc-color-bar">
-                  <div className="fc-color-bar-head">
-                    <span><Palette size={11} /> Color</span>
-                    <div className="fc-color-bar-actions">
-                      <label className="bp-hex-picker compact" title="Custom hex color">
-                        <input
-                          type="color"
-                          value={activeColor ?? preview.primaryColor}
-                          onChange={(e) => setColorFor(preview.id, e.target.value)}
-                          aria-label="Catalogue custom furniture color"
-                        />
-                        <span>Hex</span>
-                      </label>
-                      {activeColor && (
-                        <button type="button" className="bp-reset-color" onClick={() => setColorFor(preview.id, undefined)}>
-                          <RotateCcw size={10} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="bp-swatch-row compact">
-                    {FURNITURE_COLOR_SWATCHES.slice(0, 8).map((sw) => {
-                      const isAct = (activeColor ?? "").toLowerCase() === sw.hex.toLowerCase();
-                      return (
-                        <button
-                          key={sw.hex}
-                          type="button"
-                          className={"bp-swatch sm" + (isAct ? " active" : "")}
-                          style={{ background: sw.hex }}
-                          title={sw.name}
-                          onClick={() => setColorFor(preview.id, sw.hex)}
-                        />
-                      );
-                    })}
+              <div className="fc-design-section">
+                <div className="fc-design-top">
+                  <Swatch kind="floor" style={previewStyle} />
+                  <p className="fc-design-help">Use the arrows to select your floor design</p>
+                  <div className="fc-steppers">
+                    <Stepper kind="Floor" label="Texture" onPrev={() => setFloorTex((t) => cycle(FLOOR_TEXTURE_ORDER, t, -1))} onNext={() => setFloorTex((t) => cycle(FLOOR_TEXTURE_ORDER, t, 1))} />
+                    <Stepper kind="Floor" label="Color" onPrev={() => setFloorCol((c) => cycleColor(FLOOR_COLORS, c, -1))} onNext={() => setFloorCol((c) => cycleColor(FLOOR_COLORS, c, 1))} />
                   </div>
                 </div>
-                <div className="fc-preview-price">
-                  <Heart size={11} fill="#fb7185" color="#fb7185" /> {preview.priceLikes} Likes
+                <div className="fc-design-bottom">
+                  <div className="fc-design-name">
+                    <span>{FLOOR_TEXTURE_NAMES[floorTex]}: {floorColorIdx >= 0 ? floorColorIdx + 1 : "Custom"}</span>
+                    <small>{floorOwned ? "Owned" : FLOOR_TEXTURE_PRICES[floorTex] + " Likes"}{floorColorIdx >= 0 ? " · " + FLOOR_COLORS[floorColorIdx].label : ""}</small>
+                  </div>
+                  <button type="button" className={"fc-buy" + (designFlash === "floor" ? " added" : "")} onClick={() => applyDesign("floor")}>
+                    {designFlash === "floor" ? "Applied!" : floorOwned ? "Apply" : "Buy"}
+                  </button>
                 </div>
-              </>
-            ) : (
-              <div className="fc-preview-empty">Tap an item to preview &amp; customize color.</div>
-            )}
+              </div>
+            </div>
+
+            <div className="fc-side">
+              <p className="fc-blurb">You can customize the way your Studio looks with these wall and floor variations. Be sure to pick matching colors!</p>
+              <div className="fc-preview filled fc-corner-preview">
+                <div className="fc-preview-label">Preview</div>
+                <CornerPreview style={previewStyle} />
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        ) : (
+          <div className="fc-columns">
+            <div className="fc-list" role="list">
+              {items.map((item) => {
+                const owned = ownedCounts[item.id] ?? 0;
+                const selected = previewId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    role="listitem"
+                    className={"fc-row" + (selected ? " selected" : "")}
+                    onClick={() => setPreviewId(item.id)}
+                  >
+                    <button
+                      type="button"
+                      className="fc-row-thumb"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewId(item.id);
+                      }}
+                      aria-label={"Preview " + item.name}
+                    >
+                      <Thumb item={item} customColor={previewColors[item.id]} className="fc-thumb-canvas" />
+                    </button>
+                    <button
+                      type="button"
+                      className="fc-row-info"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPreviewId(item.id);
+                      }}
+                    >
+                      <span className="fc-row-name">
+                        {item.name} <span className="fc-row-dash">-</span> <span className="fc-row-likes">{item.priceLikes} Likes</span>
+                      </span>
+                      {owned > 0 && <span className="fc-owned">Owned x{owned}</span>}
+                    </button>
+                    <button
+                      type="button"
+                      className={"fc-buy" + (flashId === item.id ? " added" : "")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        buy(item);
+                      }}
+                    >
+                      {flashId === item.id ? "Added!" : "Buy"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
 
-      <div className="fc-pager">
-        <button type="button" className="fc-page-btn" onClick={() => go(page - 1)} disabled={page === 0}>
-          Previous
-        </button>
-        <span className="fc-page-label">
-          Page {page + 1} / {total}
-        </span>
-        <button type="button" className="fc-page-btn" onClick={() => go(page + 1)} disabled={page === total - 1}>
-          Next
-        </button>
+            <div className="fc-side">
+              <p className="fc-blurb">{collection?.blurb}</p>
+              <div className={"fc-preview" + (preview ? " filled" : "")}>
+                <div className="fc-preview-label">Preview</div>
+                {preview ? (
+                  <>
+                    <div className="fc-preview-stage">
+                      <Thumb item={preview} customColor={activeColor} className="fc-preview-canvas" />
+                    </div>
+                    <div className="fc-preview-name">{preview.name}</div>
+                    <div className="fc-dots" role="group" aria-label="Preview colors">
+                      <button
+                        type="button"
+                        className={"fc-dot fc-dot-default" + (!activeColor ? " active" : "")}
+                        style={{ background: preview.primaryColor }}
+                        title="Original color"
+                        onClick={() => setColorFor(preview.id, undefined)}
+                      />
+                      {FURNITURE_COLOR_SWATCHES.slice(0, 9).map((sw) => {
+                        const isAct = (activeColor ?? "").toLowerCase() === sw.hex.toLowerCase();
+                        return (
+                          <button
+                            key={sw.hex}
+                            type="button"
+                            className={"fc-dot" + (isAct ? " active" : "")}
+                            style={{ background: sw.hex }}
+                            title={sw.name}
+                            onClick={() => setColorFor(preview.id, sw.hex)}
+                          />
+                        );
+                      })}
+                    </div>
+                    <div className="fc-preview-price">
+                      <Heart size={11} fill="#fb7185" color="#fb7185" /> {preview.priceLikes} Likes
+                    </div>
+                  </>
+                ) : (
+                  <div className="fc-preview-empty">"Click an icon on the left."</div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="fc-pager">
+          <button type="button" className="fc-page-btn" onClick={() => go(page - 1)}>
+            Previous
+          </button>
+          <span className="fc-page-label">
+            Page: {page + 1} / {total}
+          </span>
+          <button type="button" className="fc-page-btn" onClick={() => go(page + 1)}>
+            Next
+          </button>
+        </div>
       </div>
     </div>
   );

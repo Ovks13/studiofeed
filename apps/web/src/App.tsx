@@ -336,6 +336,8 @@ function StudioFeedWorld({
 
   const [modal, setModal] = useState<null | "backpack" | "phone" | "world" | "help" | "studio" | "settings" | "plaques">(null);
   const [paintPanelOpen, setPaintPanelOpen] = useState(false);
+  const [catalogueStart, setCatalogueStart] = useState<"walls" | "first">("first");
+  const [catalogueNonce, setCatalogueNonce] = useState(0);
   const [phoneApp, setPhoneApp] = useState<PhoneAppId>("home");
   const [socialFocus, setSocialFocus] = useState<SocialPlatform | null>(null);
   const [socialFollows, setSocialFollows] = useState<Record<string, number>>({});
@@ -1986,6 +1988,47 @@ function StudioFeedWorld({
     });
   };
 
+  // Online Catalogue "Walls and Floors": target the private room the player is in (if they own it), else their main studio.
+  const catalogueTargetRoom = (() => {
+    if (location.kind === "private") {
+      const r = save.rooms.find((x) => x.id === location.roomId);
+      if (r && canEditCurrentRoom) return r;
+    }
+    return save.rooms[0] ?? null;
+  })();
+  const catalogueRoomStyle: RoomStyle = { ...DEFAULT_ROOM_STYLE, ...(catalogueTargetRoom?.style ?? {}) };
+  const applyRoomDesign = (
+    kind: "wall" | "floor",
+    patch: Partial<RoomStyle>,
+    priceLikes: number,
+    designKey: string,
+    label: string
+  ): boolean => {
+    const target = catalogueTargetRoom;
+    if (!target) {
+      showToast("Create a studio room first to customize walls and floors.");
+      return false;
+    }
+    if (priceLikes > 0 && save.likes < priceLikes) {
+      showToast("Need " + (priceLikes - save.likes) + " more Likes.");
+      return false;
+    }
+    setSave((s) => {
+      const owned = s.ownedRoomDesigns ?? [];
+      return {
+        ...s,
+        likes: s.likes - Math.max(0, priceLikes),
+        ownedRoomDesigns: owned.includes(designKey) ? owned : [...owned, designKey],
+        rooms: s.rooms.map((r) => (r.id === target.id ? { ...r, style: { ...DEFAULT_ROOM_STYLE, ...(r.style ?? {}), ...patch } } : r))
+      };
+    });
+    showToast(
+      (priceLikes > 0 ? "Bought " : "Applied ") + label + (kind === "wall" ? " walls" : " floor") + " for " + target.name +
+        (priceLikes > 0 ? " (-" + priceLikes + " Likes)" : "") + "!"
+    );
+    return true;
+  };
+
   const buyFurniture = (id: string, customColor?: string) => {
     const item = FURN_BY_ID.get(id);
     if (!item) return;
@@ -2707,6 +2750,20 @@ function StudioFeedWorld({
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700 }}>
               <Paintbrush size={15} color="#38bdf8" /> Room Paint &amp; Style
             </span>
+            <button
+              type="button"
+              className="btn-secondary paint-catalogue-btn"
+              style={{ fontSize: "11px", marginLeft: "auto", marginRight: "6px" }}
+              onClick={() => {
+                setPaintPanelOpen(false);
+                setCatalogueStart("walls");
+                setCatalogueNonce((n) => n + 1);
+                setPhoneApp("chair");
+                setModal("phone");
+              }}
+            >
+              Walls and Floors Catalogue
+            </button>
             <button className="modal-close" onClick={() => setPaintPanelOpen(false)} aria-label="Close paint panel"><X size={16} /></button>
           </div>
           {(() => {
@@ -3263,6 +3320,12 @@ function StudioFeedWorld({
               backpack={save.backpack}
               placedCounts={placedFurnitureCounts}
               onBuy={buyFurniture}
+              roomStyle={catalogueRoomStyle}
+              ownedDesigns={save.ownedRoomDesigns ?? []}
+              onApplyDesign={applyRoomDesign}
+              onClose={() => setPhoneApp("home")}
+              startPage={catalogueStart}
+              pageNonce={catalogueNonce}
             />
           )}
 

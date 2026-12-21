@@ -14,6 +14,23 @@ export interface FurnitureCollection {
  */
 export const FURNITURE_COLLECTIONS: FurnitureCollection[] = [
   {
+    id: "studio-essentials",
+    title: "STUDIO ESSENTIALS",
+    blurb:
+      "Authentic-looking studio equipment helps you look more professional and gets your creative juices flowing.",
+    accent: "#22d3ee",
+    itemIds: [
+      "gear-rack-tech",
+      "sampler-vinyl-rack",
+      "monitor-speakers",
+      "mic-stand-studio",
+      "cables-wires",
+      "oscilloscope-monitor",
+      "lamp-studio-desk",
+      "cd-stack-blank"
+    ]
+  },
+  {
     id: "retro",
     title: "RETRO COLLECTION",
     blurb:
@@ -68,28 +85,37 @@ export const FURNITURE_COLLECTIONS: FurnitureCollection[] = [
     ]
   },
   {
-    id: "retro-mid-decor",
-    title: "RETRO & MID-CENTURY DECOR",
+    id: "dividers-decor",
+    title: "DIVIDERS & DECOR",
     blurb:
-      "Glowing cube lamps, brass arch lamps, sunburst and Bauhaus weaves, studio palms, and framed soundwave and jazz prints to finish a warm lounge.",
-    accent: "#fb923c",
-    itemIds: ["lamp-cube", "rug-retro", "plant-retro", "poster-retro", "lamp-mid", "rug-mid", "plant-mid", "poster-mid"]
-  },
-  {
-    id: "studio-dividers",
-    title: "MODERN DECOR & STUDIO",
-    blurb:
-      "Modern rugs, holo posters, uplights and planters, plus rotatable room dividers, the Studio PC beat-making desk, and the turntable & amp rack.",
+      "Rotatable room dividers, the Studio PC beat-making desk, and the turntable & amp rack, plus glowing lamps, rugs, plants, and framed prints to finish your studio.",
     accent: "#a855f7",
     itemIds: [
-      "rug-modern",
-      "poster-modern",
-      "lamp-uplight",
-      "plant-modern",
-      "studio-desk-pc",
       "divider-half",
       "divider-full",
-      "speaker-rack"
+      "studio-desk-pc",
+      "speaker-rack",
+      "lamp-cube",
+      "lamp-mid",
+      "lamp-uplight",
+      "rug-retro"
+    ]
+  },
+  {
+    id: "studio-decor",
+    title: "DIVIDERS & DECOR",
+    blurb:
+      "More studio decor: sunburst, Bauhaus, and velvet rugs, studio palms, monstera and ficus planters, and vinyl, jazz, and holo synth prints.",
+    accent: "#fb923c",
+    itemIds: [
+      "rug-mid",
+      "rug-modern",
+      "plant-retro",
+      "plant-mid",
+      "plant-modern",
+      "poster-retro",
+      "poster-mid",
+      "poster-modern"
     ]
   }
 ];
