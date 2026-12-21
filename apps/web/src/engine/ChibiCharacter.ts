@@ -1174,39 +1174,55 @@ function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, 
       }
     }
   } else {
-    for (const ex of eyeXs) {
-      const rx = (style === "expressive" ? 3.2 : 2.9) * k * (profile ? 0.85 : 1);
-      const ry = (style === "fierce" ? 2.1 : style === "expressive" ? 2.7 : 2.4) * k;
-      if (style === "dreamy") {
-        ctx.strokeStyle = lashCol;
-        ctx.lineWidth = 1.7 * k;
+    const eyeCol = a.eyeColor || "#4a2a18";
+    eyeXs.forEach((ex, idx) => {
+      const rx = (style === "expressive" || style === "starry" || style === "surprised" ? 3.3 : 3.0) * k * (profile ? 0.85 : 1);
+      const ry = (style === "fierce" || style === "sleepy" ? 2.1 : style === "surprised" || style === "starry" ? 3.1 : 2.8) * k;
+      if (style === "dreamy" || style === "happy") {
+        ctx.strokeStyle = "#2b1e1a";
+        ctx.lineWidth = 1.85 * k;
         ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.arc(ex, eyeY + 0.6 * k, 3.0 * k, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.arc(ex, eyeY + 0.8 * k, 3.0 * k, Math.PI * 1.12, Math.PI * 1.88);
         ctx.stroke();
-        continue;
+        return;
       }
-      ell(ctx, ex, eyeY, rx * 1.08, ry * 0.92);
-      ctx.fillStyle = "#f2efe9";
+      if (style === "wink" && idx === 1) {
+        ctx.strokeStyle = "#2b1e1a";
+        ctx.lineWidth = 1.85 * k;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(ex + 2.4 * k, eyeY - 1.4 * k);
+        ctx.lineTo(ex - 2.0 * k, eyeY + 0.2 * k);
+        ctx.lineTo(ex + 2.4 * k, eyeY + 1.8 * k);
+        ctx.stroke();
+        return;
+      }
+      ell(ctx, ex, eyeY, rx * 1.06, ry * 0.98);
+      ctx.fillStyle = "#ffffff";
       ctx.fill();
-      const irisR = Math.min(rx * 0.78, ry * 0.92);
+      ctx.strokeStyle = "#2b1e1a";
+      ctx.lineWidth = 1.1 * k;
+      ctx.stroke();
+      const irisR = Math.min(rx * 0.80, ry * 0.92);
       ell(ctx, ex + fx * 0.35 * k, eyeY + 0.1 * k, irisR, irisR * 1.04);
-      ctx.fillStyle = "#3a2a22";
+      ctx.fillStyle = eyeCol;
       ctx.fill();
-      ell(ctx, ex + fx * 0.35 * k, eyeY + 0.1 * k, irisR * 0.56, irisR * 0.6);
-      ctx.fillStyle = "#110d0b";
+      const pScale = style === "surprised" ? 0.40 : 0.54;
+      ell(ctx, ex + fx * 0.35 * k, eyeY + 0.1 * k, irisR * pScale, irisR * pScale);
+      ctx.fillStyle = "#16100e";
       ctx.fill();
-      ctx.strokeStyle = lashCol;
-      ctx.lineWidth = 1.65 * k;
+      ctx.strokeStyle = "#2b1e1a";
+      ctx.lineWidth = 1.85 * k;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(ex - rx * 1.12, eyeY + 0.2 * k);
-      ctx.quadraticCurveTo(ex, eyeY - ry * 1.25, ex + rx * 1.12, eyeY + 0.15 * k);
+      ctx.moveTo(ex - rx * 1.08, eyeY - ry * 0.15);
+      ctx.quadraticCurveTo(ex, eyeY - ry * 1.25, ex + rx * 1.08, eyeY - ry * 0.15);
       ctx.stroke();
-      ctx.fillStyle = "rgba(255,255,255,0.88)";
-      ell(ctx, ex - irisR * 0.28, eyeY - irisR * 0.32, 0.75 * k, 0.75 * k);
+      ctx.fillStyle = "#ffffff";
+      ell(ctx, ex - irisR * 0.30, eyeY - irisR * 0.32, (style === "starry" ? 1.05 : 0.82) * k, (style === "starry" ? 1.05 : 0.82) * k);
       ctx.fill();
-    }
+    });
     for (const ex of eyeXs) {
       const by = eyeY - 5.2 * k;
       const left = ex < cx - 0.5 || (profile && fx < 0);
@@ -1250,31 +1266,46 @@ function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, 
   ctx.strokeStyle = lipCol;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  if (style === "expressive" || style === "friendly") {
+  ctx.strokeStyle = "#2b1e1a";
+  if (style === "pout") {
     ctx.beginPath();
-    ctx.moveTo(mx - 3.2 * k, my - 0.3 * k);
-    ctx.quadraticCurveTo(mx, my + 2.2 * k, mx + 3.2 * k, my - 0.3 * k);
+    ctx.arc(mx, my + 2.2 * k, 2.2 * k, Math.PI * 1.22, Math.PI * 1.78);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(255,255,255,0.22)";
-    ctx.lineWidth = 0.8 * k;
+  } else if (style === "cat-smile") {
     ctx.beginPath();
-    ctx.moveTo(mx - 1.4 * k, my + 1.6 * k);
-    ctx.lineTo(mx + 1.4 * k, my + 1.6 * k);
+    ctx.moveTo(mx - 2.8 * k, my - 0.2 * k);
+    ctx.quadraticCurveTo(mx - 1.4 * k, my + 1.8 * k, mx, my + 0.2 * k);
+    ctx.quadraticCurveTo(mx + 1.4 * k, my + 1.8 * k, mx + 2.8 * k, my - 0.2 * k);
+    ctx.stroke();
+  } else if (style === "surprised") {
+    ctx.fillStyle = "#8f2d3a";
+    ell(ctx, mx, my + 0.6 * k, 1.3 * k, 1.6 * k);
+    ctx.fill();
+    ctx.stroke();
+  } else if (style === "happy" || style === "starry" || style === "expressive") {
+    ctx.beginPath();
+    ctx.moveTo(mx - 3.0 * k, my - 0.4 * k);
+    ctx.quadraticCurveTo(mx, my + 2.8 * k, mx + 3.0 * k, my - 0.4 * k);
     ctx.stroke();
   } else if (style === "fierce") {
     ctx.beginPath();
-    ctx.moveTo(mx - 2.6 * k, my + 0.4 * k);
-    ctx.quadraticCurveTo(mx + 0.4 * k, my + 0.2 * k, mx + 3.0 * k, my - 0.8 * k);
+    ctx.moveTo(mx - 2.6 * k, my + 0.6 * k);
+    ctx.quadraticCurveTo(mx, my - 0.5 * k, mx + 2.6 * k, my + 0.6 * k);
     ctx.stroke();
-  } else if (style === "cool") {
+  } else if (style === "smirk" || style === "cool") {
     ctx.beginPath();
-    ctx.moveTo(mx - 2.4 * k, my + 0.2 * k);
-    ctx.quadraticCurveTo(mx, my + 0.8 * k, mx + 2.6 * k, my - 0.4 * k);
+    ctx.moveTo(mx - 2.4 * k, my + 0.3 * k);
+    ctx.quadraticCurveTo(mx + 0.4 * k, my + 0.8 * k, mx + 2.8 * k, my - 0.8 * k);
+    ctx.stroke();
+  } else if (style === "sleepy") {
+    ctx.beginPath();
+    ctx.moveTo(mx - 2.0 * k, my + 0.2 * k);
+    ctx.lineTo(mx + 2.0 * k, my + 0.2 * k);
     ctx.stroke();
   } else {
     ctx.beginPath();
     ctx.moveTo(mx - 2.6 * k, my);
-    ctx.quadraticCurveTo(mx, my + 1.4 * k, mx + 2.6 * k, my);
+    ctx.quadraticCurveTo(mx, my + 1.6 * k, mx + 2.6 * k, my);
     ctx.stroke();
   }
 

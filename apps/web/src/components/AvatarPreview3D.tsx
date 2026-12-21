@@ -96,14 +96,14 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
 
     // Slightly elevated 3/4 portrait camera so the full Aura + circular pedestal frame cleanly
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
-    camera.position.set(0, 1.06, 3.45);
-    camera.lookAt(0, 0.82, 0);
+    camera.position.set(0, 0.94, 3.25);
+    camera.lookAt(0, 0.76, 0);
 
     // Warm 3-point studio portrait lighting
-    const hemi = new THREE.HemisphereLight(0xfffaf0, 0x2a2448, 0.98);
+    const hemi = new THREE.HemisphereLight(0xfffdf8, 0xe8d5c0, 1.25);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff5e4, 2.15);
+    const key = new THREE.DirectionalLight(0xfff8ed, 1.75);
     key.position.set(2.3, 4.4, 3.2);
     key.castShadow = true;
     key.shadow.mapSize.set(512, 512);
@@ -116,7 +116,7 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
     key.shadow.bias = -0.001;
     scene.add(key);
 
-    const fill = new THREE.DirectionalLight(0xe0f2fe, 0.42);
+    const fill = new THREE.DirectionalLight(0xfff5e8, 0.55);
     fill.position.set(-2.4, 1.8, 2.0);
     scene.add(fill);
 

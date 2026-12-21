@@ -7,6 +7,7 @@ import {
   resolveAvatarOutfit
 } from "@studiofeed/shared";
 import { NEW_SCULPTED_HAIR_STYLES, buildSculptedHairStyle } from "./SculptedHairStyles";
+import { createChibiFaceTexture } from "./ChibiFaceTexture";
 
 export interface AuraRig {
   root: THREE.Group;
@@ -68,6 +69,7 @@ export function avatarConfigKey(a: AvatarConfig, isAtStudioPc = false): string {
     a.glasses ?? "none",
     a.hat ?? "none",
     a.headShape ?? "oval",
+    a.eyeColor ?? "#4a2a18",
     o.topStyle,
     o.topColor,
     o.bottomStyle,
@@ -79,16 +81,34 @@ export function avatarConfigKey(a: AvatarConfig, isAtStudioPc = false): string {
   ].join("|");
 }
 
+let toonGradientTex: THREE.DataTexture | null = null;
+/** Sharp 2-step anime-chibi cel-shading gradient map (clean base color + crisp soft shadow band). */
+function getToonGradientMap(): THREE.DataTexture {
+  if (toonGradientTex) return toonGradientTex;
+  // 3 texels: [shadow, lit, lit] -> crisp 2-tone cel look with bright clean flat fills
+  const data = new Uint8Array([
+    222, 222, 222, 255,
+    255, 255, 255, 255,
+    255, 255, 255, 255
+  ]);
+  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  toonGradientTex = tex;
+  return tex;
+}
+
 function mat(
   color: string | number,
-  roughness = 0.64,
-  metalness = 0.04,
-  extra?: Partial<THREE.MeshStandardMaterialParameters>
-): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
+  _roughness = 0.64,
+  _metalness = 0.04,
+  extra?: Partial<THREE.MeshToonMaterialParameters>
+): THREE.MeshToonMaterial {
+  return new THREE.MeshToonMaterial({
     color: new THREE.Color(color),
-    roughness,
-    metalness,
+    gradientMap: getToonGradientMap(),
     ...extra
   });
 }
@@ -153,7 +173,7 @@ function makeSculptedTorsoGeo(
     new THREE.Vector2(neckR, height),
     new THREE.Vector2(0.001, height)
   ];
-  return new THREE.LatheGeometry(pts, 10);
+  return new THREE.LatheGeometry(pts, 20);
 }
 
 /** Smooth stylized oval head profile with rounded crown, soft cheeks, and gentle chin contour. */
@@ -181,7 +201,7 @@ const HEAD_SHAPE_SCALE: Record<HeadShape, { x: number; y: number; z: number }> =
 function makeSculptedHeadGeo(r: number, shape: HeadShape = "oval"): THREE.LatheGeometry {
   const prof = HEAD_SHAPE_PROFILES[shape] ?? HEAD_SHAPE_PROFILES.oval;
   const pts: THREE.Vector2[] = prof.map((rf, i) => new THREE.Vector2(r * rf, r * HEAD_PROFILE_Y[i]));
-  return new THREE.LatheGeometry(pts, 14);
+  return new THREE.LatheGeometry(pts, 24);
 }
 
 
@@ -393,7 +413,8 @@ function fitHeadAttachmentsToFaceShape(head: THREE.Group, skull: THREE.Mesh, sha
       if (len < 1e-6) continue;
       _fitDir.copy(v).divideScalar(len);
       const rOval = faceSurfaceRadius("oval", _fitDir) * headR;
-      const rNew = faceSurfaceRadius(shape, _fitDir) * headR;
+      const rRaw = faceSurfaceRadius(shape, _fitDir) * headR;
+      const rNew = rOval + (rRaw - rOval) * 0.45;
       const clearance = len - rOval;
       const newLen = Math.max(0.0005, rNew + clearance);
       v.copy(_fitDir).multiplyScalar(newLen).applyMatrix4(toMesh);
@@ -462,29 +483,79 @@ function getHairStrandTexture(): THREE.CanvasTexture | null {
  * get crisp flat-shaded polygon planes so light catches clean chiseled facets, while the
  * expressive facial features (eyes, lips, blush) stay smooth and legible. No outlines.
  */
-function apply64BitFacets(root: THREE.Object3D, smoothMats: THREE.Material[]) {
-  const skip = new Set<THREE.Material>(smoothMats);
-  const cloned = new Map<THREE.Material, THREE.Material>();
+const CHIBI_OUTLINE_COLOR = 0x2b1e1a;
+/**
+ * Adds crisp anime-chibi dark-brown (#2b1e1a) inverted-hull outlines (THREE.BackSide)
+ * extruded smoothly along averaged vertex normals so every body part, hair lock, and
+ * clothing piece has uniform clean comic linework with zero seam cracking.
+ */
+function applyChibiOutlines(root: THREE.Object3D, skipMeshes: Set<THREE.Object3D>, worldThickness = 0.0145) {
+  root.updateMatrixWorld(true);
+  const outlineMat = new THREE.MeshBasicMaterial({
+    color: CHIBI_OUTLINE_COLOR,
+    side: THREE.BackSide
+  });
+
+  const targets: THREE.Mesh[] = [];
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
-    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-    const m = mesh.material as THREE.MeshStandardMaterial;
-    if (skip.has(m) || !(m as THREE.MeshStandardMaterial).isMeshStandardMaterial) return;
-    let f = cloned.get(m) as THREE.MeshStandardMaterial | undefined;
-    if (!f) {
-      f = m.clone();
-      f.flatShading = true;
-      f.needsUpdate = true;
-      cloned.set(m, f);
-    }
-    mesh.material = f;
-    if (mesh.geometry.index) {
-      const g = mesh.geometry.toNonIndexed();
-      mesh.geometry.dispose();
-      mesh.geometry = g;
-    }
-    mesh.geometry.computeVertexNormals();
+    if (!mesh.isMesh || skipMeshes.has(mesh)) return;
+    if (mesh.geometry instanceof THREE.TorusGeometry) return;
+    const m = mesh.material as THREE.Material | THREE.Material[];
+    if (!Array.isArray(m) && (m as THREE.MeshBasicMaterial).transparent) return;
+    targets.push(mesh);
   });
+
+  const wScale = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+
+  for (const mesh of targets) {
+    const srcGeo = mesh.geometry as THREE.BufferGeometry;
+    const srcPos = srcGeo.getAttribute("position") as THREE.BufferAttribute | undefined;
+    if (!srcPos || srcPos.count < 3) continue;
+
+    mesh.getWorldScale(wScale);
+    const avgScale = Math.max(0.25, (Math.abs(wScale.x) + Math.abs(wScale.y) + Math.abs(wScale.z)) / 3);
+    const thick = mesh.userData?.thinOutline ? worldThickness * 0.55 : worldThickness;
+    const localThick = thick / avgScale;
+
+    const geo = srcGeo.clone();
+    geo.computeVertexNormals();
+    const pos = geo.getAttribute("position") as THREE.BufferAttribute;
+    const nor = geo.getAttribute("normal") as THREE.BufferAttribute;
+
+    // Average normals across shared positions (prevents UV seam splits on spheres/lathes!)
+    const sums = new Map<string, [number, number, number]>();
+    for (let i = 0; i < pos.count; i++) {
+      const k = `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
+      const cur = sums.get(k);
+      if (cur) {
+        cur[0] += nor.getX(i);
+        cur[1] += nor.getY(i);
+        cur[2] += nor.getZ(i);
+      } else {
+        sums.set(k, [nor.getX(i), nor.getY(i), nor.getZ(i)]);
+      }
+    }
+
+    for (let i = 0; i < pos.count; i++) {
+      const k = `${Math.round(pos.getX(i) * 1000)},${Math.round(pos.getY(i) * 1000)},${Math.round(pos.getZ(i) * 1000)}`;
+      const s = sums.get(k)!;
+      n.set(s[0], s[1], s[2]);
+      if (n.lengthSq() > 1e-8) n.normalize();
+      else n.set(nor.getX(i), nor.getY(i), nor.getZ(i)).normalize();
+      v.fromBufferAttribute(pos, i).addScaledVector(n, localThick);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    pos.needsUpdate = true;
+
+    const outline = new THREE.Mesh(geo, outlineMat);
+    outline.name = "chibi-outline";
+    outline.castShadow = false;
+    outline.receiveShadow = false;
+    mesh.add(outline);
+  }
 }
 
 /** Smooth contoured trouser / leg tube with natural thigh-to-hem taper. */
@@ -498,7 +569,7 @@ function makeLegTubeGeo(topR: number, midR: number, botR: number, height: number
     new THREE.Vector2(topR * 0.92, 0),
     new THREE.Vector2(0.001, 0)
   ];
-  return new THREE.LatheGeometry(pts, 8);
+  return new THREE.LatheGeometry(pts, 16);
 }
 
 /** Build a smooth, expressive, 64-bit PBR 3D Aura rig with charming natural isometric proportions. */
@@ -537,10 +608,9 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const lipMat = mat(lipColor.getStyle(), 0.36, 0.04);
 
   const hairColor = avatar.hairColor || "#1f1a17";
-  const strandTex = getHairStrandTexture();
-  const hairMat = mat(hairColor, 0.30, 0.16, strandTex ? { map: strandTex, bumpMap: strandTex, bumpScale: 0.012 } : undefined);
-  const hairHighlightMat = mat(lighten(hairColor, 0.16).getStyle(), 0.24, 0.18, strandTex ? { map: strandTex, bumpMap: strandTex, bumpScale: 0.012 } : undefined);
-  const hairLowlightMat = mat(darken(hairColor, 0.74).getStyle(), 0.36, 0.12, strandTex ? { map: strandTex } : undefined);
+  const hairMat = mat(hairColor, 0.30, 0.0);
+  const hairHighlightMat = mat(lighten(hairColor, 0.04).getStyle(), 0.24, 0.0);
+  const hairLowlightMat = mat(darken(hairColor, 0.90).getStyle(), 0.36, 0.0);
   const topMat = mat(outfit.topColor, 0.80, 0.02);
   const topDarkMat = mat(darken(outfit.topColor, 0.76).getStyle(), 0.72, 0.04);
   const topLightMat = mat(lighten(outfit.topColor, 0.16).getStyle(), 0.64, 0.04);
@@ -553,12 +623,12 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const darkSoleMat = mat("#1f2937", 0.58, 0.05);
 
   const hips = new THREE.Group();
-  hips.position.y = 0.62;
+  hips.position.y = 0.36;
   root.add(hips);
 
   // Smooth rounded pelvis / hips
   const pelvis = new THREE.Mesh(
-    new THREE.SphereGeometry(0.174 * sizeMul.hip, 10, 7),
+    new THREE.SphereGeometry(0.148 * sizeMul.hip, 16, 12),
     bottomMat
   );
   pelvis.scale.set(1.06, 0.68, 0.80);
@@ -572,12 +642,12 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   );
   belt.rotation.x = Math.PI / 2;
   belt.scale.set(1.06, 0.80, 1);
-  belt.position.y = 0.082;
+  belt.position.y = 0.056;
   hips.add(belt);
 
   // ==================== SCULPTED ORGANIC TORSO ====================
   const torso = new THREE.Group();
-  torso.position.y = 0.075;
+  torso.position.y = 0.04;
   hips.add(torso);
 
   const isCropped = outfit.topStyle === "cropped";
@@ -594,8 +664,8 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const isSweater = outfit.topStyle === "sweater";
   const isTee = outfit.topStyle === "tee";
 
-  const torsoH = isCropped ? 0.30 : 0.42;
-  const torsoBaseY = isCropped ? 0.11 : 0.0;
+  const torsoH = isCropped ? 0.23 : 0.32;
+  const torsoBaseY = isCropped ? 0.08 : 0.0;
 
   if (isCropped) {
     const midriff = new THREE.Mesh(
@@ -619,11 +689,11 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   // Fuller, naturally contoured torso
   const fullerTop = isHoodie || isOvershirt || isJacket || isSweater;
   const chestGeo = makeSculptedTorsoGeo(
-    (fullerTop ? 0.172 : 0.156) * sizeMul.w,
-    (fullerTop ? 0.162 : 0.140) * sizeMul.waist,
-    (fullerTop ? 0.184 : 0.174) * sizeMul.w,
-    0.180 * sizeMul.shoulder,
-    0.078,
+    (fullerTop ? 0.174 : 0.164) * sizeMul.w,
+    (fullerTop ? 0.160 : 0.148) * sizeMul.waist,
+    (fullerTop ? 0.162 : 0.152) * sizeMul.w,
+    0.148 * sizeMul.shoulder,
+    0.068,
     torsoH
   );
   // Open Layered Shirt: the outer colored overshirt IS the torso shell (back, sides, shoulders),
@@ -780,8 +850,8 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   }
 
   // Smooth tapered neck
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.074, 0.125, 10), skinMat);
-  neck.position.y = 0.45;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.08, 14), skinMat);
+  neck.position.y = 0.335;
   torso.add(neck);
 
   // Necklaces / Chains — natural 3D catenary drape from the back/sides of the neck down onto the chest
@@ -870,94 +940,63 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
 
   function buildArm(side: -1 | 1): THREE.Group {
     const arm = new THREE.Group();
-    arm.position.set(side * (0.196 * sizeMul.shoulder), 0.355, 0);
+    arm.position.set(side * (0.174 * sizeMul.shoulder), 0.278, 0.008);
 
-    // Smooth sloping deltoid shoulder blended seamlessly into torso
     const shoulder = new THREE.Mesh(
-      new THREE.SphereGeometry(0.056, 8, 6),
+      new THREE.SphereGeometry(0.046, 14, 10),
       sleeveless ? skinMat : topMat
     );
-    shoulder.scale.set(0.96, 1.02, 0.92);
+    shoulder.scale.set(0.95, 0.98, 0.92);
     arm.add(shoulder);
 
-    // Upper arm angled subtly outward for relaxed natural stance
+    // Tiny stubby rounded arms hanging slightly out at the sides
     const upperPivot = new THREE.Group();
-    upperPivot.rotation.z = side * 0.07;
-    upperPivot.rotation.x = 0.05;
+    upperPivot.rotation.z = side * 0.36;
+    upperPivot.rotation.x = 0.04;
     arm.add(upperPivot);
 
     const upper = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.052, 0.135, 4, 8),
+      new THREE.CapsuleGeometry(0.042, 0.072, 6, 12),
       sleeveless ? skinMat : topMat
     );
-    upper.position.y = -0.095;
+    upper.position.y = -0.052;
     upperPivot.add(upper);
 
-    // Natural elbow bend + relaxed forearm angled slightly forward & inward toward hip
     const elbowPivot = new THREE.Group();
-    elbowPivot.position.set(0, -0.185, 0);
-    elbowPivot.rotation.x = -0.22;
-    elbowPivot.rotation.z = side * -0.07;
+    elbowPivot.position.set(0, -0.102, 0);
+    elbowPivot.rotation.x = -0.12;
+    elbowPivot.rotation.z = side * -0.04;
     upperPivot.add(elbowPivot);
 
     const forearmMat = sleeveless || shortSleeve ? skinMat : topMat;
     const lower = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.046, 0.130, 4, 8),
+      new THREE.CapsuleGeometry(0.038, 0.062, 6, 12),
       forearmMat
     );
-    lower.position.y = -0.088;
+    lower.position.y = -0.046;
     elbowPivot.add(lower);
 
-    // Sleeve cuff ring on long-sleeve tops
     if (!sleeveless && !shortSleeve) {
-      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.010, 6, 8), topDarkMat);
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.009, 8, 14), topDarkMat);
       cuff.rotation.x = Math.PI / 2;
-      cuff.position.y = -0.158;
+      cuff.position.y = -0.082;
       elbowPivot.add(cuff);
     }
 
-    // Sculpted rounded hand + thumb resting cleanly beside hip
+    // Cute rounded chibi mitten hand
     const handGroup = new THREE.Group();
-    handGroup.position.set(0, -0.195, 0.008);
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.046, 8, 6), skinMat);
-    palm.scale.set(0.80, 1.18, 0.66);
+    handGroup.position.set(0, -0.098, 0.004);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.040, 14, 10), skinMat);
+    palm.scale.set(0.92, 1.0, 0.86);
     handGroup.add(palm);
-
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.028, 4, 6), skinMat);
-    thumb.position.set(-side * 0.030, 0.004, 0.026);
-    thumb.rotation.z = side * 0.42;
-    thumb.rotation.x = 0.35;
-    handGroup.add(thumb);
-    // Visible sculpted fingers curled in a relaxed streetwear hand
-    for (let f = 0; f < 3; f++) {
-      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.030 - f * 0.003, 3, 6), skinMat);
-      finger.position.set((f - 1) * 0.019 - side * 0.004, -0.040, 0.020);
-      finger.rotation.x = -0.35;
-      handGroup.add(finger);
-    }
-    // Subtle knuckle groove shading between fingers
-    const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.030, 8, 6), skinMat);
-    knuckle.scale.set(1.05, 0.55, 0.9);
-    knuckle.position.set(-side * 0.003, -0.020, 0.020);
-    handGroup.add(knuckle);
     elbowPivot.add(handGroup);
 
     if (side === -1 && (jewelry === "watch" || jewelry === "chain-watch")) {
       const bandColor = jewelry === "chain-watch" ? "#f5c542" : "#cbd5e1";
-      const band = new THREE.Mesh(
-        new THREE.TorusGeometry(0.045, 0.011, 8, 18),
-        mat(bandColor, 0.22, 0.85)
-      );
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.040, 0.009, 8, 16), mat(bandColor));
       band.rotation.x = Math.PI / 2;
-      band.position.y = -0.145;
+      band.position.y = -0.072;
       elbowPivot.add(band);
-      const face = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.025, 0.025, 0.012, 16),
-        mat("#0f172a", 0.15, 0.5)
-      );
-      face.rotation.z = Math.PI / 2;
-      face.position.set(-0.044, -0.145, 0.012);
-      elbowPivot.add(face);
     }
 
     return arm;
@@ -967,13 +1006,14 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const rightArm = buildArm(1);
   torso.add(leftArm, rightArm);
 
-  // ==================== EXPRESSIVE SMOOTH SCULPTED HEAD & FACE ====================
+  // ==================== EXACT CHIBI CEL-SHADED HEAD & EXPRESSIVE FACE ====================
   const head = new THREE.Group();
-  head.position.y = 0.71;
+  head.position.y = 0.655;
+  // Nearly 1:1 head-to-body chibi proportions with soft wide rounded cheeks!
+  head.scale.set(1.44, 1.32, 1.36);
   torso.add(head);
 
   const headR = 0.244;
-  // Sculpted stylized oval cranium + tapered cheeks + rounded jaw/chin
   const headShape: HeadShape = avatar.headShape ?? "oval";
   const headScale = HEAD_SHAPE_SCALE[headShape] ?? HEAD_SHAPE_SCALE.oval;
   const skull = new THREE.Mesh(
@@ -985,144 +1025,59 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   if (headShape === "oval" || !FACE_SHAPE_SPECS[headShape]) skull.scale.set(headScale.x, headScale.y, headScale.z);
   head.add(skull);
 
-  // Soft cheek contour warmth
+  // Subtle cute chibi side ears
   for (const s of [-1, 1]) {
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 10), cheekMat);
-    cheek.scale.set(1.1, 0.65, 0.35);
-    cheek.position.set(s * 0.118 * (headScale.x / 0.95) * (headShape === "diamond" ? 1.06 : 1), headShape === "diamond" ? -0.03 : -0.042, headR * 0.82);
-    head.add(cheek);
-  }
-
-  // Sculpted side ears with subtle inner contour
-  for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), skinMat);
-    ear.scale.set(0.48, 1.05, 0.82);
-    ear.position.set(s * headR * 0.93, -0.018, -0.014);
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), skinMat);
+    ear.scale.set(0.45, 0.92, 0.72);
+    ear.position.set(s * headR * 0.93, -0.025, -0.012);
     head.add(ear);
 
-    const innerEar = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), skinShadowMat);
-    innerEar.scale.set(0.35, 0.85, 0.62);
-    innerEar.position.set(s * (headR * 0.945), -0.018, -0.006);
-    head.add(innerEar);
-
     if (jewelry === "hoop-earrings") {
-      const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.005, 8, 16), mat("#f5c542", 0.2, 0.88));
-      hoop.position.set(s * (headR * 0.96), -0.064, 0.004);
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.005, 8, 16), mat("#f5c542"));
+      hoop.position.set(s * (headR * 0.96), -0.062, 0.004);
       hoop.rotation.y = Math.PI / 2;
       head.add(hoop);
     } else if (jewelry === "gold-studs") {
-      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 8), mat("#f5c542", 0.2, 0.9));
-      stud.position.set(s * (headR * 0.97), -0.044, 0.012);
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), mat("#f5c542"));
+      stud.position.set(s * (headR * 0.96), -0.044, 0.012);
       head.add(stud);
     }
   }
 
-  // Soft sculpted 3D Nose (gentle bridge + rounded tip)
-  const noseBridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.036, 8, 12), skinShadowMat);
-  noseBridge.rotation.x = 0.24;
-  noseBridge.position.set(0, -0.018, headR * 0.91);
-  head.add(noseBridge);
-
-  const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.020, 14, 12), skinMat);
-  noseTip.scale.set(1.08, 0.85, 0.92);
-  noseTip.position.set(0, -0.038, headR * 0.94);
-  head.add(noseTip);
-
-  // Expressive Glossy Eyes + Subtle Lids + Curved Eyebrows
-  const eyeY = 0.026;
-  const eyeZ = headR * 0.84;
-  const eyeX = 0.078;
-  const whiteMat = mat("#ffffff", 0.14, 0.0);
-  const irisMat = mat("#2b1d14", 0.10, 0.08);
-  const pupilMat = mat("#0b0f17", 0.06, 0.10);
-  const browMat = mat(darken(hairColor, 0.84).getStyle(), 0.62);
-  const lashMat = mat("#18181b", 0.45, 0.05);
-
-  const eyeScaleY =
-    avatar.faceStyle === "cool" || avatar.faceStyle === "dreamy"
-      ? 0.78
-      : avatar.faceStyle === "expressive"
-      ? 1.12
-      : 1.0;
-
-  for (const s of [-1, 1]) {
-    // White sclera
-    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.037, 18, 14), whiteMat);
-    sclera.scale.set(1.08, eyeScaleY, 0.52);
-    sclera.position.set(s * eyeX, eyeY, eyeZ);
-    sclera.rotation.y = s * 0.14;
-    head.add(sclera);
-
-    // Subtle upper eyelid / lash rim
-    const lid = new THREE.Mesh(
-      new THREE.TorusGeometry(0.036, isFemale ? 0.0065 : 0.005, 8, 18, Math.PI * 0.88),
-      lashMat
-    );
-    lid.position.set(s * eyeX, eyeY + 0.006, eyeZ + 0.011);
-    lid.rotation.z = Math.PI * 0.06;
-    lid.rotation.y = s * 0.14;
-    lid.scale.set(1.08, eyeScaleY, 0.8);
-    head.add(lid);
-
-    // Warm dark iris
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 14), irisMat);
-    iris.scale.set(1.0, 1.04, 0.52);
-    iris.position.set(s * eyeX, eyeY - 0.002, eyeZ + 0.013);
-    head.add(iris);
-
-    // Glossy pupil
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.015, 14, 12), pupilMat);
-    pupil.scale.set(1.0, 1.0, 0.52);
-    pupil.position.set(s * eyeX, eyeY - 0.002, eyeZ + 0.020);
-    head.add(pupil);
-
-    // Primary & micro catchlights for lively expression
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 10, 8), whiteMat);
-    shine.position.set(s * eyeX + 0.009, eyeY + 0.009, eyeZ + 0.026);
-    head.add(shine);
-
-    const microShine = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 6), whiteMat);
-    microShine.position.set(s * eyeX - 0.007, eyeY - 0.008, eyeZ + 0.025);
-    head.add(microShine);
-
-    // Sculpted curved eyebrow
-    const brow = new THREE.Mesh(
-      new THREE.TorusGeometry(0.044, 0.0085, 8, 16, Math.PI * 0.72),
-      browMat
-    );
-    brow.position.set(s * eyeX, eyeY + 0.028, eyeZ + 0.014);
-    brow.rotation.z =
-      Math.PI * 0.14 +
-      (avatar.faceStyle === "fierce"
-        ? s * -0.22
-        : avatar.faceStyle === "dreamy"
-        ? s * 0.14
-        : avatar.faceStyle === "cool"
-        ? s * -0.06
-        : s * 0.04);
-    brow.rotation.y = s * 0.14;
-    head.add(brow);
-  }
-
-  // Soft Sculpted Mouth / Lips
-  const mouthGroup = new THREE.Group();
-  mouthGroup.position.set(0, -0.088, headR * 0.855);
-  const smileArc = new THREE.Mesh(
-    new THREE.TorusGeometry(0.036, isFemale ? 0.011 : 0.0095, 10, 18, Math.PI * 0.76),
-    lipMat
+  // Crisp high-res 2D anime-chibi face texture mapped onto smooth front-face dome patch (NO clunky 3D nose!)
+  const faceTex = createChibiFaceTexture(
+    avatar.faceStyle || "friendly",
+    avatar.eyeColor || "#4a2a18",
+    hairColor,
+    skinHex,
+    isFemale
   );
-  smileArc.rotation.z = Math.PI * 1.12;
-  if (avatar.faceStyle === "cool") smileArc.scale.set(0.88, 0.45, 1);
-  if (avatar.faceStyle === "fierce") smileArc.scale.set(0.92, 0.35, 1);
-  mouthGroup.add(smileArc);
+  const facePatchMat = new THREE.MeshBasicMaterial({
+    map: faceTex,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
+  });
+  const facePatchGeo = new THREE.SphereGeometry(
+    headR * 0.975,
+    28,
+    20,
+    Math.PI * 0.18,
+    Math.PI * 0.64,
+    Math.PI * 0.30,
+    Math.PI * 0.56
+  );
+  const facePatch = new THREE.Mesh(facePatchGeo, facePatchMat);
+  facePatch.scale.set(headScale.x * 1.015, headScale.y * 1.015, headScale.z * 1.022);
+  facePatch.renderOrder = 2;
+  head.add(facePatch);
 
-  if (isFemale) {
-    const lowerLip = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 10), lipMat);
-    lowerLip.scale.set(1.35, 0.55, 0.55);
-    lowerLip.position.set(0, -0.030, 0.005);
-    mouthGroup.add(lowerLip);
-  }
-  head.add(mouthGroup);
+  // Reference eye coordinates for glasses placement over the low-mid chibi eyes
+  const eyeY = -0.020;
+  const eyeZ = headR * 0.85;
+  const eyeX = 0.082;
 
   // Facial Hair
   const fh = avatar.facialHair ?? "none";
@@ -1163,7 +1118,17 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const hasHat = Boolean(avatar.hat && avatar.hat !== "none" && avatar.hat !== "headphones");
   const hairGroup = new THREE.Group();
   head.add(hairGroup);
-  const newHairStyle = avatar.hairStyle || "fade";
+  const legacyHairMap: Record<string, string> = {
+    fade: "side-swept",
+    wavy: "wavy-curtains",
+    long: "wavy-layers",
+    buns: "space-buns",
+    bob: "blunt-bob",
+    ponytail: "high-ponytail",
+    slick: "slick-undercut"
+  };
+  const rawHairStyle = avatar.hairStyle || "side-swept";
+  const newHairStyle = legacyHairMap[rawHairStyle] ?? rawHairStyle;
   const isNewSculptedHair = NEW_SCULPTED_HAIR_STYLES.has(newHairStyle);
   const buzzColor = blendColor(skinHex, hairColor, 0.52).getStyle();
 
@@ -1174,7 +1139,7 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
       lo: hairLowlightMat,
       tie: topAccentMat,
       skin: skinMat,
-      buzz: mat(buzzColor, 0.62, 0.02, strandTex ? { map: strandTex } : undefined)
+      buzz: mat(buzzColor, 0.62, 0.0)
     });
   } else {
   const capScale = hasHat ? 0.88 : 1.03;
@@ -1184,7 +1149,7 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   );
   baseCap.scale.set(0.98, hasHat ? 0.82 : 1.02, 1.02);
   baseCap.position.set(0, hasHat ? 0.038 : 0.052, -0.022);
-  baseCap.rotation.x = -0.26;
+  baseCap.rotation.x = -0.06;
   hairGroup.add(baseCap);
 
   const backShell = new THREE.Mesh(
@@ -1701,7 +1666,7 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
 
   if (isSkirt) {
     // Smooth tailored A-line skirt (like Ref #1!)
-    const skirtGeo = makeLegTubeGeo(0.162 * sizeMul.hip, 0.198 * sizeMul.hip, 0.228 * sizeMul.hip, 0.31);
+    const skirtGeo = makeLegTubeGeo(0.145 * sizeMul.hip, 0.175 * sizeMul.hip, 0.205 * sizeMul.hip, 0.18);
     const skirt = new THREE.Mesh(skirtGeo, bottomMat);
     skirt.scale.set(1.06, 1, 0.84);
     skirt.position.y = 0.02;
@@ -1713,141 +1678,83 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
     );
     skirtHem.rotation.x = Math.PI / 2;
     skirtHem.scale.set(1.06, 0.84, 1);
-    skirtHem.position.y = -0.285;
+    skirtHem.position.y = -0.158;
     hips.add(skirtHem);
   }
 
   function buildLeg(side: -1 | 1): { leg: THREE.Group; knee: THREE.Group } {
     const leg = new THREE.Group();
-    leg.position.set(side * 0.104 * sizeMul.hip, -0.035, 0);
+    leg.position.set(side * 0.082 * sizeMul.hip, -0.022, 0);
 
-    // Thigh (sculpted trouser tube or smooth skin for skirt)
+    const chibiLegR = legR * 0.78;
     const thigh = new THREE.Mesh(
       isSkirt
-        ? new THREE.CapsuleGeometry(0.056, 0.16, 4, 8)
-        : makeLegTubeGeo(legR * 1.08, legR * 1.02, legR * (isBaggy ? 1.0 : 0.98), 0.29),
+        ? new THREE.CapsuleGeometry(0.045, 0.085, 6, 12)
+        : makeLegTubeGeo(chibiLegR * 1.05, chibiLegR * 1.0, chibiLegR * 0.96, 0.155),
       isSkirt ? skinMat : bottomMat
     );
-    thigh.position.y = isSkirt ? -0.14 : 0.01;
+    thigh.position.y = isSkirt ? -0.075 : 0.005;
     leg.add(thigh);
 
     if (outfit.bottomStyle === "cargo") {
-      const pocket = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.068, 3, 6), bottomDarkMat);
-      pocket.position.set(side * (legR + 0.004), -0.17, 0.012);
+      const pocket = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.045, 4, 8), bottomDarkMat);
+      pocket.position.set(side * (chibiLegR + 0.004), -0.095, 0.010);
       leg.add(pocket);
     }
 
     const knee = new THREE.Group();
-    knee.position.y = -0.275;
+    knee.position.y = -0.145;
     leg.add(knee);
 
-    const kneeCap = new THREE.Mesh(
-      new THREE.SphereGeometry(isSkirt || isShorts ? 0.050 : legR * 0.94, 8, 6),
-      isSkirt || isShorts ? skinMat : bottomMat
-    );
-    knee.add(kneeCap);
-
-    // Shin (relaxed wide cuff on jeans/baggy, tapered on joggers, smooth calf on skirt/shorts)
     const isBareShin = isSkirt || isShorts;
     const shin = new THREE.Mesh(
       isBareShin
-        ? new THREE.CapsuleGeometry(0.048, 0.145, 4, 8)
-        : makeLegTubeGeo(
-            legR * 1.0,
-            legR * (isBaggy || isJeans ? 1.02 : 0.92),
-            legR * (isBaggy ? 1.08 : isJeans ? 1.04 : 0.98),
-            0.165
-          ),
+        ? new THREE.CapsuleGeometry(0.040, 0.072, 6, 12)
+        : makeLegTubeGeo(chibiLegR * 0.96, chibiLegR * 0.94, chibiLegR * 0.98, 0.105),
       isBareShin ? skinMat : bottomMat
     );
-    shin.position.y = isBareShin ? -0.115 : 0.015;
+    shin.position.y = isBareShin ? -0.062 : 0.008;
     knee.add(shin);
 
-    // Ankle hem / cuff detail on pants
     if (!isBareShin) {
-      const cuff = new THREE.Mesh(
-        new THREE.TorusGeometry(legR * (isBaggy ? 1.08 : isJeans ? 1.04 : 0.95), 0.013, 6, 8),
-        bottomDarkMat
-      );
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(chibiLegR * 0.98, 0.011, 8, 14), bottomDarkMat);
       cuff.rotation.x = Math.PI / 2;
-      cuff.position.y = -0.144;
+      cuff.position.y = -0.092;
       knee.add(cuff);
     }
 
-    // Chunky sculpted 64-bit streetwear sneakers, angled slightly outward in a relaxed 3/4 stance
+    // Compact rounded chibi shoes sitting cleanly on y = 0
     const shoeGroup = new THREE.Group();
-    shoeGroup.position.set(side * 0.006, -0.262, 0.036);
-    shoeGroup.rotation.y = side * 0.20;
+    shoeGroup.position.set(side * 0.004, -0.148, 0.018);
+    shoeGroup.rotation.y = side * 0.16;
     const isPlatform = outfit.shoeStyle === "platform";
     const isHightop = outfit.shoeStyle === "hightops" || outfit.shoeStyle === "chelsea";
-    const isHeel = isFemale && (outfit.shoeStyle === "loafers" || outfit.shoeStyle === "slides");
     const isSneaker = outfit.shoeStyle === "sneakers" || outfit.shoeStyle === "runners" || outfit.shoeStyle === "skate" || outfit.shoeStyle === "hightops" || outfit.shoeStyle === "platform";
     const soleIsDark = outfit.shoeStyle === "chelsea" || outfit.shoeStyle === "loafers";
 
-    // Crisp chunky midsole slab (white on sneakers) with a slightly wider outsole underneath
     const midsole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.092, 0.096, isPlatform ? 0.060 : 0.048, 8),
+      new THREE.CylinderGeometry(0.064, 0.068, isPlatform ? 0.042 : 0.032, 14),
       soleIsDark ? darkSoleMat : soleMat
     );
-    midsole.scale.set(1.0, 1.0, 1.62);
-    midsole.position.set(0, -0.022, 0.030);
+    midsole.scale.set(1.0, 1.0, 1.38);
+    midsole.position.set(0, -0.022, 0.016);
     shoeGroup.add(midsole);
-    const outsole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.096, 0.090, 0.016, 8),
-      soleIsDark ? darkSoleMat : mat("#d6dbe1", 0.62, 0.02)
-    );
-    outsole.scale.set(1.0, 1.0, 1.64);
-    outsole.position.set(0, isPlatform ? -0.052 : -0.045, 0.030);
-    shoeGroup.add(outsole);
 
-    // Sculpted rounded toe-box upper with a faceted instep
-    const upper = new THREE.Mesh(new THREE.SphereGeometry(0.066, 8, 6), shoeMat);
-    upper.scale.set(1.22, isHeel ? 0.74 : 0.98, 1.70);
-    upper.position.set(0, 0.012, 0.034);
+    const upper = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 10), shoeMat);
+    upper.scale.set(1.12, 0.88, 1.42);
+    upper.position.set(0, 0.008, 0.018);
     shoeGroup.add(upper);
 
-    // Toe-cap accent panel
-    const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.060, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.5), shoeDarkMat);
-    toeCap.scale.set(1.03, 0.62, 0.80);
-    toeCap.rotation.x = Math.PI / 2;
-    toeCap.position.set(0, 0.004, 0.086);
-    shoeGroup.add(toeCap);
-
-    // Heel counter tab
-    const heelTab = new THREE.Mesh(new THREE.BoxGeometry(0.050, 0.052, 0.026), shoeDarkMat);
-    heelTab.position.set(0, 0.020, -0.060);
-    shoeGroup.add(heelTab);
-
-    // Padded ankle collar opening + tongue / laces on sneakers
     if (isSneaker) {
-      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.040, 0.012, 6, 8), shoeDarkMat);
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.009, 6, 12), shoeDarkMat);
       collar.rotation.x = Math.PI / 2;
-      collar.scale.set(1.0, 1.2, 1);
-      collar.position.set(0, 0.056, -0.022);
+      collar.position.set(0, 0.040, -0.012);
       shoeGroup.add(collar);
-      const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.014, 0.070), soleIsDark ? soleMat : soleMat);
-      tongue.position.set(0, 0.056, 0.022);
-      tongue.rotation.x = -0.42;
-      shoeGroup.add(tongue);
-      for (let i = 0; i < 3; i++) {
-        const lace = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.006, 0.009), soleMat);
-        lace.position.set(0, 0.050 - i * 0.004 + 0.012, 0.004 + i * 0.020);
-        lace.rotation.x = -0.42;
-        shoeGroup.add(lace);
-      }
-      // Side swoosh-free panel stripe in accent color for 64-bit color pop
-      for (const sd of [-1, 1]) {
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.020, 0.070), topAccentMat);
-        stripe.position.set(sd * 0.066, 0.012, 0.020);
-        stripe.rotation.x = 0.15;
-        shoeGroup.add(stripe);
-      }
     }
 
-    // Ankle collar for high-tops / chelsea boots
     if (isHightop) {
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.066, 0.095, 8), shoeMat);
-      collar.position.set(0, 0.060, -0.026);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.065, 12), shoeMat);
+      collar.position.set(0, 0.042, -0.016);
       shoeGroup.add(collar);
     }
 
@@ -1861,7 +1768,7 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
 
   fitHeadAttachmentsToFaceShape(head, skull, avatar.headShape ?? "oval", 0.244);
 
-  apply64BitFacets(root, [whiteMat, irisMat, pupilMat, lipMat, cheekMat]);
+  applyChibiOutlines(root, new Set<THREE.Object3D>([facePatch, headphones]), 0.013);
 
   setShadow(root, true, true);
 
@@ -1908,7 +1815,7 @@ export function updateAuraRigAnimation(
   rig.root.rotation.y = rig.currentYaw;
   rig.headphones.visible = Boolean(opts.isAtStudioPc);
 
-  rig.hips.position.set(0, 0.62, 0);
+  rig.hips.position.set(0, 0.36, 0);
   rig.hips.rotation.set(0, 0, 0);
   rig.torso.rotation.set(0, 0, 0);
   rig.head.rotation.set(0, 0, 0);
@@ -1923,7 +1830,7 @@ export function updateAuraRigAnimation(
   const t = opts.time;
 
   if (act === "sit" && !opts.moving) {
-    rig.hips.position.set(0, 0.41, 0.02);
+    rig.hips.position.set(0, 0.25, 0.02);
     rig.torso.rotation.x = 0.06;
     rig.leftLeg.rotation.x = -Math.PI * 0.47;
     rig.rightLeg.rotation.x = -Math.PI * 0.47;
@@ -1942,7 +1849,7 @@ export function updateAuraRigAnimation(
   if (opts.moving) {
     const p = opts.walkPhase;
     const stride = Math.sin(p);
-    rig.hips.position.y = 0.62 + Math.abs(Math.cos(p)) * 0.045;
+    rig.hips.position.y = 0.36 + Math.abs(Math.cos(p)) * 0.035;
     rig.leftLeg.rotation.x = stride * 0.58;
     rig.rightLeg.rotation.x = -stride * 0.58;
     rig.leftKnee.rotation.x = Math.max(0, -stride) * 0.55;
@@ -1957,7 +1864,7 @@ export function updateAuraRigAnimation(
     const pulse = opts.beatPulse ?? 0.3;
     const groove = Math.sin(t * 7.5);
     const bounce = Math.abs(Math.cos(t * 7.5));
-    rig.hips.position.y = 0.60 + bounce * (0.065 + pulse * 0.04);
+    rig.hips.position.y = 0.35 + bounce * (0.05 + pulse * 0.035);
     rig.hips.rotation.z = groove * 0.08;
     rig.torso.rotation.y = groove * 0.16;
     rig.head.rotation.z = -groove * 0.10;
@@ -1974,13 +1881,13 @@ export function updateAuraRigAnimation(
     rig.rightArm.rotation.z = -2.55 + Math.sin(t * 10) * 0.32;
     rig.rightArm.rotation.x = -0.25;
     rig.head.rotation.z = -0.08;
-    rig.hips.position.y = 0.62 + Math.sin(t * 3) * 0.012;
+    rig.hips.position.y = 0.36 + Math.sin(t * 3) * 0.010;
     return;
   }
 
   if (act === "hop") {
     const hopCycle = Math.abs(Math.sin(t * 6.5));
-    rig.hips.position.y = 0.62 + hopCycle * 0.26;
+    rig.hips.position.y = 0.36 + hopCycle * 0.22;
     rig.leftArm.rotation.z = 2.65;
     rig.rightArm.rotation.z = -2.65;
     rig.leftKnee.rotation.x = (1 - hopCycle) * 0.25;
@@ -1989,7 +1896,7 @@ export function updateAuraRigAnimation(
   }
 
   const breath = Math.sin(t * 2.2);
-  rig.hips.position.y = 0.62 + breath * 0.009;
+  rig.hips.position.y = 0.36 + breath * 0.008;
   rig.head.rotation.y = Math.sin(t * 0.9) * 0.03;
   if (opts.isAtStudioPc) {
     rig.head.rotation.x = Math.sin(t * 6.0) * 0.09;

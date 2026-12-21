@@ -578,7 +578,22 @@ export const FURNITURE_CATALOG: FurnitureItem[] = [
 export type BodySize = 'slim' | 'athletic' | 'curvy' | 'broad';
 export type ClothingGender = 'male' | 'female';
 export type HeadShape = 'oval' | 'round' | 'square' | 'heart' | 'diamond' | 'long' | 'broad';
-export type FaceStyle = 'friendly' | 'cool' | 'expressive' | 'classic' | 'fierce' | 'dreamy';
+export type FaceStyle =
+  | 'friendly'
+  | 'pout'
+  | 'smirk'
+  | 'cat-smile'
+  | 'sleepy'
+  | 'happy'
+  | 'wink'
+  | 'surprised'
+  | 'fierce'
+  | 'starry'
+  // Legacy saved face IDs (kept for backward compatibility)
+  | 'cool'
+  | 'expressive'
+  | 'classic'
+  | 'dreamy';
 export type HairStyle =
   | 'fade' | 'wavy' | 'long' | 'afro' | 'buns' | 'bob' | 'ponytail' | 'slick'
   // Sculpted men's styles (reference cuts Hair01-Hair08 + braids & dreads)
@@ -705,6 +720,8 @@ export interface AvatarConfig {
   hat?: HatId;
   /** Face / head shape. Optional: defaults to 'oval' for existing saved Auras. */
   headShape?: HeadShape;
+  /** Iris color hex. Optional: defaults to warm dark brown '#4a2a18'. */
+  eyeColor?: string;
 }
 
 export const SKIN_TONES = [
@@ -725,6 +742,17 @@ export const HAIR_COLORS = [
   { id: 'crimson', label: 'Neon Rose', hex: '#f43f5e' },
   { id: 'cyan', label: 'Electric Cyan', hex: '#06b6d4' },
   { id: 'violet', label: 'Ultraviolet', hex: '#8b5cf6' }
+];
+
+export const EYE_COLORS = [
+  { id: 'dark-brown', label: 'Dark Brown', hex: '#4a2a18' },
+  { id: 'charcoal', label: 'Charcoal', hex: '#27272a' },
+  { id: 'amber-gold', label: 'Amber Gold', hex: '#e5a01d' },
+  { id: 'sky-blue', label: 'Sky Blue', hex: '#2b95d6' },
+  { id: 'ice-cyan', label: 'Ice Cyan', hex: '#22c7d6' },
+  { id: 'emerald', label: 'Emerald Green', hex: '#1ea672' },
+  { id: 'violet', label: 'Violet', hex: '#7c4dff' },
+  { id: 'crimson', label: 'Crimson Red', hex: '#dc2626' }
 ];
 
 export const CLOTHING_COLOR_SWATCHES = [
@@ -834,12 +862,16 @@ export const BODY_SIZES: { id: BodySize; label: string }[] = [
 ];
 
 export const FACE_STYLES: { id: FaceStyle; label: string }[] = [
-  { id: 'friendly', label: 'Friendly Smile' },
-  { id: 'cool', label: 'Studio Shades' },
-  { id: 'expressive', label: 'Expressive' },
-  { id: 'classic', label: 'Classic' },
+  { id: 'friendly', label: 'Default' },
+  { id: 'pout', label: 'Pout Face' },
+  { id: 'smirk', label: 'Smirk' },
+  { id: 'cat-smile', label: 'Cat Smile' },
+  { id: 'sleepy', label: 'Sleepy' },
+  { id: 'happy', label: 'Happy' },
+  { id: 'wink', label: 'Wink' },
+  { id: 'surprised', label: 'Surprised' },
   { id: 'fierce', label: 'Fierce' },
-  { id: 'dreamy', label: 'Dreamy' }
+  { id: 'starry', label: 'Starry Glow' }
 ];
 
 export const FACIAL_HAIR_STYLES: { id: FacialHairId; label: string }[] = [

@@ -6,6 +6,7 @@ import {
   CLOTHING_CATALOG,
   CLOTHING_COLOR_SWATCHES,
   Direction8,
+  EYE_COLORS,
   FACE_STYLES,
   FACIAL_HAIR_STYLES,
   GLASSES_CATALOG,
@@ -507,6 +508,13 @@ export function AvatarCustomizerModal({
             swatches={SKIN_TONES}
             allowCustomPicker={false}
             onChange={(hex) => onChange({ skinTone: hex })}
+          />
+          <ColorStepper
+            ariaLabel="Eye color"
+            color={avatar.eyeColor ?? EYE_COLORS[0].hex}
+            swatches={EYE_COLORS}
+            allowCustomPicker
+            onChange={(hex) => onChange({ eyeColor: hex })}
           />
           <ColorStepper
             ariaLabel="Top color"
