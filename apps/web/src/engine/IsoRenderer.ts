@@ -18,6 +18,7 @@ import {
 } from "@studiofeed/shared";
 import { SceneLayout, VenueProp } from "../data/WorldLayouts";
 import { drawChibiCharacter } from "./ChibiCharacter";
+import { drawIllustratedAura } from "./IllustratedAura2D";
 
 export const TILE_W = 64;
 export const TILE_H = 32;
@@ -4221,14 +4222,16 @@ export function drawAvatarPreview(canvas: HTMLCanvasElement, avatar: AvatarConfi
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  const previewScale = Math.min(1.55, (Math.min(w * 1.25, h) / 138) * 1.55);
+  const previewScale = Math.min(w / 205, h / 285) * 0.96;
   ctx.save();
-  ctx.translate(w / 2, h * 0.83);
-  drawCharacter(
-    ctx,
-    { id: "preview", x: 0, y: 0, facing, avatar: { ...avatar, displayName: "" }, isPlayer: false, moving: false, walkPhase: 0, isAtStudioPc },
-    previewScale
-  );
+  ctx.translate(w / 2, h * 0.86);
+  ctx.scale(previewScale, previewScale);
+  drawIllustratedAura(ctx, avatar, facing, {
+    action: "idle",
+    moving: false,
+    frame: 0,
+    isAtStudioPc
+  });
   ctx.restore();
 }
 

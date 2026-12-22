@@ -89,9 +89,11 @@ function getSharedSpriteTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture 
   if (!tex) {
     tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.minFilter = THREE.LinearFilter;
+    tex.premultiplyAlpha = true;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
-    tex.generateMipmaps = false;
+    tex.anisotropy = 8;
     tex.userData.shared = true;
     canvasToTexture.set(canvas, tex);
   }
@@ -103,12 +105,12 @@ function getSharedSpriteTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture 
 // Compensating the vertical plane height by 1 / cos(30°) cancels vertical foreshortening so every
 // in-game Aura projects at an exact 1:1 aspect ratio matching the straight-on Customizer!
 const ISO_CAM_COS_PITCH = Math.cos(Math.PI / 6);
-const SPRITE_SCREEN_H = 2.32;
+export const SPRITE_SCREEN_H = 2.65;
 const SPRITE_WORLD_H = SPRITE_SCREEN_H / ISO_CAM_COS_PITCH;
 const SPRITE_WORLD_W = SPRITE_SCREEN_H * (AURA_LOGICAL_W / AURA_LOGICAL_H);
 const ANCHOR_BOTTOM_FRAC = (AURA_LOGICAL_H - AURA_ANCHOR_Y) / AURA_LOGICAL_H;
 const BASE_SPRITE_Y = SPRITE_WORLD_H * (0.5 - ANCHOR_BOTTOM_FRAC);
-const INGAME_SPRITE_DPR = 2.0;
+const INGAME_SPRITE_DPR = 2.25;
 
 let sharedPlaneGeo: THREE.PlaneGeometry | null = null;
 let sharedShadowGeo: THREE.CircleGeometry | null = null;
@@ -157,7 +159,8 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const spriteMat = new THREE.MeshBasicMaterial({
     map: initTex,
     transparent: true,
-    alphaTest: 0.05,
+    premultipliedAlpha: true,
+    alphaTest: 0.02,
     side: THREE.DoubleSide,
     toneMapped: false,
     fog: false

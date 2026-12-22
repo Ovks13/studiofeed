@@ -9,7 +9,8 @@ import {
   computeAuraPoseState,
   getCachedAuraSprite
 } from "./IllustratedAura2D";
-import { INK } from "./IllustratedAuraColor";
+import { INK, relativeYawToDirection8 } from "./IllustratedAuraColor";
+import { direction8ToWorldYaw } from "./ThreeAuraBuilder";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -32,17 +33,22 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     isAtStudioPc: ch.isAtStudioPc
   });
 
-  const sprite = getCachedAuraSprite(a, ch.facing, pose, 2.0);
+  const viewDir = relativeYawToDirection8(direction8ToWorldYaw(ch.facing) - Math.PI * 0.25);
+  const sprite = getCachedAuraSprite(a, viewDir, pose, 2.25);
 
-  // Soft ground contact shadow
   ctx.save();
-  ctx.fillStyle = "rgba(10, 12, 22, 0.34)";
-  ctx.beginPath();
-  ctx.ellipse(c.x, c.y + 1 * scale, 18 * scale, 7.5 * scale, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (!isSitting) {
+    // Soft ground contact shadow
+    ctx.fillStyle = "rgba(10, 12, 22, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y + 1 * scale, 18 * scale, 7.5 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
-  // Draw cached Route 2 illustrated sprite (~78px tall at scale=1)
-  const unitScale = 0.34 * scale;
+  // Draw cached Route 2 illustrated sprite matching 3D ThreeAuraBuilder scale 1:1
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  const unitScale = 0.387 * scale;
   const drawW = AURA_LOGICAL_W * unitScale;
   const drawH = AURA_LOGICAL_H * unitScale;
   const sitOffset = isSitting ? 4 * scale : 0;
@@ -59,7 +65,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   ctx.save();
   ctx.font = (ch.isPlayer ? "700 " : "600 ") + "10.5px -apple-system, Segoe UI, Roboto, sans-serif";
   const name = a.displayName;
-  let ny = c.y - 104 * scale;
+  let ny = c.y - 118 * scale;
   if (name) {
     const tw = ctx.measureText(name).width;
     ctx.beginPath();

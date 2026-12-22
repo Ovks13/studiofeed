@@ -1099,8 +1099,13 @@ function StudioFeedWorld({
   // ------------- screen <-> grid
   const zoomFor = (w: number, h: number) => {
     const isVenue = locationRef.current.kind === "venue";
-    const base = Math.min(w / (isVenue ? 1120 : 900), h / (isVenue ? 720 : 620));
-    return Math.max(0.52, Math.min(1.18, base * 0.98 + 0.16));
+    const isMobile = w < 640;
+    if (isMobile) {
+      const mobileBase = Math.min(w / (isVenue ? 460 : 410), h / (isVenue ? 680 : 620));
+      return Math.max(isVenue ? 0.86 : 0.96, Math.min(1.18, mobileBase * 0.96 + 0.08));
+    }
+    const base = Math.min(w / (isVenue ? 960 : 820), h / (isVenue ? 620 : 540));
+    return Math.max(0.88, Math.min(isVenue ? 1.34 : 1.46, base * 1.04 + 0.14));
   };
 
   const screenToGrid = (sx: number, sy: number) => {
