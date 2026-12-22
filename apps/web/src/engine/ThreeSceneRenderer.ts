@@ -20,6 +20,7 @@ import {
 import { buildFurnitureMesh, buildVenuePropMesh } from "./ThreeFurnitureBuilder";
 import { VENUE_CULTURE, buildVenueCultureLandmarks, makeVenueFloorTexture } from "./VenueCultureBuilder";
 import { buildVenueArchetype } from "./VenueArchetypeBuilder";
+import { stylizeGroupToIllustratedCel } from "./IllustratedCelStyle";
 
 const FURN_BY_ID = new Map<string, FurnitureItem>(FURNITURE_CATALOG.map((f) => [f.id, f]));
 const STAGE_Y = 0.48;
@@ -290,8 +291,8 @@ export class ThreeSceneRenderer {
   private ghostMesh: THREE.Group | null = null;
   private ghostSig = "";
 
-  private doorPanelMat: THREE.MeshStandardMaterial | null = null;
-  private danceFloorMat: THREE.MeshStandardMaterial | null = null;
+  private doorPanelMat: THREE.MeshStandardMaterial | THREE.MeshToonMaterial | null = null;
+  private danceFloorMat: THREE.MeshStandardMaterial | THREE.MeshToonMaterial | null = null;
   private stageBeams: THREE.Mesh[] = [];
   private videoCanvas: HTMLCanvasElement | null = null;
   private videoCtx: CanvasRenderingContext2D | null = null;
@@ -317,7 +318,7 @@ export class ThreeSceneRenderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
@@ -325,10 +326,10 @@ export class ThreeSceneRenderer {
 
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.5, 220);
 
-    this.hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x3b3360, 1.38);
+    this.hemiLight = new THREE.HemisphereLight(0xfff8eb, 0x42365e, 1.46);
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xfff6e5, 1.65);
+    this.keyLight = new THREE.DirectionalLight(0xfff3dc, 1.72);
     this.keyLight.position.set(14, 24, 16);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(1024, 1024);
@@ -675,7 +676,7 @@ export class ThreeSceneRenderer {
     if (culture) {
       this.hemiLight.color.setHex(culture.hemiSky);
       this.hemiLight.groundColor.setHex(culture.hemiGround);
-      this.hemiLight.intensity = culture.hemiIntensity;
+      this.hemiLight.intensity = Math.min(2.0, culture.hemiIntensity * 1.08);
       this.accentLight1.color.set(culture.stageAccent);
       this.accentLight2.color.set(culture.secondaryAccent);
     } else {
@@ -1087,6 +1088,16 @@ export class ThreeSceneRenderer {
     exitSign.position.set(door.x - 0.42, 2.15, door.y);
     exitSign.userData = { isDoor: true };
     this.doorGroup.add(exitSign);
+
+    // Unify venue architecture, stage, walls, landmarks & exit door to Route 2 illustrated cel-shaded style
+    const roomMatMap = stylizeGroupToIllustratedCel(this.roomGroup, { mode: "venue" });
+    const doorMatMap = stylizeGroupToIllustratedCel(this.doorGroup, { mode: "door" });
+    if (this.danceFloorMat && roomMatMap.has(this.danceFloorMat)) {
+      this.danceFloorMat = roomMatMap.get(this.danceFloorMat) as THREE.MeshToonMaterial;
+    }
+    if (this.doorPanelMat && doorMatMap.has(this.doorPanelMat)) {
+      this.doorPanelMat = doorMatMap.get(this.doorPanelMat) as THREE.MeshToonMaterial;
+    }
   }
 
   private syncFurniture(opts: RenderOptions) {

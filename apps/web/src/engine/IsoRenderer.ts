@@ -244,9 +244,14 @@ function isoCylinder(
   ctx.fillStyle = bg;
   ctx.fill();
 
+  // Crisp dark-brown (#2d1f1a) illustrated ink outline on cylinder silhouette
+  ctx.strokeStyle = "rgba(45,31,26,0.85)";
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
   // Subtle base contact rim
-  ctx.strokeStyle = "rgba(0,0,0,0.28)";
-  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = "rgba(45,31,26,0.55)";
+  ctx.lineWidth = 0.9;
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, ry, 0, 0.08, Math.PI - 0.08);
   ctx.stroke();
@@ -260,8 +265,8 @@ function isoCylinder(
   ctx.fillStyle = tg;
   ctx.fill();
 
-  ctx.strokeStyle = rimCol ?? "rgba(255,255,255,0.2)";
-  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = rimCol ?? "rgba(45,31,26,0.78)";
+  ctx.lineWidth = 1.15;
   ctx.stroke();
 }
 
@@ -322,11 +327,20 @@ function isoBeveledBox(
   ctx.fillStyle = tg;
   ctx.fill();
 
-  // Crisp subtle corner highlight along front vertical ridge & top rim
-  ctx.strokeStyle = "rgba(255,255,255,0.14)";
-  ctx.lineWidth = 0.75;
+  // Crisp #2d1f1a dark-brown illustrated ink silhouette & edge catch-light
+  ctx.strokeStyle = "rgba(45,31,26,0.82)";
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  ctx.moveTo(cx - hw, cy - height + b * 0.5);
+  ctx.lineTo(cx, cy - height - hh + b * 0.5);
+  ctx.lineTo(cx + hw, cy - height + b * 0.5);
+  ctx.lineTo(cx + hw, cy);
+  ctx.lineTo(cx, cy + hh);
+  ctx.lineTo(cx - hw, cy);
+  ctx.closePath();
   ctx.stroke();
-  ctx.strokeStyle = "rgba(255,255,255,0.08)";
+  ctx.strokeStyle = "rgba(45,31,26,0.45)";
+  ctx.lineWidth = 0.85;
   ctx.beginPath();
   ctx.moveTo(cx, cy + hh - height + b * 0.5);
   ctx.lineTo(cx, cy + hh);

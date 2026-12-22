@@ -1,0 +1,550 @@
+/* ============================================================================
+ * StudioFeed — Route 2 Unified Illustrated Cel-Shaded UI
+ * Crisp dark-ink (#2d1f1a / #1c1412) outlines, smooth cel-shaded panels,
+ * warm inner top-edge highlights, and tactile comic-game button depth.
+ * ============================================================================ */
+
+:root {
+  --cel-ink: #2d1f1a;
+  --cel-ink-deep: #1c1412;
+  --cel-cream: #fff7e8;
+  --cel-surface-top: rgba(39, 36, 68, 0.96);
+  --cel-surface-bot: rgba(24, 22, 46, 0.97);
+  --cel-card-top: rgba(50, 46, 86, 0.94);
+  --cel-card-bot: rgba(32, 30, 60, 0.96);
+  --cel-sheen: inset 0 1.5px 0 rgba(255, 247, 232, 0.17);
+  --cel-panel-shadow: 0 5px 0 rgba(28, 20, 18, 0.72), 0 12px 26px rgba(10, 8, 18, 0.48);
+  --cel-btn-shadow: 0 3px 0 rgba(28, 20, 18, 0.78);
+  --cel-btn-shadow-active: 0 1px 0 rgba(28, 20, 18, 0.78);
+  --cel-gold-top: #fbbf24;
+  --cel-gold-bot: #d97706;
+  --cel-sky-top: #38bdf8;
+  --cel-sky-bot: #2563eb;
+  --cel-plum-top: #a855f7;
+  --cel-plum-bot: #6d28d9;
+}
+
+/* ---------- Top HUD Pills & Stage Card ---------- */
+.glass-pill {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%);
+  border: 2px solid var(--cel-ink);
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow);
+  color: var(--cel-cream);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+}
+
+.glass-pill:hover {
+  border-color: var(--cel-ink-deep);
+  filter: brightness(1.08);
+}
+
+.glass-pill:active {
+  transform: translateY(2px);
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow-active);
+}
+
+.glass-pill.active {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  border-color: var(--cel-ink-deep);
+  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(28, 20, 18, 0.45);
+}
+
+.stage-card {
+  background: linear-gradient(180deg, var(--cel-surface-top) 0%, var(--cel-surface-bot) 100%);
+  border: 2.5px solid var(--cel-ink);
+  border-radius: 18px;
+  box-shadow: var(--cel-sheen), var(--cel-panel-shadow);
+}
+
+.progress-track {
+  height: 7px;
+  background: rgba(16, 14, 30, 0.85);
+  border: 1.5px solid var(--cel-ink);
+}
+
+.action-banner {
+  background: linear-gradient(180deg, var(--cel-surface-top) 0%, var(--cel-surface-bot) 100%);
+  border: 2.5px solid var(--cel-ink);
+  box-shadow: var(--cel-sheen), var(--cel-panel-shadow);
+}
+
+/* ---------- Bottom HUD Bar, Chat & Emotes ---------- */
+.bottom-hud-inner {
+  background: linear-gradient(180deg, var(--cel-surface-top) 0%, var(--cel-surface-bot) 100%);
+  border: 2.5px solid var(--cel-ink);
+  border-radius: 22px;
+  box-shadow: var(--cel-sheen), var(--cel-panel-shadow);
+}
+
+.chat-form {
+  background: rgba(18, 16, 36, 0.88);
+  border: 2px solid var(--cel-ink);
+  box-shadow: inset 0 2px 4px rgba(10, 8, 18, 0.55);
+}
+
+.chat-form:focus-within {
+  border-color: #fbbf24;
+  background: rgba(24, 21, 46, 0.94);
+}
+
+.chat-send-btn {
+  background: linear-gradient(180deg, var(--cel-sky-top) 0%, var(--cel-sky-bot) 100%);
+  border: 2px solid var(--cel-ink);
+  box-shadow: var(--cel-sheen), 0 2px 0 var(--cel-ink-deep);
+}
+
+.chat-send-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: var(--cel-sheen), 0 0.5px 0 var(--cel-ink-deep);
+}
+
+.nav-btn {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%);
+  border: 2px solid var(--cel-ink);
+  border-radius: 14px;
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow);
+  color: #f3ece2;
+  font-weight: 700;
+}
+
+.nav-btn:hover {
+  background: linear-gradient(180deg, rgba(64, 59, 108, 0.98) 0%, rgba(42, 38, 78, 0.98) 100%);
+  color: #ffffff;
+}
+
+.nav-btn:active {
+  transform: translateY(2px);
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow-active);
+}
+
+.nav-btn.active {
+  background: linear-gradient(180deg, var(--cel-gold-top) 0%, var(--cel-gold-bot) 100%);
+  border-color: var(--cel-ink-deep);
+  color: #1c1412;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.45), var(--cel-btn-shadow);
+}
+
+.nav-badge {
+  border: 1.5px solid var(--cel-ink-deep);
+  box-shadow: 0 2px 0 rgba(28, 20, 18, 0.7);
+}
+
+.chat-drawer {
+  background: linear-gradient(180deg, var(--cel-surface-top) 0%, var(--cel-surface-bot) 100%);
+  border: 2.5px solid var(--cel-ink);
+  border-radius: 18px;
+  box-shadow: var(--cel-sheen), var(--cel-panel-shadow);
+}
+
+.emote-bar,
+.social-actions-bar {
+  gap: 6px;
+}
+
+.emote-pill,
+.social-action-btn,
+.emote-btn {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow) !important;
+  color: var(--cel-cream) !important;
+}
+
+.emote-pill:active,
+.social-action-btn:active,
+.emote-btn:active {
+  transform: translateY(2px);
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow-active) !important;
+}
+
+/* ---------- Core Buttons, Inputs, Chips & Cards ---------- */
+.btn-primary {
+  background: linear-gradient(180deg, var(--cel-sky-top) 0%, var(--cel-sky-bot) 100%);
+  border: 2px solid var(--cel-ink);
+  border-radius: 13px;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.34), var(--cel-btn-shadow);
+  color: #ffffff;
+  font-weight: 800;
+  text-shadow: 0 1px 0 rgba(28, 20, 18, 0.45);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), var(--cel-btn-shadow-active);
+}
+
+.btn-secondary {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%);
+  border: 2px solid var(--cel-ink);
+  border-radius: 13px;
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow);
+  color: var(--cel-cream);
+  font-weight: 700;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow-active);
+}
+
+.chip {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%);
+  border: 2px solid var(--cel-ink);
+  box-shadow: var(--cel-sheen), 0 2px 0 rgba(28, 20, 18, 0.72);
+  color: var(--cel-cream);
+}
+
+.chip.active {
+  background: linear-gradient(180deg, var(--cel-gold-top) 0%, var(--cel-gold-bot) 100%);
+  border-color: var(--cel-ink-deep);
+  color: #1c1412;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.45), 0 2px 0 rgba(28, 20, 18, 0.78);
+}
+
+.card-box,
+.list-row {
+  background: linear-gradient(180deg, rgba(44, 41, 78, 0.88) 0%, rgba(28, 26, 54, 0.92) 100%);
+  border: 2px solid var(--cel-ink);
+  border-radius: 15px;
+  box-shadow: var(--cel-sheen), 0 3px 0 rgba(28, 20, 18, 0.58);
+}
+
+.info-box {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.16) 0%, rgba(37, 99, 235, 0.14) 100%);
+  border: 2px solid var(--cel-ink);
+  box-shadow: var(--cel-sheen), 0 2px 0 rgba(28, 20, 18, 0.45);
+}
+
+.field-input {
+  background: rgba(16, 15, 32, 0.9) !important;
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 2px 4px rgba(10, 8, 18, 0.55) !important;
+  color: var(--cel-cream) !important;
+}
+
+.field-input:focus {
+  border-color: #fbbf24 !important;
+}
+
+/* ---------- Modals & Dialog Shells ---------- */
+.modal,
+.profile-card-modal {
+  background: linear-gradient(180deg, var(--cel-surface-top) 0%, var(--cel-surface-bot) 100%) !important;
+  border: 3px solid var(--cel-ink) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--cel-sheen), 0 7px 0 rgba(28, 20, 18, 0.78), 0 20px 44px rgba(8, 6, 16, 0.62) !important;
+}
+
+.modal-header,
+.modal-head {
+  border-bottom: 2px solid rgba(45, 31, 26, 0.85) !important;
+  background: linear-gradient(180deg, rgba(60, 54, 102, 0.52) 0%, rgba(38, 34, 68, 0.25) 100%);
+}
+
+.modal-close {
+  background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 var(--cel-ink-deep) !important;
+}
+
+.modal-close:active {
+  transform: translateY(1.5px);
+}
+
+/* ---------- Login Gate ---------- */
+.login-gate-card {
+  background: linear-gradient(180deg, var(--cel-surface-top) 0%, var(--cel-surface-bot) 100%) !important;
+  border: 3px solid var(--cel-ink) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--cel-sheen), 0 7px 0 rgba(28, 20, 18, 0.8), 0 24px 52px rgba(8, 6, 16, 0.65) !important;
+}
+
+.login-mode-tabs button,
+.oauth-btn,
+.login-back-btn {
+  border: 2px solid var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow) !important;
+}
+
+.login-mode-tabs button.active {
+  background: linear-gradient(180deg, var(--cel-gold-top) 0%, var(--cel-gold-bot) 100%) !important;
+  color: #1c1412 !important;
+  font-weight: 800;
+}
+
+/* ---------- 3-Tab Navigation Card (Global World Map) ---------- */
+.sfn-card {
+  background: linear-gradient(180deg, var(--cel-surface-top) 0%, var(--cel-surface-bot) 100%) !important;
+  border: 3px solid var(--cel-ink) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--cel-sheen), 0 7px 0 rgba(28, 20, 18, 0.78), 0 20px 44px rgba(8, 6, 16, 0.62) !important;
+}
+
+.sfn-header {
+  border-bottom: 2px solid var(--cel-ink) !important;
+  background: linear-gradient(180deg, rgba(64, 57, 110, 0.58) 0%, rgba(38, 34, 70, 0.25) 100%);
+}
+
+.sfn-close {
+  background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 var(--cel-ink-deep) !important;
+}
+
+.sfn-tabs button,
+.sfn-subtabs button {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 12px 12px 6px 6px !important;
+  box-shadow: var(--cel-sheen), 0 2px 0 rgba(28, 20, 18, 0.72) !important;
+  color: var(--cel-cream) !important;
+  font-weight: 700 !important;
+}
+
+.sfn-tabs button.active,
+.sfn-subtabs button.active {
+  background: linear-gradient(180deg, var(--cel-gold-top) 0%, var(--cel-gold-bot) 100%) !important;
+  color: #1c1412 !important;
+  border-color: var(--cel-ink-deep) !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.45), 0 2px 0 var(--cel-ink-deep) !important;
+}
+
+.sfn-map,
+.sfn-list,
+.sfn-bottom {
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 16px !important;
+  box-shadow: inset 0 2px 6px rgba(10, 8, 18, 0.45) !important;
+}
+
+.sfn-row {
+  border: 1.5px solid rgba(45, 31, 26, 0.7) !important;
+  border-radius: 11px !important;
+}
+
+.sfn-row.selected,
+.sfn-row:hover {
+  border-color: #fbbf24 !important;
+}
+
+.sfn-go {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 2px 0 var(--cel-ink-deep) !important;
+}
+
+.sfn-share-btn {
+  border: 2px solid var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), 0 2px 0 var(--cel-ink-deep) !important;
+}
+
+/* ---------- Avatar Customizer ---------- */
+.ac-profile-bar {
+  background: linear-gradient(180deg, rgba(46, 43, 82, 0.9) 0%, rgba(28, 26, 54, 0.94) 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--cel-sheen), 0 3px 0 rgba(28, 20, 18, 0.6) !important;
+}
+
+.ac-input {
+  background: rgba(16, 14, 30, 0.92) !important;
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 11px !important;
+  color: var(--cel-cream) !important;
+}
+
+.ac-part-box {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 13px !important;
+  box-shadow: var(--cel-sheen), 0 3px 0 rgba(28, 20, 18, 0.68) !important;
+}
+
+.ac-color-box {
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 13px !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.25), 0 3px 0 rgba(28, 20, 18, 0.68) !important;
+}
+
+.ac-arrow-btn,
+.ac-turn-btn,
+.ac-secondary-pill {
+  background: linear-gradient(180deg, rgba(58, 53, 100, 0.95) 0%, rgba(36, 33, 66, 0.96) 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 11px !important;
+  box-shadow: var(--cel-sheen), 0 2.5px 0 rgba(28, 20, 18, 0.72) !important;
+  color: var(--cel-cream) !important;
+  font-weight: 700 !important;
+}
+
+.ac-arrow-btn:active,
+.ac-turn-btn:active,
+.ac-secondary-pill:active {
+  transform: translateY(1.5px);
+  box-shadow: var(--cel-sheen), 0 1px 0 rgba(28, 20, 18, 0.72) !important;
+}
+
+.ac-stage-turntable,
+.ac-stage-center {
+  border: 2.5px solid var(--cel-ink) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 2px 12px rgba(10, 8, 18, 0.5), 0 3px 0 rgba(28, 20, 18, 0.6) !important;
+}
+
+.ac-done-btn {
+  background: linear-gradient(180deg, var(--cel-gold-top) 0%, var(--cel-gold-bot) 100%) !important;
+  border: 2px solid var(--cel-ink-deep) !important;
+  color: #1c1412 !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.45), 0 3px 0 var(--cel-ink-deep) !important;
+}
+
+/* ---------- Smartphone Frame, Home Screen & Apps ---------- */
+.phone-frame {
+  border: 3.5px solid var(--cel-ink-deep) !important;
+  box-shadow: 0 8px 0 rgba(28, 20, 18, 0.8), 0 24px 56px rgba(6, 5, 14, 0.7) !important;
+}
+
+.phone-app-header {
+  background: linear-gradient(180deg, rgba(46, 42, 82, 0.96) 0%, rgba(28, 26, 54, 0.98) 100%) !important;
+  border-bottom: 2px solid var(--cel-ink) !important;
+}
+
+.phone-home-back-btn,
+.phone-close-btn,
+.phone-style-switcher {
+  border: 2px solid var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), 0 2px 0 rgba(28, 20, 18, 0.7) !important;
+}
+
+.phone-home-widget {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--cel-sheen), 0 3px 0 rgba(28, 20, 18, 0.68) !important;
+}
+
+.phone-app-icon,
+.phone-app-tile .app-icon-box {
+  border: 2px solid var(--cel-ink) !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 3px 0 rgba(28, 20, 18, 0.75) !important;
+}
+
+/* ---------- Online Catalogue (6 Theme Tabs + Walls & Floors) ---------- */
+.fc-window {
+  background: linear-gradient(180deg, var(--cel-surface-top) 0%, var(--cel-surface-bot) 100%) !important;
+  border: 2.5px solid var(--cel-ink) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--cel-sheen), var(--cel-panel-shadow) !important;
+}
+
+.fc-window-head {
+  border-bottom: 2px solid var(--cel-ink) !important;
+}
+
+.fc-tabs button {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 11px !important;
+  box-shadow: var(--cel-sheen), 0 2px 0 rgba(28, 20, 18, 0.7) !important;
+  color: var(--cel-cream) !important;
+  font-weight: 700 !important;
+}
+
+.fc-tabs button.active {
+  background: linear-gradient(180deg, var(--cel-gold-top) 0%, var(--cel-gold-bot) 100%) !important;
+  color: #1c1412 !important;
+  border-color: var(--cel-ink-deep) !important;
+}
+
+.fc-banner,
+.fc-preview,
+.fc-design-section {
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--cel-sheen), 0 3px 0 rgba(28, 20, 18, 0.62) !important;
+}
+
+.fc-step-arrow,
+.fc-buy-btn,
+.fc-item-btn {
+  border: 2px solid var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), 0 2px 0 rgba(28, 20, 18, 0.72) !important;
+}
+
+/* ---------- Backpack 5x10 Inventory ---------- */
+.backpack-body {
+  border: 3px solid var(--cel-ink-deep) !important;
+  box-shadow: var(--cel-sheen), 0 8px 0 rgba(28, 20, 18, 0.8), 0 24px 50px rgba(8, 6, 16, 0.65) !important;
+}
+
+.backpack-flap {
+  border-bottom: 2.5px solid var(--cel-ink-deep) !important;
+}
+
+.backpack-handle {
+  border: 3px solid var(--cel-ink-deep) !important;
+}
+
+.bp-slot {
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 2px 4px rgba(10, 8, 18, 0.45), 0 2px 0 rgba(28, 20, 18, 0.55) !important;
+}
+
+.bp-slot.selected {
+  border-color: #fbbf24 !important;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45), 0 2px 0 var(--cel-ink-deep) !important;
+}
+
+.bp-inspector-card {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%) !important;
+  border: 2px solid var(--cel-ink) !important;
+  border-radius: 15px !important;
+  box-shadow: var(--cel-sheen), 0 3px 0 rgba(28, 20, 18, 0.65) !important;
+}
+
+/* ---------- Profile, Messenger, Feed & Music Studio ---------- */
+.profile-avatar-frame,
+.profile-stat-box,
+.feed-card {
+  border: 2px solid var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), 0 3px 0 rgba(28, 20, 18, 0.65) !important;
+}
+
+.founder-badge,
+.feed-genre-pill,
+.feed-dur-pill {
+  border: 1.5px solid var(--cel-ink-deep) !important;
+  box-shadow: 0 2px 0 rgba(28, 20, 18, 0.6) !important;
+}
+
+.dm-bubble {
+  border: 2px solid var(--cel-ink) !important;
+  box-shadow: 0 2px 0 rgba(28, 20, 18, 0.55) !important;
+}
+
+.dm-send-btn,
+.feed-visit-btn {
+  border: 2px solid var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), 0 2px 0 var(--cel-ink-deep) !important;
+}

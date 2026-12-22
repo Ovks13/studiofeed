@@ -3,6 +3,7 @@ import { Direction8, FurnitureItem, FurnitureStyle, VenueId } from "@studiofeed/
 import { makeLocalFabricTexture } from "./VenueCultureBuilder";
 import { VenueProp } from "../data/WorldLayouts";
 import { direction8ToWorldYaw } from "./ThreeAuraBuilder";
+import { addFurnitureContactShadow, stylizeGroupToIllustratedCel } from "./IllustratedCelStyle";
 
 function stdMat(
   color: string | number,
@@ -669,6 +670,11 @@ export function buildFurnitureMesh(
     g.rotation.y = -(opts.rotation % 4) * (Math.PI / 2);
   }
 
+  if (!opts?.ghost) {
+    stylizeGroupToIllustratedCel(g, { mode: "furniture" });
+    addFurnitureContactShadow(g);
+  }
+
   if (opts?.ghost) {
     const ghostColor = opts.ghost === "valid" ? 0x22c55e : 0xef4444;
     g.traverse((o) => {
@@ -1041,5 +1047,7 @@ export function buildVenuePropMesh(
     g.rotation.y = direction8ToWorldYaw(prop.facing as Direction8);
   }
   applyShadows(g, true, true);
+  stylizeGroupToIllustratedCel(g, { mode: "furniture" });
+  addFurnitureContactShadow(g);
   return g;
 }
