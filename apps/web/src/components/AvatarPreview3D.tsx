@@ -1,14 +1,8 @@
 import { useEffect, useRef } from "react";
-import * as THREE from "three";
 import { AvatarConfig, Direction8 } from "@studiofeed/shared";
-import {
-  AuraRig,
-  buildAuraRig,
-  direction8ToPreviewYaw,
-  disposeObject3D,
-  updateAuraRigAnimation
-} from "../engine/ThreeAuraBuilder";
-import { drawAvatarPreview } from "../engine/IsoRenderer";
+import { drawIllustratedAura } from "../engine/IllustratedAura2D";
+import { relativeYawToDirection8 } from "../engine/IllustratedAuraColor";
+import { direction8ToPreviewYaw } from "../engine/ThreeAuraBuilder";
 
 export interface AvatarPreview3DProps {
   avatar: AvatarConfig;
@@ -18,240 +12,184 @@ export interface AvatarPreview3DProps {
 }
 
 /**
- * Interactive 3D WebGL preview for the Avatar Customizer.
- * Stands the live 3D Aura on a sleek circular studio pedestal with warm 3-point lighting,
- * smooth 360° pointer drag rotation, and synced Front/Back/Turn facing.
+ * Crisp high-DPI Route 2 Layered 2D/2.5D Illustrated Chibi Aura preview on a sleek circular
+ * studio pedestal with smooth pointer-drag turnaround across all 8 angles + synced Back/Turn controls.
  */
 export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, className }: AvatarPreview3DProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const avatarRef = useRef(avatar);
   avatarRef.current = avatar;
   const studioPcRef = useRef(studioPc);
   studioPcRef.current = studioPc;
 
-  const targetYawRef = useRef(direction8ToPreviewYaw(facing));
-  const dragOffsetRef = useRef(0);
-  const rigRef = useRef<AuraRig | null>(null);
-  const sceneRef = useRef<THREE.Scene | null>(null);
+  const baseYawRef = useRef(direction8ToPreviewYaw(facing));
+  const dragYawRef = useRef(0);
 
-  // Sync facing prop changes (reset drag offset so Back/Turn snap cleanly)
+  // Sync facing prop changes (Back / Turn buttons reset drag offset and snap cleanly)
   useEffect(() => {
-    dragOffsetRef.current = 0;
-    targetYawRef.current = direction8ToPreviewYaw(facing);
+    dragYawRef.current = 0;
+    baseYawRef.current = direction8ToPreviewYaw(facing);
   }, [facing]);
-
-  // Rebuild 3D rig whenever avatar config or studioPc changes
-  useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene) return;
-    const prevYaw = rigRef.current?.currentYaw ?? targetYawRef.current;
-    if (rigRef.current) {
-      scene.remove(rigRef.current.root);
-      disposeObject3D(rigRef.current.root);
-    }
-    const nextRig = buildAuraRig(avatar, studioPc);
-    nextRig.currentYaw = prevYaw;
-    nextRig.root.rotation.y = prevYaw;
-    scene.add(nextRig.root);
-    rigRef.current = nextRig;
-  }, [avatar, studioPc]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
-    if (!wrap) return;
+    const canvas = canvasRef.current;
+    if (!wrap || !canvas) return;
 
-    let renderer: THREE.WebGLRenderer | null = null;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    } catch {
-      renderer = null;
-    }
-
-    if (!renderer) {
-      const fallback = document.createElement("canvas");
-      fallback.width = 240;
-      fallback.height = 300;
-      fallback.className = "avatar-preview-canvas";
-      wrap.innerHTML = "";
-      wrap.appendChild(fallback);
-      drawAvatarPreview(fallback, avatarRef.current, facing, studioPcRef.current);
-      return;
-    }
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.domElement.className = "avatar-preview-canvas";
-    renderer.domElement.style.width = "100%";
-    renderer.domElement.style.height = "100%";
-    renderer.domElement.style.display = "block";
-    renderer.domElement.style.cursor = "grab";
-    wrap.innerHTML = "";
-    wrap.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    sceneRef.current = scene;
-
-    // Slightly elevated 3/4 portrait camera so the full Aura + circular pedestal frame cleanly
-    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
-    camera.position.set(0, 0.94, 3.25);
-    camera.lookAt(0, 0.76, 0);
-
-    // Warm 3-point studio portrait lighting
-    const hemi = new THREE.HemisphereLight(0xfffaf2, 0xb89a8c, 0.96);
-    scene.add(hemi);
-
-    const key = new THREE.DirectionalLight(0xfff5e6, 1.95);
-    key.position.set(2.3, 4.4, 3.2);
-    key.castShadow = true;
-    key.shadow.mapSize.set(512, 512);
-    key.shadow.camera.near = 0.5;
-    key.shadow.camera.far = 12;
-    key.shadow.camera.left = -1.5;
-    key.shadow.camera.right = 1.5;
-    key.shadow.camera.top = 2.3;
-    key.shadow.camera.bottom = -0.5;
-    key.shadow.bias = -0.001;
-    scene.add(key);
-
-    const fill = new THREE.DirectionalLight(0xffdfd0, 0.52);
-    fill.position.set(-2.4, 1.8, 2.0);
-    scene.add(fill);
-
-    const rim = new THREE.DirectionalLight(0x38bdf8, 1.35);
-    rim.position.set(-2.2, 2.6, -2.8);
-    scene.add(rim);
-
-    // Sleek circular studio pedestal (inspired by the classic round stand, in StudioFeed glass/slate styling)
-    const pedestalGroup = new THREE.Group();
-    const pedTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.56, 0.59, 0.075, 48),
-      new THREE.MeshStandardMaterial({ color: 0x243045, roughness: 0.36, metalness: 0.38 })
-    );
-    pedTop.position.y = -0.038;
-    pedTop.receiveShadow = true;
-    pedestalGroup.add(pedTop);
-
-    const pedInlay = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.49, 0.49, 0.012, 48),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.22 })
-    );
-    pedInlay.position.y = -0.001;
-    pedInlay.receiveShadow = true;
-    pedestalGroup.add(pedInlay);
-
-    const pedBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.61, 0.65, 0.045, 48),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.52, metalness: 0.45 })
-    );
-    pedBase.position.y = -0.095;
-    pedBase.receiveShadow = true;
-    pedestalGroup.add(pedBase);
-
-    const pedRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.565, 0.014, 12, 48),
-      new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0ea5e9,
-        emissiveIntensity: 0.75,
-        roughness: 0.22
-      })
-    );
-    pedRing.rotation.x = Math.PI / 2;
-    pedRing.position.y = 0.002;
-    pedestalGroup.add(pedRing);
-
-    scene.add(pedestalGroup);
-
-    const rig = buildAuraRig(avatarRef.current, studioPcRef.current);
-    rig.currentYaw = targetYawRef.current;
-    rig.root.rotation.y = targetYawRef.current;
-    scene.add(rig.root);
-    rigRef.current = rig;
-
-    const resize = () => {
-      if (!renderer || !wrap) return;
-      const w = Math.max(120, wrap.clientWidth || 210);
-      const h = Math.max(160, wrap.clientHeight || 280);
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(wrap);
-
-    // Pointer drag to spin 360°
     let dragging = false;
     let lastX = 0;
-    const dom = renderer.domElement;
     const onDown = (e: PointerEvent) => {
       dragging = true;
       lastX = e.clientX;
-      dom.setPointerCapture(e.pointerId);
-      dom.style.cursor = "grabbing";
+      canvas.setPointerCapture(e.pointerId);
+      canvas.style.cursor = "grabbing";
     };
     const onMove = (e: PointerEvent) => {
       if (!dragging) return;
       const dx = e.clientX - lastX;
       lastX = e.clientX;
-      dragOffsetRef.current += dx * 0.014;
+      dragYawRef.current += dx * 0.015;
     };
     const onUp = () => {
       dragging = false;
-      dom.style.cursor = "grab";
+      canvas.style.cursor = "grab";
     };
-    dom.addEventListener("pointerdown", onDown);
-    dom.addEventListener("pointermove", onMove);
-    dom.addEventListener("pointerup", onUp);
-    dom.addEventListener("pointercancel", onUp);
+
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onUp);
 
     let raf = 0;
-    let last = performance.now();
-    const t0 = last;
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const t = (now - t0) / 1000;
-      if (rigRef.current) {
-        updateAuraRigAnimation(rigRef.current, {
-          targetYaw: targetYawRef.current + dragOffsetRef.current,
-          moving: false,
-          walkPhase: 0,
-          action: "idle",
-          time: t,
-          isAtStudioPc: studioPcRef.current,
-          dt
-        });
+    const t0 = performance.now();
+
+    const drawFrame = (now: number) => {
+      const w = Math.max(140, wrap.clientWidth || 220);
+      const h = Math.max(180, wrap.clientHeight || 290);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pw = Math.round(w * dpr);
+      const ph = Math.round(h * dpr);
+      if (canvas.width !== pw || canvas.height !== ph) {
+        canvas.width = pw;
+        canvas.height = ph;
       }
-      renderer?.render(scene, camera);
-      raf = requestAnimationFrame(tick);
+
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const pedY = h * 0.855;
+        const scale = Math.min(w / 205, h / 292) * 0.96;
+
+        // Subtle studio backlight halo behind the Aura
+        const halo = ctx.createRadialGradient(cx, h * 0.48, 8, cx, h * 0.48, w * 0.56);
+        halo.addColorStop(0, "rgba(56, 189, 248, 0.17)");
+        halo.addColorStop(0.55, "rgba(99, 102, 241, 0.07)");
+        halo.addColorStop(1, "rgba(15, 23, 42, 0)");
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, w, h);
+
+        // Sleek glowing circular studio pedestal (matching Image 1's round stand in StudioFeed slate/cyan!)
+        const pedRx = 64 * scale;
+        const pedRy = 16.5 * scale;
+        const pedThick = 15 * scale;
+
+        // Pedestal drop shadow
+        ctx.fillStyle = "rgba(5, 8, 18, 0.48)";
+        ctx.beginPath();
+        ctx.ellipse(cx, pedY + pedThick + 4 * scale, pedRx * 1.08, pedRy * 1.08, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pedestal cylindrical side wall
+        const sideGrad = ctx.createLinearGradient(cx - pedRx, pedY, cx + pedRx, pedY);
+        sideGrad.addColorStop(0, "#151d2e");
+        sideGrad.addColorStop(0.45, "#26334a");
+        sideGrad.addColorStop(1, "#0f172a");
+        ctx.fillStyle = sideGrad;
+        ctx.beginPath();
+        ctx.ellipse(cx, pedY, pedRx, pedRy, 0, 0, Math.PI);
+        ctx.lineTo(cx - pedRx, pedY + pedThick);
+        ctx.ellipse(cx, pedY + pedThick, pedRx, pedRy, 0, Math.PI, 0, true);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#0b1120";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Pedestal top disc
+        const topGrad = ctx.createRadialGradient(cx, pedY - pedRy * 0.25, 4, cx, pedY, pedRx);
+        topGrad.addColorStop(0, "#3b4a64");
+        topGrad.addColorStop(0.78, "#243045");
+        topGrad.addColorStop(1, "#182234");
+        ctx.fillStyle = topGrad;
+        ctx.beginPath();
+        ctx.ellipse(cx, pedY, pedRx, pedRy, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle glowing cyan studio rim ring
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.72)";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.ellipse(cx, pedY, pedRx * 0.96, pedRy * 0.94, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Contact shadow under sneakers
+        const contact = ctx.createRadialGradient(cx, pedY + 1, 2, cx, pedY + 1, 38 * scale);
+        contact.addColorStop(0, "rgba(8, 11, 20, 0.52)");
+        contact.addColorStop(1, "rgba(8, 11, 20, 0)");
+        ctx.fillStyle = contact;
+        ctx.beginPath();
+        ctx.ellipse(cx, pedY + 1, 38 * scale, 10 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Draw crisp Route 2 illustrated Aura with gentle idle breathing bob
+        const t = (now - t0) / 1000;
+        const breath = Math.sin(t * 2.2) * 1.1;
+        const activeDir = relativeYawToDirection8(baseYawRef.current + dragYawRef.current);
+
+        ctx.save();
+        ctx.translate(cx, pedY + 1 + breath * scale);
+        ctx.scale(scale, scale);
+        drawIllustratedAura(ctx, avatarRef.current, activeDir, {
+          action: "idle",
+          moving: false,
+          frame: 0,
+          isAtStudioPc: studioPcRef.current
+        });
+        ctx.restore();
+
+        ctx.restore();
+      }
+      raf = requestAnimationFrame(drawFrame);
     };
-    raf = requestAnimationFrame(tick);
+
+    raf = requestAnimationFrame(drawFrame);
 
     return () => {
       cancelAnimationFrame(raf);
-      ro.disconnect();
-      dom.removeEventListener("pointerdown", onDown);
-      dom.removeEventListener("pointermove", onMove);
-      dom.removeEventListener("pointerup", onUp);
-      dom.removeEventListener("pointercancel", onUp);
-      sceneRef.current = null;
-      rigRef.current = null;
-      disposeObject3D(scene);
-      renderer?.dispose();
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onUp);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <div
       ref={wrapRef}
       className={className ?? "avatar-preview avatar-preview-3d"}
-      title="Drag to spin 360°"
+      title="Drag to turn 360°"
       style={{ position: "relative", overflow: "hidden", touchAction: "none" }}
-    />
+    >
+      <canvas
+        ref={canvasRef}
+        className="avatar-preview-canvas"
+        style={{ width: "100%", height: "100%", display: "block", cursor: "grab" }}
+      />
+    </div>
   );
 }
