@@ -1,5 +1,10 @@
 // ---------- Social & music account linking (TikTok, Instagram, Apple Music, SoundCloud, Spotify, Snapchat) ----------
-export type SocialPlatform = 'tiktok' | 'instagram' | 'appleMusic' | 'soundcloud' | 'spotify' | 'snapchat';
+export type SocialPlatform = 'tiktok' | 'instagram' | 'appleMusic' | 'soundcloud' | 'spotify' | 'snapchat' | 'twitch' | 'steam' | 'xbox' | 'psn';
+export type GamingPlatform = 'twitch' | 'steam' | 'xbox' | 'psn';
+export const GAMING_PLATFORM_IDS: GamingPlatform[] = ['twitch', 'steam', 'xbox', 'psn'];
+export function isGamingPlatform(p: unknown): p is GamingPlatform {
+  return p === 'twitch' || p === 'steam' || p === 'xbox' || p === 'psn';
+}
 /** Who may see & add/follow a player's linked socials inside StudioFeed. Default: 'friends'. */
 export type SocialShareAudience = 'private' | 'friends' | 'everyone';
 
@@ -13,6 +18,14 @@ export interface SocialPlatformMeta {
   verb: 'Follow' | 'Add';
   doneLabel: 'Following ✓' | 'Added ✓';
   handleHint: string;
+  /** 'social' (social & music) or 'gaming' (Twitch, Steam, Xbox, PSN). */
+  category?: 'social' | 'gaming';
+  /** Label for the linking input, e.g. "Xbox Gamertag". */
+  inputLabel?: string;
+  /** Placeholder for the linking input. */
+  placeholder?: string;
+  /** IDs players add in-game (Steam, Xbox, PSN) get a one-tap Copy ID. */
+  copyable?: boolean;
 }
 
 export const SOCIAL_PLATFORMS: SocialPlatformMeta[] = [
@@ -21,8 +34,17 @@ export const SOCIAL_PLATFORMS: SocialPlatformMeta[] = [
   { id: 'appleMusic', name: 'Apple Music', homeUrl: 'https://music.apple.com/', hosts: ['music.apple.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: '@handle or music.apple.com URL' },
   { id: 'soundcloud', name: 'SoundCloud', homeUrl: 'https://soundcloud.com/', hosts: ['soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: 'username or profile URL' },
   { id: 'spotify', name: 'Spotify', homeUrl: 'https://open.spotify.com/', hosts: ['open.spotify.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: 'username or open.spotify.com/artist/... URL' },
-  { id: 'snapchat', name: 'Snapchat', homeUrl: 'https://www.snapchat.com/', hosts: ['snapchat.com', 'www.snapchat.com'], verb: 'Add', doneLabel: 'Added ✓', handleHint: 'username' }
+  { id: 'snapchat', name: 'Snapchat', homeUrl: 'https://www.snapchat.com/', hosts: ['snapchat.com', 'www.snapchat.com'], verb: 'Add', doneLabel: 'Added ✓', handleHint: 'username' },
+  { id: 'twitch', name: 'Twitch', homeUrl: 'https://www.twitch.tv/', hosts: ['twitch.tv', 'www.twitch.tv', 'm.twitch.tv'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: 'username', category: 'gaming', inputLabel: 'Twitch', placeholder: 'username' },
+  { id: 'steam', name: 'Steam', homeUrl: 'https://steamcommunity.com/', hosts: ['steamcommunity.com', 'www.steamcommunity.com'], verb: 'Add', doneLabel: 'Added ✓', handleHint: 'Steam ID or profile name', category: 'gaming', inputLabel: 'Steam Account', placeholder: 'Steam ID or profile name', copyable: true },
+  { id: 'xbox', name: 'Xbox', homeUrl: 'https://www.xbox.com/', hosts: ['xbox.com', 'www.xbox.com', 'account.xbox.com'], verb: 'Add', doneLabel: 'Added ✓', handleHint: 'Gamertag', category: 'gaming', inputLabel: 'Xbox Gamertag', placeholder: 'Gamertag', copyable: true },
+  { id: 'psn', name: 'PSN', homeUrl: 'https://www.playstation.com/', hosts: ['psnprofiles.com', 'www.psnprofiles.com', 'my.playstation.com', 'www.playstation.com'], verb: 'Add', doneLabel: 'Added ✓', handleHint: 'PSN_ID', category: 'gaming', inputLabel: 'PSN ID', placeholder: 'PSN_ID', copyable: true }
 ];
+
+/** How a handle is shown: "@user" for socials, the raw ID for gaming platforms. */
+export function socialHandleLabel(link: { platform: SocialPlatform; handle: string }): string {
+  return isGamingPlatform(link.platform) ? link.handle : '@' + link.handle;
+}
 
 export function socialPlatformMeta(platform: SocialPlatform): SocialPlatformMeta {
   return SOCIAL_PLATFORMS.find((p) => p.id === platform) ?? SOCIAL_PLATFORMS[0];
@@ -79,7 +101,12 @@ export function socialProfileUrl(platform: SocialPlatform, handle: string): stri
     case 'instagram': return 'https://www.instagram.com/' + h + '/';
     case 'soundcloud': return 'https://soundcloud.com/' + h;
     case 'snapchat': return 'https://www.snapchat.com/add/' + h;
+    case 'twitch': return 'https://www.twitch.tv/' + h;
+    case 'steam': return /^\d{17}$/.test(handle) ? 'https://steamcommunity.com/profiles/' + handle : 'https://steamcommunity.com/id/' + h;
+    case 'xbox': return 'https://www.xbox.com/play/user/' + h;
+    case 'psn': return 'https://psnprofiles.com/' + h;
   }
+  return 'https://www.studiofeed.app/';
 }
 
 export type SocialParseResult = { ok: true; link: SocialLink } | { ok: false; error: string };
@@ -96,6 +123,7 @@ export function parseSocialInput(platform: SocialPlatform, rawInput: unknown, sh
   const raw = rawInput.trim();
   if (!raw) return { ok: false, error: 'Enter your ' + meta.name + ' ' + meta.handleHint + '.' };
   if (raw.length > 300) return { ok: false, error: 'That input is too long.' };
+  if (isGamingPlatform(platform)) return parseGamingInput(platform, raw, shareable);
   if (/[\s<>"'`\\]/.test(raw)) return { ok: false, error: 'Handles cannot contain spaces or special characters.' };
   if (/^(javascript|data|vbscript|file|blob|about):/i.test(raw)) return { ok: false, error: 'Only https:// links to ' + meta.name + ' are allowed.' };
 
@@ -216,6 +244,50 @@ export function parseSocialInput(platform: SocialPlatform, rawInput: unknown, sh
     return { ok: false, error: 'Snapchat usernames are 3–15 characters.' };
   }
   return { ok: true, link: { platform, handle, url: socialProfileUrl(platform, handle), shareable: shareable !== false } };
+}
+
+const GAMING_RULES: Record<GamingPlatform, { re: RegExp; error: string }> = {
+  twitch: { re: /^[A-Za-z0-9_]{3,25}$/, error: 'Twitch usernames are 3–25 letters, numbers, or underscores.' },
+  steam: { re: /^(\d{17}|[A-Za-z0-9_-]{2,32})$/, error: 'Enter your Steam custom profile name (2–32 letters, numbers, _ or -) or your 17-digit Steam64 ID.' },
+  xbox: { re: /^[A-Za-z0-9](?:[A-Za-z0-9 ]{0,14}[A-Za-z0-9])?(?:#\d{1,4})?$/, error: 'Xbox Gamertags are up to 16 letters, numbers, and spaces (optionally with a #1234 suffix).' },
+  psn: { re: /^[A-Za-z][A-Za-z0-9_-]{2,15}$/, error: 'PSN IDs are 3–16 characters: letters, numbers, hyphens, or underscores, starting with a letter.' }
+};
+
+/** Twitch / Steam / Xbox / PSN: accepts a bare ID, "@id", or a pasted profile URL. Xbox Gamertag spaces are preserved. */
+function parseGamingInput(platform: GamingPlatform, raw: string, shareable: boolean): SocialParseResult {
+  const meta = socialPlatformMeta(platform);
+  if (/[<>"'`\\]/.test(raw)) return { ok: false, error: meta.inputLabel + ' cannot contain special characters.' };
+  if (/^(javascript|data|vbscript|file|blob|about):/i.test(raw)) return { ok: false, error: 'Only https:// links to ' + meta.name + ' are allowed.' };
+  let value = raw;
+  const looksLikeUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || /^(www\.|m\.|my\.|account\.)?(twitch\.tv|steamcommunity\.com|xbox\.com|psnprofiles\.com|playstation\.com)(\/|$)/i.test(raw);
+  if (looksLikeUrl) {
+    let urlText = raw;
+    if (/^http:\/\//i.test(urlText)) urlText = 'https://' + urlText.slice(7);
+    else if (!/^https:\/\//i.test(urlText)) {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(urlText)) return { ok: false, error: 'Only https:// links to ' + meta.name + ' are allowed.' };
+      urlText = 'https://' + urlText;
+    }
+    let u: URL;
+    try { u = new URL(urlText); } catch { return { ok: false, error: 'That does not look like a valid ' + meta.name + ' link.' }; }
+    if (u.username || u.password || u.port || !meta.hosts.includes(u.hostname.toLowerCase())) {
+      return { ok: false, error: 'That link is not on ' + meta.name + '. Paste your ' + meta.inputLabel + ' instead.' };
+    }
+    const parts = u.pathname.split('/').filter(Boolean).map((p) => { try { return decodeURIComponent(p); } catch { return p; } });
+    const lower = parts.map((p) => p.toLowerCase());
+    value = '';
+    if (platform === 'twitch') value = parts[0] ?? '';
+    else if (platform === 'steam') { const i = lower.findIndex((p) => p === 'id' || p === 'profiles'); value = i >= 0 ? parts[i + 1] ?? '' : ''; }
+    else if (platform === 'xbox') { const i = lower.findIndex((p) => p === 'user' || p === 'gamertag'); value = i >= 0 ? parts[i + 1] ?? '' : parts[parts.length - 1] ?? ''; }
+    else { const i = lower.indexOf('profile'); value = i >= 0 ? parts[i + 1] ?? '' : parts[0] ?? ''; }
+    if (!value) return { ok: false, error: "Couldn't find a " + meta.inputLabel + ' in that link.' };
+  }
+  value = value.trim().replace(/^@+/, '');
+  value = platform === 'xbox' ? value.replace(/\s+/g, ' ') : value;
+  if (platform !== 'xbox' && /\s/.test(value)) return { ok: false, error: meta.inputLabel + ' cannot contain spaces.' };
+  if (!value) return { ok: false, error: 'Enter your ' + meta.inputLabel + '.' };
+  const rule = GAMING_RULES[platform];
+  if (!rule.re.test(value)) return { ok: false, error: rule.error };
+  return { ok: true, link: { platform, handle: value, url: socialProfileUrl(platform, value), shareable: shareable !== false } };
 }
 
 /** Re-validates stored/remote social links, dropping anything unsafe and de-duplicating platforms. */

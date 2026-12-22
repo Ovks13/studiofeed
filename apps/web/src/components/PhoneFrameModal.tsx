@@ -316,7 +316,32 @@ export function PhoneFrameModal({
                   </button>
                 </div>
                 <div className="phone-socials-grid">
-                  {SOCIAL_PLATFORMS.map((meta) => {
+                  {SOCIAL_PLATFORMS.filter((m) => m.category !== "gaming").map((meta) => {
+                    const linked = socialLinks.some((l) => l.platform === meta.id);
+                    return (
+                      <button
+                        key={meta.id}
+                        type="button"
+                        className={"phone-app-tile phone-social-tile" + (linked ? " linked" : "")}
+                        onClick={() => onSocialApp(meta.id)}
+                        aria-label={linked ? `Open your ${meta.name} profile` : `${meta.name} — link your account or open ${meta.name}`}
+                        title={linked ? `Open your ${meta.name}` : `Link ${meta.name}`}
+                        data-social-app={meta.id}
+                      >
+                        <span className={"phone-app-icon phone-social-icon " + meta.id + (isIos ? " ios" : " android")} style={{ background: SOCIAL_ICON_BG[meta.id] }}>
+                          <SocialGlyph platform={meta.id} size={24} />
+                          {linked && <span className="phone-social-linked-dot" aria-hidden="true" />}
+                        </span>
+                        <span className="phone-app-label">{meta.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="phone-socials-head phone-gaming-head">
+                  <span className="phone-socials-title">Gaming</span>
+                </div>
+                <div className="phone-socials-grid phone-gaming-grid" aria-label="Gaming accounts">
+                  {SOCIAL_PLATFORMS.filter((m) => m.category === "gaming").map((meta) => {
                     const linked = socialLinks.some((l) => l.platform === meta.id);
                     return (
                       <button

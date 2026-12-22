@@ -1,6 +1,6 @@
 import React from "react";
-import { Link2, Lock, Settings2, Users } from "lucide-react";
-import { SocialLink, SocialPlatform, socialPlatformMeta, visibleSocialLinks } from "@studiofeed/shared";
+import { Check, Copy, Link2, Lock, Settings2, Users } from "lucide-react";
+import { SocialLink, SocialPlatform, socialHandleLabel, socialPlatformMeta, visibleSocialLinks } from "@studiofeed/shared";
 import type { PublicPlayerProfile } from "../data/PlayerProfiles";
 import { SOCIAL_ICON_BG, SocialGlyph } from "./SocialIcons";
 
@@ -21,6 +21,14 @@ export function SocialFollowList({
     { socialLinks: profile.socialLinks, socialShareAudience: profile.socialShareAudience },
     { isSelf: profile.isSelf, isFriend: profile.isFriend }
   );
+  const [copied, setCopied] = React.useState<string | null>(null);
+  const copyId = (l: SocialLink) => {
+    const done = () => { setCopied(l.platform); window.setTimeout(() => setCopied((c) => (c === l.platform ? null : c)), 1800); };
+    try {
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(l.handle).then(done, done);
+      else done();
+    } catch { done(); }
+  };
   const keyFor = (p: SocialPlatform) => profile.displayName.trim().toLowerCase() + ":" + p;
 
   if (compact) {
@@ -36,7 +44,7 @@ export function SocialFollowList({
               key={l.platform}
               type="button"
               className={"social-follow-chip" + (done ? " done" : "")}
-              title={`${meta.verb} @${l.handle} on ${meta.name}`}
+              title={`${meta.verb} ${socialHandleLabel(l)} on ${meta.name}`}
               onClick={() => onFollow(profile, l)}
             >
               <span className="social-follow-chip-icon" style={{ background: SOCIAL_ICON_BG[l.platform] }}>
@@ -53,7 +61,7 @@ export function SocialFollowList({
   return (
     <div className="profile-section profile-socials">
       <div className="profile-section-head">
-        <span><Link2 size={14} color="#38bdf8" /> Socials</span>
+        <span><Link2 size={14} color="#38bdf8" /> Socials &amp; Gaming</span>
         {profile.isSelf && onManage && (
           <button type="button" className="socials-manage-link" onClick={onManage}>
             <Settings2 size={13} /> Manage Socials
@@ -78,8 +86,19 @@ export function SocialFollowList({
                 </span>
                 <div className="social-follow-meta">
                   <div className="social-follow-name">{meta.name}</div>
-                  <div className="social-follow-handle">@{l.handle}{profile.isSelf && !l.shareable ? " · hidden from others" : ""}</div>
+                  <div className="social-follow-handle">{meta.inputLabel && meta.category === "gaming" ? meta.inputLabel + ": " : ""}{socialHandleLabel(l)}{profile.isSelf && !l.shareable ? " · hidden from others" : ""}</div>
                 </div>
+                {meta.copyable && (
+                  <button
+                    type="button"
+                    className={"social-follow-btn copy" + (copied === l.platform ? " done" : "")}
+                    onClick={() => copyId(l)}
+                    aria-label={"Copy " + (meta.inputLabel ?? meta.name) + " " + l.handle}
+                    data-copy-id={l.platform}
+                  >
+                    {copied === l.platform ? <><Check size={12} /> Copied</> : <><Copy size={12} /> Copy ID</>}
+                  </button>
+                )}
                 {profile.isSelf ? (
                   <button type="button" className="social-follow-btn self" onClick={() => onFollow(profile, l)}>
                     Open

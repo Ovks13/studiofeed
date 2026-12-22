@@ -60,6 +60,7 @@ import {
   vectorToDirection8,
   SocialLink,
   SocialPlatform,
+  socialHandleLabel,
   SocialSettings,
   sanitizeSocialAudience,
   sanitizeSocialLinks,
@@ -2489,7 +2490,12 @@ function StudioFeedWorld({
   const handleSocialFollow = (profile: PublicPlayerProfile, link: SocialLink) => {
     const meta = socialPlatformMeta(link.platform);
     openSocialUrl(link.url);
+    if (meta.copyable) {
+      try { void navigator.clipboard?.writeText(link.handle).catch(() => undefined); } catch { /* clipboard unavailable */ }
+      showToast(`Copied ${meta.inputLabel ?? meta.name} "${link.handle}" — opening ${meta.name}...`);
+    }
     if (profile.isSelf) {
+      if (meta.copyable) return;
       showToast("Opening your " + meta.name + "...");
       return;
     }
@@ -2500,7 +2506,7 @@ function StudioFeedWorld({
       return next;
     });
     notifySocialFollow({ fromEmail: account.email, targetId: profile.id, link });
-    showToast(`${meta.verb === "Add" ? "Adding" : "Following"} @${link.handle} on ${meta.name}...`);
+    if (!meta.copyable) showToast(`${meta.verb === "Add" ? "Adding" : "Following"} ${socialHandleLabel(link)} on ${meta.name}...`);
   };
 
   const likes = save.likes;

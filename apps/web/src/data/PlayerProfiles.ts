@@ -47,15 +47,15 @@ function mkSocials(entries: [SocialPlatform, string, boolean?][]): SocialLink[] 
 
 /** Sample Auras across venues: a realistic mix of linked socials and all 3 privacy settings. */
 const PRESET_SOCIALS: Record<string, { audience: SocialShareAudience; links: SocialLink[] }> = {
-  maya: { audience: "everyone", links: mkSocials([["tiktok", "maya.beats"], ["instagram", "mayamakesmusic"], ["soundcloud", "mayasounds"], ["snapchat", "maya_snaps", false]]) },
-  devon: { audience: "friends", links: mkSocials([["soundcloud", "devonconcrete"], ["tiktok", "devon.dj"], ["appleMusic", "devon.berlin.dj"]]) },
+  maya: { audience: "everyone", links: mkSocials([["tiktok", "maya.beats"], ["instagram", "mayamakesmusic"], ["soundcloud", "mayasounds"], ["snapchat", "maya_snaps", false], ["twitch", "mayabeats_live"], ["xbox", "Maya Beats"], ["psn", "MayaBeats_PS"]]) },
+  devon: { audience: "friends", links: mkSocials([["soundcloud", "devonconcrete"], ["tiktok", "devon.dj"], ["appleMusic", "devon.berlin.dj"], ["steam", "devonconcrete"], ["twitch", "devon_dj"]]) },
   sora: { audience: "private", links: mkSocials([["instagram", "sora.sunset"], ["spotify", "sorasunset"]]) },
   leo: { audience: "friends", links: mkSocials([["instagram", "leo.vinyl"], ["snapchat", "leo_brooklyn"], ["soundcloud", "leogroove", false]]) },
   priya: { audience: "everyone", links: mkSocials([["spotify", "artist/priyastudio"], ["appleMusic", "priya.budapest"], ["instagram", "priya.thermal"]]) },
   kai: { audience: "private", links: mkSocials([["tiktok", "kai.lofi"]]) },
-  nia: { audience: "everyone", links: mkSocials([["tiktok", "nia.waves"], ["snapchat", "niawaves"]]) },
+  nia: { audience: "everyone", links: mkSocials([["tiktok", "nia.waves"], ["snapchat", "niawaves"], ["steam", "76561198012345678"], ["psn", "NiaWaves-77"], ["xbox", "NiaWaves"]]) },
   marco: { audience: "friends", links: mkSocials([["soundcloud", "marco.rio"], ["instagram", "marco.rio"]]) },
-  amara: { audience: "everyone", links: mkSocials([["instagram", "amara.lagos"], ["spotify", "amara.lagos"], ["tiktok", "amara.afro"]]) }
+  amara: { audience: "everyone", links: mkSocials([["instagram", "amara.lagos"], ["spotify", "amara.lagos"], ["tiktok", "amara.afro"], ["twitch", "amara_afrobeats"], ["xbox", "Amara Lagos"]]) }
 };
 
 function socialsForName(name: string, seedKey: string): { socialLinks: SocialLink[]; socialShareAudience: SocialShareAudience } {

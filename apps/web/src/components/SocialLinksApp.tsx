@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, Link2, Lock, ShieldCheck, Trash2, Users } from "lucide-react";
 import {
   SOCIAL_PLATFORMS,
+  socialHandleLabel,
   SocialLink,
   SocialPlatform,
   SocialSettings,
@@ -116,9 +117,9 @@ export function SocialLinksApp({
                   <SocialGlyph platform={meta.id} size={22} />
                 </span>
                 <div className="socials-platform-meta">
-                  <div className="socials-platform-name">{meta.name}</div>
+                  <div className="socials-platform-name">{meta.inputLabel ?? meta.name}</div>
                   {link ? (
-                    <a className="socials-platform-handle" href={link.url} target="_blank" rel="noopener noreferrer">@{link.handle}</a>
+                    <a className="socials-platform-handle" href={link.url} target="_blank" rel="noopener noreferrer">{socialHandleLabel(link)}</a>
                   ) : (
                     <span className="muted small">Not linked yet</span>
                   )}
@@ -138,9 +139,9 @@ export function SocialLinksApp({
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  placeholder={link ? "Change: " + meta.handleHint + " or profile URL" : meta.handleHint + " or profile URL"}
+                  placeholder={meta.placeholder ? (link ? "Change: " + meta.placeholder : meta.placeholder) : link ? "Change: " + meta.handleHint + " or profile URL" : meta.handleHint + " or profile URL"}
                   value={draft}
-                  aria-label={meta.name + " handle or profile URL"}
+                  aria-label={meta.category === "gaming" ? (meta.inputLabel ?? meta.name) : meta.name + " handle or profile URL"}
                   onChange={(e) => {
                     const v = e.target.value;
                     setDrafts((d) => ({ ...d, [meta.id]: v }));
