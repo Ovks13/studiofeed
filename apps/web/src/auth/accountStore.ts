@@ -9,6 +9,7 @@ import {
   STARTER_LIKES,
   StudioTrack,
   createStarterRoomFurniture,
+  ensureOwnedClothingItems,
   resolveAvatarOutfit,
   sanitizeWearableHat,
   SocialLink,
@@ -41,6 +42,8 @@ export interface SaveData {
   earnedLikes: number;
   founderAllPlaques?: boolean;
   ownedClothing: string[];
+  /** Owned individual clothes & accessories keys (e.g. "top:hoodie", "hat:snapback", "jewelry:gold-chain"). */
+  ownedClothingItems?: string[];
   backpack: Record<string, number>;
   rooms: PrivateRoom[];
   roomSlots: number;
@@ -203,27 +206,31 @@ export function createInitialSave(opts: {
       ]
     : [];
 
+  const starterAvatar: AvatarConfig = {
+    displayName,
+    gender: isFounder ? "male" : "female",
+    clothingId: isFounder ? "m-bomber-gold" : "f-cropped-neon",
+    topStyle: isFounder ? "bomber" : "cropped",
+    topColor: isFounder ? "#1e293b" : "#9e475c",
+    bottomStyle: "joggers",
+    bottomColor: "#252c38",
+    shoeStyle: isFounder ? "hightops" : "runners",
+    shoeColor: "#ece9e2",
+    hairStyle: isFounder ? "fade" : "ponytail",
+    hairColor: "#241914",
+    bodySize: "athletic",
+    faceStyle: isFounder ? "cool" : "friendly",
+    skinTone: "#d89b6a"
+  };
+  const starterPresets = ["m-street-hoodie", "m-bomber-gold", "f-cropped-neon", "f-sunset-dress"];
+
   return {
-    avatar: {
-      displayName,
-      gender: isFounder ? "male" : "female",
-      clothingId: isFounder ? "m-bomber-gold" : "f-cropped-neon",
-      topStyle: isFounder ? "bomber" : "cropped",
-      topColor: isFounder ? "#1e293b" : "#9e475c",
-      bottomStyle: "joggers",
-      bottomColor: "#252c38",
-      shoeStyle: isFounder ? "hightops" : "runners",
-      shoeColor: "#ece9e2",
-      hairStyle: isFounder ? "fade" : "ponytail",
-      hairColor: "#241914",
-      bodySize: "athletic",
-      faceStyle: isFounder ? "cool" : "friendly",
-      skinTone: "#d89b6a"
-    },
+    avatar: starterAvatar,
     likes: isFounder ? FOUNDER_STARTER_LIKES : STARTER_LIKES,
     earnedLikes: isFounder ? FOUNDER_EARNED_LIKES : 0,
     founderAllPlaques: isFounder,
-    ownedClothing: ["m-street-hoodie", "m-bomber-gold", "f-cropped-neon", "f-sunset-dress"],
+    ownedClothing: starterPresets,
+    ownedClothingItems: ensureOwnedClothingItems(undefined, starterAvatar, starterPresets),
     backpack: {},
     rooms: [
       {
@@ -294,6 +301,7 @@ export function hydrateSave(parsed: Partial<SaveData> | undefined, ownerEmail: s
     blockedIds: Array.isArray(parsed.blockedIds) ? parsed.blockedIds : [],
     backpack: parsed.backpack ?? {},
     tracks: Array.isArray(parsed.tracks) ? parsed.tracks : base.tracks,
+    ownedClothingItems: ensureOwnedClothingItems(parsed.ownedClothingItems, avatar, Array.isArray(parsed.ownedClothing) ? parsed.ownedClothing : base.ownedClothing),
     rooms: loadedRooms,
     socialLinks: sanitizeSocialLinks(parsed.socialLinks),
     socialShareAudience: sanitizeSocialAudience(parsed.socialShareAudience)

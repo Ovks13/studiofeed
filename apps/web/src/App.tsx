@@ -6,6 +6,9 @@ import {
   BODY_SIZES,
   BOTTOM_CATALOG,
   CLOTHING_CATALOG,
+  WardrobeCategory,
+  clothingItemKey,
+  ensureOwnedClothingItems,
   CLOTHING_COLOR_SWATCHES,
   SHOE_CATALOG,
   TOP_CATALOG,
@@ -117,6 +120,7 @@ import { BackpackModal } from "./components/BackpackModal";
 import { PhoneAppId, PhoneFrameModal, PhoneStyle } from "./components/PhoneFrameModal";
 import { DmThreads, loadThreads, MessengerApp, npcReply, saveThreads } from "./components/MessengerApp";
 import { FurnitureStoreApp } from "./components/FurnitureStoreApp";
+import { ClothesCatalogueApp } from "./components/ClothesCatalogueApp";
 import { FeedApp } from "./components/FeedApp";
 import { FURNITURE_COLOR_SWATCHES, sanitizeHexColor } from "./data/FurnitureColors";
 import {
@@ -269,6 +273,16 @@ function AvatarPreview({ avatar, facing = "S", className, studioPc = false }: { 
   return <canvas ref={ref} className={className ?? "avatar-preview"} />;
 }
 
+function ClosetHangerIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 6a2 2 0 1 0-2-2" />
+      <path d="M12 6v2.2" />
+      <path d="M12 8.2 3.6 15.2A1.8 1.8 0 0 0 4.7 18.5h14.6a1.8 1.8 0 0 0 1.1-3.3L12 8.2z" />
+    </svg>
+  );
+}
+
 function Modal({ title, icon, onClose, children, tabs, phone, wide, studioDock }: { title: React.ReactNode; icon?: React.ReactNode; onClose: () => void; children: React.ReactNode; tabs?: React.ReactNode; phone?: boolean; wide?: boolean; studioDock?: boolean }) {
   return (
     <div className={"modal-backdrop" + (studioDock ? " studio-dock-backdrop" : "")} onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -335,14 +349,13 @@ function StudioFeedWorld({
   const locationRef = useRef(location);
   locationRef.current = location;
 
-  const [modal, setModal] = useState<null | "backpack" | "phone" | "world" | "help" | "studio" | "settings" | "plaques">(null);
+  const [modal, setModal] = useState<null | "backpack" | "closet" | "phone" | "world" | "help" | "studio" | "settings" | "plaques">(null);
   const [paintPanelOpen, setPaintPanelOpen] = useState(false);
   const [catalogueStart, setCatalogueStart] = useState<"walls" | "first">("first");
   const [catalogueNonce, setCatalogueNonce] = useState(0);
   const [phoneApp, setPhoneApp] = useState<PhoneAppId>("home");
   const [socialFocus, setSocialFocus] = useState<SocialPlatform | null>(null);
   const [socialFollows, setSocialFollows] = useState<Record<string, number>>({});
-  const [shirtTab, setShirtTab] = useState<"avatar" | "clothes" | "rooms">("avatar");
   const [dmState, setDmState] = useState<{ threads: DmThreads; unread: Record<string, number> }>(() => {
     const loaded = loadThreads(save.friends);
     return { threads: loaded.threads, unread: loaded.unread };
@@ -585,6 +598,18 @@ function StudioFeedWorld({
   const currentRoom = location.kind === "private" ? findRoomById(location.roomId, save) : null;
   const canEditCurrentRoom = Boolean(
     currentRoom && (!currentRoom.ownerEmail || currentRoom.ownerEmail.toLowerCase() === account.email.toLowerCase())
+  );
+  const isInOwnPrivateRoom = location.kind === "private" && canEditCurrentRoom;
+
+  useEffect(() => {
+    if (!isInOwnPrivateRoom && modal === "closet") {
+      setModal(null);
+    }
+  }, [isInOwnPrivateRoom, modal]);
+
+  const ownedClothingItems = useMemo(
+    () => ensureOwnedClothingItems(save.ownedClothingItems, save.avatar, save.ownedClothing),
+    [save.ownedClothingItems, save.avatar, save.ownedClothing]
   );
   const canEditRoomRef = useRef(canEditCurrentRoom);
   canEditRoomRef.current = canEditCurrentRoom;
@@ -2038,6 +2063,27 @@ function StudioFeedWorld({
   }, []);
 
   // ------------- economy actions
+  const buyClothingItem = (category: WardrobeCategory, id: string, name: string, priceLikes: number) => {
+    const key = clothingItemKey(category, id);
+    setSave((s) => {
+      const currentOwned = ensureOwnedClothingItems(s.ownedClothingItems, s.avatar, s.ownedClothing);
+      if (currentOwned.includes(key)) {
+        showToast(name + " is already in your Closet!");
+        return s;
+      }
+      if (s.likes < priceLikes) {
+        showToast("Need " + (priceLikes - s.likes) + " more Likes.");
+        return s;
+      }
+      showToast("Bought " + name + " — Ready in your Room Closet!");
+      return {
+        ...s,
+        likes: s.likes - priceLikes,
+        ownedClothingItems: [...currentOwned, key]
+      };
+    });
+  };
+
   const buyClothing = (id: string) => {
     const item = CLOTHING_CATALOG.find((c) => c.id === id);
     if (!item) return;
@@ -3050,6 +3096,15 @@ function StudioFeedWorld({
               <Backpack size={18} /> Backpack
               {backpackCount > 0 && <span className="nav-badge">{backpackCount}</span>}
             </button>
+            {isInOwnPrivateRoom && (
+              <button
+                className={"nav-btn" + (modal === "closet" ? " active" : "")}
+                onClick={() => setModal(modal === "closet" ? null : "closet")}
+                data-testid="nav-closet-btn"
+              >
+                <ClosetHangerIcon size={18} /> Closet
+              </button>
+            )}
             <button className={"nav-btn" + (modal === "help" ? " active" : "")} onClick={() => setModal(modal === "help" ? null : "help")}>
               <HelpCircle size={18} /> Help
               {doorbells.length > 0 && <span className="nav-badge">{doorbells.length}</span>}
@@ -3167,6 +3222,30 @@ function StudioFeedWorld({
           }}
           onClose={() => setModal(null)}
         />
+      )}
+
+      {/* ---------------- Closet (Own Private Room Only) ---------------- */}
+      {modal === "closet" && isInOwnPrivateRoom && (
+        <Modal
+          title="Closet — Customize Your Aura"
+          icon={<ClosetHangerIcon size={18} />}
+          onClose={() => setModal(null)}
+          wide
+        >
+          <AvatarCustomizerModal
+            avatar={save.avatar}
+            owned={save.ownedClothing}
+            ownedItems={ownedClothingItems}
+            onChange={(patch) => setSave((s) => ({ ...s, avatar: { ...s.avatar, ...patch } }))}
+            onPickClothing={buyClothing}
+            onOpenClothesShop={() => {
+              setPhoneApp("shirt");
+              setModal("phone");
+            }}
+            onDone={() => setModal(null)}
+            doneLabel="Done"
+          />
+        </Modal>
       )}
 
       {/* ---------------- Phone ---------------- */}
@@ -3409,58 +3488,13 @@ function StudioFeedWorld({
           )}
 
           {phoneApp === "shirt" && (
-            <div>
-              <div className="tabs-row inner">
-                {([["avatar", "Wardrobe & Aura"], ["clothes", "Clothes Shop"], ["rooms", "Room Slots"]] as const).map(([id, label]) => (
-                  <button key={id} type="button" className={"tab-btn" + (shirtTab === id ? " active" : "")} onClick={() => setShirtTab(id)}>{label}</button>
-                ))}
-              </div>
-              {shirtTab === "avatar" && (
-                <AvatarCustomizerModal
-                  avatar={save.avatar}
-                  owned={save.ownedClothing}
-                  onChange={(patch) => setSave((s) => ({ ...s, avatar: { ...s.avatar, ...patch } }))}
-                  onPickClothing={buyClothing}
-                  onDone={() => setModal(null)}
-                  doneLabel="I'm Done"
-                />
-              )}
-              {shirtTab === "clothes" && (
-                <>
-                  {(["male", "female"] as const).map((g) => (
-                    <div key={g}>
-                      <h4 className="section-title">{g === "male" ? "Male Clothing" : "Female Clothing"}</h4>
-                      <div className="grid-3">
-                        {CLOTHING_CATALOG.filter((c) => c.gender === g).map((c) => {
-                          const owned = save.ownedClothing.includes(c.id);
-                          const wearing = save.avatar.clothingId === c.id;
-                          return (
-                            <div key={c.id} className={"card-box" + (wearing ? " selected" : "")}>
-                              <div className="swatch-outfit">
-                                <span style={{ background: c.topColor }} />
-                                <span style={{ background: c.bottomColor }} />
-                                <i style={{ background: c.accentColor }} />
-                              </div>
-                              <div className="card-title">{c.name}</div>
-                              <button className={owned ? "btn-secondary" : "btn-primary"} onClick={() => buyClothing(c.id)} disabled={wearing}>
-                                {wearing ? "Wearing" : owned ? "Wear" : <><Heart size={13} /> {c.priceLikes}</>}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </>
-              )}
-              {shirtTab === "rooms" && (
-                <div className="card-box">
-                  <div className="card-title">Extra Private Room Slot</div>
-                  <p className="muted small">You can own {save.roomSlots} rooms right now ({save.rooms.length} created). Each extra slot costs {EXTRA_ROOM_SLOT_COST} Likes.</p>
-                  <button className="btn-primary" onClick={buyRoomSlot}><Plus size={14} /> Buy slot · <Heart size={13} /> {EXTRA_ROOM_SLOT_COST}</button>
-                </div>
-              )}
-            </div>
+            <ClothesCatalogueApp
+              likes={likes}
+              ownedItems={ownedClothingItems}
+              inOwnPrivateRoom={isInOwnPrivateRoom}
+              onBuyItem={buyClothingItem}
+              onOpenCloset={isInOwnPrivateRoom ? () => setModal("closet") : undefined}
+            />
           )}
 
           {phoneApp === "socials" && (
@@ -3760,6 +3794,7 @@ function StudioFeedWorld({
               <AvatarCustomizerModal
                 avatar={save.avatar}
                 owned={save.ownedClothing}
+                ownedItems={ownedClothingItems}
                 onChange={(patch) => setSave((s) => ({ ...s, avatar: { ...s.avatar, ...patch } }))}
                 onPickClothing={(id) => buyClothing(id)}
                 onDone={() => {
@@ -3868,13 +3903,21 @@ function StudioFeedWorld({
               : undefined
           }
           onClose={() => setProfileModal(null)}
+          inOwnPrivateRoom={isInOwnPrivateRoom}
           onEditAvatar={
-            profileModal.isSelf
+            profileModal.isSelf && isInOwnPrivateRoom
               ? () => {
                   setProfileModal(null);
-                  setPhoneApp("shirt");
-                  setShirtTab("avatar");
-                  setModal("phone");
+                  setModal("closet");
+                }
+              : undefined
+          }
+          onGoToOwnRoom={
+            profileModal.isSelf && !isInOwnPrivateRoom && save.rooms[0]
+              ? () => {
+                  setProfileModal(null);
+                  travel({ kind: "private", roomId: save.rooms[0].id });
+                  showToast("Entered your room — tap Closet next to Backpack to change outfits!");
                 }
               : undefined
           }

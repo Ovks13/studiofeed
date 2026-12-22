@@ -71,7 +71,7 @@ const PHONE_APPS: AppMeta[] = [
   {
     id: "shirt",
     label: "Clothes",
-    subtitle: "Outfit Shop",
+    subtitle: "Clothes & Accessories",
     accent: "shirt",
     icon: <Shirt size={26} strokeWidth={2.2} />
   },

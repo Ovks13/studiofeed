@@ -32,7 +32,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
     isAtStudioPc: ch.isAtStudioPc
   });
 
-  const sprite = getCachedAuraSprite(a, ch.facing, pose, 1.5);
+  const sprite = getCachedAuraSprite(a, ch.facing, pose, 2.0);
 
   // Soft ground contact shadow
   ctx.save();

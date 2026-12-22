@@ -29,7 +29,9 @@ interface PlayerProfileModalProps {
   onClose: () => void;
   onMessage?: () => void;
   onAddFriend?: () => void;
+  inOwnPrivateRoom?: boolean;
   onEditAvatar?: () => void;
+  onGoToOwnRoom?: () => void;
   socialFollows?: Record<string, number>;
   onSocialFollow?: (profile: PublicPlayerProfile, link: SocialLink) => void;
   onManageSocials?: () => void;
@@ -60,7 +62,9 @@ export function PlayerProfileModal({
   onClose,
   onMessage,
   onAddFriend,
+  inOwnPrivateRoom = false,
   onEditAvatar,
+  onGoToOwnRoom,
   socialFollows,
   onSocialFollow,
   onManageSocials,
@@ -142,9 +146,14 @@ export function PlayerProfileModal({
               </div>
 
               <div className="profile-action-row">
-                {profile.isSelf && onEditAvatar && (
-                  <button type="button" className="btn-primary" onClick={onEditAvatar}>
-                    Customize Character
+                {profile.isSelf && inOwnPrivateRoom && onEditAvatar && (
+                  <button type="button" className="btn-primary" onClick={onEditAvatar} data-testid="profile-open-closet-btn">
+                    Open Closet
+                  </button>
+                )}
+                {profile.isSelf && !inOwnPrivateRoom && onGoToOwnRoom && (
+                  <button type="button" className="btn-secondary" onClick={onGoToOwnRoom} data-testid="profile-go-room-closet-btn">
+                    Go to My Room to Open Closet
                   </button>
                 )}
                 {!profile.isSelf && profile.isFriend && onMessage && (

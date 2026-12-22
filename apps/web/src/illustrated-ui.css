@@ -548,3 +548,308 @@
   border: 2px solid var(--cel-ink) !important;
   box-shadow: var(--cel-sheen), 0 2px 0 var(--cel-ink-deep) !important;
 }
+
+
+/* ---------- Closet Locked Chips & Shop Shortcut Banner ---------- */
+.ac-chip-locked {
+  opacity: 0.82;
+  border-style: dashed !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ac-chip-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fbbf24;
+  margin-left: 2px;
+}
+
+.ac-shop-banner {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(50, 46, 86, 0.9), rgba(30, 27, 56, 0.95));
+  border: 2px solid var(--cel-ink);
+  box-shadow: var(--cel-sheen), 0 2px 0 rgba(28, 20, 18, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ac-shop-banner-text {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--cel-cream);
+}
+
+.ac-shop-banner-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--cel-gold-top) 0%, var(--cel-gold-bot) 100%);
+  border: 2px solid var(--cel-ink-deep);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), var(--cel-btn-shadow);
+  color: #1c1412;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ac-shop-banner-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.4), var(--cel-btn-shadow-active);
+}
+
+/* Wide Closet Modal */
+.modal-card.modal-wide {
+  max-width: 840px;
+}
+
+/* ---------- Phone Clothes & Accessories Catalogue (.cc-*) ---------- */
+.cc-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 10px;
+}
+
+.cc-hero {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%);
+  border: 2px solid var(--cel-ink);
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cc-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cc-hero-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cc-hero-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--cel-cream);
+  line-height: 1.2;
+}
+
+.cc-hero-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+  line-height: 1.25;
+}
+
+.cc-likes-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(18, 16, 36, 0.85);
+  border: 2px solid var(--cel-ink);
+  color: var(--cel-cream);
+  font-size: 12.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.cc-closet-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #bae6fd;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 247, 232, 0.12);
+}
+
+.cc-closet-jump-btn {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--cel-sky-top) 0%, var(--cel-sky-bot) 100%);
+  border: 1.5px solid var(--cel-ink-deep);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cc-tab {
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%);
+  border: 2px solid var(--cel-ink);
+  box-shadow: var(--cel-sheen), 0 2px 0 rgba(28, 20, 18, 0.65);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cc-tab.active {
+  background: linear-gradient(180deg, var(--cel-gold-top) 0%, var(--cel-gold-bot) 100%);
+  border-color: var(--cel-ink-deep);
+  color: #1c1412;
+}
+
+.cc-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.cc-section-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--cel-cream);
+}
+
+.cc-section-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.cc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.cc-card {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%);
+  border: 2px solid var(--cel-ink);
+  border-radius: 13px;
+  padding: 9px;
+  box-shadow: var(--cel-sheen), 0 3px 0 rgba(28, 20, 18, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cc-card.owned {
+  border-color: #10b981;
+}
+
+.cc-card-preview {
+  position: relative;
+  height: 62px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 247, 232, 0.16), rgba(16, 14, 32, 0.72));
+  border: 1.5px solid rgba(45, 31, 26, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cc-item-svg {
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.cc-style-tag {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(18, 16, 36, 0.86);
+  border: 1px solid rgba(255, 247, 232, 0.18);
+  color: #fde68a;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.cc-card-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--cel-cream);
+  line-height: 1.22;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.cc-card-footer {
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.cc-owned-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1.5px solid #10b981;
+  color: #6ee7b7;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.cc-buy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+  border: 2px solid var(--cel-ink-deep);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 0 rgba(28, 20, 18, 0.72);
+  color: #fff7e8;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.cc-buy-btn:active:not(:disabled) {
+  transform: translateY(1.5px);
+}
+
+.cc-buy-btn.disabled,
+.cc-buy-btn:disabled {
+  background: rgba(51, 65, 85, 0.65);
+  color: #cbd5e1;
+  cursor: not-allowed;
+  box-shadow: none;
+}

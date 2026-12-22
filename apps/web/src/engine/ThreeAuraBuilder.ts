@@ -99,10 +99,16 @@ function getSharedSpriteTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture 
 }
 
 // Shared plane & shadow geometries (created once, reused by all Auras)
-const SPRITE_WORLD_H = 2.32;
-const SPRITE_WORLD_W = SPRITE_WORLD_H * (AURA_LOGICAL_W / AURA_LOGICAL_H);
+// The orthographic isometric camera in ThreeSceneRenderer is pitched down 30° (cos 30° = √3/2).
+// Compensating the vertical plane height by 1 / cos(30°) cancels vertical foreshortening so every
+// in-game Aura projects at an exact 1:1 aspect ratio matching the straight-on Customizer!
+const ISO_CAM_COS_PITCH = Math.cos(Math.PI / 6);
+const SPRITE_SCREEN_H = 2.32;
+const SPRITE_WORLD_H = SPRITE_SCREEN_H / ISO_CAM_COS_PITCH;
+const SPRITE_WORLD_W = SPRITE_SCREEN_H * (AURA_LOGICAL_W / AURA_LOGICAL_H);
 const ANCHOR_BOTTOM_FRAC = (AURA_LOGICAL_H - AURA_ANCHOR_Y) / AURA_LOGICAL_H;
 const BASE_SPRITE_Y = SPRITE_WORLD_H * (0.5 - ANCHOR_BOTTOM_FRAC);
+const INGAME_SPRITE_DPR = 2.0;
 
 let sharedPlaneGeo: THREE.PlaneGeometry | null = null;
 let sharedShadowGeo: THREE.CircleGeometry | null = null;
@@ -134,7 +140,8 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
     map: getContactShadowTexture(),
     transparent: true,
     depthWrite: false,
-    toneMapped: false
+    toneMapped: false,
+    fog: false
   });
   const shadowMesh = new THREE.Mesh(getSharedShadowGeo(), shadowMat);
   shadowMesh.rotation.x = -Math.PI / 2;
@@ -144,15 +151,16 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
 
   // Initial sprite canvas (Front idle)
   const initPose = computeAuraPoseState({ action: "idle", moving: false, isAtStudioPc });
-  const initCanvas = getCachedAuraSprite(avatar, "S", initPose, 1.5);
+  const initCanvas = getCachedAuraSprite(avatar, "S", initPose, INGAME_SPRITE_DPR);
   const initTex = getSharedSpriteTexture(initCanvas);
 
   const spriteMat = new THREE.MeshBasicMaterial({
     map: initTex,
     transparent: true,
-    alphaTest: 0.06,
+    alphaTest: 0.05,
     side: THREE.DoubleSide,
-    toneMapped: false
+    toneMapped: false,
+    fog: false
   });
 
   const spriteMesh = new THREE.Mesh(getSharedPlaneGeo(), spriteMat);
@@ -204,7 +212,7 @@ export function updateAuraRigAnimation(rig: AuraRig, opts: AuraAnimOpts) {
     isAtStudioPc: opts.isAtStudioPc
   });
 
-  const canvas = getCachedAuraSprite(rig.avatar, viewDir, pose, 1.5);
+  const canvas = getCachedAuraSprite(rig.avatar, viewDir, pose, INGAME_SPRITE_DPR);
   if (canvas !== rig.lastSpriteCanvas) {
     rig.spriteMat.map = getSharedSpriteTexture(canvas);
     rig.spriteMat.needsUpdate = true;

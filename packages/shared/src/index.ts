@@ -683,6 +683,15 @@ export interface ClothingPieceOption<T extends string = string> {
   gender: ClothingGender | 'unisex';
   defaultColor: string;
   priceLikes: number; // 0 = free starter
+  styleTag?: string;
+}
+
+export interface AccessoryCatalogOption<T extends string = string> {
+  id: T;
+  label: string;
+  priceLikes: number; // 0 = free starter
+  styleTag: string;
+  previewColor: string;
 }
 
 export interface ClothingOption {
@@ -883,35 +892,35 @@ export const FACIAL_HAIR_STYLES: { id: FacialHairId; label: string }[] = [
   { id: 'full-beard', label: 'Full Beard' }
 ];
 
-export const JEWELRY_CATALOG: { id: JewelryId; label: string }[] = [
-  { id: 'none', label: 'None' },
-  { id: 'gold-chain', label: 'Gold Chain' },
-  { id: 'silver-chain', label: 'Silver Chain' },
-  { id: 'pearl-necklace', label: 'Pearl Necklace' },
-  { id: 'hoop-earrings', label: 'Hoop Earrings' },
-  { id: 'gold-studs', label: 'Gold Studs' },
-  { id: 'chain-watch', label: 'Chain & Watch' },
-  { id: 'watch', label: 'Wrist Watch' },
-  { id: 'layered-chain', label: 'Layered Chains' }
+export const JEWELRY_CATALOG: AccessoryCatalogOption<JewelryId>[] = [
+  { id: 'none', label: 'None', priceLikes: 0, styleTag: 'Minimal', previewColor: '#94a3b8' },
+  { id: 'gold-studs', label: 'Gold Studs', priceLikes: 0, styleTag: 'Starter', previewColor: '#f59e0b' },
+  { id: 'watch', label: 'Wrist Watch', priceLikes: 0, styleTag: 'Starter', previewColor: '#cbd5e1' },
+  { id: 'silver-chain', label: 'Silver Chain', priceLikes: 25, styleTag: 'Streetwear', previewColor: '#e2e8f0' },
+  { id: 'hoop-earrings', label: 'Hoop Earrings', priceLikes: 35, styleTag: 'Classic', previewColor: '#fbbf24' },
+  { id: 'gold-chain', label: 'Gold Chain', priceLikes: 55, styleTag: 'Studio Bling', previewColor: '#f59e0b' },
+  { id: 'pearl-necklace', label: 'Pearl Necklace', priceLikes: 70, styleTag: 'Runway', previewColor: '#fef3c7' },
+  { id: 'chain-watch', label: 'Chain & Watch', priceLikes: 90, styleTag: 'VIP Set', previewColor: '#eab308' },
+  { id: 'layered-chain', label: 'Layered Chains', priceLikes: 120, styleTag: 'Headliner', previewColor: '#fbbf24' }
 ];
 
-export const GLASSES_CATALOG: { id: GlassesId; label: string }[] = [
-  { id: 'none', label: 'None' },
-  { id: 'aviators', label: 'Aviators (Shades)' },
-  { id: 'wayfarers', label: 'Wayfarers (Shades)' },
-  { id: 'round-wire', label: 'Round Frames' },
-  { id: 'cat-eye', label: 'Cat-Eye' },
-  { id: 'rimless', label: 'Clear Street Frames' }
+export const GLASSES_CATALOG: AccessoryCatalogOption<GlassesId>[] = [
+  { id: 'none', label: 'None', priceLikes: 0, styleTag: 'Minimal', previewColor: '#94a3b8' },
+  { id: 'round-wire', label: 'Round Frames', priceLikes: 0, styleTag: 'Starter', previewColor: '#d4a373' },
+  { id: 'rimless', label: 'Clear Street Frames', priceLikes: 20, styleTag: 'Minimalist', previewColor: '#bae6fd' },
+  { id: 'wayfarers', label: 'Wayfarers (Shades)', priceLikes: 35, styleTag: 'Classic Shades', previewColor: '#1e293b' },
+  { id: 'cat-eye', label: 'Cat-Eye', priceLikes: 45, styleTag: 'Editorial', previewColor: '#9f1239' },
+  { id: 'aviators', label: 'Aviators (Shades)', priceLikes: 65, styleTag: 'Tour Icon', previewColor: '#b45309' }
 ];
 
-export const HAT_CATALOG: { id: HatId; label: string }[] = [
-  { id: 'none', label: 'None' },
-  { id: 'snapback', label: 'Snapback' },
-  { id: 'backwards-snapback', label: 'Backwards Snapback' },
-  { id: 'cap', label: 'Classic Cap' },
-  { id: 'beanie', label: 'Knit Beanie' },
-  { id: 'bucket-hat', label: 'Bucket Hat' },
-  { id: 'fedora', label: 'Wide-Brim / Cowboy Hat' }
+export const HAT_CATALOG: AccessoryCatalogOption<HatId>[] = [
+  { id: 'none', label: 'None', priceLikes: 0, styleTag: 'Minimal', previewColor: '#94a3b8' },
+  { id: 'cap', label: 'Classic Cap', priceLikes: 0, styleTag: 'Starter', previewColor: '#334155' },
+  { id: 'beanie', label: 'Knit Beanie', priceLikes: 0, styleTag: 'Starter', previewColor: '#7c2d3e' },
+  { id: 'snapback', label: 'Snapback', priceLikes: 25, styleTag: 'Streetwear', previewColor: '#1e3a5f' },
+  { id: 'backwards-snapback', label: 'Backwards Snapback', priceLikes: 30, styleTag: 'Studio Vibe', previewColor: '#3730a3' },
+  { id: 'bucket-hat', label: 'Bucket Hat', priceLikes: 40, styleTag: 'Festival', previewColor: '#3f6212' },
+  { id: 'fedora', label: 'Wide-Brim / Cowboy Hat', priceLikes: 75, styleTag: 'Stage Icon', previewColor: '#78350f' }
 ];
 
 /** Studio headphones are only rendered while an Aura is at the Studio PC (never wearable). */
@@ -922,41 +931,94 @@ export function sanitizeWearableHat(hat: string | undefined): HatId | undefined 
 }
 
 export const TOP_CATALOG: ClothingPieceOption<TopStyle>[] = [
-  { id: 'tee', name: 'Classic Crew Tee', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 0 },
-  { id: 'tank', name: 'Sleeveless Tank', gender: 'unisex', defaultColor: '#f1f5f9', priceLikes: 0 },
-  { id: 'overshirt', name: 'Open Layered Shirt', gender: 'unisex', defaultColor: '#7c2d3e', priceLikes: 0 },
-  { id: 'buttondown', name: 'Collared Button-Down', gender: 'unisex', defaultColor: '#3482b8', priceLikes: 0 },
-  { id: 'hoodie', name: 'Street Hoodie', gender: 'unisex', defaultColor: '#334e68', priceLikes: 0 },
-  { id: 'bomber', name: 'Zip Street Jacket', gender: 'unisex', defaultColor: '#23262d', priceLikes: 0 },
-  { id: 'cropped', name: 'Cropped Top', gender: 'unisex', defaultColor: '#9e475c', priceLikes: 0 },
-  { id: 'sweater', name: 'Knit Sweater / Henley', gender: 'unisex', defaultColor: '#7c2d3e', priceLikes: 0 },
-  { id: 'linen', name: 'Open Resort Shirt', gender: 'unisex', defaultColor: '#3b7a8c', priceLikes: 0 },
-  { id: 'moto', name: 'Moto Jacket', gender: 'unisex', defaultColor: '#24252a', priceLikes: 0 },
-  { id: 'blazer', name: 'Tailored Blazer', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 0 },
-  { id: 'tech', name: 'Tech Pullover', gender: 'unisex', defaultColor: '#1c212b', priceLikes: 0 }
+  { id: 'tee', name: 'Classic Crew Tee', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'tank', name: 'Sleeveless Tank', gender: 'unisex', defaultColor: '#f1f5f9', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'hoodie', name: 'Street Hoodie', gender: 'unisex', defaultColor: '#334e68', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'cropped', name: 'Cropped Top', gender: 'unisex', defaultColor: '#9e475c', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'overshirt', name: 'Open Layered Shirt', gender: 'unisex', defaultColor: '#7c2d3e', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'buttondown', name: 'Collared Button-Down', gender: 'unisex', defaultColor: '#3482b8', priceLikes: 20, styleTag: 'Smart Casual' },
+  { id: 'sweater', name: 'Knit Sweater / Henley', gender: 'unisex', defaultColor: '#7c2d3e', priceLikes: 30, styleTag: 'Cozy Studio' },
+  { id: 'bomber', name: 'Zip Street Jacket', gender: 'unisex', defaultColor: '#23262d', priceLikes: 35, styleTag: 'Streetwear' },
+  { id: 'linen', name: 'Open Resort Shirt', gender: 'unisex', defaultColor: '#3b7a8c', priceLikes: 40, styleTag: 'Riviera' },
+  { id: 'moto', name: 'Moto Jacket', gender: 'unisex', defaultColor: '#24252a', priceLikes: 65, styleTag: 'Stage Edge' },
+  { id: 'blazer', name: 'Tailored Blazer', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 85, styleTag: 'VIP Lounge' },
+  { id: 'tech', name: 'Tech Pullover', gender: 'unisex', defaultColor: '#1c212b', priceLikes: 95, styleTag: 'Underground' }
 ];
 
 export const BOTTOM_CATALOG: ClothingPieceOption<BottomStyle>[] = [
-  { id: 'baggy', name: 'Baggy Relaxed Jeans', gender: 'unisex', defaultColor: '#3b5578', priceLikes: 0 },
-  { id: 'cargo', name: 'Cargo Pants', gender: 'unisex', defaultColor: '#48523d', priceLikes: 0 },
-  { id: 'trousers', name: 'Slim Cuffed Chinos', gender: 'unisex', defaultColor: '#243552', priceLikes: 0 },
-  { id: 'skirt', name: 'Pleated Street Skirt', gender: 'unisex', defaultColor: '#5e3120', priceLikes: 0 },
-  { id: 'shorts', name: 'Knee-Length Shorts', gender: 'unisex', defaultColor: '#39557a', priceLikes: 0 },
-  { id: 'jeans', name: 'Straight Jeans', gender: 'unisex', defaultColor: '#2b3e58', priceLikes: 0 },
-  { id: 'joggers', name: 'Relaxed Joggers', gender: 'unisex', defaultColor: '#252c38', priceLikes: 0 },
-  { id: 'wideleg', name: 'Wide-Leg Pants', gender: 'unisex', defaultColor: '#343a46', priceLikes: 0 }
+  { id: 'baggy', name: 'Baggy Relaxed Jeans', gender: 'unisex', defaultColor: '#3b5578', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'joggers', name: 'Relaxed Joggers', gender: 'unisex', defaultColor: '#252c38', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'jeans', name: 'Straight Jeans', gender: 'unisex', defaultColor: '#2b3e58', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'skirt', name: 'Pleated Street Skirt', gender: 'unisex', defaultColor: '#5e3120', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'shorts', name: 'Knee-Length Shorts', gender: 'unisex', defaultColor: '#39557a', priceLikes: 15, styleTag: 'Summer' },
+  { id: 'cargo', name: 'Cargo Pants', gender: 'unisex', defaultColor: '#48523d', priceLikes: 30, styleTag: 'Utility' },
+  { id: 'trousers', name: 'Slim Cuffed Chinos', gender: 'unisex', defaultColor: '#243552', priceLikes: 45, styleTag: 'Tailored' },
+  { id: 'wideleg', name: 'Wide-Leg Pants', gender: 'unisex', defaultColor: '#343a46', priceLikes: 60, styleTag: 'Runway' }
 ];
 
 export const SHOE_CATALOG: ClothingPieceOption<ShoeStyle>[] = [
-  { id: 'runners', name: 'Chunky Street Sneakers', gender: 'unisex', defaultColor: '#d9dde4', priceLikes: 0 },
-  { id: 'hightops', name: 'High-Top Kicks', gender: 'unisex', defaultColor: '#1f242d', priceLikes: 0 },
-  { id: 'skate', name: 'Skate Shoes', gender: 'unisex', defaultColor: '#181a20', priceLikes: 0 },
-  { id: 'chelsea', name: 'Casual Boots', gender: 'unisex', defaultColor: '#3d281c', priceLikes: 0 },
-  { id: 'loafers', name: 'Loafers', gender: 'unisex', defaultColor: '#4a2e1f', priceLikes: 0 },
-  { id: 'slides', name: 'Slides', gender: 'unisex', defaultColor: '#cbbba2', priceLikes: 0 },
-  { id: 'sneakers', name: 'Low-Top Sneakers', gender: 'unisex', defaultColor: '#ece9e2', priceLikes: 0 },
-  { id: 'platform', name: 'Platform Boots', gender: 'unisex', defaultColor: '#181a20', priceLikes: 0 }
+  { id: 'runners', name: 'Chunky Street Sneakers', gender: 'unisex', defaultColor: '#d9dde4', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'sneakers', name: 'Low-Top Sneakers', gender: 'unisex', defaultColor: '#ece9e2', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'slides', name: 'Slides', gender: 'unisex', defaultColor: '#cbbba2', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'skate', name: 'Skate Shoes', gender: 'unisex', defaultColor: '#181a20', priceLikes: 20, styleTag: 'Streetwear' },
+  { id: 'hightops', name: 'High-Top Kicks', gender: 'unisex', defaultColor: '#1f242d', priceLikes: 35, styleTag: 'Court Classic' },
+  { id: 'loafers', name: 'Loafers', gender: 'unisex', defaultColor: '#4a2e1f', priceLikes: 45, styleTag: 'Smart Casual' },
+  { id: 'chelsea', name: 'Casual Boots', gender: 'unisex', defaultColor: '#3d281c', priceLikes: 60, styleTag: 'Tour Boots' },
+  { id: 'platform', name: 'Platform Boots', gender: 'unisex', defaultColor: '#181a20', priceLikes: 80, styleTag: 'Headliner' }
 ];
+
+export type WardrobeCategory = 'top' | 'bottom' | 'shoe' | 'hat' | 'glasses' | 'jewelry';
+
+export function clothingItemKey(category: WardrobeCategory, id: string): string {
+  return category + ':' + id;
+}
+
+export const STARTER_OWNED_CLOTHING_ITEMS: string[] = [
+  ...TOP_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('top', i.id)),
+  ...BOTTOM_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('bottom', i.id)),
+  ...SHOE_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('shoe', i.id)),
+  ...HAT_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('hat', i.id)),
+  ...GLASSES_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('glasses', i.id)),
+  ...JEWELRY_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('jewelry', i.id))
+];
+
+export function getEquippedClothingItemKeys(avatar: AvatarConfig): string[] {
+  const keys: string[] = [];
+  const outfit = resolveAvatarOutfit(avatar);
+  if (outfit.topStyle) keys.push(clothingItemKey('top', outfit.topStyle));
+  if (outfit.bottomStyle) keys.push(clothingItemKey('bottom', outfit.bottomStyle));
+  if (outfit.shoeStyle) keys.push(clothingItemKey('shoe', outfit.shoeStyle));
+  const safeHat = sanitizeWearableHat(avatar.hat);
+  if (safeHat && safeHat !== 'none') keys.push(clothingItemKey('hat', safeHat));
+  if (avatar.glasses && avatar.glasses !== 'none') keys.push(clothingItemKey('glasses', avatar.glasses));
+  if (avatar.jewelry && avatar.jewelry !== 'none') keys.push(clothingItemKey('jewelry', avatar.jewelry));
+  return keys;
+}
+
+export function ensureOwnedClothingItems(
+  owned: string[] | undefined,
+  avatar: AvatarConfig,
+  ownedPresets?: string[]
+): string[] {
+  const set = new Set<string>(STARTER_OWNED_CLOTHING_ITEMS);
+  if (Array.isArray(owned)) {
+    for (const k of owned) {
+      if (typeof k === 'string' && k.includes(':')) set.add(k);
+    }
+  }
+  for (const k of getEquippedClothingItemKeys(avatar)) set.add(k);
+  if (Array.isArray(ownedPresets)) {
+    for (const pid of ownedPresets) {
+      const preset = CLOTHING_CATALOG.find((c) => c.id === pid);
+      if (preset) {
+        if (preset.topStyle) set.add(clothingItemKey('top', preset.topStyle));
+        if (preset.bottomStyle) set.add(clothingItemKey('bottom', preset.bottomStyle));
+        if (preset.shoeStyle) set.add(clothingItemKey('shoe', preset.shoeStyle));
+      }
+    }
+  }
+  return Array.from(set);
+}
 
 export const CLOTHING_CATALOG: ClothingOption[] = [
   // Male clothing presets

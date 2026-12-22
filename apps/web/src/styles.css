@@ -834,11 +834,11 @@ button {
   flex-shrink: 0;
 }
 
-/* 3-Column Centerpiece Stage */
+/* 3-Column Centerpiece Stage — Generous width & 100% readable wrapped labels */
 .ac-stage-grid {
   display: grid;
-  grid-template-columns: 158px minmax(0, 1fr) 158px;
-  gap: 12px;
+  grid-template-columns: 238px minmax(230px, 1fr) 138px;
+  gap: 14px;
   align-items: stretch;
   width: 100%;
   min-width: 0;
@@ -859,68 +859,66 @@ button {
 
 .ac-stepper-row {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
   align-items: center;
-  gap: 5px;
-  height: 58px;
+  gap: 6px;
+  min-height: 60px;
+  height: auto;
   min-width: 0;
 }
 
 .ac-arrow-btn {
-  width: 28px;
-  height: 44px;
+  width: 30px;
+  height: 46px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  color: #cbd5e1;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(56, 52, 96, 0.94), rgba(34, 31, 64, 0.96));
+  border: 2px solid #2d1f1a;
+  box-shadow: inset 0 1px 0 rgba(255, 247, 232, 0.14), 0 2px 0 rgba(28, 20, 18, 0.72);
+  color: #fff7e8;
   transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
 
 .ac-arrow-btn:hover {
-  background: rgba(56, 189, 248, 0.18);
-  border-color: rgba(56, 189, 248, 0.48);
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  border-color: #1c1412;
   color: #ffffff;
 }
 
 .ac-arrow-btn:active {
-  transform: scale(0.94);
+  transform: translateY(1px);
 }
 
 .ac-part-box {
-  height: 56px;
+  min-height: 58px;
+  height: auto;
   min-width: 0;
-  padding: 4px 6px;
+  padding: 6px 8px;
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(52, 48, 88, 0.95), rgba(31, 29, 58, 0.97));
+  border: 2px solid #2d1f1a;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  color: #e2e8f0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-.ac-part-svg {
-  width: 26px;
-  height: 26px;
-  color: #38bdf8;
-  flex-shrink: 0;
+  gap: 3px;
+  color: #fff7e8;
+  box-shadow: inset 0 1.5px 0 rgba(255, 247, 232, 0.15), 0 2px 0 rgba(28, 20, 18, 0.65);
 }
 
 .ac-part-label {
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #cbd5e1;
+  color: #fff7e8;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.15;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  word-break: break-word;
+  text-align: center;
+  line-height: 1.18;
 }
 
 .ac-color-box {
@@ -1039,9 +1037,9 @@ button {
 }
 
 .ac-drawer-tab {
-  padding: 5px 11px;
+  padding: 6px 12px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
   color: #94a3b8;
   background: rgba(255, 255, 255, 0.05);
@@ -1102,58 +1100,45 @@ button {
   min-height: 238px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .ac-profile-bar {
     padding: 10px;
   }
   .ac-stage-grid {
-    grid-template-columns: 86px minmax(0, 1fr) 82px;
-    gap: 5px;
+    grid-template-columns: minmax(0, 1fr) 118px;
+    gap: 8px;
   }
-  .ac-turntable-actions {
-    gap: 4px;
-  }
-  .ac-turn-btn {
-    height: 30px;
-    padding: 0 4px;
-    font-size: 10px;
-    gap: 2px;
-  }
-  .ac-turn-btn svg {
-    width: 11px;
-    height: 11px;
-    flex-shrink: 0;
-  }
-  .ac-stepper-row {
-    grid-template-columns: 22px minmax(0, 1fr) 22px;
-    gap: 3px;
-    height: 48px;
-  }
-  .ac-arrow-btn {
-    width: 22px;
-    height: 36px;
-    border-radius: 7px;
-  }
-  .ac-part-box,
-  .ac-color-box {
-    height: 46px;
-    border-radius: 9px;
-    padding: 2px 3px;
-  }
-  .ac-part-svg {
-    width: 21px;
-    height: 21px;
-  }
-  .ac-part-label {
-    font-size: 8.5px;
+  .ac-col-center {
+    grid-column: 1 / -1;
+    order: -1;
   }
   .ac-turntable-frame,
   .ac-preview-3d {
-    min-height: 228px;
+    min-height: 220px;
   }
-  .ac-drag-hint {
-    font-size: 9px;
-    padding: 2px 7px;
+  .ac-stepper-row {
+    grid-template-columns: 26px minmax(0, 1fr) 26px;
+    gap: 4px;
+    min-height: 56px;
+  }
+  .ac-arrow-btn {
+    width: 26px;
+    height: 40px;
+    border-radius: 8px;
+  }
+  .ac-part-box {
+    min-height: 54px;
+    padding: 5px 6px;
+  }
+  .ac-color-box {
+    height: 52px;
+  }
+  .ac-part-label {
+    font-size: 12px;
+    line-height: 1.15;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
   .ac-done-btn {
     width: 100%;
@@ -1174,11 +1159,11 @@ button {
   height: 20px;
 }
 .ac-part-caption {
-  font-size: 8.5px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #7dd3fc;
-  line-height: 1.1;
+  line-height: 1.15;
   white-space: nowrap;
 }
