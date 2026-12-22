@@ -224,11 +224,26 @@ export function updateAuraRigAnimation(rig: AuraRig, opts: AuraAnimOpts) {
   let yOffset = 0;
   let shadowScale = 1.0;
 
-  let sitCamPull = 0;
+  let sitOffX = 0;
+  let sitOffY = 0;
+  let sitOffZ = 0;
   if (act === "sit") {
-    yOffset = -0.02;
-    sitCamPull = 0.34;
-    shadowScale = 0.90;
+    // 1) Tuck seated Aura flush against the seat's backrest (-fwd)
+    const fwdX = Math.sin(opts.targetYaw);
+    const fwdZ = Math.cos(opts.targetYaw);
+    const backTuck = -0.12;
+    // 2) Shift along the orthographic camera view ray (+0.6124, +0.5, +0.6124) by 0.58 units:
+    //    ZERO screen-space drift (back stays flush against backrest!), while clearing the chair's
+    //    front cushion & apron in the Z-buffer so the full 90° L-shape + dangling shoes show cleanly!
+    const camDepth = 0.58;
+    const camXZ = 0.6123724 * camDepth;
+    const camY = 0.5 * camDepth;
+    sitOffX = fwdX * backTuck + camXZ;
+    sitOffY = camY;
+    sitOffZ = fwdZ * backTuck + camXZ;
+    // Raise slightly so hips sit solidly on cushion and bottoms of shoes clearly hover OFF the floor!
+    yOffset = 0.08;
+    shadowScale = 0.01;
   } else if (act === "hop") {
     const hop = Math.abs(Math.sin(opts.time * 6.5));
     yOffset = hop * 0.16;
@@ -244,7 +259,8 @@ export function updateAuraRigAnimation(rig: AuraRig, opts: AuraAnimOpts) {
     yOffset = Math.sin(opts.time * 2.2) * 0.008;
   }
 
-  rig.spriteMesh.position.set(sitCamPull, rig.baseSpriteY + yOffset, sitCamPull);
+  rig.spriteMesh.position.set(sitOffX, rig.baseSpriteY + yOffset + sitOffY, sitOffZ);
+  rig.shadowMesh.visible = act !== "sit";
   rig.shadowMesh.scale.set(shadowScale, shadowScale, 1);
 }
 

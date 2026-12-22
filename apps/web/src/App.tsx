@@ -882,7 +882,7 @@ function StudioFeedWorld({
   };
 
   // ------------- seating & exit door helpers
-  const seatFacingFromRotation = (rot: number): Direction8 => (["SE", "SW", "NW", "NE"] as Direction8[])[((rot % 4) + 4) % 4];
+  const seatFacingFromRotation = (rot: number): Direction8 => (["S", "W", "N", "E"] as Direction8[])[((rot % 4) + 4) % 4];
 
   interface SeatHit { x: number; y: number; facing: Direction8; seatGroupId?: string }
 
@@ -905,7 +905,7 @@ function StudioFeedWorld({
       } else {
         // Sofas & booths: multiple distinct clickable seat slots
         const offsets = cap === 2 ? [-0.26, 0.26] : [-0.32, 0, 0.32];
-        const alongY = facing === "SE" || facing === "NW";
+        const alongY = facing === "E" || facing === "W";
         for (const off of offsets) {
           seats.push({
             x: f.x + (alongY ? 0 : off),
