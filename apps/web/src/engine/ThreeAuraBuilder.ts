@@ -224,9 +224,11 @@ export function updateAuraRigAnimation(rig: AuraRig, opts: AuraAnimOpts) {
   let yOffset = 0;
   let shadowScale = 1.0;
 
+  let sitCamPull = 0;
   if (act === "sit") {
-    yOffset = -0.10;
-    shadowScale = 0.92;
+    yOffset = -0.02;
+    sitCamPull = 0.34;
+    shadowScale = 0.90;
   } else if (act === "hop") {
     const hop = Math.abs(Math.sin(opts.time * 6.5));
     yOffset = hop * 0.16;
@@ -242,7 +244,7 @@ export function updateAuraRigAnimation(rig: AuraRig, opts: AuraAnimOpts) {
     yOffset = Math.sin(opts.time * 2.2) * 0.008;
   }
 
-  rig.spriteMesh.position.y = rig.baseSpriteY + yOffset;
+  rig.spriteMesh.position.set(sitCamPull, rig.baseSpriteY + yOffset, sitCamPull);
   rig.shadowMesh.scale.set(shadowScale, shadowScale, 1);
 }
 

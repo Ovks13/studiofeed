@@ -875,3 +875,693 @@
 @keyframes wt-pop { from { transform: translateY(12px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (max-width: 520px) { .walkthrough-layer { bottom: 128px; } .walkthrough-card { padding: 12px; } .walkthrough-title { font-size: 15.5px; } .walkthrough-body { font-size: 13px; } }
 
+
+
+/* ==========================================================================
+   V24 1:1 ILLUSTRATED AURA CUSTOMIZER (Closet) & ROOM ONLINE CATALOGUE
+   Matches user's reference examples 1:1 in StudioFeed's Route 2 #2d1f1a style
+   ========================================================================== */
+
+/* ---------- 1:1 Aura Customizer (Closet) ---------- */
+.ac-shell {
+  background: linear-gradient(180deg, #f3e8d8 0%, #e7d6be 100%) !important;
+  border: 2.5px solid #2d1f1a !important;
+  border-radius: 18px !important;
+  padding: 14px 16px 16px !important;
+  color: #2d1f1a !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.7), 0 6px 0 rgba(45, 31, 26, 0.85) !important;
+}
+
+.ac-profile-bar {
+  background: #fbf5eb !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 14px !important;
+  padding: 10px 14px !important;
+  box-shadow: inset 0 1px 0 #ffffff, 0 3px 0 rgba(45, 31, 26, 0.25) !important;
+}
+
+.ac-label {
+  color: #5b3f2b !important;
+  font-weight: 800 !important;
+  font-size: 11.5px !important;
+  letter-spacing: 0.03em !important;
+  text-transform: uppercase !important;
+}
+
+.ac-input {
+  background: #ffffff !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 10px !important;
+  color: #2d1f1a !important;
+  font-weight: 700 !important;
+  box-shadow: inset 0 2px 3px rgba(45, 31, 26, 0.08) !important;
+}
+
+.ac-input::placeholder {
+  color: #8c735c !important;
+}
+
+.ac-radio-label {
+  background: #f0e3cf !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 999px !important;
+  color: #2d1f1a !important;
+  font-weight: 800 !important;
+  padding: 5px 12px !important;
+}
+
+.ac-radio-label.active {
+  background: linear-gradient(180deg, #ffcf70 0%, #f0a838 100%) !important;
+  color: #2d1f1a !important;
+  box-shadow: 0 2px 0 #2d1f1a !important;
+}
+
+.ac-tagline {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b4e38;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.ac-stage-grid {
+  display: grid !important;
+  grid-template-columns: minmax(215px, 1.15fr) minmax(210px, 1.1fr) minmax(136px, 0.72fr) !important;
+  gap: 14px !important;
+  align-items: center !important;
+  margin-top: 12px !important;
+}
+
+.ac-col-left,
+.ac-col-right {
+  background: rgba(251, 245, 235, 0.75) !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 14px !important;
+  padding: 8px 6px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 7px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 0 rgba(45, 31, 26, 0.22) !important;
+}
+
+.ac-stepper-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-height: 48px !important;
+}
+
+.ac-part-box {
+  flex: 1 !important;
+  min-width: 0 !important;
+  min-height: 46px !important;
+  padding: 5px 8px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+  background: #ffffff !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 10px !important;
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 0 rgba(45, 31, 26, 0.24) !important;
+}
+
+.ac-part-svg {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.ac-part-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  line-height: 1.18;
+}
+
+.ac-part-caption {
+  font-size: 9.5px !important;
+  font-weight: 800 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  color: #8a6443 !important;
+  white-space: nowrap !important;
+}
+
+.ac-part-label {
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  color: #2d1f1a !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  word-break: break-word !important;
+}
+
+.ac-color-box {
+  flex: 1 !important;
+  height: 46px !important;
+  min-width: 58px !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 10px !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 2px 0 rgba(45, 31, 26, 0.35) !important;
+}
+
+.ac-arrow-btn {
+  width: 28px !important;
+  height: 36px !important;
+  flex-shrink: 0 !important;
+  background: linear-gradient(180deg, #3c5d94 0%, #2a4370 100%) !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 8px !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 2px 0 #2d1f1a !important;
+}
+
+.ac-col-center {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+
+.ac-turntable-frame {
+  position: relative !important;
+  width: 100% !important;
+  min-height: 292px !important;
+  background: radial-gradient(ellipse at 50% 42%, #fffaf0 0%, #efe1cc 72%, #dfcab0 100%) !important;
+  border: 2.5px solid #2d1f1a !important;
+  border-radius: 16px !important;
+  overflow: hidden !important;
+  box-shadow: inset 0 2px 10px rgba(45, 31, 26, 0.14), 0 4px 0 rgba(45, 31, 26, 0.32) !important;
+}
+
+/* Warm circular wooden/stone pedestal disc under the live Aura (Reference Image 2!) */
+.ac-pedestal-disc {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: 132px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 45% 38%, #dec096 0%, #b99062 65%, #8f6942 100%);
+  border: 2.5px solid #2d1f1a;
+  box-shadow: 0 7px 0 #6e4e2e, 0 10px 16px rgba(45, 31, 26, 0.32);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ac-preview-3d {
+  position: relative !important;
+  z-index: 2 !important;
+}
+
+.ac-drag-hint {
+  position: absolute !important;
+  z-index: 3 !important;
+  bottom: 6px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  background: rgba(45, 31, 26, 0.78) !important;
+  color: #fff6e8 !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+}
+
+.ac-turntable-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+}
+
+.ac-turn-btn {
+  background: linear-gradient(180deg, #3c5d94 0%, #2a4370 100%) !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 10px !important;
+  color: #ffffff !important;
+  padding: 6px 14px !important;
+  font-weight: 800 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2.5px 0 #2d1f1a !important;
+}
+
+.ac-drawer-section {
+  margin-top: 12px !important;
+  background: #fbf5eb !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 14px !important;
+  padding: 10px 12px !important;
+}
+
+.ac-drawer-tab {
+  background: #efe2cd !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 10px !important;
+  color: #2d1f1a !important;
+  font-weight: 800 !important;
+  font-size: 12px !important;
+}
+
+.ac-drawer-tab.active {
+  background: linear-gradient(180deg, #b9824e 0%, #9b6839 100%) !important;
+  color: #ffffff !important;
+}
+
+.ac-drawer-body .chip {
+  background: #ffffff !important;
+  border: 1.8px solid #2d1f1a !important;
+  color: #2d1f1a !important;
+  font-weight: 700 !important;
+}
+
+.ac-drawer-body .chip.active {
+  background: linear-gradient(180deg, #ffcf70 0%, #f0a838 100%) !important;
+  color: #2d1f1a !important;
+  box-shadow: 0 2px 0 #2d1f1a !important;
+}
+
+.ac-drawer-subtitle {
+  color: #5b3f2b !important;
+  font-weight: 800 !important;
+}
+
+.ac-footer-bar {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 2px dashed rgba(45, 31, 26, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ac-done-btn {
+  min-width: 148px !important;
+  padding: 10px 24px !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+  letter-spacing: 0.03em !important;
+  text-transform: uppercase !important;
+  background: linear-gradient(180deg, #e05344 0%, #b93628 100%) !important;
+  border: 2.5px solid #2d1f1a !important;
+  color: #ffffff !important;
+  font-weight: 900 !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.38), 0 3.5px 0 #2d1f1a !important;
+}
+
+.ac-done-btn:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.38), 0 1.5px 0 #2d1f1a !important;
+}
+
+/* ---------- 1:1 Room Customization & Online Catalogue (References 5, 6, 7, 8) ---------- */
+.fc-window {
+  background: linear-gradient(180deg, #c1976b 0%, #a97e54 100%) !important;
+  border: 3px solid #2d1f1a !important;
+  border-radius: 16px !important;
+  padding: 8px 10px 12px !important;
+  box-shadow: inset 0 1.5px 0 rgba(255, 240, 215, 0.45), 0 7px 0 rgba(45, 31, 26, 0.85) !important;
+  color: #2d1f1a !important;
+}
+
+.fc-window-head {
+  background: transparent !important;
+  border-bottom: none !important;
+  padding: 4px 6px 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: relative !important;
+}
+
+.fc-window-title {
+  color: #fff9f0 !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.02em !important;
+  text-shadow: 0 1.5px 0 #2d1f1a !important;
+}
+
+.fc-window-close {
+  position: absolute !important;
+  right: 4px !important;
+  top: 2px !important;
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 6px !important;
+  background: #d2ad84 !important;
+  border: 2px solid #2d1f1a !important;
+  color: #2d1f1a !important;
+  box-shadow: 0 2px 0 #2d1f1a !important;
+}
+
+.fc-tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  padding: 0 4px 8px !important;
+}
+
+.fc-tabs button,
+.fc-tab {
+  background: #ecdac2 !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 9px !important;
+  color: #3a2618 !important;
+  font-weight: 800 !important;
+  font-size: 12px !important;
+  padding: 5px 10px !important;
+  box-shadow: 0 2px 0 rgba(45, 31, 26, 0.5) !important;
+}
+
+.fc-tabs button.active,
+.fc-tab.active {
+  background: linear-gradient(180deg, #3c5d94 0%, #2a4370 100%) !important;
+  color: #ffffff !important;
+  border-color: #2d1f1a !important;
+}
+
+.fc-window-body {
+  background: #f5e8d6 !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 12px !important;
+  padding: 14px 16px 16px !important;
+  color: #2d1f1a !important;
+  box-shadow: inset 0 2px 6px rgba(45, 31, 26, 0.1) !important;
+}
+
+.fc-banner {
+  background: linear-gradient(180deg, #ba8654 0%, #a57242 100%) !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 10px !important;
+  padding: 8px 14px !important;
+  margin-bottom: 14px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.35), 0 2px 0 rgba(45, 31, 26, 0.35) !important;
+}
+
+.fc-banner-title {
+  color: #fffaf2 !important;
+  font-size: 20px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+  text-shadow: 0 1.5px 0 rgba(45, 31, 26, 0.65) !important;
+}
+
+.fc-columns {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.48fr) minmax(200px, 0.92fr) !important;
+  gap: 18px !important;
+  align-items: start !important;
+}
+
+/* Walls & Floors 1:1 sections with warm caramel divider bars (Reference Image 6!) */
+.fc-design-section {
+  background: transparent !important;
+  border: none !important;
+  border-top: 4px solid #b58250 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 14px 2px 16px !important;
+  margin-bottom: 6px !important;
+}
+
+.fc-design-section:last-child {
+  border-bottom: 4px solid #b58250 !important;
+}
+
+.fc-design-top {
+  display: grid !important;
+  grid-template-columns: 54px minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.fc-design-help {
+  margin: 0 !important;
+  color: #3a2618 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.45 !important;
+  text-decoration: underline dotted #8f6b47 !important;
+  text-underline-offset: 4px !important;
+}
+
+.fc-steppers {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
+.fc-stepper {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+
+.fc-stepper-btn,
+.fc-step-arrow {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 6px !important;
+  background: linear-gradient(180deg, #3c5d94 0%, #2a4370 100%) !important;
+  border: 1.8px solid #2d1f1a !important;
+  color: #ffffff !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  box-shadow: 0 1.5px 0 #2d1f1a !important;
+}
+
+.fc-stepper-label {
+  min-width: 78px !important;
+  text-align: center !important;
+  background: linear-gradient(180deg, #ba8654 0%, #a06e3f 100%) !important;
+  border: 1.8px solid #2d1f1a !important;
+  border-radius: 7px !important;
+  color: #fffaf2 !important;
+  font-weight: 800 !important;
+  font-size: 12px !important;
+  padding: 3px 10px !important;
+}
+
+.fc-design-bottom {
+  margin-top: 12px !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.fc-design-name {
+  flex: 1 !important;
+  border-bottom: 1.5px dotted #7c5838 !important;
+  padding-bottom: 4px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+
+.fc-design-name span {
+  color: #2d1f1a !important;
+  font-weight: 800 !important;
+  font-size: 13.5px !important;
+}
+
+.fc-design-name small {
+  color: #6b4e38 !important;
+  font-weight: 700 !important;
+  font-size: 11.5px !important;
+}
+
+/* Furniture item rows with dotted rules + slate-blue Buy pills (References 5, 7, 8!) */
+.fc-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  max-height: 410px !important;
+  overflow-y: auto !important;
+  padding-right: 4px !important;
+}
+
+.fc-row {
+  display: grid !important;
+  grid-template-columns: 44px minmax(0, 1fr) auto !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 5px 6px !important;
+  border-radius: 9px !important;
+  background: transparent !important;
+  border: 1.5px solid transparent !important;
+}
+
+.fc-row.selected {
+  background: rgba(181, 130, 80, 0.16) !important;
+  border-color: rgba(45, 31, 26, 0.35) !important;
+}
+
+.fc-row-thumb {
+  width: 44px !important;
+  height: 44px !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.fc-row-info {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1.5px dotted #7c5838 !important;
+  padding: 0 0 4px !important;
+  text-align: left !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+
+.fc-row-name {
+  color: #2d1f1a !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+}
+
+.fc-row-likes {
+  color: #7c3f1d !important;
+  font-weight: 800 !important;
+}
+
+.fc-owned {
+  color: #2f6b3e !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+}
+
+.fc-buy {
+  min-width: 68px !important;
+  padding: 5px 14px !important;
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, #3c5d94 0%, #2a4370 100%) !important;
+  border: 2px solid #2d1f1a !important;
+  color: #ffffff !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 2px 0 #2d1f1a !important;
+}
+
+.fc-buy.added {
+  background: linear-gradient(180deg, #3f9c5b 0%, #2c7844 100%) !important;
+}
+
+.fc-buy.need-more {
+  background: linear-gradient(180deg, #c95244 0%, #9b352a 100%) !important;
+  font-size: 11px !important;
+}
+
+/* Right-column description + warm tan Preview frame (References 5, 6, 7, 8!) */
+.fc-side {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+}
+
+.fc-blurb {
+  margin: 0 !important;
+  color: #4a3220 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.48 !important;
+}
+
+.fc-preview {
+  background: #b89578 !important;
+  border: 2px solid #2d1f1a !important;
+  border-radius: 10px !important;
+  padding: 10px !important;
+  min-height: 185px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  box-shadow: inset 0 2px 6px rgba(45, 31, 26, 0.22) !important;
+}
+/* V24 polish: compact phone catalogue stacks cleanly in 1 column, desktop modal stays exact 1:1 2-column! */
+.fc-tabs {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.fc-catalogue.compact .fc-columns {
+  grid-template-columns: 1fr !important;
+  gap: 12px !important;
+}
+
+.fc-catalogue.compact .fc-design-top {
+  grid-template-columns: 48px minmax(0, 1fr) !important;
+}
+
+.fc-catalogue.compact .fc-steppers {
+  grid-column: 1 / -1 !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+  justify-content: flex-start !important;
+}
+
+.fc-catalogue.compact .fc-banner-title {
+  font-size: 16px !important;
+}
+
+/* Keep Aura Customizer crisp & compact enough to show I'm Done cleanly on 1280x800 */
+.ac-shell {
+  padding: 10px 14px 12px !important;
+}
+.ac-profile-bar {
+  padding: 8px 12px !important;
+}
+.ac-stage-grid {
+  margin-top: 8px !important;
+  gap: 12px !important;
+}
+.ac-col-left,
+.ac-col-right {
+  gap: 5px !important;
+  padding: 6px 6px !important;
+}
+.ac-stepper-row {
+  min-height: 40px !important;
+}
+.ac-part-box {
+  min-height: 40px !important;
+  padding: 3px 7px !important;
+}
+.ac-color-box {
+  height: 40px !important;
+}
+.ac-arrow-btn {
+  height: 32px !important;
+}
+.ac-turntable-frame {
+  min-height: 256px !important;
+}
+.ac-drawer-section {
+  margin-top: 8px !important;
+  padding: 8px 10px !important;
+}
+.ac-footer-bar {
+  margin-top: 8px !important;
+  padding-top: 8px !important;
+}

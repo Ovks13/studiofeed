@@ -64,6 +64,55 @@ function cycleSwatchHex(swatches: readonly { hex: string }[], currentHex: string
   return cycleItem(swatches, idx, delta).hex;
 }
 
+
+function PartIcon({ kind }: { kind: "hair" | "face" | "shape" | "top" | "bottom" | "shoes" }) {
+  const stroke = "#2d1f1a";
+  switch (kind) {
+    case "hair":
+      return (
+        <svg viewBox="0 0 32 32" className="ac-part-svg" aria-hidden="true">
+          <path d="M7 22c-1.5-5 0-12 5-14 2.5-1 5.5-1.5 8-0.5 4.5 1.8 6.5 7 5 13-1.2-3.5-3.5-5.5-6.5-5-1.8 0.3-3.5-1.5-5.5-0.8-2.5 0.9-4.5 3.3-6 7.3z" fill="#c98e54" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+          <path d="M11 10.5c2.5-1.5 6.5-1.5 9.5 0.5" fill="none" stroke="#fff3df" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      );
+    case "face":
+      return (
+        <svg viewBox="0 0 32 32" className="ac-part-svg" aria-hidden="true">
+          <circle cx="16" cy="16" r="10.5" fill="#f3cfa8" stroke={stroke} strokeWidth="2" />
+          <circle cx="12.2" cy="14.5" r="1.6" fill={stroke} />
+          <circle cx="19.8" cy="14.5" r="1.6" fill={stroke} />
+          <path d="M12.5 20c2 1.8 5 1.8 7 0" fill="none" stroke={stroke} strokeWidth="1.9" strokeLinecap="round" />
+        </svg>
+      );
+    case "shape":
+      return (
+        <svg viewBox="0 0 32 32" className="ac-part-svg" aria-hidden="true">
+          <path d="M9 12c0-4.5 3-7 7-7s7 2.5 7 7c0 5.5-2.8 11.5-7 13.5-4.2-2-7-8-7-13.5z" fill="#f6d8b8" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+          <path d="M12 13.5h8" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" strokeDasharray="2 2.5" />
+        </svg>
+      );
+    case "top":
+      return (
+        <svg viewBox="0 0 32 32" className="ac-part-svg" aria-hidden="true">
+          <path d="M11 7l5 2.5L21 7l6 4.5-3 5-3-1.5V26H11V15l-3 1.5-3-5L11 7z" fill="#7aa6d6" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+      );
+    case "bottom":
+      return (
+        <svg viewBox="0 0 32 32" className="ac-part-svg" aria-hidden="true">
+          <path d="M9 6h14l2 20h-6.5L16 15.5 13.5 26H7L9 6z" fill="#4f6b8a" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+      );
+    case "shoes":
+      return (
+        <svg viewBox="0 0 32 32" className="ac-part-svg" aria-hidden="true">
+          <path d="M6 19c0-4 2-7 5-7h4l3 4h6c2.2 0 3.5 1.5 3.5 3.5V23H6v-4z" fill="#d97757" stroke={stroke} strokeWidth="2" strokeLinejoin="round" />
+          <path d="M6 21.5h21.5" stroke="#fff7ec" strokeWidth="1.8" />
+        </svg>
+      );
+  }
+}
+
 interface ColorStepperProps {
   ariaLabel: string;
   color: string;
@@ -255,11 +304,7 @@ export function AvatarCustomizerModal({
               />
             </div>
 
-            {onDone && (
-              <button type="button" className="btn-primary ac-done-btn" onClick={onDone}>
-                {doneLabel}
-              </button>
-            )}
+            <span className="ac-tagline">Ready to reinvent yourself? Go ahead, you know the routine.</span>
           </div>
         </div>
       </div>
@@ -279,8 +324,11 @@ export function AvatarCustomizerModal({
               <ChevronLeft size={16} />
             </button>
             <div className="ac-part-box" title={`Hair: ${currentHair.label}`}>
-              <span className="ac-part-caption">Hair</span>
-              <span className="ac-part-label">{currentHair.label}</span>
+              <PartIcon kind="hair" />
+              <div className="ac-part-text">
+                <span className="ac-part-caption">Hair</span>
+                <span className="ac-part-label">{currentHair.label}</span>
+              </div>
             </div>
             <button
               type="button"
@@ -303,8 +351,11 @@ export function AvatarCustomizerModal({
               <ChevronLeft size={16} />
             </button>
             <div className="ac-part-box" title={`Face: ${currentFace.label}`}>
-              <span className="ac-part-caption">Expression</span>
-              <span className="ac-part-label">{currentFace.label}</span>
+              <PartIcon kind="face" />
+              <div className="ac-part-text">
+                <span className="ac-part-caption">Expression</span>
+                <span className="ac-part-label">{currentFace.label}</span>
+              </div>
             </div>
             <button
               type="button"
@@ -328,8 +379,11 @@ export function AvatarCustomizerModal({
               <ChevronLeft size={16} />
             </button>
             <div className="ac-part-box" title={`Face Shape: ${currentHeadShape.label}`}>
-              <span className="ac-part-caption">Face Shape</span>
-              <span className="ac-part-label" data-testid="face-shape-label">{currentHeadShape.label}</span>
+              <PartIcon kind="shape" />
+              <div className="ac-part-text">
+                <span className="ac-part-caption">Face Shape</span>
+                <span className="ac-part-label" data-testid="face-shape-label">{currentHeadShape.label}</span>
+              </div>
             </div>
             <button
               type="button"
@@ -353,8 +407,11 @@ export function AvatarCustomizerModal({
               <ChevronLeft size={16} />
             </button>
             <div className="ac-part-box" title={`Top: ${currentTop.name}`}>
-              <span className="ac-part-caption">Top · {ownedTops.length}/{TOP_CATALOG.length}</span>
-              <span className="ac-part-label">{currentTop.name}</span>
+              <PartIcon kind="top" />
+              <div className="ac-part-text">
+                <span className="ac-part-caption">Top · {ownedTops.length}/{TOP_CATALOG.length}</span>
+                <span className="ac-part-label">{currentTop.name}</span>
+              </div>
             </div>
             <button
               type="button"
@@ -377,8 +434,11 @@ export function AvatarCustomizerModal({
               <ChevronLeft size={16} />
             </button>
             <div className="ac-part-box" title={`Bottoms: ${currentBottom.name}`}>
-              <span className="ac-part-caption">Bottoms · {ownedBottoms.length}/{BOTTOM_CATALOG.length}</span>
-              <span className="ac-part-label">{currentBottom.name}</span>
+              <PartIcon kind="bottom" />
+              <div className="ac-part-text">
+                <span className="ac-part-caption">Bottoms · {ownedBottoms.length}/{BOTTOM_CATALOG.length}</span>
+                <span className="ac-part-label">{currentBottom.name}</span>
+              </div>
             </div>
             <button
               type="button"
@@ -401,8 +461,11 @@ export function AvatarCustomizerModal({
               <ChevronLeft size={16} />
             </button>
             <div className="ac-part-box" title={`Shoes: ${currentShoe.name}`}>
-              <span className="ac-part-caption">Shoes · {ownedShoes.length}/{SHOE_CATALOG.length}</span>
-              <span className="ac-part-label">{currentShoe.name}</span>
+              <PartIcon kind="shoes" />
+              <div className="ac-part-text">
+                <span className="ac-part-caption">Shoes · {ownedShoes.length}/{SHOE_CATALOG.length}</span>
+                <span className="ac-part-label">{currentShoe.name}</span>
+              </div>
             </div>
             <button
               type="button"
@@ -659,14 +722,20 @@ export function AvatarCustomizerModal({
             </div>
           )}
         </div>
-        {onOpenClothesShop && (
-          <div className="ac-shop-banner">
-            <span className="ac-shop-banner-text">Want more tops, bottoms, shoes, hats, glasses &amp; jewelry?</span>
+        <div className="ac-footer-bar">
+          {onOpenClothesShop ? (
             <button type="button" className="ac-shop-banner-btn" onClick={onOpenClothesShop} data-testid="closet-open-shop-btn">
               <ShoppingBag size={14} /> Shop in Phone → Clothes
             </button>
-          </div>
-        )}
+          ) : (
+            <span className="ac-footer-spacer" />
+          )}
+          {onDone && (
+            <button type="button" className="btn-primary ac-done-btn" onClick={onDone} data-testid="aura-done-btn">
+              {doneLabel}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
