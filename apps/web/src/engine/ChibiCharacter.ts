@@ -59,7 +59,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   ctx.save();
   ctx.font = (ch.isPlayer ? "700 " : "600 ") + "10.5px -apple-system, Segoe UI, Roboto, sans-serif";
   const name = a.displayName;
-  let ny = c.y - 84 * scale;
+  let ny = c.y - 104 * scale;
   if (name) {
     const tw = ctx.measureText(name).width;
     ctx.beginPath();

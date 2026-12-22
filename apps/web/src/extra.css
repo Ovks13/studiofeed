@@ -4227,3 +4227,8 @@ img, canvas, svg { max-width: 100%; }
 .phone-gaming-grid .phone-app-label { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .social-follow-btn.copy { margin-right: 6px; display: inline-flex; align-items: center; gap: 4px; background: #fff7e6; color: #2d1f1a; border: 2px solid #2d1f1a; }
 .social-follow-btn.copy.done { background: #bbf7d0; }
+
+/* Social Media / Music / Gaming sections */
+.phone-socials-section .phone-socials-grid:not(.phone-gaming-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.phone-socials-grid.phone-gaming-grid.phone-music-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.phone-socials-section { padding-bottom: 8px; }

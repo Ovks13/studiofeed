@@ -19,7 +19,7 @@ export interface SocialPlatformMeta {
   doneLabel: 'Following ✓' | 'Added ✓';
   handleHint: string;
   /** 'social' (social & music) or 'gaming' (Twitch, Steam, Xbox, PSN). */
-  category?: 'social' | 'gaming';
+  category?: 'social' | 'music' | 'gaming';
   /** Label for the linking input, e.g. "Xbox Gamertag". */
   inputLabel?: string;
   /** Placeholder for the linking input. */
@@ -31,10 +31,10 @@ export interface SocialPlatformMeta {
 export const SOCIAL_PLATFORMS: SocialPlatformMeta[] = [
   { id: 'tiktok', name: 'TikTok', homeUrl: 'https://www.tiktok.com/', hosts: ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: '@username' },
   { id: 'instagram', name: 'Instagram', homeUrl: 'https://www.instagram.com/', hosts: ['instagram.com', 'www.instagram.com', 'm.instagram.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: '@username' },
-  { id: 'appleMusic', name: 'Apple Music', homeUrl: 'https://music.apple.com/', hosts: ['music.apple.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: '@handle or music.apple.com URL' },
-  { id: 'soundcloud', name: 'SoundCloud', homeUrl: 'https://soundcloud.com/', hosts: ['soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: 'username or profile URL' },
-  { id: 'spotify', name: 'Spotify', homeUrl: 'https://open.spotify.com/', hosts: ['open.spotify.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: 'username or open.spotify.com/artist/... URL' },
   { id: 'snapchat', name: 'Snapchat', homeUrl: 'https://www.snapchat.com/', hosts: ['snapchat.com', 'www.snapchat.com'], verb: 'Add', doneLabel: 'Added ✓', handleHint: 'username' },
+  { id: 'spotify', name: 'Spotify', homeUrl: 'https://open.spotify.com/', hosts: ['open.spotify.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: 'username or open.spotify.com/artist/... URL', category: 'music' },
+  { id: 'appleMusic', name: 'Apple Music', homeUrl: 'https://music.apple.com/', hosts: ['music.apple.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: '@handle or music.apple.com URL', category: 'music' },
+  { id: 'soundcloud', name: 'SoundCloud', homeUrl: 'https://soundcloud.com/', hosts: ['soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: 'username or profile URL', category: 'music' },
   { id: 'twitch', name: 'Twitch', homeUrl: 'https://www.twitch.tv/', hosts: ['twitch.tv', 'www.twitch.tv', 'm.twitch.tv'], verb: 'Follow', doneLabel: 'Following ✓', handleHint: 'username', category: 'gaming', inputLabel: 'Twitch', placeholder: 'username' },
   { id: 'steam', name: 'Steam', homeUrl: 'https://steamcommunity.com/', hosts: ['steamcommunity.com', 'www.steamcommunity.com'], verb: 'Add', doneLabel: 'Added ✓', handleHint: 'Steam ID or profile name', category: 'gaming', inputLabel: 'Steam Account', placeholder: 'Steam ID or profile name', copyable: true },
   { id: 'xbox', name: 'Xbox', homeUrl: 'https://www.xbox.com/', hosts: ['xbox.com', 'www.xbox.com', 'account.xbox.com'], verb: 'Add', doneLabel: 'Added ✓', handleHint: 'Gamertag', category: 'gaming', inputLabel: 'Xbox Gamertag', placeholder: 'Gamertag', copyable: true },

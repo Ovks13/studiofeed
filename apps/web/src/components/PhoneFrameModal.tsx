@@ -308,15 +308,40 @@ export function PhoneFrameModal({
               </div>
 
               {/* Socials section: direct-launch social media apps + privacy manager */}
-              <div className="phone-socials-section" aria-label="Socials">
+              <div className="phone-socials-section" aria-label="Social Media">
                 <div className="phone-socials-head">
-                  <span className="phone-socials-title">Socials</span>
+                  <span className="phone-socials-title">Social Media</span>
                   <button type="button" className="phone-socials-manage" onClick={onManageSocials} aria-label="Manage Socials and Privacy">
-                    <Settings2 size={13} /> Manage Socials
+                    <Settings2 size={13} /> Manage Links
                   </button>
                 </div>
                 <div className="phone-socials-grid">
-                  {SOCIAL_PLATFORMS.filter((m) => m.category !== "gaming").map((meta) => {
+                  {SOCIAL_PLATFORMS.filter((m) => m.category !== "gaming" && m.category !== "music").map((meta) => {
+                    const linked = socialLinks.some((l) => l.platform === meta.id);
+                    return (
+                      <button
+                        key={meta.id}
+                        type="button"
+                        className={"phone-app-tile phone-social-tile" + (linked ? " linked" : "")}
+                        onClick={() => onSocialApp(meta.id)}
+                        aria-label={linked ? `Open your ${meta.name} profile` : `${meta.name} — link your account or open ${meta.name}`}
+                        title={linked ? `Open your ${meta.name}` : `Link ${meta.name}`}
+                        data-social-app={meta.id}
+                      >
+                        <span className={"phone-app-icon phone-social-icon " + meta.id + (isIos ? " ios" : " android")} style={{ background: SOCIAL_ICON_BG[meta.id] }}>
+                          <SocialGlyph platform={meta.id} size={24} />
+                          {linked && <span className="phone-social-linked-dot" aria-hidden="true" />}
+                        </span>
+                        <span className="phone-app-label">{meta.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="phone-socials-head phone-gaming-head phone-music-head">
+                  <span className="phone-socials-title">Music</span>
+                </div>
+                <div className="phone-socials-grid phone-gaming-grid phone-music-grid" aria-label="Music accounts">
+                  {SOCIAL_PLATFORMS.filter((m) => m.category === "music").map((meta) => {
                     const linked = socialLinks.some((l) => l.platform === meta.id);
                     return (
                       <button

@@ -1408,8 +1408,10 @@ export class ThreeSceneRenderer {
 
     for (const ch of opts.characters) {
       const onStage = stageTileSet.has(Math.round(ch.x) + "," + Math.round(ch.y));
-      const baseY = (onStage ? STAGE_Y : 0) + (ch.action === "sit" ? 1.55 : 1.78);
-      const top = this.projectToScreen(ch.x, baseY, ch.y);
+      const baseY = (onStage ? STAGE_Y : 0) + (ch.action === "sit" ? 1.95 : 2.3);
+      const top0 = this.projectToScreen(ch.x, baseY, ch.y);
+      // Float the username pill above the tallest hair/hat with breathing room
+      const top = { x: top0.x, y: top0.y - 14 };
 
       ctx.save();
       const name = ch.avatar.displayName || "Aura";
