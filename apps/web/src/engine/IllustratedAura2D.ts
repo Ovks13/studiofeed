@@ -262,6 +262,80 @@ function drawShoe(
  * - Thighs extending horizontally forward along the seat toward bent knees
  * - Shins dropping vertically downward at ~90 deg from the knees to shoes in front of the seat
  */
+/** Draw a crisp forward-facing shoe SOLE (bottom of the foot!) at the tip of an outstretched seated leg. */
+function drawShoeSole(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  tilt: number,
+  shoeColor: string,
+  accentColor: string,
+  isFar = false
+) {
+  const upperCol = isFar ? shade(shoeColor, -0.14) : shoeColor;
+  const soleBase = isFar ? "#d8cfc2" : "#eee7dc";
+  const treadCol = rgba(INK, 0.36);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(tilt);
+
+  // 1) Shoe upper rim peeking slightly behind/around the sole so shoe color still reads clearly
+  ctx.beginPath();
+  ctx.ellipse(-rx * 0.22, -ry * 0.14, rx * 1.12, ry * 1.06, 0, 0, Math.PI * 2);
+  ctx.fillStyle = upperCol;
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = SW * 0.9;
+  ctx.stroke();
+
+  // 2) Prominent forward-facing rubber shoe SOLE (bottom of the foot!)
+  const buildSole = () => {
+    ctx.beginPath();
+    // Classic rounded stadium/peanut shoe sole (slightly wider at toe/ball, gently cinched at arch)
+    ctx.moveTo(0, -ry);
+    ctx.bezierCurveTo(rx * 1.08, -ry, rx * 1.12, -ry * 0.18, rx * 0.88, ry * 0.12);
+    ctx.bezierCurveTo(rx * 1.02, ry * 0.52, rx * 0.94, ry, 0, ry);
+    ctx.bezierCurveTo(-rx * 0.94, ry, -rx * 1.02, ry * 0.52, -rx * 0.88, ry * 0.12);
+    ctx.bezierCurveTo(-rx * 1.12, -ry * 0.18, -rx * 1.08, -ry, 0, -ry);
+    ctx.closePath();
+  };
+  celFillAndStroke(ctx, buildSole, soleBase, -ry, ry, SW * 0.92, "bottom");
+
+  // 3) Inner sole rim + subtle rubber tread lines & heel divider so it reads unmistakably as the bottom of a shoe!
+  ctx.strokeStyle = treadCol;
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = "round";
+  // Arch / heel divider
+  ctx.beginPath();
+  ctx.moveTo(-rx * 0.62, ry * 0.18);
+  ctx.lineTo(rx * 0.62, ry * 0.18);
+  ctx.stroke();
+  // Forefoot tread lines
+  ctx.beginPath();
+  ctx.moveTo(-rx * 0.55, -ry * 0.36);
+  ctx.lineTo(rx * 0.55, -ry * 0.36);
+  ctx.moveTo(-rx * 0.48, -ry * 0.08);
+  ctx.lineTo(rx * 0.48, -ry * 0.08);
+  ctx.stroke();
+  // Subtle accent heel pad dot
+  ctx.fillStyle = rgba(accentColor, 0.45);
+  ctx.beginPath();
+  ctx.ellipse(0, ry * 0.56, rx * 0.38, ry * 0.18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * Draw a true chibi letter-L seated lower body across all 5 turnaround views (all 8 directions):
+ * - Butt nestled down IN the seat cushion (hipY = -44)
+ * - Sharp 90° bend at the waist
+ * - Straight outstretched legs extending horizontally forward
+ * - Prominent forward-facing shoe SOLES (bottoms of the feet!) clearly visible & hovering off the floor!
+ */
 function drawSeatedLowerBody(
   ctx: CanvasRenderingContext2D,
   avatar: AvatarConfig,
@@ -271,7 +345,6 @@ function drawSeatedLowerBody(
   const o = resolveAvatarOutfit(avatar);
   const bottomStyle = o.bottomStyle;
   const bottomColor = o.bottomColor;
-  const shoeStyle = o.shoeStyle;
   const shoeColor = o.shoeColor;
   const skin = avatar.skinTone;
 
@@ -281,323 +354,212 @@ function drawSeatedLowerBody(
   const isWide = bottomStyle === "wideleg" || bottomStyle === "baggy" || isCargo;
   const isJoggers = bottomStyle === "joggers";
 
-  // Raised seated geometry: hips planted squarely on cushion (hipY = -68),
-  // shins drop at 90° to ankleY = -30, and shoes dangle clearly OFF the floor at footY = -20!
-  const hipY = -68;
-  const footY = -20;
+  // Butt sits low and squarely IN the seat cushion (hipY = -44)
+  const hipY = -44;
+  const legThick = (isWide ? 17.5 : isJoggers ? 14 : 15.5) * wScale;
 
-  // 1) SIDE PROFILE (E / mirrored W): textbook sharp 90° bend at the waist + 90° bent knees + dangling feet!
+  // 1) SIDE PROFILE (E / mirrored W): textbook letter "L" — upright torso + straight horizontal legs + shoe soles!
   if (view === "side") {
-    const drawSideSeatedLeg = (isFrontLeg: boolean) => {
-      const dx = isFrontLeg ? 0 : -6;
-      const dy = isFrontLeg ? 0 : -3;
+    const drawSideLeg = (isFrontLeg: boolean) => {
+      const dx = isFrontLeg ? 0 : -5;
+      const dy = isFrontLeg ? 0 : -5;
       const col = isFrontLeg ? bottomColor : shade(bottomColor, -0.15);
       const skinCol = isFrontLeg ? skin : shade(skin, -0.12);
-      const shoeCol = isFrontLeg ? shoeColor : shade(shoeColor, -0.13);
 
-      const hipX = -15 + dx;
-      const kneeX = 25 + dx;
-      const kneeY = hipY + 1 + dy; // strictly horizontal thigh (true 90° bend from upright torso!)
-      const ankleX = kneeX + 1;
-      const ankleY = -31 + dy;
-      const thighH = (isWide ? 18 : 15.5) * wScale;
-      const shinW = (isWide ? 13.5 : isJoggers ? 10.8 : 12.2) * wScale;
-
-      // Dangling shoe hovering clearly above the floor (footY = -20)
-      drawShoe(ctx, ankleX + 3, footY + dy, shoeStyle, shoeCol, o.accentColor, skin, view, !isFrontLeg);
+      const hipX = -14 + dx;
+      const tipX = 36 + dx;
+      const legY = hipY + 3 + dy;
 
       if (isShorts || isSkirt) {
-        const buildShin = () => {
+        // Straight outstretched bare leg
+        const buildBare = () => {
           ctx.beginPath();
-          ctx.roundRect(ankleX - 6.2, kneeY, 12.4, ankleY - kneeY + 8, 5);
+          ctx.roundRect(hipX + 4, legY - 6.5, tipX - hipX - 4, 13, 6);
         };
-        celFillAndStroke(ctx, buildShin, skinCol, kneeY, ankleY + 6, SW * 0.9);
+        celFillAndStroke(ctx, buildBare, skinCol, legY - 7, legY + 7, SW * 0.9, "bottom");
       }
 
       if (!isSkirt) {
-        if (isShorts) {
-          const shortEndX = kneeX - 6;
-          const buildShort = () => {
-            ctx.beginPath();
-            ctx.moveTo(hipX - 11 * wScale, hipY - 4 + dy);
-            ctx.lineTo(shortEndX, kneeY - thighH * 0.48);
-            ctx.quadraticCurveTo(shortEndX + 3, kneeY + 2, shortEndX - 1, kneeY + thighH * 0.56);
-            ctx.lineTo(hipX - 9 * wScale, hipY + thighH * 0.66 + dy);
-            ctx.quadraticCurveTo(hipX - 15 * wScale, hipY + thighH * 0.24 + dy, hipX - 11 * wScale, hipY - 4 + dy);
-            ctx.closePath();
-          };
-          celFillAndStroke(ctx, buildShort, col, hipY - 5 + dy, kneeY + thighH * 0.62, SW * 0.95);
-        } else {
-          // Sharp L-shaped pant: horizontal thigh from tucked hip -> 90° knee -> vertical shin to raised ankle!
-          const buildLPant = () => {
-            ctx.beginPath();
-            ctx.moveTo(hipX - 11 * wScale, hipY - 4 + dy);
-            ctx.lineTo(kneeX + 2, kneeY - thighH * 0.48);
-            ctx.quadraticCurveTo(kneeX + shinW * 0.72, kneeY - thighH * 0.44, ankleX + shinW * 0.56, kneeY + 5);
-            ctx.lineTo(ankleX + shinW * 0.52, ankleY + 3);
-            ctx.quadraticCurveTo(ankleX, ankleY + 6.5, ankleX - shinW * 0.54, ankleY + 3);
-            ctx.lineTo(ankleX - shinW * 0.50, kneeY + thighH * 0.58);
-            ctx.lineTo(hipX - 9 * wScale, hipY + thighH * 0.68 + dy);
-            ctx.quadraticCurveTo(hipX - 16 * wScale, hipY + thighH * 0.24 + dy, hipX - 11 * wScale, hipY - 4 + dy);
-            ctx.closePath();
-          };
-          celFillAndStroke(ctx, buildLPant, col, hipY - 5 + dy, ankleY + 6, SW * 0.95);
+        const endX = isShorts ? hipX + 24 : tipX;
+        const buildPant = () => {
+          ctx.beginPath();
+          ctx.moveTo(hipX - 10 * wScale, legY - legThick * 0.56);
+          ctx.lineTo(endX, legY - legThick * 0.48);
+          ctx.quadraticCurveTo(endX + 4, legY, endX, legY + legThick * 0.52);
+          ctx.lineTo(hipX - 8 * wScale, legY + legThick * 0.62);
+          ctx.quadraticCurveTo(hipX - 15 * wScale, legY + legThick * 0.08, hipX - 10 * wScale, legY - legThick * 0.56);
+          ctx.closePath();
+        };
+        celFillAndStroke(ctx, buildPant, col, legY - legThick * 0.6, legY + legThick * 0.65, SW * 0.95, "bottom");
 
-          if (isFrontLeg) {
-            // Crisp 90° waist bend crease + 90° knee fold crease
-            drawCrease(ctx, hipX + 2, hipY - 2, hipX - 1, hipY + 5, hipX - 5, hipY + 10, col, 1.85);
-            drawCrease(ctx, kneeX - 5, kneeY + thighH * 0.42, kneeX + 1, kneeY + 2, kneeX + 6, kneeY - 3, col, 1.75);
-          }
-
-          if (isCargo && isFrontLeg) {
-            ctx.save();
-            ctx.beginPath();
-            ctx.roundRect(hipX + 10, kneeY - 4, 15, 10.5, 2.5);
-            ctx.fillStyle = shade(col, -0.07);
-            ctx.fill();
-            ctx.strokeStyle = INK;
-            ctx.lineWidth = 1.9;
-            ctx.stroke();
-            ctx.restore();
-          }
+        if (isFrontLeg) {
+          drawCrease(ctx, hipX + 2, legY - legThick * 0.38, hipX - 1, legY + 2, hipX - 4, legY + legThick * 0.42, col, 1.8);
+        }
+        if (isCargo && isFrontLeg) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(hipX + 12, legY - 5, 14, 10, 2.5);
+          ctx.fillStyle = shade(col, -0.07);
+          ctx.fill();
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.85;
+          ctx.stroke();
+          ctx.restore();
         }
       }
+
+      // Forward-facing shoe SOLE at the front end of the outstretched leg!
+      drawShoeSole(ctx, tipX + 4, legY - 1, 7.2, 11.5, 0.08, shoeColor, o.accentColor, !isFrontLeg);
     };
 
-    drawSideSeatedLeg(false);
-    drawSideSeatedLeg(true);
+    drawSideLeg(false);
+    drawSideLeg(true);
 
     if (isSkirt) {
-      const buildSeatedSkirt = () => {
+      const buildSkirt = () => {
         ctx.beginPath();
-        ctx.moveTo(-25 * wScale, hipY - 4);
-        ctx.lineTo(-2 * wScale, hipY - 4);
-        ctx.quadraticCurveTo(17 * wScale, hipY - 3, 25, hipY + 11);
-        ctx.quadraticCurveTo(6, hipY + 19, -23 * wScale, hipY + 13);
-        ctx.quadraticCurveTo(-29 * wScale, hipY + 5, -25 * wScale, hipY - 4);
+        ctx.moveTo(-24 * wScale, hipY - 5);
+        ctx.lineTo(0, hipY - 5);
+        ctx.quadraticCurveTo(16 * wScale, hipY - 2, 18 * wScale, hipY + 12);
+        ctx.quadraticCurveTo(-4, hipY + 16, -22 * wScale, hipY + 12);
         ctx.closePath();
       };
-      celFillAndStroke(ctx, buildSeatedSkirt, bottomColor, hipY - 5, hipY + 19, SW);
-      drawCrease(ctx, -10, hipY, 4, hipY + 5, 16, hipY + 12, bottomColor, 1.55);
+      celFillAndStroke(ctx, buildSkirt, bottomColor, hipY - 6, hipY + 16, SW, "bottom");
     }
     return;
   }
 
   // 2) THREE-QUARTER FRONT (SE / mirrored SW — THE PRIMARY ISOMETRIC SEAT VIEW!):
-  // Back tucked firmly back (-13), horizontal thighs shooting forward (+25), 90° knees, dangling raised feet!
+  // Butt nestled down in cushion, straight legs outstretched forward, TWO BIG CRISP SHOE SOLES clearly showing!
   if (view === "threeQuarter") {
-    const draw3QSeatedLeg = (isNearLeg: boolean) => {
+    const draw3QLeg = (isNearLeg: boolean) => {
       const col = isNearLeg ? bottomColor : shade(bottomColor, -0.15);
       const skinCol = isNearLeg ? skin : shade(skin, -0.12);
-      const shoeCol = isNearLeg ? shoeColor : shade(shoeColor, -0.13);
 
-      const hipX = (isNearLeg ? -5 : -20) * wScale;
-      const kneeX = (isNearLeg ? 26 : 9) * wScale;
-      const kneeY = isNearLeg ? hipY + 6 : hipY + 4;
-      const ankleX = kneeX + 1;
-      const ankleY = isNearLeg ? -28 : -31;
-      const thighH = (isWide ? 17.5 : 15) * wScale;
-      const shinW = (isWide ? 13.5 : isJoggers ? 10.8 : 12.2) * wScale;
-
-      // Dangling shoe hovering clearly above the floor!
-      drawShoe(ctx, ankleX + 2, footY + (isNearLeg ? 2 : -1), shoeStyle, shoeCol, o.accentColor, skin, view, !isNearLeg);
+      const hipX = (isNearLeg ? -4 : -18) * wScale;
+      const hipPosY = isNearLeg ? hipY + 3 : hipY - 1;
+      const tipX = (isNearLeg ? 35 : 22) * wScale;
+      const tipY = isNearLeg ? hipY + 16 : hipY + 8;
 
       if (isShorts || isSkirt) {
-        const buildShin = () => {
+        // Outstretched bare leg angling forward-right
+        const buildBare = () => {
           ctx.beginPath();
-          ctx.roundRect(ankleX - 6.2, kneeY, 12.4, ankleY - kneeY + 8, 5);
+          ctx.moveTo(hipX, hipPosY - 6);
+          ctx.lineTo(tipX, tipY - 6);
+          ctx.lineTo(tipX - 2, tipY + 6.5);
+          ctx.lineTo(hipX - 2, hipPosY + 6.5);
+          ctx.closePath();
         };
-        celFillAndStroke(ctx, buildShin, skinCol, kneeY, ankleY + 6, SW * 0.9);
+        celFillAndStroke(ctx, buildBare, skinCol, hipPosY - 7, tipY + 8, SW * 0.9, "bottom");
       }
 
       if (!isSkirt) {
-        if (isShorts) {
-          const buildShort = () => {
-            ctx.beginPath();
-            ctx.moveTo(hipX - 10 * wScale, hipY - 3);
-            ctx.lineTo(kneeX - 3, kneeY - thighH * 0.45);
-            ctx.quadraticCurveTo(kneeX + 1, kneeY + 2, kneeX - 5, kneeY + thighH * 0.56);
-            ctx.lineTo(hipX - 10 * wScale, hipY + thighH * 0.64);
-            ctx.closePath();
-          };
-          celFillAndStroke(ctx, buildShort, col, hipY - 4, kneeY + thighH * 0.62, SW * 0.95);
-        } else {
-          // Sharp 90° L-shaped pant in isometric 3/4 view!
-          const buildLPant = () => {
-            ctx.beginPath();
-            ctx.moveTo(hipX - 10 * wScale, hipY - 3);
-            ctx.lineTo(kneeX + 2, kneeY - thighH * 0.45);
-            ctx.quadraticCurveTo(kneeX + shinW * 0.72, kneeY - thighH * 0.36, ankleX + shinW * 0.56, kneeY + 6);
-            ctx.lineTo(ankleX + shinW * 0.52, ankleY + 3);
-            ctx.quadraticCurveTo(ankleX, ankleY + 6.5, ankleX - shinW * 0.54, ankleY + 3);
-            ctx.lineTo(ankleX - shinW * 0.50, kneeY + thighH * 0.54);
-            ctx.lineTo(hipX - 10 * wScale, hipY + thighH * 0.66);
-            ctx.quadraticCurveTo(hipX - 15 * wScale, hipY + thighH * 0.22, hipX - 10 * wScale, hipY - 3);
-            ctx.closePath();
-          };
-          celFillAndStroke(ctx, buildLPant, col, hipY - 4, ankleY + 6, SW * 0.95);
-          // Crisp 90° waist bend + 90° knee bend creases!
-          drawCrease(ctx, hipX + 3, hipY - 1, hipX, hipY + 5, hipX - 3, hipY + 10, col, 1.8);
-          drawCrease(ctx, kneeX - 5, kneeY + thighH * 0.36, kneeX + 1, kneeY + 2, kneeX + 6, kneeY - 2, col, 1.7);
-        }
+        const endX = isShorts ? hipX + (tipX - hipX) * 0.58 : tipX;
+        const endY = isShorts ? hipPosY + (tipY - hipPosY) * 0.58 : tipY;
+        const buildPant = () => {
+          ctx.beginPath();
+          ctx.moveTo(hipX - 10 * wScale, hipPosY - legThick * 0.54);
+          ctx.lineTo(endX + 2, endY - legThick * 0.48);
+          ctx.quadraticCurveTo(endX + 6, endY, endX - 1, endY + legThick * 0.52);
+          ctx.lineTo(hipX - 10 * wScale, hipPosY + legThick * 0.62);
+          ctx.quadraticCurveTo(hipX - 15 * wScale, hipPosY + legThick * 0.08, hipX - 10 * wScale, hipPosY - legThick * 0.54);
+          ctx.closePath();
+        };
+        celFillAndStroke(ctx, buildPant, col, hipPosY - legThick * 0.6, endY + legThick * 0.62, SW * 0.95, "bottom");
+        // Crisp 90° waist bend crease!
+        drawCrease(ctx, hipX + 2, hipPosY - legThick * 0.35, hipX - 1, hipPosY + 2, hipX - 4, hipPosY + legThick * 0.4, col, 1.8);
       }
+
+      // Prominent forward-facing oval shoe SOLE (bottom of the foot clearly showing!)
+      drawShoeSole(ctx, tipX + 3, tipY, 8.8, 12.2, 0.22, shoeColor, o.accentColor, !isNearLeg);
     };
 
-    draw3QSeatedLeg(false);
-    draw3QSeatedLeg(true);
+    draw3QLeg(false);
+    draw3QLeg(true);
 
     if (isSkirt) {
       const buildSkirt = () => {
         ctx.beginPath();
-        ctx.moveTo(-30 * wScale, hipY - 3);
-        ctx.lineTo(8 * wScale, hipY - 3);
-        ctx.quadraticCurveTo(24 * wScale, hipY + 2, 26 * wScale, hipY + 17);
-        ctx.quadraticCurveTo(2 * wScale, hipY + 22, -26 * wScale, hipY + 15);
-        ctx.quadraticCurveTo(-34 * wScale, hipY + 6, -30 * wScale, hipY - 3);
+        ctx.moveTo(-26 * wScale, hipY - 5);
+        ctx.lineTo(10 * wScale, hipY - 5);
+        ctx.quadraticCurveTo(22 * wScale, hipY + 1, 20 * wScale, hipY + 16);
+        ctx.quadraticCurveTo(-2, hipY + 20, -24 * wScale, hipY + 13);
         ctx.closePath();
       };
-      celFillAndStroke(ctx, buildSkirt, bottomColor, hipY - 4, hipY + 22, SW);
-      for (const px of [-12, -1, 11]) {
-        drawCrease(ctx, px - 4, hipY + 1, px + 2, hipY + 9, px + 6, hipY + 16, bottomColor, 1.55);
-      }
+      celFillAndStroke(ctx, buildSkirt, bottomColor, hipY - 6, hipY + 20, SW, "bottom");
     }
     return;
   }
 
-  // 3) BACK THREE-QUARTER (NE / mirrored NW): seated L-shape with raised dangling feet!
+  // 3) BACK THREE-QUARTER (NE / mirrored NW): butt nestled down in cushion, leg tips & soles peeking forward!
   if (view === "backThreeQuarter") {
     const drawBack3QLeg = (isNearLeg: boolean) => {
       const col = isNearLeg ? bottomColor : shade(bottomColor, -0.15);
-      const skinCol = isNearLeg ? skin : shade(skin, -0.12);
-      const shoeCol = isNearLeg ? shoeColor : shade(shoeColor, -0.13);
+      const hipX = (isNearLeg ? -8 : 2) * wScale;
+      const tipX = (isNearLeg ? 19 : 28) * wScale;
+      const legY = hipY + (isNearLeg ? 4 : -1);
 
-      const hipX = (isNearLeg ? -10 : 1) * wScale;
-      const kneeX = (isNearLeg ? 15 : 24) * wScale;
-      const kneeY = hipY + (isNearLeg ? 4 : 1);
-      const ankleX = kneeX + 1;
-      const ankleY = isNearLeg ? -29 : -32;
-      const thighH = (isWide ? 16.5 : 14) * wScale;
-      const shinW = (isWide ? 13 : 11.5) * wScale;
+      drawShoeSole(ctx, tipX + 3, legY, 7.5, 10.8, 0.14, shoeColor, o.accentColor, !isNearLeg);
 
-      drawShoe(ctx, ankleX + 2, footY + (isNearLeg ? 0 : -2), shoeStyle, shoeCol, o.accentColor, skin, view, !isNearLeg);
-
-      if (isShorts || isSkirt) {
-        const buildShin = () => {
-          ctx.beginPath();
-          ctx.roundRect(ankleX - 6, kneeY, 12, ankleY - kneeY + 8, 5);
-        };
-        celFillAndStroke(ctx, buildShin, skinCol, kneeY, ankleY + 6, SW * 0.9);
-      }
-
-      if (!isSkirt) {
-        const buildLPant = () => {
-          ctx.beginPath();
-          ctx.moveTo(hipX - 11 * wScale, hipY - 3);
-          ctx.lineTo(kneeX + 2, kneeY - thighH * 0.45);
-          ctx.quadraticCurveTo(kneeX + shinW * 0.68, kneeY - thighH * 0.35, ankleX + shinW * 0.54, kneeY + 5);
-          if (!isShorts) {
-            ctx.lineTo(ankleX + shinW * 0.48, ankleY + 3);
-            ctx.quadraticCurveTo(ankleX, ankleY + 6, ankleX - shinW * 0.50, ankleY + 3);
-            ctx.lineTo(ankleX - shinW * 0.46, kneeY + thighH * 0.54);
-          } else {
-            ctx.lineTo(kneeX - 3, kneeY + thighH * 0.54);
-          }
-          ctx.lineTo(hipX - 11 * wScale, hipY + thighH * 0.64);
-          ctx.closePath();
-        };
-        celFillAndStroke(ctx, buildLPant, col, hipY - 4, isShorts ? kneeY + thighH * 0.6 : ankleY + 6, SW * 0.95);
-      }
+      const buildPant = () => {
+        ctx.beginPath();
+        ctx.moveTo(hipX - 10 * wScale, legY - legThick * 0.52);
+        ctx.lineTo(tipX, legY - legThick * 0.44);
+        ctx.lineTo(tipX, legY + legThick * 0.48);
+        ctx.lineTo(hipX - 10 * wScale, legY + legThick * 0.58);
+        ctx.closePath();
+      };
+      celFillAndStroke(ctx, buildPant, col, legY - legThick * 0.55, legY + legThick * 0.6, SW * 0.92, "bottom");
     };
 
     drawBack3QLeg(false);
     drawBack3QLeg(true);
-
-    if (isSkirt) {
-      const buildSkirt = () => {
-        ctx.beginPath();
-        ctx.moveTo(-26 * wScale, hipY - 3);
-        ctx.lineTo(14 * wScale, hipY - 3);
-        ctx.quadraticCurveTo(22 * wScale, hipY + 7, 20 * wScale, hipY + 17);
-        ctx.quadraticCurveTo(-2, hipY + 21, -26 * wScale, hipY + 15);
-        ctx.closePath();
-      };
-      celFillAndStroke(ctx, buildSkirt, bottomColor, hipY - 4, hipY + 21, SW);
-    }
     return;
   }
 
-  // 4) FRONT VIEW (S) & BACK VIEW (N): horizontal forward lap + bent knees + raised dangling feet OFF the floor!
+  // 4) FRONT VIEW (S) & BACK VIEW (N):
   const isBack = view === "back";
-  const kneeX = (isWide ? 19 : 17) * wScale;
-  const kneeY = hipY + 12;
-  const ankleY = -30;
-  const shinHalfW = (isWide ? 11.8 : isJoggers ? 9.2 : 10.5) * wScale;
+  const legSpread = (isWide ? 18.5 : 16.5) * wScale;
+  const tipY = hipY + 14;
 
-  // Dangling shoes lifted clearly off the floor (footY = -20)
-  drawShoe(ctx, -kneeX, footY, shoeStyle, shoeColor, o.accentColor, skin, view, true);
-  drawShoe(ctx, kneeX, footY, shoeStyle, shoeColor, o.accentColor, skin, view, false);
-
-  if (isShorts || isSkirt) {
+  if (!isBack) {
+    // Two straight forward-outstretched legs ending in two prominent oval shoe SOLES facing straight at the viewer!
     for (const side of [-1, 1] as const) {
-      const sx = side * kneeX;
-      const buildShin = () => {
+      const sx = side * legSpread;
+      const buildLeg = () => {
         ctx.beginPath();
-        ctx.roundRect(sx - 6.5, kneeY - 1, 13, ankleY - kneeY + 8, 5);
+        ctx.moveTo(side * 3, hipY - 4);
+        ctx.lineTo(side * 24 * wScale, hipY - 3);
+        ctx.quadraticCurveTo(sx + side * 12, tipY - 4, sx + side * 10, tipY + 6);
+        ctx.lineTo(sx - side * 10, tipY + 6);
+        ctx.quadraticCurveTo(side * 2, tipY - 2, side * 3, hipY - 4);
+        ctx.closePath();
       };
-      celFillAndStroke(ctx, buildShin, skin, kneeY - 1, ankleY + 6, SW * 0.9);
+      celFillAndStroke(ctx, buildLeg, isSkirt ? skin : bottomColor, hipY - 4, tipY + 8, SW * 0.95, "bottom");
+      drawShoeSole(ctx, sx, tipY + 4, 9.8, 12.6, side * 0.12, shoeColor, o.accentColor, false);
     }
-  }
-
-  if (!isSkirt) {
-    if (!isShorts) {
-      for (const side of [-1, 1] as const) {
-        const sx = side * kneeX;
-        const buildShinPant = () => {
-          ctx.beginPath();
-          ctx.moveTo(sx - shinHalfW, kneeY - 1);
-          ctx.lineTo(sx + shinHalfW, kneeY - 1);
-          ctx.lineTo(sx + shinHalfW * 0.94, ankleY + 3);
-          ctx.quadraticCurveTo(sx, ankleY + 6.5, sx - shinHalfW * 0.94, ankleY + 3);
-          ctx.closePath();
-        };
-        celFillAndStroke(ctx, buildShinPant, shade(bottomColor, isBack ? -0.05 : -0.12), kneeY - 1, ankleY + 6, SW * 0.95);
-      }
-    }
-
-    const hw = 25 * wScale;
-    const thighOuter = kneeX + shinHalfW * 1.05;
-    const buildLap = () => {
-      ctx.beginPath();
-      ctx.moveTo(-hw, hipY - 3);
-      ctx.lineTo(hw, hipY - 3);
-      ctx.quadraticCurveTo(thighOuter * 1.08, hipY + 3, thighOuter, kneeY + 2);
-      ctx.quadraticCurveTo(kneeX, kneeY + 11, 3.2 * wScale, kneeY + 4);
-      ctx.quadraticCurveTo(0, kneeY - 2, -3.2 * wScale, kneeY + 4);
-      ctx.quadraticCurveTo(-kneeX, kneeY + 11, -thighOuter, kneeY + 2);
-      ctx.quadraticCurveTo(-thighOuter * 1.08, hipY + 3, -hw, hipY - 3);
-      ctx.closePath();
-    };
-    celFillAndStroke(ctx, buildLap, bottomColor, hipY - 3, kneeY + 11, SW, "bottom");
-
-    if (!isBack) {
-      // Crisp waist bend crease + bent knee highlights
-      drawCrease(ctx, -hw * 0.72, hipY + 2, 0, hipY + 4.5, hw * 0.72, hipY + 2, bottomColor, 1.85);
-      drawCrease(ctx, -kneeX - 5, kneeY + 2, -kneeX, kneeY + 5.5, -kneeX + 5, kneeY + 2, bottomColor, 1.7);
-      drawCrease(ctx, kneeX - 5, kneeY + 2, kneeX, kneeY + 5.5, kneeX + 5, kneeY + 2, bottomColor, 1.7);
+    if (isSkirt) {
+      const hw = 24 * wScale;
+      const buildSkirt = () => {
+        ctx.beginPath();
+        ctx.moveTo(-hw, hipY - 4);
+        ctx.lineTo(hw, hipY - 4);
+        ctx.quadraticCurveTo(hw * 1.28, hipY + 6, hw * 1.24, hipY + 16);
+        ctx.quadraticCurveTo(0, hipY + 21, -hw * 1.24, hipY + 16);
+        ctx.quadraticCurveTo(-hw * 1.28, hipY + 6, -hw, hipY - 4);
+        ctx.closePath();
+      };
+      celFillAndStroke(ctx, buildSkirt, bottomColor, hipY - 5, hipY + 21, SW, "bottom");
     }
   } else {
-    const hw = 25 * wScale;
-    const skBot = kneeY + 7;
-    const buildSkirt = () => {
+    // Back view: butt nestled neatly down in the seat cushion
+    const hw = 24 * wScale;
+    const buildBackSeat = () => {
       ctx.beginPath();
-      ctx.moveTo(-hw * 0.94, hipY - 3);
-      ctx.lineTo(hw * 0.94, hipY - 3);
-      ctx.quadraticCurveTo(hw * 1.32, hipY + 5, hw * 1.36, skBot);
-      ctx.quadraticCurveTo(0, skBot + 7, -hw * 1.36, skBot);
-      ctx.quadraticCurveTo(-hw * 1.32, hipY + 5, -hw * 0.94, hipY - 3);
-      ctx.closePath();
+      ctx.roundRect(-hw, hipY - 4, hw * 2, 22, 8);
     };
-    celFillAndStroke(ctx, buildSkirt, bottomColor, hipY - 3, skBot + 6, SW, "bottom");
+    celFillAndStroke(ctx, buildBackSeat, bottomColor, hipY - 4, hipY + 18, SW, "bottom");
   }
 }
 
@@ -948,8 +910,8 @@ function drawUpperBody(
   const isBack = view === "back" || view === "backThreeQuarter";
   const isSeated = pose.action === "sit";
 
-  const shoulderY = isSeated ? -124 : -132;
-  const hemY = topStyle === "cropped" ? (isSeated ? -76 : -84) : isSeated ? -64 : -70;
+  const shoulderY = isSeated ? -100 : -132;
+  const hemY = topStyle === "cropped" ? (isSeated ? -52 : -84) : isSeated ? -40 : -70;
   const isOpenLayer =
     topStyle === "overshirt" || topStyle === "bomber" || topStyle === "moto" || topStyle === "blazer" || topStyle === "linen";
 
@@ -1897,10 +1859,10 @@ export function drawIllustratedAura(
 
   const isSeated = pose.action === "sit";
   const seatTorsoShiftX = isSeated
-    ? view === "side" ? -15 : view === "threeQuarter" ? -12 : view === "backThreeQuarter" ? -9 : 0
+    ? view === "side" ? -12 : view === "threeQuarter" ? -9 : view === "backThreeQuarter" ? -7 : 0
     : 0;
   const hx = seatTorsoShiftX;
-  const hy = (isSeated ? -170 : -178) + bobY * 0.2;
+  const hy = (isSeated ? -146 : -178) + bobY * 0.2;
 
   ctx.save();
   if (mirror) ctx.scale(-1, 1);

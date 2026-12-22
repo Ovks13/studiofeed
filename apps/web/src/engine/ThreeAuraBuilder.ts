@@ -231,18 +231,18 @@ export function updateAuraRigAnimation(rig: AuraRig, opts: AuraAnimOpts) {
     // 1) Tuck seated Aura flush against the seat's backrest (-fwd)
     const fwdX = Math.sin(opts.targetYaw);
     const fwdZ = Math.cos(opts.targetYaw);
-    const backTuck = -0.12;
+    const backTuck = -0.04;
     // 2) Shift along the orthographic camera view ray (+0.6124, +0.5, +0.6124) by 0.58 units:
-    //    ZERO screen-space drift (back stays flush against backrest!), while clearing the chair's
-    //    front cushion & apron in the Z-buffer so the full 90° L-shape + dangling shoes show cleanly!
+    //    ZERO screen-space drift while clearing the chair's front cushion & apron in the Z-buffer
+    //    so the outstretched letter-L legs & forward-facing shoe soles show 100% cleanly!
     const camDepth = 0.58;
     const camXZ = 0.6123724 * camDepth;
     const camY = 0.5 * camDepth;
     sitOffX = fwdX * backTuck + camXZ;
     sitOffY = camY;
     sitOffZ = fwdZ * backTuck + camXZ;
-    // Raise slightly so hips sit solidly on cushion and bottoms of shoes clearly hover OFF the floor!
-    yOffset = 0.08;
+    // Seat butt squarely DOWN IN the seat cushion (between armrests, backrest rising behind back!)
+    yOffset = -0.06;
     shadowScale = 0.01;
   } else if (act === "hop") {
     const hop = Math.abs(Math.sin(opts.time * 6.5));
