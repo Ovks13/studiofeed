@@ -72,6 +72,8 @@ export interface AccountRecord {
   /** Present only on Chris's verified Founder account (must match the device Founder binding). */
   founderToken?: string;
   needsCharacterSetup: boolean;
+  /** New-player room walkthrough finished or skipped. Undefined on legacy accounts = treated as done. */
+  walkthroughCompleted?: boolean;
   createdAt: number;
   save: SaveData;
 }
@@ -507,6 +509,7 @@ export function registerAccount(input: {
     provider: input.provider,
     isFounder,
     needsCharacterSetup: true,
+    walkthroughCompleted: false,
     createdAt: Date.now(),
     save: createInitialSave({ email, displayName, isFounder })
   };
@@ -540,7 +543,7 @@ export function signInAccount(input: {
   return { ok: true, account: hydrated };
 }
 
-export function persistAccountSave(email: string, save: SaveData, extra?: { needsCharacterSetup?: boolean; displayName?: string }) {
+export function persistAccountSave(email: string, save: SaveData, extra?: { needsCharacterSetup?: boolean; displayName?: string; walkthroughCompleted?: boolean }) {
   const norm = normalizeEmail(email);
   const all = loadAllAccounts();
   const existing = all[norm];
@@ -554,6 +557,7 @@ export function persistAccountSave(email: string, save: SaveData, extra?: { need
     ...existing,
     displayName: nextName.trim(),
     needsCharacterSetup: extra?.needsCharacterSetup !== undefined ? extra.needsCharacterSetup : existing.needsCharacterSetup,
+    walkthroughCompleted: extra?.walkthroughCompleted !== undefined ? extra.walkthroughCompleted : existing.walkthroughCompleted,
     save
   };
   writeAllAccounts(all);
@@ -626,6 +630,7 @@ export async function verifyFounderAccess(input: {
       isFounder: true,
       founderToken: token,
       needsCharacterSetup: true,
+      walkthroughCompleted: false,
       createdAt: Date.now(),
       save: createInitialSave({ email, displayName: FOUNDER_AVATAR_NAME, isFounder: true })
     };

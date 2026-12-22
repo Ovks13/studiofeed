@@ -122,6 +122,7 @@ import { DmThreads, loadThreads, MessengerApp, npcReply, saveThreads } from "./c
 import { FurnitureStoreApp } from "./components/FurnitureStoreApp";
 import { ClothesCatalogueApp } from "./components/ClothesCatalogueApp";
 import { FeedApp } from "./components/FeedApp";
+import { RoomWalkthroughOverlay, type WalkthroughTarget } from "./components/RoomWalkthroughOverlay";
 import { FURNITURE_COLOR_SWATCHES, sanitizeHexColor } from "./data/FurnitureColors";
 import {
   Backpack,
@@ -331,6 +332,9 @@ function StudioFeedWorld({
   const isFounder = account.isFounder;
 
   const [characterSetupOpen, setCharacterSetupOpen] = useState<boolean>(() => Boolean(account.needsCharacterSetup));
+  const [walkthroughCompleted, setWalkthroughCompleted] = useState<boolean>(() => account.walkthroughCompleted !== false);
+  const [walkthroughOpen, setWalkthroughOpen] = useState<boolean>(() => !account.needsCharacterSetup && account.walkthroughCompleted === false);
+  const [wtTarget, setWtTarget] = useState<WalkthroughTarget>(null);
   const [profileModal, setProfileModal] = useState<PublicPlayerProfile | null>(null);
 
   const [venueOverrides, setVenueOverrides] = useState<VenueOverridesMap>(() => loadVenueOverrides());
@@ -571,8 +575,8 @@ function StudioFeedWorld({
 
   // persist to per-email account registry
   useEffect(() => {
-    persistAccountSave(account.email, save, { needsCharacterSetup: characterSetupOpen });
-  }, [account.email, save, characterSetupOpen]);
+    persistAccountSave(account.email, save, { needsCharacterSetup: characterSetupOpen, walkthroughCompleted });
+  }, [account.email, save, characterSetupOpen, walkthroughCompleted]);
 
   useEffect(() => {
     setSocialFollows(loadSocialFollows(account.email));
@@ -3075,11 +3079,11 @@ function StudioFeedWorld({
             <button type="submit" className="chat-send-btn" aria-label="Send"><Send size={16} /></button>
           </form>
           <div className="nav-actions">
-            <button className={"nav-btn" + (modal === "world" ? " active" : "")} onClick={() => setModal(modal === "world" ? null : "world")}>
+            <button className={"nav-btn" + (modal === "world" ? " active" : "") + (wtTarget === "map" ? " wt-highlight" : "")} onClick={() => setModal(modal === "world" ? null : "world")}>
               <MapPin size={18} /> Map
             </button>
             <button
-              className={"nav-btn" + (modal === "phone" ? " active" : "")}
+              className={"nav-btn" + (modal === "phone" ? " active" : "") + (wtTarget === "phone" ? " wt-highlight" : "")}
               onClick={() => {
                 if (modal === "phone") {
                   setModal(null);
@@ -3092,13 +3096,13 @@ function StudioFeedWorld({
               <Smartphone size={18} /> Phone
               {unreadDmCount > 0 && <span className="nav-badge">{unreadDmCount}</span>}
             </button>
-            <button className={"nav-btn" + (modal === "backpack" ? " active" : "")} onClick={() => setModal(modal === "backpack" ? null : "backpack")}>
+            <button className={"nav-btn" + (modal === "backpack" ? " active" : "") + (wtTarget === "backpack" ? " wt-highlight" : "")} onClick={() => setModal(modal === "backpack" ? null : "backpack")}>
               <Backpack size={18} /> Backpack
               {backpackCount > 0 && <span className="nav-badge">{backpackCount}</span>}
             </button>
             {isInOwnPrivateRoom && (
               <button
-                className={"nav-btn" + (modal === "closet" ? " active" : "")}
+                className={"nav-btn" + (modal === "closet" ? " active" : "") + (wtTarget === "closet" ? " wt-highlight" : "")}
                 onClick={() => setModal(modal === "closet" ? null : "closet")}
                 data-testid="nav-closet-btn"
               >
@@ -3696,6 +3700,18 @@ function StudioFeedWorld({
         >
           {helpTab === "news" && (
             <>
+              <button
+                className="btn-primary"
+                data-testid="replay-walkthrough"
+                style={{ marginBottom: 10 }}
+                onClick={() => {
+                  setModal(null);
+                  if (!isInOwnPrivateRoom && save.rooms[0]) travel({ kind: "private", roomId: save.rooms[0].id }, false);
+                  setWalkthroughOpen(true);
+                }}
+              >
+                Replay Walkthrough
+              </button>
               <div className="info-box small">
                 <b>Controls:</b> Tap/click the floor to walk (Tap-to-Move) or switch to the Virtual Joystick. Desktop: WASD / Arrow keys. Chat only reaches people within 1–2 units. In private rooms, tap furniture to rotate, move or store it, and tap the Studio PC desk to make music.
               </div>
@@ -3763,6 +3779,19 @@ function StudioFeedWorld({
         </Modal>
       )}
 
+      {walkthroughOpen && !characterSetupOpen && (
+        <RoomWalkthroughOverlay
+          onStepTarget={setWtTarget}
+          onFinish={(skipped) => {
+            setWalkthroughOpen(false);
+            setWtTarget(null);
+            setWalkthroughCompleted(true);
+            persistAccountSave(account.email, saveRef.current, { walkthroughCompleted: true });
+            showToast(skipped ? "Walkthrough skipped — replay it anytime from Help." : "You're all set — have fun in your studio!");
+          }}
+        />
+      )}
+
       {/* ---------------- First-Time Character Creator ---------------- */}
       {characterSetupOpen && (
         <div className="modal-backdrop">
@@ -3776,6 +3805,9 @@ function StudioFeedWorld({
                 className="btn-primary"
                 onClick={() => {
                   setCharacterSetupOpen(false);
+                  if (save.rooms[0]) travel({ kind: "private", roomId: save.rooms[0].id }, false);
+                  setModal(null);
+                  if (!walkthroughCompleted) setWalkthroughOpen(true);
                   showToast(isFounder ? "Founder perks active: 1,000,000 Likes & all 12 plaques unlocked!" : "Welcome to StudioFeed, " + save.avatar.displayName + "!");
                 }}
               >
