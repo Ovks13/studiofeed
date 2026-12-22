@@ -44,6 +44,7 @@ export function buildSculptedHairStyle(
     // Capsule lock: long axis is Y. rx = 0 -> vertical (hanging); rx = -PI/2 -> lying forward (+z) over the forehead;
     // rx = +PI/2 -> lying backward. rz tilts sideways.
     const cap = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len - r * 0.6), 4, 10), mat);
+    cap.userData.noOutline = true;
     g.add(cap);
     g.scale.z = flat;
     g.position.set(x, y, z);
@@ -151,7 +152,7 @@ export function buildSculptedHairStyle(
     mesh.scale.set(1.0, 1.0, 0.45);
     mesh.position.set(x, y, z);
     mesh.rotation.set(rx, ry, rz);
-    mesh.userData.thinOutline = true;
+    mesh.userData.noOutline = true;
     return add(mesh);
   };
 
@@ -165,6 +166,7 @@ export function buildSculptedHairStyle(
     );
     browBand.scale.set(1.05, 1.0, 1.02);
     browBand.position.set(0, 0.025, 0.004);
+    browBand.userData.noOutline = true;
     add(browBand);
 
     if (kind === "straight") {
@@ -451,7 +453,7 @@ export function buildSculptedHairStyle(
       if (!hasHat) {
         for (const s of [-1, 1]) {
           blob(0.098, s * 0.172, R * 1.14, 0.045, 1.04, 0.98, 0.98, m.hair, 10);
-          blob(0.056, s * 0.172, R * 1.25, 0.055, 0.95, 0.56, 0.9, m.hi, 8);
+          const sbHi = blob(0.056, s * 0.172, R * 1.25, 0.055, 0.95, 0.56, 0.9, m.hi, 8); sbHi.userData.noOutline = true;
           const tie = new THREE.Mesh(new THREE.TorusGeometry(0.060, 0.013, 8, 16), m.tie);
           tie.rotation.x = Math.PI / 2;
           tie.rotation.y = s * 0.25;
@@ -500,7 +502,7 @@ export function buildSculptedHairStyle(
       sides(0.06, 0.014, 0.03);
       if (!hasHat) {
         blob(0.108, 0, R * 1.28, 0.035, 1.08, 0.92, 1.02, m.hair, 10);
-        blob(0.060, 0.0, R * 1.41, 0.045, 0.95, 0.55, 0.92, m.hi, 8);
+        const tbHi = blob(0.060, 0.0, R * 1.41, 0.045, 0.95, 0.55, 0.92, m.hi, 8); tbHi.userData.noOutline = true;
         const tie = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 16), m.tie);
         tie.rotation.x = Math.PI / 2;
         tie.position.set(0, R * 1.08, 0.032);
@@ -699,7 +701,7 @@ export function buildSculptedHairStyle(
           // Lift front-most puffs above the hairline so eyes/brows are 100% clear
           const frontLift = Math.max(0, Math.cos(a)) * R * 0.38;
           const py = R * 0.62 + frontLift + (i % 2) * 0.028;
-          blob(0.115, px, py, pz, 1.05, 0.95, 1.0, i % 3 === 0 ? m.hi : m.hair, 8);
+          const p1 = blob(0.115, px, py, pz, 1.05, 0.95, 1.0, i % 3 === 0 ? m.hi : m.hair, 8); p1.userData.noOutline = true;
         }
         // Lower side & back halo puffs (strictly behind z <= 0.04 so cheeks & eyes stay 100% open)
         const sideRing = 10;
@@ -708,11 +710,11 @@ export function buildSculptedHairStyle(
           const px = Math.sin(a) * R * 1.26;
           const pz = Math.cos(a) * R * 1.12 - R * 0.14;
           const py = R * 0.12 - (i % 2) * 0.035;
-          blob(0.105, px, py, pz, 1.0, 0.98, 1.0, i % 3 === 1 ? m.lo : m.hair, 8);
+          const p2 = blob(0.105, px, py, pz, 1.0, 0.98, 1.0, i % 3 === 1 ? m.lo : m.hair, 8); p2.userData.noOutline = true;
         }
         // Top dome accent puffs
         for (let i = -1; i <= 1; i++) {
-          blob(0.11, i * 0.11, R * 1.18 - Math.abs(i) * 0.03, -R * 0.14, 1.1, 0.88, 1.05, i === 0 ? m.hi : m.hair, 8);
+          const p3 = blob(0.11, i * 0.11, R * 1.18 - Math.abs(i) * 0.03, -R * 0.14, 1.1, 0.88, 1.05, i === 0 ? m.hi : m.hair, 8); p3.userData.noOutline = true;
         }
       } else {
         // Under a hat: lush low puffs peeking cleanly around sides & back

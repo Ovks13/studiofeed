@@ -82,21 +82,125 @@ export function avatarConfigKey(a: AvatarConfig, isAtStudioPc = false): string {
 }
 
 let toonGradientTex: THREE.DataTexture | null = null;
-/** Sharp 2-step anime-chibi cel-shading gradient map (clean base color + crisp soft shadow band). */
+/** Smooth multi-tone blended cel-shading ramp (LinearFilter) for lush, dimensional chibi shading. */
 function getToonGradientMap(): THREE.DataTexture {
   if (toonGradientTex) return toonGradientTex;
-  // 3 texels: [shadow, lit, lit] -> crisp 2-tone cel look with bright clean flat fills
-  const data = new Uint8Array([
-    222, 222, 222, 255,
-    255, 255, 255, 255,
-    255, 255, 255, 255
-  ]);
-  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
+  const steps = 64;
+  const data = new Uint8Array(steps * 4);
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    // Smooth S-curve from rich warm shadow (148) -> soft mid-tone blend -> luminous lit top (255)
+    let v: number;
+    if (t < 0.28) {
+      const k = t / 0.28;
+      v = 148 + k * k * 28; // 148..176 deep soft shadow
+    } else if (t < 0.62) {
+      const k = (t - 0.28) / 0.34;
+      const s = k * k * (3 - 2 * k);
+      v = 176 + s * 64; // 176..240 smooth painterly cel transition
+    } else {
+      const k = (t - 0.62) / 0.38;
+      v = 240 + k * 15; // 240..255 soft bright lit highlight
+    }
+    const b = Math.min(255, Math.max(0, Math.round(v)));
+    data[i * 4 + 0] = b;
+    data[i * 4 + 1] = b;
+    data[i * 4 + 2] = b;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, steps, 1, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   tex.needsUpdate = true;
   toonGradientTex = tex;
+  return tex;
+}
+
+let hairShadeTex: THREE.CanvasTexture | null = null;
+/** Smooth vertical hair-shading texture: glossy crown halo highlight + soft mid-tone + deeper nape/tip shadow. */
+function getHairShadeTexture(): THREE.CanvasTexture | null {
+  if (hairShadeTex) return hairShadeTex;
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, "#dcd6e6");   // soft top crown
+  g.addColorStop(0.18, "#f0ecf5");  // pre-halo lift
+  g.addColorStop(0.28, "#ffffff");  // luminous silky crown halo highlight
+  g.addColorStop(0.38, "#ece8f2");  // soft roll-off
+  g.addColorStop(0.68, "#d4cedc");  // rich mid-tone
+  g.addColorStop(1.0, "#a69eb6");   // deeper under-lock & nape shadow
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 256);
+  // Subtle silky vertical strand sheen variation (very gentle, never noisy!)
+  for (let x = 0; x < 64; x += 4) {
+    ctx.fillStyle = x % 8 === 0 ? "rgba(255,255,255,0.06)" : "rgba(40,30,50,0.04)";
+    ctx.fillRect(x, 0, 2, 256);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  hairShadeTex = tex;
+  return tex;
+}
+
+let skinShadeTex: THREE.CanvasTexture | null = null;
+/** Soft warm skin gradient texture: gentle chin/under-jaw AO + luminous cheeks + warm forehead. */
+function getSkinShadeTexture(): THREE.CanvasTexture | null {
+  if (skinShadeTex) return skinShadeTex;
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 32;
+  c.height = 128;
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0.0, "#f5ece8");
+  g.addColorStop(0.35, "#ffffff");
+  g.addColorStop(0.75, "#f7ebe6");
+  g.addColorStop(1.0, "#d8bfb8"); // subtle warm chin/under-surface AO
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  skinShadeTex = tex;
+  return tex;
+}
+
+let fabricShadeTex: THREE.CanvasTexture | null = null;
+/** Soft fabric shading texture: gentle upper-shoulder lift + soft bottom-hem / cuff contact AO. */
+function getFabricShadeTexture(): THREE.CanvasTexture | null {
+  if (fabricShadeTex) return fabricShadeTex;
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 32;
+  c.height = 128;
+  const ctx = c.getContext("2d");
+  if (!ctx) return null;
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0.0, "#ffffff");
+  g.addColorStop(0.55, "#ebe8f0");
+  g.addColorStop(0.85, "#d2cedb");
+  g.addColorStop(1.0, "#b8b3c4"); // soft hem / cuff / sole contact shading
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  fabricShadeTex = tex;
   return tex;
 }
 
@@ -483,7 +587,7 @@ function getHairStrandTexture(): THREE.CanvasTexture | null {
  * get crisp flat-shaded polygon planes so light catches clean chiseled facets, while the
  * expressive facial features (eyes, lips, blush) stay smooth and legible. No outlines.
  */
-const CHIBI_OUTLINE_COLOR = 0x2b1e1a;
+const CHIBI_OUTLINE_COLOR = 0x3a2822;
 /**
  * Adds crisp anime-chibi dark-brown (#2b1e1a) inverted-hull outlines (THREE.BackSide)
  * extruded smoothly along averaged vertex normals so every body part, hair lock, and
@@ -493,13 +597,17 @@ function applyChibiOutlines(root: THREE.Object3D, skipMeshes: Set<THREE.Object3D
   root.updateMatrixWorld(true);
   const outlineMat = new THREE.MeshBasicMaterial({
     color: CHIBI_OUTLINE_COLOR,
-    side: THREE.BackSide
+    side: THREE.BackSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2
   });
 
   const targets: THREE.Mesh[] = [];
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || skipMeshes.has(mesh)) return;
+    if (mesh.userData?.noOutline) return;
     if (mesh.geometry instanceof THREE.TorusGeometry) return;
     const m = mesh.material as THREE.Material | THREE.Material[];
     if (!Array.isArray(m) && (m as THREE.MeshBasicMaterial).transparent) return;
@@ -598,7 +706,10 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   };
 
   const skinHex = avatar.skinTone || "#d89b6a";
-  const skinMat = mat(skinHex, 0.50, 0.0);
+  const sTex = getSkinShadeTexture();
+  const hTex = getHairShadeTexture();
+  const fTex = getFabricShadeTexture();
+  const skinMat = mat(skinHex, 0.50, 0.0, sTex ? { map: sTex } : undefined);
   const skinShadowMat = mat(darken(skinHex, 0.86).getStyle(), 0.50, 0.02);
   const cheekMat = mat(blendColor(skinHex, "#e06d6d", 0.24).getStyle(), 0.55, 0.01, {
     transparent: true,
@@ -608,16 +719,16 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   const lipMat = mat(lipColor.getStyle(), 0.36, 0.04);
 
   const hairColor = avatar.hairColor || "#1f1a17";
-  const hairMat = mat(hairColor, 0.30, 0.0);
-  const hairHighlightMat = mat(lighten(hairColor, 0.04).getStyle(), 0.24, 0.0);
-  const hairLowlightMat = mat(darken(hairColor, 0.90).getStyle(), 0.36, 0.0);
-  const topMat = mat(outfit.topColor, 0.80, 0.02);
+  const hairMat = mat(hairColor, 0.30, 0.0, hTex ? { map: hTex } : undefined);
+  const hairHighlightMat = mat(lighten(hairColor, 0.08).getStyle(), 0.24, 0.0, hTex ? { map: hTex } : undefined);
+  const hairLowlightMat = mat(darken(hairColor, 0.84).getStyle(), 0.36, 0.0, hTex ? { map: hTex } : undefined);
+  const topMat = mat(outfit.topColor, 0.80, 0.02, fTex ? { map: fTex } : undefined);
   const topDarkMat = mat(darken(outfit.topColor, 0.76).getStyle(), 0.72, 0.04);
   const topLightMat = mat(lighten(outfit.topColor, 0.16).getStyle(), 0.64, 0.04);
   const topAccentMat = mat(outfit.accentColor || lighten(outfit.topColor, 0.28).getStyle(), 0.54, 0.10);
-  const bottomMat = mat(outfit.bottomColor, 0.84, 0.02);
+  const bottomMat = mat(outfit.bottomColor, 0.84, 0.02, fTex ? { map: fTex } : undefined);
   const bottomDarkMat = mat(darken(outfit.bottomColor, 0.78).getStyle(), 0.78, 0.03);
-  const shoeMat = mat(outfit.shoeColor, 0.36, 0.10);
+  const shoeMat = mat(outfit.shoeColor, 0.36, 0.10, fTex ? { map: fTex } : undefined);
   const shoeDarkMat = mat(darken(outfit.shoeColor, 0.72).getStyle(), 0.46, 0.08);
   const soleMat = mat("#f4f6f8", 0.42, 0.03);
   const darkSoleMat = mat("#1f2937", 0.58, 0.05);
@@ -850,7 +961,7 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
   }
 
   // Smooth tapered neck
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.08, 14), skinMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.08, 14), skinShadowMat);
   neck.position.y = 0.335;
   torso.add(neck);
 
@@ -1768,7 +1879,7 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
 
   fitHeadAttachmentsToFaceShape(head, skull, avatar.headShape ?? "oval", 0.244);
 
-  applyChibiOutlines(root, new Set<THREE.Object3D>([facePatch, headphones]), 0.013);
+  applyChibiOutlines(root, new Set<THREE.Object3D>([facePatch, headphones]), 0.0115);
 
   setShadow(root, true, true);
 

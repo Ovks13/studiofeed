@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { FaceStyle } from "@studiofeed/shared";
 
-const INK = "#2b1e1a";
+const INK = "#3a2822";
 const CACHE = new Map<string, THREE.CanvasTexture>();
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -200,12 +200,34 @@ export function createChibiFaceTexture(
   const my = 374;
   const browColor = mixHex(safeHair, INK, 0.55);
 
-  // Soft anime-chibi cheek blush ovals
-  const blushAlpha = style === "happy" || style === "starry" || style === "cat-smile" ? 0.34 : 0.22;
-  ctx.fillStyle = `rgba(236, 118, 114, ${blushAlpha})`;
-  for (const bx of [112, 400]) {
+  // Soft curved forehead contact shadow cast gently by the bangs
+  const bangGrad = ctx.createLinearGradient(0, 75, 0, 222);
+  bangGrad.addColorStop(0.0, "rgba(74, 40, 30, 0.26)");
+  bangGrad.addColorStop(0.55, "rgba(74, 40, 30, 0.11)");
+  bangGrad.addColorStop(1.0, "rgba(74, 40, 30, 0)");
+  ctx.fillStyle = bangGrad;
+  ctx.beginPath();
+  ctx.ellipse(256, 118, 220, 108, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle warm chin / lower-face blend gradient so the 2D face merges seamlessly into the shaded 3D head
+  const chinGrad = ctx.createLinearGradient(0, 370, 0, 505);
+  chinGrad.addColorStop(0.0, "rgba(78, 42, 32, 0)");
+  chinGrad.addColorStop(1.0, "rgba(78, 42, 32, 0.16)");
+  ctx.fillStyle = chinGrad;
+  ctx.fillRect(0, 370, 512, 142);
+
+  // Lush soft radial-gradient anime-chibi cheek blush
+  const blushAlpha = style === "happy" || style === "starry" || style === "cat-smile" ? 0.38 : 0.26;
+  for (const bx of [114, 398]) {
+    const by = ey + 46;
+    const rg = ctx.createRadialGradient(bx, by, 4, bx, by, 38);
+    rg.addColorStop(0.0, `rgba(238, 114, 110, ${blushAlpha})`);
+    rg.addColorStop(0.55, `rgba(238, 114, 110, ${blushAlpha * 0.45})`);
+    rg.addColorStop(1.0, "rgba(238, 114, 110, 0)");
+    ctx.fillStyle = rg;
     ctx.beginPath();
-    ctx.ellipse(bx, ey + 44, 28, 15, 0, 0, Math.PI * 2);
+    ctx.ellipse(bx, by, 38, 22, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 

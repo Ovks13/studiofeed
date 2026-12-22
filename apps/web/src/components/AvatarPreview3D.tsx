@@ -100,10 +100,10 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
     camera.lookAt(0, 0.76, 0);
 
     // Warm 3-point studio portrait lighting
-    const hemi = new THREE.HemisphereLight(0xfffdf8, 0xe8d5c0, 1.25);
+    const hemi = new THREE.HemisphereLight(0xfffaf2, 0xb89a8c, 0.96);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfff8ed, 1.75);
+    const key = new THREE.DirectionalLight(0xfff5e6, 1.95);
     key.position.set(2.3, 4.4, 3.2);
     key.castShadow = true;
     key.shadow.mapSize.set(512, 512);
@@ -116,7 +116,7 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
     key.shadow.bias = -0.001;
     scene.add(key);
 
-    const fill = new THREE.DirectionalLight(0xfff5e8, 0.55);
+    const fill = new THREE.DirectionalLight(0xffdfd0, 0.52);
     fill.position.set(-2.4, 1.8, 2.0);
     scene.add(fill);
 

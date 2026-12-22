@@ -1123,6 +1123,16 @@ function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, 
 
   const eyeXs = profile ? [cx + fx * 1.4 * k] : [cx - 6.6 * k, cx + 6.6 * k];
 
+  // Soft curved forehead contact shadow under the bangs (blends hair cleanly onto the face)
+  if (!profile) {
+    const fg = ctx.createLinearGradient(cx, hy - R * 0.65, cx, eyeY - 3.5 * k);
+    fg.addColorStop(0, "rgba(74,40,30,0.22)");
+    fg.addColorStop(1, "rgba(74,40,30,0)");
+    ctx.fillStyle = fg;
+    ell(ctx, cx, hy - R * 0.35, R * 0.78, R * 0.36);
+    ctx.fill();
+  }
+
   // Subtle nose bridge & tip shadow
   if (!profile) {
     ctx.fillStyle = shade(skin, -0.16);
@@ -1179,7 +1189,7 @@ function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, 
       const rx = (style === "expressive" || style === "starry" || style === "surprised" ? 3.3 : 3.0) * k * (profile ? 0.85 : 1);
       const ry = (style === "fierce" || style === "sleepy" ? 2.1 : style === "surprised" || style === "starry" ? 3.1 : 2.8) * k;
       if (style === "dreamy" || style === "happy") {
-        ctx.strokeStyle = "#2b1e1a";
+        ctx.strokeStyle = "#3a2822";
         ctx.lineWidth = 1.85 * k;
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -1188,7 +1198,7 @@ function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, 
         return;
       }
       if (style === "wink" && idx === 1) {
-        ctx.strokeStyle = "#2b1e1a";
+        ctx.strokeStyle = "#3a2822";
         ctx.lineWidth = 1.85 * k;
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -1201,7 +1211,7 @@ function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, 
       ell(ctx, ex, eyeY, rx * 1.06, ry * 0.98);
       ctx.fillStyle = "#ffffff";
       ctx.fill();
-      ctx.strokeStyle = "#2b1e1a";
+      ctx.strokeStyle = "#3a2822";
       ctx.lineWidth = 1.1 * k;
       ctx.stroke();
       const irisR = Math.min(rx * 0.80, ry * 0.92);
@@ -1212,7 +1222,7 @@ function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, 
       ell(ctx, ex + fx * 0.35 * k, eyeY + 0.1 * k, irisR * pScale, irisR * pScale);
       ctx.fillStyle = "#16100e";
       ctx.fill();
-      ctx.strokeStyle = "#2b1e1a";
+      ctx.strokeStyle = "#3a2822";
       ctx.lineWidth = 1.85 * k;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -1266,7 +1276,7 @@ function drawFace(ctx: Ctx, a: AvatarConfig, hx: number, hy: number, R: number, 
   ctx.strokeStyle = lipCol;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "#2b1e1a";
+  ctx.strokeStyle = "#3a2822";
   if (style === "pout") {
     ctx.beginPath();
     ctx.arc(mx, my + 2.2 * k, 2.2 * k, Math.PI * 1.22, Math.PI * 1.78);
