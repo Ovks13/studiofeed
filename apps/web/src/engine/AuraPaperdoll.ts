@@ -109,6 +109,11 @@ const HAIR_ALIAS: Record<string, string | null> = {
   ponytail: "high-ponytail"
 };
 
+/** Hair styles whose back layer contains a ponytail tail or bun domes that stick out from under hats. */
+const HAT_TUCKED_BACK_HAIR_STYLES = new Set(["high-ponytail", "space-buns", "top-bun"]);
+/** Clean short hair cap drawn as the back layer for those styles while a hat is worn. */
+const HAT_TUCKED_BACK_HAIR = "medium-flow";
+
 const VALID_FACES = new Set([
   "cat-smile", "cheerful", "friendly", "happy", "heart-eyes",
   "sleepy", "smirk", "starry", "surprised", "tongue-out", "wink"
@@ -430,6 +435,10 @@ export function drawPaperdollAura(
   const hatId = mapHatId(avatar.hat);
   const hatColor = HAT_DEFAULT_COLORS[avatar.hat ?? ""] ?? HAT_DEFAULT_COLORS[hatId ?? ""] ?? outfit.accentColor ?? "#c89e5c";
   const glassesId = mapGlassesId(avatar.glasses);
+  // Ponytail & bun styles bake the tail / bun domes into the "-back" hair layer, which pokes out
+  // past every hat (side tail, top buns). While any hat is worn, swap that back layer for a clean
+  // tucked hair cap (medium-flow) and keep the style's own front bangs / face-framing locks.
+  const backHairId = hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId) ? HAT_TUCKED_BACK_HAIR : hairId;
   const accessories = mapJewelryIds(avatar.jewelry);
   const torsoOverAcc = accessories.filter((a) => !HEAD_OVER_ACCESSORIES.has(a));
   const headOverAcc = accessories.filter((a) => HEAD_OVER_ACCESSORIES.has(a));
@@ -440,7 +449,7 @@ export function drawPaperdollAura(
     // FRONT / SIT-FRONT / SIT-3Q:
     // Standing: shoes -> bottoms -> tops.
     // Sitting: bottoms -> shoes (forward-facing plush shoe soles sit IN FRONT of the splayed legs!) -> tops.
-    if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-back`, hairColor);
+    if (backHairId) pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor);
     pushTintablePiece(steps, "body", `torso-${lowerView}`, skin);
     if (isSitting) {
       pushTintablePiece(steps, "bottoms", `${bottomId}-${lowerView}`, bottomColor);
@@ -481,7 +490,7 @@ export function drawPaperdollAura(
     }
     pushTintablePiece(steps, "body", `head-${view}`, skin);
     if (hairId) {
-      pushTintablePiece(steps, "hair", `${hairId}-${view}-back`, hairColor);
+      pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor);
       pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
     }
     if (hatId) pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
