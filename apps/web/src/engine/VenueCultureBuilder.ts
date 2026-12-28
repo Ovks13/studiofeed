@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createStylizedWaterMaterial } from "./StylizedShaders";
 import { VenueId } from "@studiofeed/shared";
 
 export interface VenueCultureSpec {
@@ -992,7 +993,7 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
     basinRim.rotation.z = Math.PI / 8;
     basinRim.position.y = 0.56;
     fountain.add(basinRim);
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 0.06, 16), new THREE.MeshStandardMaterial({ color: "#38bdf8", emissive: "#0ea5e9", emissiveIntensity: 0.45, roughness: 0.1, transparent: true, opacity: 0.85 }));
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 0.06, 16), createStylizedWaterMaterial({ deepColor: "#0284c7", shallowColor: "#38bdf8", foamColor: "#e0f7ff", sparkleColor: "#fde68a", waveScale: 1.4, speed: 1.35, opacity: 0.92 }));
     water.position.y = 0.56;
     fountain.add(water);
     for (let i = 0; i < 8; i++) {

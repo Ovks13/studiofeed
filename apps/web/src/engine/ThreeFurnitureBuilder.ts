@@ -4,6 +4,13 @@ import { makeLocalFabricTexture } from "./VenueCultureBuilder";
 import { VenueProp } from "../data/WorldLayouts";
 import { direction8ToWorldYaw } from "./ThreeAuraBuilder";
 import { addFurnitureContactShadow, stylizeGroupToIllustratedCel } from "./IllustratedCelStyle";
+import {
+  getBrushedMetalTexture,
+  getFabricWeaveTexture,
+  getGlassReflectionTexture,
+  getSharedBumpMap,
+  getWoodGrainTexture
+} from "./ProceduralTextures";
 
 function stdMat(
   color: string | number,
@@ -39,15 +46,42 @@ function applyShadows(root: THREE.Object3D, cast = true, receive = true) {
 function styleMaterials(style: FurnitureStyle, primaryHex: string, accentHex: string) {
   const woodColor = style === "retro" ? "#7c4a26" : style === "mid-century" ? "#8b5a2b" : "#334155";
   const metalColor = style === "retro" ? "#d1d5db" : style === "mid-century" ? "#d4af37" : "#94a3b8";
+  const fabricBump = getSharedBumpMap("fabric");
+  const woodBump = getSharedBumpMap("wood");
+  const metalBump = getSharedBumpMap("metal");
   return {
-    primary: stdMat(primaryHex, style === "modern" ? 0.55 : 0.76, style === "modern" ? 0.12 : 0.03),
-    primaryDark: stdMat(darken(primaryHex, 0.74), 0.78, 0.04),
-    primaryLight: stdMat(lighten(primaryHex, 0.22), 0.72, 0.03),
+    primary: stdMat("#ffffff", style === "modern" ? 0.55 : 0.76, style === "modern" ? 0.12 : 0.03, {
+      map: getFabricWeaveTexture(primaryHex),
+      bumpMap: fabricBump,
+      bumpScale: 0.024
+    }),
+    primaryDark: stdMat("#ffffff", 0.78, 0.04, {
+      map: getFabricWeaveTexture(darken(primaryHex, 0.74)),
+      bumpMap: fabricBump,
+      bumpScale: 0.024
+    }),
+    primaryLight: stdMat("#ffffff", 0.72, 0.03, {
+      map: getFabricWeaveTexture(lighten(primaryHex, 0.22)),
+      bumpMap: fabricBump,
+      bumpScale: 0.020
+    }),
     accent: stdMat(accentHex, 0.5, 0.18),
-    wood: stdMat(woodColor, 0.62, 0.05),
-    metal: stdMat(metalColor, 0.25, 0.85),
-    dark: stdMat("#111827", 0.55, 0.2),
-    glass: stdMat("#cbd5e1", 0.12, 0.35, { transparent: true, opacity: 0.48 }),
+    wood: stdMat("#ffffff", 0.62, 0.05, {
+      map: getWoodGrainTexture(woodColor),
+      bumpMap: woodBump,
+      bumpScale: 0.028
+    }),
+    metal: stdMat("#ffffff", 0.25, 0.85, {
+      map: getBrushedMetalTexture(metalColor),
+      bumpMap: metalBump,
+      bumpScale: 0.018
+    }),
+    dark: stdMat("#111827", 0.55, 0.2, { bumpMap: metalBump, bumpScale: 0.012 }),
+    glass: stdMat("#ffffff", 0.12, 0.35, {
+      map: getGlassReflectionTexture("#bae6fd"),
+      transparent: true,
+      opacity: 0.54
+    }),
     screen: stdMat("#0f172a", 0.18, 0.4, { emissive: new THREE.Color("#38bdf8"), emissiveIntensity: 0.65 })
   };
 }

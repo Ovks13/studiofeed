@@ -32,6 +32,20 @@ import {
 import { VENUE_CULTURE, buildVenueCultureLandmarks, makeVenueFloorTexture } from "./VenueCultureBuilder";
 import { buildVenueArchetype } from "./VenueArchetypeBuilder";
 import { buildVenueWorldDecor } from "./VenueWorldDecorBuilder";
+import {
+  getBrushedMetalTexture,
+  getGlassReflectionTexture,
+  getSharedBumpMap,
+  getVenueFloorBump
+} from "./ProceduralTextures";
+import {
+  applyVenueShaderMood,
+  createLedDancefloorMaterial,
+  createStageBeamShaderMaterial,
+  createStylizedWaterMaterial,
+  getVenueWaterOptions,
+  updateStylizedShaderTime
+} from "./StylizedShaders";
 import type { VenueId } from "@studiofeed/shared";
 
 const skyGradientCache = new Map<string, THREE.CanvasTexture>();
@@ -541,7 +555,7 @@ export class ThreeSceneRenderer {
   private ghostTile2: THREE.Group | null = null;
 
   private doorPanelMat: THREE.MeshStandardMaterial | THREE.MeshToonMaterial | null = null;
-  private danceFloorMat: THREE.MeshStandardMaterial | THREE.MeshToonMaterial | null = null;
+  private danceFloorMat: THREE.MeshStandardMaterial | THREE.MeshToonMaterial | THREE.ShaderMaterial | null = null;
   private stageBeams: THREE.Mesh[] = [];
   private videoCanvas: HTMLCanvasElement | null = null;
   private videoCtx: CanvasRenderingContext2D | null = null;
@@ -656,8 +670,22 @@ export class ThreeSceneRenderer {
     const stageGroup = new THREE.Group();
     stageGroup.name = "stage-dj-rig";
 
-    const metalMat = new THREE.MeshStandardMaterial({ color: "#94a3b8", roughness: 0.32, metalness: 0.82 });
-    const darkMetal = new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.45, metalness: 0.55 });
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      map: getBrushedMetalTexture("#94a3b8"),
+      bumpMap: getSharedBumpMap("metal"),
+      bumpScale: 0.018,
+      roughness: 0.32,
+      metalness: 0.82
+    });
+    const darkMetal = new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      map: getBrushedMetalTexture("#1e293b"),
+      bumpMap: getSharedBumpMap("metal"),
+      bumpScale: 0.016,
+      roughness: 0.45,
+      metalness: 0.55
+    });
     const accentGlow = new THREE.MeshStandardMaterial({
       color: accent,
       emissive: new THREE.Color(accent),
@@ -844,14 +872,8 @@ export class ThreeSceneRenderer {
       lamp.position.set(lx, trussY - 0.36, boothZ - 0.15);
       stageGroup.add(lamp);
 
-      // Soft translucent volumetric spotlight cone sweeping gently
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: i % 2 === 0 ? "#38bdf8" : accent,
-        transparent: true,
-        opacity: 0.11,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
+      // Soft animated volumetric spotlight cone shader sweeping gently
+      const beamMat = createStageBeamShaderMaterial(i % 2 === 0 ? "#38bdf8" : accent);
       const beam = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.8, 16, 1, true), beamMat);
       beam.position.set(lx, trussY - 2.2, boothZ + 0.45);
       beam.rotation.x = 0.25;
@@ -927,6 +949,8 @@ export class ThreeSceneRenderer {
     const style: RoomStyle = opts.roomStyle ?? DEFAULT_ROOM_STYLE;
 
     const culture = isVenue && venue ? VENUE_CULTURE[venue.id] : null;
+    const shaderMood = applyVenueShaderMood(isVenue && venue ? venue.id : null);
+    this.renderer.toneMappingExposure = shaderMood.exposure;
     this.scene.background = getVenueSkyGradientTexture(isVenue && venue ? venue.id : null);
     if (culture && venue) {
       this.hemiLight.color.setHex(culture.hemiSky);
@@ -1013,22 +1037,60 @@ export class ThreeSceneRenderer {
       this.roomGroup.add(im);
     };
 
-    addInstanced(buckets.normal, tileGeo, new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72, metalness: 0.05 }), -0.12);
-    addInstanced(buckets.stage, stageTileGeo, new THREE.MeshStandardMaterial({ color: "#282e44", roughness: 0.42, metalness: 0.22 }), STAGE_Y / 2 - 0.12, true);
-    addInstanced(buckets.sand, tileGeo, new THREE.MeshStandardMaterial({ color: "#e6c78c", roughness: 0.92, metalness: 0.0 }), -0.12);
-    addInstanced(buckets.deck, tileGeo, new THREE.MeshStandardMaterial({ color: "#8c5a32", roughness: 0.72, metalness: 0.04 }), -0.12);
+    const floorBump = getVenueFloorBump(isVenue && venue ? venue.id : null, style.floorPattern);
+    addInstanced(
+      buckets.normal,
+      tileGeo,
+      new THREE.MeshStandardMaterial({
+        map: floorTex,
+        bumpMap: floorBump.bumpMap,
+        bumpScale: floorBump.bumpScale,
+        roughness: venue?.id === "the-hub" ? 0.42 : 0.72,
+        metalness: venue?.id === "the-hub" ? 0.12 : 0.05
+      }),
+      -0.12
+    );
+    addInstanced(
+      buckets.stage,
+      stageTileGeo,
+      new THREE.MeshStandardMaterial({
+        color: "#282e44",
+        bumpMap: getSharedBumpMap("metal"),
+        bumpScale: 0.022,
+        roughness: 0.42,
+        metalness: 0.22
+      }),
+      STAGE_Y / 2 - 0.12,
+      true
+    );
+    addInstanced(
+      buckets.sand,
+      tileGeo,
+      new THREE.MeshStandardMaterial({
+        color: "#e6c78c",
+        bumpMap: getSharedBumpMap("sand"),
+        bumpScale: 0.036,
+        roughness: 0.92,
+        metalness: 0.0
+      }),
+      -0.12
+    );
+    addInstanced(
+      buckets.deck,
+      tileGeo,
+      new THREE.MeshStandardMaterial({
+        color: "#8c5a32",
+        bumpMap: getSharedBumpMap("wood"),
+        bumpScale: 0.034,
+        roughness: 0.72,
+        metalness: 0.04
+      }),
+      -0.12
+    );
     addInstanced(
       buckets.water,
       tileGeo,
-      new THREE.MeshStandardMaterial({
-        color: "#0284c7",
-        emissive: new THREE.Color("#0369a1"),
-        emissiveIntensity: 0.28,
-        roughness: 0.14,
-        metalness: 0.35,
-        transparent: true,
-        opacity: 0.88
-      }),
+      createStylizedWaterMaterial(getVenueWaterOptions(isVenue && venue ? venue.id : null)),
       -0.18
     );
     addInstanced(
@@ -1036,6 +1098,8 @@ export class ThreeSceneRenderer {
       tileGeo,
       new THREE.MeshStandardMaterial({
         color: new THREE.Color(accent).multiplyScalar(0.55),
+        bumpMap: getSharedBumpMap("tile"),
+        bumpScale: 0.024,
         roughness: 0.52,
         metalness: 0.15
       }),
@@ -1043,13 +1107,10 @@ export class ThreeSceneRenderer {
     );
 
     if (buckets.dancefloor.length > 0) {
-      this.danceFloorMat = new THREE.MeshStandardMaterial({
-        color: culture ? culture.danceHex : "#2b2566",
-        emissive: new THREE.Color(culture ? culture.stageAccent : accent),
-        emissiveIntensity: 0.24,
-        roughness: 0.25,
-        metalness: 0.3
-      });
+      this.danceFloorMat = createLedDancefloorMaterial(
+        culture ? culture.danceHex : "#2b2566",
+        culture ? culture.stageAccent : accent
+      );
       addInstanced(buckets.dancefloor, tileGeo, this.danceFloorMat, -0.12);
     }
 
@@ -1197,7 +1258,21 @@ export class ThreeSceneRenderer {
         culture ? culture.wallHex : style.wallColor
       );
       wallTex.repeat.set(isVenue ? 8 : 3, 1);
-      const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78, metalness: 0.04 });
+      const wallBumpKind =
+        venue?.id === "nyc-boroughs" || venue?.id === "london-soho-arches"
+          ? "brick"
+          : venue?.id === "berlin-underground" || venue?.id === "seoul-hongdae-night"
+            ? "concrete"
+            : venue?.id === "the-hub"
+              ? "terrazzo"
+              : "stucco";
+      const wallMat = new THREE.MeshStandardMaterial({
+        map: wallTex,
+        bumpMap: getSharedBumpMap(wallBumpKind),
+        bumpScale: 0.028,
+        roughness: 0.78,
+        metalness: 0.04
+      });
       const trimMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.5, metalness: 0.2 });
 
       const isSubwayStation = isVenue && (venue?.id === "london-soho-arches" || venue?.id === "berlin-underground");
@@ -1230,10 +1305,11 @@ export class ThreeSceneRenderer {
         // Private Room: STRICTLY 1 WINDOW PER WALL + Earned Plaques!
         const frameMat = new THREE.MeshStandardMaterial({ color: "#e2e8f0", roughness: 0.4, metalness: 0.2 });
         const skyMat = new THREE.MeshStandardMaterial({
-          color: "#1e3a8a",
+          color: "#ffffff",
+          map: getGlassReflectionTexture("#38bdf8"),
           emissive: new THREE.Color("#1d4ed8"),
-          emissiveIntensity: 0.55,
-          roughness: 0.2
+          emissiveIntensity: 0.45,
+          roughness: 0.18
         });
         const buildWindow = (w: number, h: number) => {
           const wg = new THREE.Group();
@@ -1724,7 +1800,7 @@ export class ThreeSceneRenderer {
       this.doorPanelMat.emissiveIntensity = opts.doorHover ? 0.85 : 0.12;
     }
 
-    if (this.danceFloorMat) {
+    if (this.danceFloorMat && "emissiveIntensity" in this.danceFloorMat) {
       this.danceFloorMat.emissiveIntensity = 0.16 + opts.audioPulse * 0.45;
     }
 
@@ -1985,6 +2061,7 @@ export class ThreeSceneRenderer {
     this.syncFurniture(opts);
     this.updateSpriteSeatDepth(opts);
     this.syncVenueProps(opts);
+    updateStylizedShaderTime(opts.time, opts.audioPulse);
     this.syncCharacters(opts, dt);
     this.syncFx(opts);
 

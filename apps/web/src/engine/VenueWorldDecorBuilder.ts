@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { createNeonPulseMaterial, createStylizedWaterMaterial, getVenueWaterOptions } from "./StylizedShaders";
+import { getFoliageTexture, getSharedBumpMap } from "./ProceduralTextures";
 import { VenueId } from "@studiofeed/shared";
 
 // ============================================================================
@@ -496,7 +498,7 @@ function addNeonBouncePool(
 ) {
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
+    createNeonPulseMaterial(color, opacity * 1.15)
   );
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(x, y, z);
@@ -714,6 +716,30 @@ function attachCruise(obj: THREE.Object3D, cruise?: CruiseSpec) {
 // ===========================================================================
 // 3B. CHIBI ILLUSTRATED TREES, FLOWERING BUSHES & POTTED PLANTS (Ref Sheet Style)
 // ===========================================================================
+function cFoliageSphere(
+  g: THREE.Object3D,
+  r: number,
+  color: string,
+  x: number,
+  y: number,
+  z: number
+) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: "#ffffff",
+    map: getFoliageTexture(color),
+    bumpMap: getSharedBumpMap("foliage"),
+    bumpScale: 0.032,
+    roughness: 0.82,
+    metalness: 0.02
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  g.add(m);
+  return m;
+}
+
 function buildChibiFloweringBush(
   g: THREE.Object3D,
   x: number,
@@ -725,10 +751,10 @@ function buildChibiFloweringBush(
 ) {
   const b = new THREE.Group();
   const darkCol = "#4c8442";
-  cSphere(b, r, leafCol, 0, r * 0.68, 0, true);
-  cSphere(b, r * 0.78, darkCol, -r * 0.56, r * 0.52, r * 0.16, true);
-  cSphere(b, r * 0.72, "#7fc06a", r * 0.54, r * 0.52, -r * 0.12, true);
-  cSphere(b, r * 0.56, "#88c973", 0.06, r * 1.02, 0.06, true);
+  cFoliageSphere(b, r, leafCol, 0, r * 0.68, 0);
+  cFoliageSphere(b, r * 0.78, darkCol, -r * 0.56, r * 0.52, r * 0.16);
+  cFoliageSphere(b, r * 0.72, "#7fc06a", r * 0.54, r * 0.52, -r * 0.12);
+  cFoliageSphere(b, r * 0.56, "#88c973", 0.06, r * 1.02, 0.06);
   if (bloomCol) {
     const offsets: [number, number, number][] = [
       [-r * 0.45, r * 0.92, r * 0.48],
@@ -787,11 +813,11 @@ function buildChibiTree(
           : style === "olive"
             ? ["#7da36b", "#92b87e", "#638754", "#a8c996"]
             : ["#5c9e4e", "#76b863", "#447e3c", "#8bc976"];
-    cSphere(t, 0.92, pal[0], 0, 2.35, 0, true);
-    cSphere(t, 0.72, pal[1], -0.64, 2.12, 0.24, true);
-    cSphere(t, 0.70, pal[2], 0.62, 2.14, -0.18, true);
-    cSphere(t, 0.62, pal[3], 0.08, 2.86, 0.12, true);
-    cSphere(t, 0.54, pal[1], 0.34, 2.52, 0.46, true);
+    cFoliageSphere(t, 0.92, pal[0], 0, 2.35, 0);
+    cFoliageSphere(t, 0.72, pal[1], -0.64, 2.12, 0.24);
+    cFoliageSphere(t, 0.70, pal[2], 0.62, 2.14, -0.18);
+    cFoliageSphere(t, 0.62, pal[3], 0.08, 2.86, 0.12);
+    cFoliageSphere(t, 0.54, pal[1], 0.34, 2.52, 0.46);
   }
 
   t.position.set(x, y, z);
@@ -993,8 +1019,14 @@ function buildTramTrack(g: THREE.Object3D, x0: number, x1: number, y: number, z:
 
 function buildSydneyOperaHouse(g: THREE.Object3D, x: number, y: number, z: number) {
   const lg = new THREE.Group();
-  // Shimmering harbour water pad
-  cBox(lg, 11.2, 0.18, 6.2, "#38bdf8", 0, 0.05, 0.3, false);
+  // Shimmering animated harbour water pad
+  const harbourWater = new THREE.Mesh(
+    new THREE.PlaneGeometry(11.2, 6.2),
+    createStylizedWaterMaterial(getVenueWaterOptions("sydney-harbour-deck"))
+  );
+  harbourWater.rotation.x = -Math.PI / 2;
+  harbourWater.position.set(0, 0.14, 0.3);
+  lg.add(harbourWater);
   // Sandstone podium
   cBox(lg, 9.2, 0.9, 4.2, "#e5cfa8", 0, 0.5, 0, true);
   cBox(lg, 8.6, 0.35, 3.6, "#d4b88c", 0, 1.1, 0, true);

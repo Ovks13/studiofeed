@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { getGlassReflectionTexture, getSharedBumpMap, getSkyscraperFacadeTexture } from "./ProceduralTextures";
+import { createStylizedWaterMaterial, getVenueWaterOptions } from "./StylizedShaders";
 import { VenueId } from "@studiofeed/shared";
 
 // ============================================================================
@@ -522,15 +524,51 @@ interface CityTowerOpts {
   wall: string; side: string;
   winA: string; winB: string;
   seed: number;
+  city?: "tokyo" | "nyc" | "cdmx";
   faces: ("+z" | "+x" | "-z" | "-x")[];
 }
 
 function cityTower(g: THREE.Group, o: CityTowerOpts) {
   const h = o.top - o.bottom;
-  const wallMat = basic(o.wall);
-  const sideMat = basic(o.side);
+  const city = o.city ?? "nyc";
+  const repX = Math.max(1, Math.round(o.w / 4.2));
+  const repZ = Math.max(1, Math.round(o.d / 4.2));
+  const repY = Math.max(1, Math.round(h / 10.0));
+  const brickBump = getSharedBumpMap("brick");
+
+  const makeFaceMat = (isLitFace: boolean, repHoriz: number, baseCol: string) => {
+    if (!isLitFace) {
+      return new THREE.MeshStandardMaterial({
+        color: baseCol,
+        bumpMap: brickBump,
+        bumpScale: 0.028,
+        roughness: 0.85,
+        metalness: 0.06
+      });
+    }
+    const tex = getSkyscraperFacadeTexture(city, baseCol, o.side, o.winA, o.winB, o.seed, repHoriz, repY);
+    return new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      map: tex,
+      emissive: new THREE.Color("#ffffff"),
+      emissiveMap: tex,
+      emissiveIntensity: 0.36,
+      bumpMap: brickBump,
+      bumpScale: 0.024,
+      roughness: 0.72,
+      metalness: 0.08
+    });
+  };
+
+  const matPosX = makeFaceMat(o.faces.includes("+x"), repZ, o.wall);
+  const matNegX = makeFaceMat(o.faces.includes("-x"), repZ, o.side);
+  const matPosZ = makeFaceMat(o.faces.includes("+z"), repX, o.wall);
+  const matNegZ = makeFaceMat(o.faces.includes("-z"), repX, o.side);
+  const matTop = basic(o.side);
+
   const geo = new THREE.BoxGeometry(o.w, h, o.d);
-  const mesh = new THREE.Mesh(geo, [wallMat, sideMat, wallMat, wallMat, wallMat, sideMat]);
+  // BoxGeometry face order: +x, -x, +y, -y, +z, -z
+  const mesh = new THREE.Mesh(geo, [matPosX, matNegX, matTop, matTop, matPosZ, matNegZ]);
   mesh.position.set(o.x, o.bottom + h / 2, o.z);
   g.add(mesh);
   const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), inkLineMat);
@@ -544,39 +582,6 @@ function cityTower(g: THREE.Group, o: CityTowerOpts) {
     const ledMat = GLOW(ledCol, 1.75);
     if (o.faces.includes("+z")) box(g, o.w + 0.16, 0.14, 0.12, ledMat, o.x, o.top + 0.24, o.z + o.d / 2 + 0.08);
     if (o.faces.includes("+x")) box(g, 0.12, 0.14, o.d + 0.16, ledMat, o.x + o.w / 2 + 0.08, o.top + 0.24, o.z);
-  }
-  // window grids on requested faces (3-tone modern warm/cool light variety)
-  const litA = basic(o.winA);
-  const litB = basic(o.winB);
-  const litC = basic(o.seed % 2 === 0 ? "#67e8f9" : "#fda4af");
-  const dark = basic("#1a1426");
-  for (const f of o.faces) {
-    const alongX = f === "+z" || f === "-z";
-    const span = alongX ? o.w : o.d;
-    const cols = Math.max(2, Math.floor(span / 0.95));
-    let row = 0;
-    for (let y = o.top - 1.0; y > o.bottom + 0.6; y -= 1.25, row++) {
-      for (let c = 0; c < cols; c++) {
-        const off = -((cols - 1) * (span - 0.7)) / (2 * Math.max(1, cols - 1)) + c * ((span - 0.7) / Math.max(1, cols - 1));
-        const k = (row * 7 + c * 3 + o.seed * 5) % 8;
-        const m = k === 0 || k === 3 ? dark : k === 6 ? litC : k === 5 || k === 2 ? litB : litA;
-        if (alongX) {
-          const zz = f === "+z" ? o.z + o.d / 2 + 0.03 : o.z - o.d / 2 - 0.03;
-          box(g, 0.5, 0.62, 0.04, m, o.x + off, y, zz);
-        } else {
-          const xx = f === "+x" ? o.x + o.w / 2 + 0.03 : o.x - o.w / 2 - 0.03;
-          box(g, 0.04, 0.62, 0.5, m, xx, y, o.z + off);
-        }
-      }
-      // recessed floor band line
-      if (alongX) {
-        const zz = f === "+z" ? o.z + o.d / 2 + 0.02 : o.z - o.d / 2 - 0.02;
-        box(g, o.w, 0.06, 0.03, basic(o.side), o.x, y - 0.58, zz);
-      } else {
-        const xx = f === "+x" ? o.x + o.w / 2 + 0.02 : o.x - o.w / 2 - 0.02;
-        box(g, 0.03, 0.06, o.d, basic(o.side), xx, y - 0.58, o.z);
-      }
-    }
   }
 }
 
@@ -1360,35 +1365,34 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
   root.name = "rooftop-cityscape-" + city;
   g.add(root);
 
-  // Sky backdrop planes far behind the back (-z) and left (-x) city
+  // Sky backdrop planes far behind the back (-z) and left (-x) city (extended deep past camera LOS!)
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTexture(city), side: THREE.DoubleSide, fog: false });
-  const skyBack = new THREE.Mesh(new THREE.PlaneGeometry(220, 70), skyMat);
-  skyBack.position.set(25, 17, -40);
+  const skyBack = new THREE.Mesh(new THREE.PlaneGeometry(280, 150), skyMat);
+  skyBack.position.set(25, 2, -42);
   root.add(skyBack);
-  const skyLeft = new THREE.Mesh(new THREE.PlaneGeometry(220, 70), skyMat);
+  const skyLeft = new THREE.Mesh(new THREE.PlaneGeometry(280, 150), skyMat);
   skyLeft.rotation.y = Math.PI / 2;
-  skyLeft.position.set(-40, 17, 25);
+  skyLeft.position.set(-42, 2, 25);
   root.add(skyLeft);
 
-  // Real ground-level city floor far below the rooftop skyscraper (y = -11.5)
+  // Deep twilight shadow basin far below the camera's line of sight (y = -58.5)
   const groundCol = city === "cdmx" ? "#2c1d33" : "#121329";
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), basic(groundCol));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(440, 440), basic(groundCol));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(25, -11.6, 25);
+  ground.position.set(25, -58.5, 25);
   root.add(ground);
-  // Clean twilight city shadow basin below skyscrapers (no car streets or road grids)
 
-  // ── The skyscraper the venue sits on: facade plunging straight down to street level (y = -11.5) ──
+  // ── The skyscraper the venue sits on: facade plunging smoothly down past the camera's line of sight (y = -58) ──
   const facade = city === "tokyo"
     ? { wall: "#2b3358", side: "#1d2340", winA: "#fde68a", winB: "#67e8f9", accent: "#22d3ee", accent2: "#f43f5e" }
     : city === "nyc"
       ? { wall: "#8e4f3a", side: "#6b3a2b", winA: "#fde68a", winB: "#fbbf24", accent: "#fbbf24", accent2: "#a855f7" }
       : { wall: "#b5623f", side: "#8a472c", winA: "#fde68a", winB: "#fdba74", accent: "#f59e0b", accent2: "#14b8a6" };
   const TOP = -0.35;
-  const BOT = -11.5;
+  const BOT = -58;
   cityTower(root, {
     x: 24.5, z: 24.5, w: 51.4, d: 51.4, top: TOP, bottom: BOT,
-    wall: facade.wall, side: facade.side, winA: facade.winA, winB: facade.winB, seed: 2,
+    wall: facade.wall, side: facade.side, winA: facade.winA, winB: facade.winB, seed: 2, city,
     faces: ["+x", "+z", "-x", "-z"]
   });
   // Thick parapet slab + overhanging roof ledge around the deck edge
@@ -1421,11 +1425,11 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
       ? { walls: ["#9a5640", "#7d4636", "#56627a", "#a3654a", "#4b5568"], side: "#3a2a2a", winA: "#fde68a", winB: "#fcd34d" }
       : { walls: ["#c46a45", "#d08a5a", "#4f8aa8", "#b5566a", "#c9a06a"], side: "#6e3b2a", winA: "#fef3c7", winB: "#fde68a" };
 
-  const tower = (x: number, z: number, w: number, d: number, top: number, seed: number, faces: CityTowerOpts["faces"], bottom = -11.5) => {
+  const tower = (x: number, z: number, w: number, d: number, top: number, seed: number, faces: CityTowerOpts["faces"], bottom = -58) => {
     cityTower(root, {
       x, z, w, d, top, bottom,
       wall: pal.walls[seed % pal.walls.length],
-      side: pal.side, winA: pal.winA, winB: pal.winB, seed, faces
+      side: pal.side, winA: pal.winA, winB: pal.winB, seed, city, faces
     });
   };
 
@@ -1473,7 +1477,7 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
   for (let i = 0; i < 11; i++) {
     const x = -18 + i * 7.6;
     const top = (city === "nyc" ? 15 : city === "tokyo" ? 13 : 9) + ((i * 5) % 7);
-    tower(x, -31.5 - (i % 2) * 2.5, 5.6, 5, top, i + 3, ["+z"], -11.5);
+    tower(x, -31.5 - (i % 2) * 2.5, 5.6, 5, top, i + 3, ["+z"], -58);
     if (city === "nyc" && i % 3 === 0) cyl(root, 0.06, 0.14, 4, basic(INK), x, top + 2.2, -31.5 - (i % 2) * 2.5, 6);
   }
 
@@ -1691,9 +1695,23 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
   const winLit = GLOW(st.skylineLightA, 0.95);
   const neighbor = (cx: number, cz: number, w: number, d: number, top: number, idx: number, face: "x+" | "z+") => {
     const n = st.neighbors[idx % st.neighbors.length];
-    const bottom = -11;
+    const bottom = -58;
     const h = top - bottom;
-    box(g, w, h, d, M(n.wall, { roughness: 0.86 }), cx, bottom + h / 2, cz);
+    const repHoriz = Math.max(1, Math.round((face === "x+" ? d : w) / 4.2));
+    const repVert = Math.max(1, Math.round(h / 10.0));
+    const nTex = getSkyscraperFacadeTexture(city, n.wall, n.roof, st.skylineLightA, st.skylineLightB, idx + 19, repHoriz, repVert);
+    const nMat = new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      map: nTex,
+      emissive: new THREE.Color("#ffffff"),
+      emissiveMap: nTex,
+      emissiveIntensity: 0.32,
+      bumpMap: getSharedBumpMap("brick"),
+      bumpScale: 0.024,
+      roughness: 0.78,
+      metalness: 0.05
+    });
+    box(g, w, h, d, nMat, cx, bottom + h / 2, cz);
     if (n.pitched) {
       const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.74, 1.7, 4), M(n.roof, { roughness: 0.8 }));
       roof.rotation.y = Math.PI / 4;
@@ -1719,16 +1737,7 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
         cyl(g, 0.55, 0.55, 0.9, M("#2c3340", { roughness: 0.5 }), cx + w * 0.22, top + 0.7, cz - d * 0.2, 12);
       }
     }
-    for (let fy = top - 1.5; fy > bottom + 1; fy -= 1.9) {
-      for (let k = -1; k <= 1; k++) {
-        const lit = (Math.round(fy * 3) + k + Math.round(cx + cz)) % 3 === 0;
-        const along = face === "x+" ? d : w;
-        const off = k * along * 0.28;
-        const win = box(g, face === "x+" ? 0.05 : 0.7, 0.95, face === "x+" ? 0.7 : 0.05, lit ? winLit : winDark, 0, fy, 0);
-        if (face === "x+") win.position.set(cx + w / 2 + 0.03, fy, cz + off);
-        else win.position.set(cx + off, fy, cz + d / 2 + 0.03);
-      }
-    }
+    void winDark; void winLit;
   };
   neighbor(5, 54.5, 9, 8, -2.2, 0, "z+");
   neighbor(16.5, 55.5, 10, 9, -3.3, 1, "z+");
@@ -2332,9 +2341,10 @@ function buildBeachOceanAndHorizon(g: THREE.Group, city: "ibiza" | "miami", inkM
       : (i % 3 === 0 ? "rgba(253,186,116,0.38)" : "rgba(240,253,255,0.36)");
     octx.fillRect(wx, wy, ww, 3);
   }
-  const oceanTex = new THREE.CanvasTexture(ocCanvas);
-  oceanTex.colorSpace = THREE.SRGBColorSpace;
-  const oceanMat = new THREE.MeshBasicMaterial({ map: oceanTex });
+  void ocCanvas;
+  const oceanMat = createStylizedWaterMaterial(
+    getVenueWaterOptions(city === "ibiza" ? "ibiza-superclub" : "miami-wynwood")
+  );
 
   // Outer ocean planes seamless with the back-left ocean cove
   const backOcean = new THREE.Mesh(new THREE.PlaneGeometry(160, 70), oceanMat);
@@ -3478,11 +3488,12 @@ function buildAirportTerminal(g: THREE.Group) {
   const truss = M("#475569", { roughness: 0.45, metalness: 0.45 });
   const chrome = M("#cbd5e1", { roughness: 0.22, metalness: 0.8 });
   const glass = new THREE.MeshStandardMaterial({
-    color: "#bae6fd",
-    roughness: 0.12,
-    metalness: 0.1,
+    color: "#ffffff",
+    map: getGlassReflectionTexture("#bae6fd"),
+    roughness: 0.10,
+    metalness: 0.14,
     transparent: true,
-    opacity: 0.16,
+    opacity: 0.22,
     depthWrite: false,
     side: THREE.DoubleSide
   });

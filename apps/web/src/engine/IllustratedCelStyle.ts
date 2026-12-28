@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { enhanceCelMaterialWithShader } from "./StylizedShaders";
 
 /** Warm dark-brown hand-drawn ink outline matching the Route 2 illustrated Auras. */
 export const CEL_INK_HEX = "#2d1f1a";
@@ -83,7 +84,8 @@ export function convertToCelMaterial(mat: THREE.Material, brighten = 0.06): THRE
     mat instanceof THREE.MeshBasicMaterial ||
     mat instanceof THREE.SpriteMaterial ||
     mat instanceof THREE.LineBasicMaterial ||
-    mat instanceof THREE.ShaderMaterial
+    mat instanceof THREE.ShaderMaterial ||
+    mat.userData?.skipCelStyle
   ) {
     return mat;
   }
@@ -100,6 +102,8 @@ export function convertToCelMaterial(mat: THREE.Material, brighten = 0.06): THRE
     gradientMap: getCelGradientMap(),
     map: src.map ?? null,
     alphaMap: src.alphaMap ?? null,
+    bumpMap: src.bumpMap ?? null,
+    bumpScale: src.bumpScale ?? 0.025,
     transparent: src.transparent,
     opacity: src.opacity,
     side: src.side,
@@ -112,7 +116,7 @@ export function convertToCelMaterial(mat: THREE.Material, brighten = 0.06): THRE
   });
   toon.name = src.name;
   toon.userData = { ...src.userData };
-  return toon;
+  return enhanceCelMaterialWithShader(toon);
 }
 
 function isBoxyGeometry(geo: THREE.BufferGeometry): boolean {
@@ -204,7 +208,7 @@ export function stylizeGroupToIllustratedCel(
     if ((mesh as THREE.InstancedMesh).isInstancedMesh) return;
     const primaryMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
     if (!primaryMat) return;
-    if (primaryMat instanceof THREE.MeshBasicMaterial) return;
+    if (primaryMat instanceof THREE.MeshBasicMaterial || primaryMat instanceof THREE.ShaderMaterial || primaryMat.userData?.skipCelStyle) return;
     if (primaryMat.transparent && (primaryMat.opacity ?? 1) < 0.72) return;
 
     // Skip bright emissive neon strips/bulbs so glowing accents stay crisp & vibrant
