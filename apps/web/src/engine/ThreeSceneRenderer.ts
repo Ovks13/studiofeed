@@ -156,8 +156,7 @@ function getVenueSkyGradientTexture(venueId: VenueId | null): THREE.CanvasTextur
       ]
     },
     "__private_room__": {
-      stops: [[0, "#0b1024"], [0.5, "#192042"], [1, "#2a2754"]],
-      stars: 50
+      stops: [[0, "#000000"], [1, "#000000"]]
     }
   };
 
@@ -586,7 +585,7 @@ export class ThreeSceneRenderer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color("#0b1020");
+    this.scene.background = new THREE.Color("#000000");
 
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.5, 220);
 
@@ -1074,7 +1073,7 @@ export class ThreeSceneRenderer {
     const culture = isVenue && venue ? VENUE_CULTURE[venue.id] : null;
     const shaderMood = applyVenueShaderMood(isVenue && venue ? venue.id : null);
     this.renderer.toneMappingExposure = shaderMood.exposure;
-    this.scene.background = getVenueSkyGradientTexture(isVenue && venue ? venue.id : null);
+    this.scene.background = isVenue && venue ? getVenueSkyGradientTexture(venue.id) : new THREE.Color("#000000");
     if (culture && venue) {
       this.hemiLight.color.setHex(culture.hemiSky);
       this.hemiLight.groundColor.setHex(culture.hemiGround);

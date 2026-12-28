@@ -15,7 +15,8 @@ import {
   SocialLink,
   SocialShareAudience,
   sanitizeSocialAudience,
-  sanitizeSocialLinks
+  sanitizeSocialLinks,
+  UiTheme
 } from "@studiofeed/shared";
 import type { PhoneStyle } from "../components/PhoneFrameModal";
 
@@ -48,7 +49,7 @@ export interface SaveData {
   rooms: PrivateRoom[];
   roomSlots: number;
   tracks: StudioTrack[];
-  settings: { controlMode: ControlMode; showProximity: boolean; muted: boolean; phoneStyle?: PhoneStyle };
+  settings: { controlMode: ControlMode; showProximity: boolean; muted: boolean; phoneStyle?: PhoneStyle; uiTheme?: UiTheme };
   friends: Friend[];
   blockedIds: string[];
   /** Locally muted Aura IDs/names (hides their proximity chat bubbles & messages). */
@@ -249,7 +250,7 @@ export function createInitialSave(opts: {
     ],
     roomSlots: DEFAULT_ROOM_LIMIT,
     tracks: starterTracks,
-    settings: { controlMode: "tap", showProximity: true, muted: false, phoneStyle: "iphone" },
+    settings: { controlMode: "tap", showProximity: true, muted: false, phoneStyle: "iphone", uiTheme: "light" },
     friends: DEFAULT_FRIENDS.map((f) => ({ ...f })),
     blockedIds: [],
     reports: []

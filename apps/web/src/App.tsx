@@ -171,7 +171,9 @@ import {
   Crown,
   LogOut,
   User,
-  Headphones
+  Headphones,
+  Sun,
+  Moon
 } from "lucide-react";
 
 // ---------------------------------------------------------------- types & persistence
@@ -3078,6 +3080,10 @@ function StudioFeedWorld({
     return list;
   }, [save, account, currentVenue, currentRoom]);
   const controlMode = save.settings.controlMode;
+  const uiTheme = save.settings.uiTheme === "dark" ? "dark" : "light";
+  useEffect(() => {
+    document.documentElement.dataset.theme = uiTheme;
+  }, [uiTheme]);
   const locationName = currentVenue ? currentVenue.name : currentRoom?.name ?? "StudioFeed";
   const locationAccent = currentVenue ? currentVenue.accentColor : "#a855f7";
   const backpackCount = Object.values(save.backpack).reduce((a, b) => a + b, 0);
@@ -3097,7 +3103,7 @@ function StudioFeedWorld({
 
   // ================================================================ RENDER
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-theme={uiTheme}>
       <canvas
         ref={canvasRef}
         className="game-canvas"
@@ -3156,6 +3162,14 @@ function StudioFeedWorld({
           </button>
           <button className="glass-pill icon-only" onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, muted: !s.settings.muted } }))} aria-label="Mute">
             {save.settings.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          </button>
+          <button
+            className="glass-pill icon-only"
+            onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, uiTheme: s.settings.uiTheme === "dark" ? "light" : "dark" } }))}
+            aria-label={uiTheme === "dark" ? "Switch to Light UI" : "Switch to Dark UI"}
+            title={uiTheme === "dark" ? "Switch to Light UI" : "Switch to Dark UI"}
+          >
+            {uiTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
           </button>
           <button className="glass-pill icon-only" onClick={() => setModal("settings")} aria-label="Settings"><Settings size={15} /></button>
         </div>
@@ -4247,6 +4261,11 @@ function StudioFeedWorld({
       {modal === "settings" && (
         <Modal title="Settings" icon={<Settings size={18} />} onClose={() => setModal(null)}>
           <div className="stack">
+            <label className="field-label">UI Theme</label>
+            <div className="chip-row">
+              <button className={"chip" + (uiTheme === "light" ? " active" : "")} onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, uiTheme: "light" } }))}>☀️ Light</button>
+              <button className={"chip" + (uiTheme === "dark" ? " active" : "")} onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, uiTheme: "dark" } }))}>🌙 Dark</button>
+            </div>
             <label className="field-label">Movement control</label>
             <div className="chip-row">
               <button className={"chip" + (controlMode === "tap" ? " active" : "")} onClick={() => setSave((s) => ({ ...s, settings: { ...s.settings, controlMode: "tap" } }))}>👆 Tap-to-Move</button>

@@ -2072,3 +2072,459 @@
   font-weight: 800 !important;
   text-shadow: none !important;
 }
+
+/* === STUDIOFEED DARK GRAY UI THEME === */
+/* Sleek neutral & charcoal shades of gray — zero neon purple */
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  --cel-ink: #f1f3f5;
+  --cel-ink-deep: #ffffff;
+  --cel-ink-muted: #b8bec8;
+  --cel-border: #454a54;
+  --cel-border-strong: #525864;
+  --cel-cream: #1c1e22;
+  --cel-cream-bright: #25282e;
+  --cel-parchment: #141518;
+  --cel-parchment-deep: #2f333a;
+  --cel-surface-top: #1f2228;
+  --cel-surface-bot: #17191d;
+  --cel-card-top: #262a31;
+  --cel-card-bot: #1d2026;
+  --cel-hover-top: #343942;
+  --cel-hover-bot: #292d35;
+  --cel-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --cel-panel-shadow: 0 4px 0 #0b0c0e, 0 12px 28px rgba(0, 0, 0, 0.6);
+  --cel-btn-shadow: 0 3px 0 #0b0c0e;
+  --cel-btn-shadow-active: 0 1px 0 #0b0c0e;
+  --cel-gold-top: #525864;
+  --cel-gold-bot: #3f444f;
+  --cel-sage-top: #4b525e;
+  --cel-sage-bot: #3a404a;
+  --cel-coral-top: #5c4242;
+  --cel-coral-bot: #473232;
+  --cel-sky-top: #4b525e;
+  --cel-sky-bot: #3a404a;
+  --cel-plum-top: #474d58;
+  --cel-plum-bot: #373c45;
+
+  --glass-bg: #1c1e22;
+  --glass-border: #454a54;
+  --glass-strong: #141518;
+  --text-main: #f1f3f5;
+  --text-dim: #b8bec8;
+  --text-muted: #b8bec8;
+  --accent: #d1d5db;
+  --accent-2: #9ca3af;
+}
+
+[data-theme="dark"] .modal-backdrop {
+  background: rgba(8, 9, 11, 0.72) !important;
+}
+
+/* ---------- Top HUD Pills, Likes, Stage Card, Banners, Toast ---------- */
+[data-theme="dark"] .glass-pill {
+  background: linear-gradient(180deg, var(--cel-card-top) 0%, var(--cel-card-bot) 100%) !important;
+  border-color: var(--cel-border) !important;
+  color: var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow) !important;
+}
+
+[data-theme="dark"] .glass-pill:hover {
+  background: linear-gradient(180deg, var(--cel-hover-top) 0%, var(--cel-hover-bot) 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+}
+
+[data-theme="dark"] .glass-pill.active,
+[data-theme="dark"] .glass-pill.active-pill {
+  background: linear-gradient(180deg, #4b525e 0%, #383e47 100%) !important;
+  border-color: #6b7280 !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+
+[data-theme="dark"] .likes-pill,
+[data-theme="dark"] .likes-inline,
+[data-theme="dark"] .cc-likes-badge {
+  background: linear-gradient(180deg, #2b2f37 0%, #20232a 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+  color: #f1f3f5 !important;
+  box-shadow: var(--cel-sheen), 0 2px 0 #0b0c0e !important;
+}
+
+[data-theme="dark"] .stage-card,
+[data-theme="dark"] .action-banner,
+[data-theme="dark"] .toast {
+  background: linear-gradient(180deg, var(--cel-surface-top) 0%, var(--cel-surface-bot) 100%) !important;
+  border-color: var(--cel-border) !important;
+  color: var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), var(--cel-panel-shadow) !important;
+}
+
+[data-theme="dark"] .progress-track {
+  background: #141518 !important;
+  border-color: var(--cel-border) !important;
+}
+
+/* ---------- Bottom HUD, Chat Bar, Emote Bar, Proximity Box ---------- */
+[data-theme="dark"] .bottom-hud-inner,
+[data-theme="dark"] .chat-drawer,
+[data-theme="dark"] .emote-bar,
+[data-theme="dark"] .social-actions-bar {
+  background: linear-gradient(180deg, #22252b 0%, #181a1f 100%) !important;
+  border-color: var(--cel-border) !important;
+  color: var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), var(--cel-panel-shadow) !important;
+}
+
+[data-theme="dark"] .chat-form {
+  background: #141518 !important;
+  border-color: var(--cel-border) !important;
+  color: var(--cel-ink) !important;
+}
+
+[data-theme="dark"] .chat-form input,
+[data-theme="dark"] .chat-input,
+[data-theme="dark"] .field-input,
+[data-theme="dark"] .ac-input,
+[data-theme="dark"] input[type="text"],
+[data-theme="dark"] input[type="email"],
+[data-theme="dark"] input[type="password"],
+[data-theme="dark"] input[type="search"],
+[data-theme="dark"] input[type="url"],
+[data-theme="dark"] textarea,
+[data-theme="dark"] select {
+  background: #2f333a !important;
+  border-color: var(--cel-border-strong) !important;
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+  color: #8f96a3 !important;
+}
+
+[data-theme="dark"] .chat-send-btn,
+[data-theme="dark"] .dm-send-btn {
+  background: linear-gradient(180deg, #4b525e 0%, #373c45 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .nav-btn,
+[data-theme="dark"] .emote-btn,
+[data-theme="dark"] .emote-pill,
+[data-theme="dark"] .social-action-btn {
+  background: linear-gradient(180deg, #2b2f37 0%, #21242b 100%) !important;
+  border-color: var(--cel-border) !important;
+  color: var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), var(--cel-btn-shadow) !important;
+}
+
+[data-theme="dark"] .nav-btn:hover,
+[data-theme="dark"] .emote-btn:hover,
+[data-theme="dark"] .emote-pill:hover,
+[data-theme="dark"] .social-action-btn:hover {
+  background: linear-gradient(180deg, #3b4049 0%, #2f333a 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+}
+
+[data-theme="dark"] .nav-btn.active {
+  background: linear-gradient(180deg, #4e5562 0%, #3a404a 100%) !important;
+  border-color: #717987 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .nav-badge {
+  border-color: #141518 !important;
+}
+
+/* ---------- Modals, Cards, Chips, Tabs, Buttons ---------- */
+[data-theme="dark"] .modal,
+[data-theme="dark"] .profile-card-modal,
+[data-theme="dark"] .login-gate-card,
+[data-theme="dark"] .sfn-card,
+[data-theme="dark"] .fc-window,
+[data-theme="dark"] .backpack-body {
+  background: linear-gradient(180deg, #1f2228 0%, #16181c 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+  color: var(--cel-ink) !important;
+  box-shadow: var(--cel-sheen), var(--cel-panel-shadow) !important;
+}
+
+[data-theme="dark"] .modal-head,
+[data-theme="dark"] .modal-header,
+[data-theme="dark"] .sfn-header,
+[data-theme="dark"] .fc-window-head,
+[data-theme="dark"] .backpack-flap {
+  background: linear-gradient(180deg, #272b32 0%, #1e2127 100%) !important;
+  border-bottom-color: var(--cel-border) !important;
+  border-color: var(--cel-border) !important;
+  color: var(--cel-ink) !important;
+}
+
+[data-theme="dark"] .modal-title,
+[data-theme="dark"] .sfn-title,
+[data-theme="dark"] .backpack-title,
+[data-theme="dark"] .card-title,
+[data-theme="dark"] .field-label {
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .modal-close,
+[data-theme="dark"] .sfn-close,
+[data-theme="dark"] .phone-close-btn,
+[data-theme="dark"] .phone-home-back-btn {
+  background: #2f333a !important;
+  border-color: var(--cel-border-strong) !important;
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .modal-close:hover,
+[data-theme="dark"] .sfn-close:hover,
+[data-theme="dark"] .phone-close-btn:hover {
+  background: #3b4049 !important;
+}
+
+[data-theme="dark"] .card-box,
+[data-theme="dark"] .list-row,
+[data-theme="dark"] .info-box,
+[data-theme="dark"] .settings-account-card,
+[data-theme="dark"] .toggle-row,
+[data-theme="dark"] .profile-stat-box,
+[data-theme="dark"] .feed-card,
+[data-theme="dark"] .founder-welcome-banner,
+[data-theme="dark"] .sfn-preview,
+[data-theme="dark"] .sfn-aura-bottom,
+[data-theme="dark"] .sfn-row,
+[data-theme="dark"] .sfn-list,
+[data-theme="dark"] .sfn-bottom,
+[data-theme="dark"] .sfn-map,
+[data-theme="dark"] .ac-profile-bar,
+[data-theme="dark"] .ac-part-box,
+[data-theme="dark"] .ac-color-box,
+[data-theme="dark"] .ac-shop-banner,
+[data-theme="dark"] .bp-inspector-card,
+[data-theme="dark"] .bp-color-customizer,
+[data-theme="dark"] .backpack-compartment,
+[data-theme="dark"] .bp-slot,
+[data-theme="dark"] .fc-banner,
+[data-theme="dark"] .fc-design-section,
+[data-theme="dark"] .fc-item-btn,
+[data-theme="dark"] .cc-hero,
+[data-theme="dark"] .cc-wrap {
+  background: linear-gradient(180deg, #262a31 0%, #1e2127 100%) !important;
+  border-color: var(--cel-border) !important;
+  color: var(--cel-ink) !important;
+}
+
+[data-theme="dark"] .sfn-row:hover,
+[data-theme="dark"] .bp-slot:hover,
+[data-theme="dark"] .fc-item-btn:hover {
+  background: linear-gradient(180deg, #343942 0%, #2a2e36 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+}
+
+[data-theme="dark"] .sfn-row.active,
+[data-theme="dark"] .bp-slot.active,
+[data-theme="dark"] .fc-item-btn.active {
+  background: linear-gradient(180deg, #434954 0%, #343942 100%) !important;
+  border-color: #7c8594 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .chip,
+[data-theme="dark"] .tab-btn,
+[data-theme="dark"] .btn-secondary,
+[data-theme="dark"] .ac-arrow-btn,
+[data-theme="dark"] .ac-turn-btn,
+[data-theme="dark"] .ac-secondary-pill,
+[data-theme="dark"] .fc-step-arrow,
+[data-theme="dark"] .sfn-share-btn,
+[data-theme="dark"] .sfn-profile-btn,
+[data-theme="dark"] .oauth-btn,
+[data-theme="dark"] .login-back-btn,
+[data-theme="dark"] .feed-visit-btn,
+[data-theme="dark"] .feed-genre-pill,
+[data-theme="dark"] .feed-dur-pill {
+  background: linear-gradient(180deg, #2f333a 0%, #25282e 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+  color: #f1f3f5 !important;
+  box-shadow: var(--cel-sheen), 0 2px 0 #0b0c0e !important;
+}
+
+[data-theme="dark"] .chip:hover,
+[data-theme="dark"] .tab-btn:hover,
+[data-theme="dark"] .btn-secondary:hover,
+[data-theme="dark"] .ac-arrow-btn:hover,
+[data-theme="dark"] .ac-turn-btn:hover {
+  background: linear-gradient(180deg, #3b4049 0%, #2f333a 100%) !important;
+  border-color: #6b7280 !important;
+}
+
+[data-theme="dark"] .chip.active,
+[data-theme="dark"] .tab-btn.active,
+[data-theme="dark"] .btn-primary,
+[data-theme="dark"] .ac-done-btn,
+[data-theme="dark"] .sfn-go,
+[data-theme="dark"] .sfn-go-btn,
+[data-theme="dark"] .fc-buy-btn,
+[data-theme="dark"] .ac-shop-banner-btn {
+  background: linear-gradient(180deg, #525864 0%, #3e434d 100%) !important;
+  border-color: #7c8594 !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+  box-shadow: var(--cel-sheen), 0 2px 0 #0b0c0e !important;
+}
+
+[data-theme="dark"] .btn-primary:hover,
+[data-theme="dark"] .ac-done-btn:hover,
+[data-theme="dark"] .sfn-go-btn:hover,
+[data-theme="dark"] .fc-buy-btn:hover {
+  background: linear-gradient(180deg, #606775 0%, #4b515d 100%) !important;
+}
+
+[data-theme="dark"] .btn-danger {
+  background: linear-gradient(180deg, #6e3b3b 0%, #522929 100%) !important;
+  border-color: #8f4f4f !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .sfn-tabs,
+[data-theme="dark"] .sfn-subtabs,
+[data-theme="dark"] .fc-tabs,
+[data-theme="dark"] .login-mode-tabs,
+[data-theme="dark"] .phone-style-switcher {
+  background: #141518 !important;
+  border-color: var(--cel-border) !important;
+}
+
+[data-theme="dark"] .ac-stage-turntable,
+[data-theme="dark"] .ac-stage-center,
+[data-theme="dark"] .fc-preview,
+[data-theme="dark"] .profile-avatar-frame {
+  background: radial-gradient(circle at 50% 40%, #2c3038 0%, #1c1e22 65%, #141518 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+}
+
+/* ---------- Smartphone & Phone Apps ---------- */
+[data-theme="dark"] .phone-frame {
+  background: #141518 !important;
+  border-color: var(--cel-border-strong) !important;
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .phone-screen,
+[data-theme="dark"] .phone-home-screen,
+[data-theme="dark"] .phone-app-body {
+  background: linear-gradient(180deg, #1c1e22 0%, #141518 100%) !important;
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .phone-status-bar,
+[data-theme="dark"] .phone-app-header {
+  background: #22252b !important;
+  border-bottom-color: var(--cel-border) !important;
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .phone-home-widget,
+[data-theme="dark"] .phone-socials-section,
+[data-theme="dark"] .phone-app-tile,
+[data-theme="dark"] .phone-widget-pill,
+[data-theme="dark"] .phone-socials-manage,
+[data-theme="dark"] .dm-bubble {
+  background: #25282e !important;
+  border-color: var(--cel-border) !important;
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .phone-app-tile:hover {
+  background: #343942 !important;
+}
+
+[data-theme="dark"] .phone-brand-title,
+[data-theme="dark"] .phone-open-app-title,
+[data-theme="dark"] .phone-home-big-clock,
+[data-theme="dark"] .phone-app-label,
+[data-theme="dark"] .phone-socials-title,
+[data-theme="dark"] .sfn-section-head,
+[data-theme="dark"] .sfn-row-name,
+[data-theme="dark"] .sfn-preview-name,
+[data-theme="dark"] .sfn-aura-name,
+[data-theme="dark"] .bp-slot-label,
+[data-theme="dark"] .bp-inspector-name,
+[data-theme="dark"] .bp-color-title,
+[data-theme="dark"] .cc-hero-title {
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .phone-home-date,
+[data-theme="dark"] .sfn-section-sub,
+[data-theme="dark"] .sfn-help,
+[data-theme="dark"] .sfn-preview-city,
+[data-theme="dark"] .sfn-preview-meta,
+[data-theme="dark"] .sfn-aura-where,
+[data-theme="dark"] .sfn-aura-stats,
+[data-theme="dark"] .backpack-subtitle,
+[data-theme="dark"] .bp-slot-num,
+[data-theme="dark"] .cc-hero-sub,
+[data-theme="dark"] .muted,
+[data-theme="dark"] .small.muted {
+  color: #b8bec8 !important;
+}
+
+/* ---------- Backpack Pockets / Handle / Badges ---------- */
+[data-theme="dark"] .backpack-handle,
+[data-theme="dark"] .backpack-side-pocket {
+  background: #25282e !important;
+  border-color: var(--cel-border-strong) !important;
+}
+
+[data-theme="dark"] .founder-badge,
+[data-theme="dark"] .hud-founder-tag {
+  background: #3b4049 !important;
+  border-color: #6b7280 !important;
+  color: #f1f3f5 !important;
+}
+
+/* ---------- Login Gate & Walkthrough Overlay ---------- */
+[data-theme="dark"] .login-gate {
+  background: radial-gradient(circle at 50% 35%, #23262d 0%, #141518 70%, #0d0e11 100%) !important;
+}
+
+[data-theme="dark"] .wt-card,
+[data-theme="dark"] .paint-panel {
+  background: linear-gradient(180deg, #25282e 0%, #1c1e22 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+  color: #f1f3f5 !important;
+}
+
+/* Modal card/body & Proximity Chat drawer dark gray polish */
+[data-theme="dark"] .modal-card,
+[data-theme="dark"] .modal-body {
+  background: linear-gradient(180deg, #1f2228 0%, #17191d 100%) !important;
+  border-color: var(--cel-border-strong) !important;
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .chat-drawer-head {
+  background: #25282e !important;
+  border-bottom-color: var(--cel-border) !important;
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .chat-drawer-head button {
+  color: #b8bec8 !important;
+}
+
+[data-theme="dark"] .chat-drawer-messages {
+  background: #181a1f !important;
+  color: #f1f3f5 !important;
+}
+
+[data-theme="dark"] .chat-msg,
+[data-theme="dark"] .chat-msg.system {
+  background: #25282e !important;
+  border-color: var(--cel-border) !important;
+  color: #e5e7eb !important;
+}

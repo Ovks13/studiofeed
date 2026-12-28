@@ -2129,10 +2129,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         cruise: { axis: "x", min: 10, max: 39, speed: 2.3, phase: 0.45 }
       });
 
-      buildCozyShopfront(g, 23.0, 0.0, -5.2, { title: "HARBOUR CAFÉ", wall: "#fff1e6", roof: "#0284c7", awningA: "#38bdf8", icon: "coffee" });
-      buildCozyShopfront(g, 28.4, 0.0, -5.2, { title: "GELATO", wall: "#fce7f3", roof: "#db2777", awningA: "#f472b6", icon: "star" });
-      addMountedSign(g, { title: "HARBOUR MARKET", sub: "FLOWERS • VINYL • CAFÉ", icon: "flower", style: "cozy" }, 15.2, 1.55, -0.75, 4.0, 1.05, "+z");
-      addMountedSign(g, { title: "BOOKS & CAFÉ", sub: "WATERFRONT PLAZA", icon: "book", style: "cozy" }, 34.2, 1.55, -0.75, 3.8, 1.05, "+z");
+      // Top/right harbour waterfront kept 100% open to the ocean (buildings removed from top/right)
 
       // Coastal chibi olive/deciduous trees, flowering bushes & planters
       buildChibiTree(g, 6.5, 0, 5.2, "olive", 0.95);
@@ -2210,9 +2207,16 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         cruise: { axis: "x", min: 10, max: 39, speed: 2.3, phase: 0.48 }
       });
 
-      buildCozyShopfront(g, 22.8, 0.0, -5.2, { title: "CAFÉ RIO", wall: "#fef08a", roof: "#047857", awningA: "#10b981", icon: "coffee" });
-      addMountedSign(g, { title: "SAMBA VINYL", sub: "CARNAVAL PLAZA", icon: "vinyl", style: "cozy" }, 15.0, 1.55, -0.75, 3.6, 1.0, "+z");
-      addMountedSign(g, { title: "AÇAÍ & MARKET", sub: "BOTAFOGO", icon: "flower", style: "cozy" }, 34.4, 1.55, -0.75, 3.8, 1.0, "+z");
+      // Open Copacabana seaside ocean along TOP (-z) & RIGHT (+x) — zero buildings blocking top/right!
+      const rioWaterMat = createStylizedWaterMaterial(getVenueWaterOptions("rio-carnival"));
+      const rioTopSea = new THREE.Mesh(new THREE.PlaneGeometry(220, 110), rioWaterMat);
+      rioTopSea.rotation.x = -Math.PI / 2;
+      rioTopSea.position.set(28, -0.18, -55);
+      g.add(rioTopSea);
+      const rioRightSea = new THREE.Mesh(new THREE.PlaneGeometry(110, 220), rioWaterMat);
+      rioRightSea.rotation.x = -Math.PI / 2;
+      rioRightSea.position.set(100, -0.18, 22);
+      g.add(rioRightSea);
 
       // Tropical Rio chibi palms, vibrant flowering bushes & blooming planters
       buildChibiTree(g, 6.5, 0, 5.2, "palm", 1.0);
@@ -2421,11 +2425,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
     }
 
     case "ibiza-superclub": {
-      buildIbizaDaltVila(g, 15.8, 0.0, -5.8);
-      buildCozyShopfront(g, 22.8, 0.0, -4.6, { title: "PLAYA CAFÉ", wall: "#fffaf0", roof: "#0ea5e9", awningA: "#38bdf8", icon: "coffee" });
-      buildCozyShopfront(g, 28.4, 0.0, -4.6, { title: "GELATO", wall: "#fff7ed", roof: "#f59e0b", awningA: "#fb923c", icon: "star" });
-      // ZERO street, ZERO van, ZERO shuttle!
-      addMountedSign(g, { title: "SURF & VINYL", sub: "IBIZA BOARDWALK", icon: "vinyl", style: "cozy" }, 34.5, 1.5, -0.75, 3.6, 1.0, "+z");
+      // Seaside open-ocean Ibiza beach: ZERO buildings, cafés, or signs on the top (-z) or right (+x)!
 
       // Mediterranean chibi palms, flowering bushes & terracotta planters
       buildChibiTree(g, 36.5, 0, 4.5, "palm", 1.0);
@@ -2438,13 +2438,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
     }
 
     case "miami-wynwood": {
-      buildMiamiArtDecoHotel(g, 16.0, 0.0, -4.8, "#fbcfe8", "#22d3ee", "CORAL HOTEL");
-      buildMiamiArtDecoHotel(g, 35.4, 0.0, -4.8, "#a5f3fc", "#f472b6", "PALM DECO");
-      buildCozyShopfront(g, 25.5, 0.0, -4.8, { title: "OCEAN CAFÉ", wall: "#fef3c7", roof: "#f472b6", awningA: "#22d3ee", signStyle: "neon", icon: "coffee" });
-      // ZERO street, ZERO convertible, ZERO van!
-      addNeonTube(g, 10.5, 0.85, -0.72, 12.0, "#f472b6", "x", 0.07);
-      addNeonTube(g, 39.5, 0.85, -0.72, 12.0, "#22d3ee", "x", 0.07);
-      addMountedSign(g, { title: "GELATO & VINYL", sub: "OCEAN COURTYARD", border: "#f472b6", glow: "#f472b6", icon: "vinyl", style: "neon" }, 15.2, 1.55, -0.75, 3.8, 1.0, "+z");
+      // Seaside open-ocean Miami Beach: ZERO buildings, hotels, cafés, or signs on the top (-z) or right (+x)!
 
       // Pastel Miami courtyard chibi palms, blooming bushes & potted flowers
       buildChibiTree(g, 23.5, 0, 4.5, "palm", 1.0);

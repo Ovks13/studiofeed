@@ -12,6 +12,14 @@ export type Direction8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
 export type CharacterAction = 'idle' | 'dance' | 'sit' | 'wave' | 'hop';
 export type EmoteId = 'heart' | 'heartbreak' | 'laugh' | 'wave' | 'dance' | 'hop' | 'shocked' | 'angry' | 'smirk' | 'sweat';
 export type VoteBadge = 'up' | 'down';
+export type UiTheme = 'light' | 'dark';
+export interface UserSettings {
+  controlMode: 'tap' | 'joystick';
+  showProximity: boolean;
+  muted: boolean;
+  phoneStyle?: 'iphone' | 'galaxy' | 'pixel';
+  uiTheme?: UiTheme;
+}
 
 export type VenueId =
   | 'the-hub'

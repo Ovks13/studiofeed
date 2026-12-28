@@ -295,7 +295,7 @@ export function buildVenueLayout(
         else if (y >= 2 && y <= 6 && x >= 10 && x <= 26) kind = "deck";
       } else if (venueId === "ibiza-superclub") {
         // Ibiza Beach Club: West boardwalk stage facing East toward poolside cabanas, open scenic ocean bay
-        if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27) || (x >= 1 && x <= 12 && y <= 8)) {
+        if (y <= 3 || x >= 43) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
         } else if (x >= 19 && x <= 27 && y >= 9 && y <= 20) kind = "dancefloor";
@@ -304,7 +304,7 @@ export function buildVenueLayout(
         else kind = "sand";
       } else if (venueId === "miami-wynwood") {
         // Miami Beach Courtyard: South mural terrace stage facing North into the pastel art courtyard!
-        if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27) || (x >= 1 && x <= 8 && y <= 8)) {
+        if (y <= 3 || x >= 43) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
         } else if (x >= 16 && x <= 27 && y >= 13 && y <= 20) kind = "dancefloor";
@@ -326,7 +326,7 @@ export function buildVenueLayout(
         else if ((x === 24 || x === 35) && y >= 6 && y <= 38) kind = "accent";
       } else if (venueId === "sydney-harbour-deck") {
         // Sydney Harbour Deck: East harbour-view stage facing West toward stepped timber lounges & pond
-        if (x >= 41) {
+        if (y <= 2 || x >= 41) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
         } else if (x >= 38 && x <= 40) kind = "deck";
@@ -340,10 +340,10 @@ export function buildVenueLayout(
         // Rio Carnival: South-East carnival promenade stage facing North across circular Copacabana mosaic plaza
         const dist = Math.hypot(x - 28.5, y - 14.5);
         if (dist <= 5.5) kind = "dancefloor";
-        else if (y >= 44) {
+        else if (y <= 3 || x >= 43) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
-        } else if (y >= 33 || x >= 43) kind = "sand";
+        } else if (y <= 7 || x >= 39 || y >= 35) kind = "sand";
         else if (y === 32 && x < 43) kind = "deck";
         else if (x >= 8 && x <= 20 && y >= 9 && y <= 24) kind = "deck";
       } else if (venueId === "las-vegas-strip") {

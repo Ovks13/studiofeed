@@ -1444,9 +1444,8 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
     tower(x, z, w, 4.6, top, i, ["+z", "+x"]);
     if (city === "nyc") {
       if (top >= 11) {
-        inkBox(root, w * 0.7, 2.4, 3.2, basic(pal.walls[i % pal.walls.length]), x, top + 1.3, z);
-        inkBox(root, w * 0.42, 2.0, 2.0, basic(pal.walls[i % pal.walls.length]), x, top + 3.4, z);
-        cyl(root, 0.06, 0.14, 3.2, basic(INK), x, top + 6.0, z, 6);
+        tower(x, z, w * 0.72, 3.4, top + 2.5, i + 21, ["+z", "+x"], top);
+        cyl(root, 0.06, 0.14, 3.6, basic(INK), x, top + 4.4, z, 6);
       }
       if (i % 2 === 1) waterTower(root, x + 0.6, top + 0.2, z);
     } else if (city === "tokyo") {
@@ -1477,7 +1476,7 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
   for (let i = 0; i < 11; i++) {
     const x = -18 + i * 7.6;
     const top = (city === "nyc" ? 15 : city === "tokyo" ? 13 : 9) + ((i * 5) % 7);
-    tower(x, -31.5 - (i % 2) * 2.5, 5.6, 5, top, i + 3, ["+z"], -58);
+    tower(x, -31.5 - (i % 2) * 2.5, 5.6, 5, top, i + 3, ["+z", "+x"], -58);
     if (city === "nyc" && i % 3 === 0) cyl(root, 0.06, 0.14, 4, basic(INK), x, top + 2.2, -31.5 - (i % 2) * 2.5, 6);
   }
 
@@ -1495,7 +1494,7 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
   for (let i = 0; i < 6; i++) {
     const z = -4 + i * 10;
     const top = -3.2 - (i % 3) * 1.1;
-    tower(68 + (i % 2) * 2, z, 7, 7.5, top, i + 11, ["-x", "+z"]);
+    tower(68 + (i % 2) * 2, z, 7, 7.5, top, i + 11, ["+x", "-x", "+z"]);
     if (city === "nyc") waterTower(root, 68 + (i % 2) * 2, top + 0.2, z);
     if (city === "tokyo") box(root, 1.2, 0.7, 0.9, basic("#cbd5e1"), 68.5 + (i % 2) * 2, top + 0.55, z + 1);
   }
@@ -1520,7 +1519,7 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
       b.position.set(x, y, -30);
       root.add(b);
     }
-    for (const bx of [-8, 28, 64]) inkBox(root, 1.2, 16, 1.2, basic("#2a2438"), bx, 8, -30);
+    // Windowless dark bridge pillars removed for clean windowed skyline
   }
 
   enrichRooftopCityscape(root, city);
@@ -1747,20 +1746,7 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
   // Right-side neighbors moved outward by buildRooftopCityscape so the skyscraper facade stays visible.
   neighbor(55.0, 54.5, 9, 9, -2.8, 4, "x+");
 
-  // ── 4. Rooftop Stairwell Penthouse (back-left corner) ──
-  const pent = new THREE.Group();
-  const pw = M(st.penthouse, { roughness: 0.84 });
-  box(pent, 4.2, 3.4, 3.6, pw, 0, 1.7, 0, true);
-  box(pent, 4.6, 0.28, 4.0, capMat, 0, 3.54, 0);
-  box(pent, 1.3, 2.3, 0.08, inkMat, 0.4, 1.15, 1.83);
-  box(pent, 1.1, 2.1, 0.04, GLOW(city === "tokyo" ? "#fbcfe8" : "#fcd9a0", 0.65), 0.4, 1.1, 1.88);
-  box(pent, 0.9, 0.6, 0.06, winLit, -1.25, 2.5, 1.83);
-  box(pent, 4.24, 0.22, 3.64, bandA, 0, 0.5, 0);
-  if (city === "tokyo") {
-    box(pent, 1.6, 1.0, 1.2, M("#cbd5e1", { metalness: 0.25 }), -1.0, 4.18, -0.6);
-  }
-  pent.position.set(3.2, 0, 2.4);
-  g.add(pent);
+  // ── 4. Clean Open NW Rooftop Corner (windowless stairwell penthouse removed) ──
 
   // ── 5. Signature Parapet Neon Signage + City-Specific Bar Edge Signage ──
   const addNeonBoard = (
@@ -2346,43 +2332,46 @@ function buildBeachOceanAndHorizon(g: THREE.Group, city: "ibiza" | "miami", inkM
     getVenueWaterOptions(city === "ibiza" ? "ibiza-superclub" : "miami-wynwood")
   );
 
-  // Outer ocean planes seamless with the back-left ocean cove
-  const backOcean = new THREE.Mesh(new THREE.PlaneGeometry(160, 70), oceanMat);
+  // Vast open ocean planes wrapping cleanly around the TOP (-z) AND RIGHT (+x) of the screen!
+  const backOcean = new THREE.Mesh(new THREE.PlaneGeometry(240, 120), oceanMat);
   backOcean.rotation.x = -Math.PI / 2;
-  backOcean.position.set(14, -0.18, -35.5);
+  backOcean.position.set(32, -0.18, -56.5);
   g.add(backOcean);
-  const leftOcean = new THREE.Mesh(new THREE.PlaneGeometry(70, 140), oceanMat);
-  leftOcean.rotation.x = -Math.PI / 2;
-  leftOcean.position.set(-35.5, -0.18, 20);
-  g.add(leftOcean);
+  const rightOcean = new THREE.Mesh(new THREE.PlaneGeometry(120, 240), oceanMat);
+  rightOcean.rotation.x = -Math.PI / 2;
+  rightOcean.position.set(102.5, -0.18, 22);
+  g.add(rightOcean);
 
-  // 2. Curved golden sandy beach & foaming whitecap surf right along the visible cove shoreline (x = 14.7, z = 0..6 & z = 5.7, x = 1..15)!
+  // 2. Golden sandy shoreline & foaming whitecap surf along the TOP (z = 3.5) and RIGHT (x = 42.5) ocean edges!
   const wetSand = M(isIbiza ? "#c8ab74" : "#d8b477", { roughness: 0.58 });
   const foamMat = new THREE.MeshBasicMaterial({ color: "#f0fdff", transparent: true, opacity: 0.9 });
-  box(g, 0.95, 0.04, 9.6, wetSand, 15.0, 0.006, 4.2);
-  box(g, 15.2, 0.04, 0.95, wetSand, 7.6, 0.006, 9.0);
-  for (let i = 0; i < 22; i++) {
-    const fz = -0.2 + i * 0.43;
-    const f = new THREE.Mesh(new THREE.SphereGeometry(0.26 + (i % 3) * 0.06, 8, 6), foamMat);
-    f.scale.set(0.65, 0.1, 1.8);
-    f.position.set(14.55 + Math.sin(i * 1.4) * 0.18, -0.02, fz);
-    g.add(f);
-  }
-  for (let i = 0; i < 24; i++) {
-    const fx = 1.0 + i * 0.58;
+  box(g, 43.0, 0.04, 0.95, wetSand, 21.5, 0.006, 4.0);
+  box(g, 0.95, 0.04, 46.0, wetSand, 42.0, 0.006, 26.5);
+  for (let i = 0; i < 48; i++) {
+    const fx = 0.2 + i * 0.89;
     const f = new THREE.Mesh(new THREE.SphereGeometry(0.26 + (i % 3) * 0.06, 8, 6), foamMat);
     f.scale.set(1.8, 0.1, 0.65);
-    f.position.set(fx, -0.02, 8.55 + Math.sin(i * 1.3) * 0.18);
+    f.position.set(fx, -0.02, 3.55 + Math.sin(i * 1.3) * 0.18);
     g.add(f);
   }
-  // Gentle rolling offshore wave crest lines across the visible bay
-  for (const [wx, wz, len] of [[12.6, 6.2, 7.5], [10.8, 4.2, 9.5], [9.2, 2.2, 11.5]] as [number, number, number][]) {
+  for (let i = 0; i < 48; i++) {
+    const fz = 3.8 + i * 0.94;
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.26 + (i % 3) * 0.06, 8, 6), foamMat);
+    f.scale.set(0.65, 0.1, 1.8);
+    f.position.set(42.55 + Math.sin(i * 1.4) * 0.18, -0.02, fz);
+    g.add(f);
+  }
+  // Gentle rolling offshore wave crest lines across the TOP (-z) and RIGHT (+x) ocean
+  for (const [wx, wz, len, rotZ] of [
+    [18, 1.2, 16, 0], [34, -2.5, 18, 0], [22, -7.5, 22, 0],
+    [45.5, 14, 16, Math.PI / 2], [49.5, 26, 18, Math.PI / 2], [54.0, 18, 20, Math.PI / 2]
+  ] as [number, number, number, number][]) {
     const wave = new THREE.Mesh(
-      new THREE.PlaneGeometry(len, 0.22),
+      new THREE.PlaneGeometry(len, 0.24),
       new THREE.MeshBasicMaterial({ color: isIbiza ? "#bae6fd" : "#f0fdff", transparent: true, opacity: 0.62 })
     );
     wave.rotation.x = -Math.PI / 2;
-    wave.rotation.z = -Math.PI / 4;
+    wave.rotation.z = rotZ;
     wave.position.set(wx, -0.03, wz);
     g.add(wave);
   }
@@ -2469,41 +2458,29 @@ function buildBeachOceanAndHorizon(g: THREE.Group, city: "ibiza" | "miami", inkM
 
   const horizonTex = new THREE.CanvasTexture(hc);
   horizonTex.colorSpace = THREE.SRGBColorSpace;
-  const horizonWall = new THREE.Mesh(
-    new THREE.PlaneGeometry(22, 6.2),
-    new THREE.MeshBasicMaterial({ map: horizonTex, side: THREE.DoubleSide })
-  );
-  // Positioned across the back of the visible upper-left bay at (11.4, 1.35, 3.8) so the sunset sky, sun & horizon line frame cleanly below the top HUD!
-  horizonWall.position.set(11.4, 1.35, 3.8);
-  horizonWall.rotation.y = Math.PI / 4;
-  g.add(horizonWall);
-
-  // Secondary matching horizon extension further right behind the stage
+  // Wide sunlit sunset ocean horizon behind the TOP (-z) ocean!
   const backHorizon = new THREE.Mesh(
-    new THREE.PlaneGeometry(54, 18),
+    new THREE.PlaneGeometry(160, 42),
     new THREE.MeshBasicMaterial({ map: horizonTex, side: THREE.DoubleSide })
   );
-  backHorizon.position.set(28, 5.6, -16);
+  backHorizon.position.set(28, 12.5, -42);
   g.add(backHorizon);
 
-  // 4. Illustrated Luxury Yacht & Coastal Sailboat floating RIGHT BETWEEN the sandy beach shoreline & the ocean horizon!
-  // Positioned at (x = 11.2, z = 1.6) so it sits dead-center on the visible turquoise/indigo bay in the default 1280x800 frame!
+  // 4. Illustrated Luxury Yachts & Coastal Sailboats cruising in the open TOP (-z) & RIGHT (+x) ocean!
   if (isIbiza) {
-    // Primary glowing illustrated luxury superyacht right in the visible bay between shoreline & horizon!
-    buildLuxuryYacht(g, 13.1, 6.2, Math.PI / 4 + 0.08, 0.34, inkMat, true);
-    // Second distant yacht out near the right horizon
-    buildLuxuryYacht(g, 34.5, -10.5, -0.22, 0.85, inkMat, true);
+    buildLuxuryYacht(g, 24.0, -6.5, 0.12, 0.65, inkMat, true);
+    buildLuxuryYacht(g, 49.0, 14.0, Math.PI / 2 - 0.15, 0.62, inkMat, true);
+    buildCoastalSailboat(g, 12.0, -5.0, 0.25, 0.55, "#38bdf8", "#ffffff", inkMat);
   } else {
-    // Miami Beach: Sleek illustrated cruiser yacht + colorful coral/turquoise sailboat right in the visible bay!
-    buildLuxuryYacht(g, 13.2, 5.9, Math.PI / 4 + 0.08, 0.32, inkMat, false);
-    buildCoastalSailboat(g, 11.6, 7.8, Math.PI / 4 - 0.06, 0.38, "#f472b6", "#22d3ee", inkMat);
+    buildLuxuryYacht(g, 25.0, -6.2, 0.1, 0.62, inkMat, false);
+    buildCoastalSailboat(g, 14.0, -4.2, 0.22, 0.58, "#f472b6", "#22d3ee", inkMat);
+    buildCoastalSailboat(g, 48.5, 16.5, Math.PI / 2 - 0.1, 0.55, "#fde047", "#f472b6", inkMat);
   }
 
-  // Shoreline palms framing the sandy edges WITHOUT blocking the yacht or sunset horizon!
+  // Shoreline palms framing the left/inner sandy edges WITHOUT blocking the open top/right ocean!
   const shorePalms: [number, number, number][] = [
-    [17.4, 5.2, 0.92],
     [9.2, 10.6, 1.02],
-    [35.2, -1.5, 1.1]
+    [12.4, 5.6, 0.92]
   ];
   for (const [px, pz, s] of shorePalms) {
     const p = palmTree(s, isIbiza ? "#2f9e57" : "#34a853");
@@ -2554,11 +2531,8 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
       grp.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
       g.add(grp);
     };
-    // Sleek glass ocean-rail right along the cove deck edge overlooking the yacht & ocean horizon!
-    glassOceanRail(15.6, 0.2, 15.6, 9.4, true);
-    glassOceanRail(8.0, 9.4, 15.6, 9.4, false);
-    glassOceanRail(31.8, -0.55, 49.5, -0.55, false);
-    glassOceanRail(49.55, -0.5, 49.55, 49.5, false);
+    // Low sleek glass boardwalk edge strictly on the left/south deck — TOP & RIGHT stay completely open to the ocean!
+    glassOceanRail(8.0, 24.5, 15.6, 24.5, false);
   } else {
     // Miami Beach: Low sunlit driftwood/timber coastal boardwalk posts & rope railing framing the sandy beach
     const postMat = M("#8c5a32", { roughness: 0.82 });
@@ -2578,9 +2552,8 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
       box(g, horiz ? len : 0.055, 0.055, horiz ? 0.055 : len, ropeMat, (x0 + x1) / 2, 0.82, (z0 + z1) / 2);
       box(g, horiz ? len : 0.055, 0.055, horiz ? 0.055 : len, ropeMat, (x0 + x1) / 2, 0.48, (z0 + z1) / 2);
     };
-    ropeRun(-0.4, -0.55, 17.4, -0.55);
-    ropeRun(31.8, -0.55, 49.4, -0.55);
-    ropeRun(49.4, -0.5, 49.4, 42.0);
+    // Low coastal rope accent strictly on the bottom-left boardwalk — TOP & RIGHT stay completely open to the ocean!
+    ropeRun(4.0, 44.5, 22.0, 44.5);
   }
 
   // Front-left foaming ocean shoreline inside the 50x50 venue corner (+z & -x lower edge)
@@ -2679,30 +2652,7 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
   dancePad.receiveShadow = true;
   g.add(dancePad);
 
-  // ── 4. Beach Stage Coastal Truss Frame (kept strictly BEHIND the stage so booth/screens/speakers stay 100% clear!) ──
-  const stageFrame = new THREE.Group();
-  const frameMat = isIbiza ? M("#334155", { metalness: 0.55, roughness: 0.35 }) : M("#b97a45", { roughness: 0.7 });
-  for (const [px, pz] of [[17.6, -1.2], [31.9, -1.2]]) {
-    box(stageFrame, 0.34, 5.4, 0.34, frameMat, px, 2.7, pz, true);
-    box(stageFrame, 0.42, 0.14, 0.42, inkMat, px, 0.08, pz);
-  }
-  box(stageFrame, 14.8, 0.28, 0.28, frameMat, 24.75, 5.3, -1.2);
-  box(stageFrame, 14.9, 0.09, 0.09, GLOW(isIbiza ? "#e879f9" : "#22d3ee", 1.55), 24.75, 5.14, -1.04);
-  box(stageFrame, 14.9, 0.09, 0.09, GLOW(isIbiza ? "#22d3ee" : "#f472b6", 1.45), 24.75, 5.46, -1.04);
-  // Overhead stage festival spotlights along the top truss bar (Ref 01 & 05)
-  for (let i = 0; i < 6; i++) {
-    const lx = 19.2 + i * 2.2;
-    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.26, 8), inkMat);
-    can.position.set(lx, 5.05, -1.02);
-    stageFrame.add(can);
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.13, 8, 6),
-      GLOW(i % 2 === 0 ? (isIbiza ? "#e879f9" : "#22d3ee") : (isIbiza ? "#22d3ee" : "#f472b6"), 1.8)
-    );
-    bulb.position.set(lx, 4.92, -0.96);
-    stageFrame.add(bulb);
-  }
-  g.add(stageFrame);
+  // ── 4. Open Ocean Horizon (legacy north truss frame removed so top/right ocean stays 100% unobstructed) ──
 
   // Ibiza signature white coastal VIP terrace pavilion to the left of the stage (Ref 01!)
   if (isIbiza) {
@@ -2718,7 +2668,7 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
     box(pav, 5.4, 0.16, 3.8, whiteMat, 0, 3.18, 0);
     box(pav, 5.45, 0.08, 0.08, GLOW("#e879f9", 1.5), 0, 3.06, 1.92);
     box(pav, 5.45, 0.08, 0.08, GLOW("#22d3ee", 1.4), 0, 3.06, -1.92);
-    pav.position.set(36.8, 0, 3.8);
+    pav.position.set(8.0, 0, 34.5);
     g.add(pav);
   }
 
@@ -2825,8 +2775,8 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
 
   // ── 8. Original Beach Refreshment Kiosk, Palms with Uplights & Signature Coastal Accent ──
   const k = refreshmentKiosk(st.kioskBody, st.kioskRoof, st.kioskTitle, st.kioskSub, st.kioskFg);
-  k.position.set(42.0, 0, 9.5);
-  k.rotation.y = -0.6;
+  k.position.set(8.5, 0, 27.0);
+  k.rotation.y = Math.PI / 2;
   g.add(k);
 
   for (const [px, pz, s] of [
@@ -2855,9 +2805,11 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
     sub: isIbiza ? "COASTAL DECK & BONFIRE" : "CORAL BEACH LOUNGE",
     subFg: isIbiza ? "#67e8f9" : "#fde68a"
   });
-  sign.position.set(36.2, 2.55, -0.35);
+  // Placed on the left boardwalk so the top/right ocean stays 100% open
+  sign.position.set(6.5, 2.55, 22.5);
+  sign.rotation.y = Math.PI / 2;
   g.add(sign);
-  for (const sx of [34.1, 38.3]) cyl(g, 0.07, 0.08, 2.1, inkMat, sx, 1.05, -0.38, 8);
+  for (const sz of [20.4, 24.6]) cyl(g, 0.07, 0.08, 2.1, inkMat, 6.45, 1.05, sz, 8);
 
   if (!isIbiza) {
     // Miami Beach pastel Art Deco lifeguard tower on the right sandy shore
@@ -3002,14 +2954,19 @@ function buildOutdoor(g: THREE.Group, city: "bangkok" | "sydney") {
       g.add(s);
     }
   } else {
-    // Sydney open-air Harbour Deck: coastal timber boardwalk, sails & sandstone planters
-    const water = new THREE.MeshStandardMaterial({ color: "#0c4a6e", emissive: "#0369a1", emissiveIntensity: 0.3, roughness: 0.12, metalness: 0.45, transparent: true, opacity: 0.92 });
-    box(g, 60, 0.2, 8, water, 24.5, -0.25, 54.5);
-    const shimmer = GLOW("#e0f2fe", 0.5);
-    for (let i = 0; i < 40; i++) box(g, 0.8 + (i % 3) * 0.4, 0.02, 0.08, shimmer, -2 + ((i * 7.3) % 56), -0.13, 51.5 + ((i * 3.1) % 6));
+    // Sydney open-air Harbour Deck: vast animated ocean along TOP (-z) & RIGHT (+x) of screen!
+    const water = createStylizedWaterMaterial(getVenueWaterOptions("sydney-harbour-deck"));
+    const sydTopOcean = new THREE.Mesh(new THREE.PlaneGeometry(220, 110), water);
+    sydTopOcean.rotation.x = -Math.PI / 2;
+    sydTopOcean.position.set(28, -0.18, -54.5);
+    g.add(sydTopOcean);
+    const sydRightOcean = new THREE.Mesh(new THREE.PlaneGeometry(110, 220), water);
+    sydRightOcean.rotation.x = -Math.PI / 2;
+    sydRightOcean.position.set(96.5, -0.18, 22);
+    g.add(sydRightOcean);
 
-    // sailboat silhouettes
-    for (const [bx, bz, s] of [[10, 54, 1], [30, 55, 0.8], [42, 53.5, 1.1]] as [number, number, number][]) {
+    // sailboat silhouettes cruising on the open TOP (-z) and RIGHT (+x) harbour waters
+    for (const [bx, bz, s] of [[14, -7, 1.0], [32, -9, 0.85], [47, 12, 1.05], [51, 28, 0.9]] as [number, number, number][]) {
       const b = new THREE.Group();
       box(b, 2.4 * s, 0.4 * s, 0.8 * s, M("#f8fafc"), 0, 0, 0);
       cyl(b, 0.04, 0.04, 3.2 * s, M("#475569"), 0, 1.6 * s, 0, 6);
