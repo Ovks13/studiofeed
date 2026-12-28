@@ -31,6 +31,7 @@ import {
 } from "./SpriteAssetLoader";
 import { VENUE_CULTURE, buildVenueCultureLandmarks, makeVenueFloorTexture } from "./VenueCultureBuilder";
 import { buildVenueArchetype } from "./VenueArchetypeBuilder";
+import { buildVenueWorldDecor } from "./VenueWorldDecorBuilder";
 import { stylizeGroupToIllustratedCel } from "./IllustratedCelStyle";
 
 const FURN_BY_ID = new Map<string, FurnitureItem>(FURNITURE_CATALOG.map((f) => [f.id, f]));
@@ -980,6 +981,7 @@ export class ThreeSceneRenderer {
       if (venue) {
         this.roomGroup.add(buildVenueCultureLandmarks(venue.id));
         this.roomGroup.add(buildVenueArchetype(venue.id));
+        this.roomGroup.add(buildVenueWorldDecor(venue.id));
       }
       this.accentLight1.position.set(scx, STAGE_Y + 3.4, 2.5);
       this.accentLight2.position.set(scx + 5, STAGE_Y + 3.0, 5.5);
@@ -1534,6 +1536,16 @@ export class ThreeSceneRenderer {
         const ph = (obj.userData.phase as number) ?? 0;
         obj.position.y = baseY + Math.sin(opts.time * 1.15 + ph) * 0.08;
         obj.rotation.z = Math.sin(opts.time * 0.85 + ph) * 0.024;
+      }
+      if (obj.userData && obj.userData.cruise) {
+        const c = obj.userData.cruise as { axis: "x" | "z"; min: number; max: number; speed: number; phase: number };
+        const span = c.max - c.min;
+        if (span > 0.1) {
+          const raw = ((opts.time * Math.abs(c.speed) + c.phase * span) % span + span) % span;
+          const pos = c.speed >= 0 ? c.min + raw : c.max - raw;
+          if (c.axis === "x") obj.position.x = pos;
+          else obj.position.z = pos;
+        }
       }
     });
 

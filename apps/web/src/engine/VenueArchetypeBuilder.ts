@@ -876,14 +876,9 @@ function rooftopBillboard(g: THREE.Group, def: ShopDef, x: number, y: number, z:
   const [ox, oz] = faceOffset(face, 0, 0.12);
   p.position.set(x + ox, cy, z + oz);
   g.add(p);
-  // mirrored-UV copy on the reverse side so the board reads correctly from either side
-  const backTex = tex.clone();
-  backTex.wrapS = THREE.RepeatWrapping;
-  backTex.repeat.x = -1;
-  backTex.offset.x = 1;
-  backTex.needsUpdate = true;
+  // Non-flipped copy on the reverse face: PlaneGeometry rotated 180 deg already reads left-to-right!
   const backFace: Face = face === "+z" ? "-z" : face === "-z" ? "+z" : face === "+x" ? "-x" : "+x";
-  const pb = facePlane(backTex, w, h, backFace);
+  const pb = facePlane(tex, w, h, backFace);
   const [bx, bz] = faceOffset(face, 0, -0.12);
   pb.position.set(x + bx, cy, z + bz);
   g.add(pb);
@@ -1344,15 +1339,15 @@ function enrichRooftopCityscape(root: THREE.Group, city: CityId) {
   // ── Shop billboards standing on the venue deck itself, along the back glass railing, facing the guests ──
   {
     const venueBoards: [number, number, number, Face][] = city === "tokyo"
-      ? [[16.4, 1.0, 0, "-z"], [45.6, 1.0, 4, "-z"]]
+      ? [[16.4, 1.0, 0, "+z"], [45.6, 1.0, 4, "+z"]]
       : city === "nyc"
-        ? [[16.6, 1.0, 1, "-z"], [45.6, 1.0, 4, "-z"]]
-        : [[16.4, 1.0, 0, "-z"], [45.6, 1.0, 5, "-z"]];
+        ? [[16.6, 1.0, 1, "+z"], [45.6, 1.0, 4, "+z"]]
+        : [[16.4, 1.0, 0, "+z"], [45.6, 1.0, 5, "+z"]];
     for (const [x, z, si, face] of venueBoards) {
       rooftopBillboard(root, S(si), x, 0.05, z, face, 4.6, 1.55, 1.35);
     }
-    // side-railing shop board on the left glass railing, facing into the deck
-    rooftopBillboard(root, S(city === "tokyo" ? 2 : city === "nyc" ? 2 : 1), 1.0, 0.05, 24.5, "-x", 4.2, 1.45, 1.3);
+    // side-railing shop board on the left glass railing, facing into the deck (+x toward camera)
+    rooftopBillboard(root, S(city === "tokyo" ? 2 : city === "nyc" ? 2 : 1), 1.0, 0.05, 24.5, "+x", 4.2, 1.45, 1.3);
   }
 
   // NYC classic wooden rooftop water towers on neighboring Manhattan rooftops (visible in the back skyline)
@@ -1810,7 +1805,7 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
   if (city === "tokyo") {
     // Vibrant multi-panel Japanese-inspired neon bar signage along the back-right & east bar edge (Ref 02 & 04)
     addNeonBoard("東京サウンド", "SHIBUYA ROOFTOP BAR", "#22d3ee", "#22d3ee", 36.8, 0.55, -0.55, 0, 5.2, 1.55);
-    addNeonBoard("屋上バー • LIVE", "TOKYO NIGHTS", "#f43f5e", "#f43f5e", 42.6, 0.4, 15.8, -Math.PI / 2, 4.4, 1.35);
+    addNeonBoard("屋上バー • LIVE", "TOKYO NIGHTS", "#f43f5e", "#f43f5e", 42.6, 0.4, 15.8, 0, 4.4, 1.35);
     addNeonBoard("渋谷ラウンジ", "IZAKAYA DECK", "#fbbf24", "#f59e0b", 6.4, 0.4, 14.0, Math.PI / 2, 4.4, 1.35);
   } else if (city === "nyc") {
     // Sleek Midtown rooftop bar signage + warm cove-lit bar canopies (Ref 01 & 07)
