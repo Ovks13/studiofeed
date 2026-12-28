@@ -1,0 +1,173 @@
+{
+  "canvas": [
+    512,
+    512
+  ],
+  "ink": "#2e1c14",
+  "eyeInk": "#21140f",
+  "strokeWidth": 5.4,
+  "shadowBand": "#dcd2ca",
+  "background": "#faf3e0",
+  "views": [
+    "front",
+    "back",
+    "sit-front"
+  ],
+  "mirror": "front and back are slight 3/4 views facing right; mirror horizontally for the left-facing directions",
+  "anchors": {
+    "centerX": 256,
+    "feetBaseline": 476,
+    "headCenter": [
+      256,
+      158
+    ],
+    "headTop": 78,
+    "chinY": 236,
+    "earLeft": [
+      158,
+      172
+    ],
+    "earRight": [
+      354,
+      172
+    ],
+    "neckSeamY": 234,
+    "shoulderY": 236,
+    "waistSeamY": 344,
+    "hipY": 356,
+    "ankleY": 444,
+    "sitCushionBaseline": 412,
+    "sitFeetBaseline": 476
+  },
+  "layerOrder": [
+    "hair-back",
+    "torso",
+    "shoes",
+    "bottoms",
+    "tops",
+    "accessory-behind",
+    "head",
+    "face",
+    "hair-front",
+    "glasses",
+    "hat",
+    "accessory-front"
+  ],
+  "layerOrderBack": [
+    "torso",
+    "shoes",
+    "bottoms",
+    "tops",
+    "head",
+    "hair-back",
+    "hat"
+  ],
+  "backViewHairOrder": "On the back view, composite hair-*-back after the body so the hair covers the skull. On front and sit-front, hair-*-back stays behind the body so the ears peek out.",
+  "tint": "Multiply shade RGB by the chosen hex. White becomes the flat base color and #dcd2ca becomes the warm cel shadow. Then composite accent (fixed colors) and ink on top.",
+  "naming": {
+    "tintable": "<id>-<view>-shade.png plus <id>-<view>-ink.png",
+    "hair": "<id>-<view>-back-shade.png / -back-ink.png and <id>-<view>-front-shade.png / -front-ink.png",
+    "faces": "<id>-<view>.png (front and sit-front only; not tinted)",
+    "accent": "<id>-<view>-accent.png when a piece has fixed cream/white parts (inner tee, stripes, soles, ankle socks)"
+  },
+  "starterIds": {
+    "hair": {
+      "male": [
+        "french-crop",
+        "slick-undercut",
+        "wavy-curtains",
+        "medium-flow",
+        "textured-crop"
+      ],
+      "female": [
+        "top-bun",
+        "space-buns",
+        "twin-braids",
+        "high-ponytail",
+        "blunt-bob"
+      ]
+    },
+    "faces": {
+      "male": [
+        "friendly",
+        "happy",
+        "smirk",
+        "surprised",
+        "sleepy"
+      ],
+      "female": [
+        "cheerful",
+        "wink",
+        "cat-smile",
+        "heart-eyes",
+        "tongue-out"
+      ],
+      "extra": [
+        "starry"
+      ]
+    },
+    "tops": {
+      "male": [
+        "tee",
+        "hoodie",
+        "bomber",
+        "buttondown",
+        "rugby"
+      ],
+      "female": [
+        "tee",
+        "hoodie",
+        "cropped",
+        "sweater",
+        "turtleneck"
+      ],
+      "compositeExtras": [
+        "puffer",
+        "zip-hoodie"
+      ]
+    },
+    "bottoms": {
+      "male": [
+        "jeans",
+        "joggers",
+        "cargo",
+        "baggy",
+        "trousers"
+      ],
+      "female": [
+        "skirt",
+        "shorts",
+        "jeans",
+        "joggers",
+        "overall-skirt"
+      ]
+    },
+    "shoes": {
+      "male": [
+        "sneakers",
+        "hightops",
+        "skate",
+        "chelsea",
+        "runners"
+      ],
+      "female": [
+        "runners",
+        "slides",
+        "sneakers",
+        "loafers",
+        "platform"
+      ]
+    },
+    "hats": [
+      "cap",
+      "beanie",
+      "backwards-snapback"
+    ],
+    "glasses": [
+      "round-wire"
+    ],
+    "accessories": [
+      "crossbody-bag"
+    ]
+  }
+}

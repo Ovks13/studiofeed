@@ -669,6 +669,14 @@ export type JewelryId =
   | 'none'
   | 'gold-chain'
   | 'silver-chain'
+  | 'gold-bracelet'
+  | 'silver-bracelet'
+  | 'gold-watch'
+  | 'silver-watch'
+  | 'black-sports-watch'
+  | 'white-sports-watch'
+  | 'gold-earrings'
+  | 'silver-earrings'
   | 'pearl-necklace'
   | 'hoop-earrings'
   | 'gold-studs'
@@ -941,13 +949,21 @@ export const FACIAL_HAIR_STYLES: { id: FacialHairId; label: string }[] = [
 
 export const JEWELRY_CATALOG: AccessoryCatalogOption<JewelryId>[] = [
   { id: 'none', label: 'None', priceLikes: 0, styleTag: 'Minimal', previewColor: '#94a3b8' },
+  { id: 'gold-chain', label: 'Gold Chain', priceLikes: 45, styleTag: 'Necklace', previewColor: '#e6b44a' },
+  { id: 'silver-chain', label: 'Silver Chain', priceLikes: 35, styleTag: 'Necklace', previewColor: '#d8e0ea' },
+  { id: 'gold-bracelet', label: 'Gold Bracelet', priceLikes: 30, styleTag: 'Bracelet', previewColor: '#e6b44a' },
+  { id: 'silver-bracelet', label: 'Silver Bracelet', priceLikes: 25, styleTag: 'Bracelet', previewColor: '#d8e0ea' },
+  { id: 'gold-watch', label: 'Gold Watch', priceLikes: 55, styleTag: 'Watch', previewColor: '#e6b44a' },
+  { id: 'silver-watch', label: 'Silver Watch', priceLikes: 45, styleTag: 'Watch', previewColor: '#d8e0ea' },
+  { id: 'black-sports-watch', label: 'Black Sports Watch', priceLikes: 30, styleTag: 'Sports Watch', previewColor: '#23262d' },
+  { id: 'white-sports-watch', label: 'White Sports Watch', priceLikes: 30, styleTag: 'Sports Watch', previewColor: '#f4f2ec' },
+  { id: 'gold-earrings', label: 'Gold Earrings', priceLikes: 35, styleTag: 'Earrings', previewColor: '#e6b44a' },
+  { id: 'silver-earrings', label: 'Silver Earrings', priceLikes: 30, styleTag: 'Earrings', previewColor: '#d8e0ea' },
   { id: 'gold-studs', label: 'Gold Studs', priceLikes: 0, styleTag: 'Starter', previewColor: '#f59e0b' },
   { id: 'watch', label: 'Wrist Watch', priceLikes: 0, styleTag: 'Starter', previewColor: '#cbd5e1' },
-  { id: 'silver-chain', label: 'Silver Chain', priceLikes: 25, styleTag: 'Streetwear', previewColor: '#e2e8f0' },
   { id: 'hoop-earrings', label: 'Hoop Earrings', priceLikes: 35, styleTag: 'Classic', previewColor: '#fbbf24' },
   { id: 'crossbody-bag', label: 'Crossbody Sling Bag', priceLikes: 45, styleTag: 'Streetwear', previewColor: '#8a5a3b' },
   { id: 'cozy-scarf', label: 'Cozy Scarf', priceLikes: 40, styleTag: 'Cozy', previewColor: '#c9705a' },
-  { id: 'gold-chain', label: 'Gold Chain', priceLikes: 55, styleTag: 'Studio Bling', previewColor: '#f59e0b' },
   { id: 'pearl-necklace', label: 'Pearl Necklace', priceLikes: 70, styleTag: 'Runway', previewColor: '#fef3c7' },
   { id: 'chain-watch', label: 'Chain & Watch', priceLikes: 90, styleTag: 'VIP Set', previewColor: '#eab308' },
   { id: 'layered-chain', label: 'Layered Chains', priceLikes: 120, styleTag: 'Headliner', previewColor: '#fbbf24' }

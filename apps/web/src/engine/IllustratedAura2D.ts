@@ -18,6 +18,9 @@ import {
   shade
 } from "./IllustratedAuraColor";
 import { drawIllustratedHairBack, drawIllustratedHairFront } from "./IllustratedAuraHair";
+import { drawPaperdollAura, getPaperdollAssetVersion, preloadPaperdollCore } from "./AuraPaperdoll";
+
+preloadPaperdollCore();
 
 export const AURA_LOGICAL_W = 220;
 export const AURA_LOGICAL_H = 240;
@@ -2863,6 +2866,15 @@ export function drawIllustratedAura(
   pose: AuraPoseState
 ) {
   const { view, mirror } = direction8ToViewSpec(facing);
+  if (drawPaperdollAura(ctx, avatar, facing, pose)) {
+    if (pose.isAtStudioPc) {
+      ctx.save();
+      if (mirror) ctx.scale(-1, 1);
+      drawStudioPcHeadphones(ctx, view, 0, -144, 52, 42);
+      ctx.restore();
+    }
+    return;
+  }
   const isFemale = avatar.gender === "female";
   const wScale =
     avatar.bodySize === "slim" ? 0.92 :
@@ -3008,7 +3020,8 @@ export function getCachedAuraSprite(
     "#" + pose.action +
     "#" + (pose.moving ? "m" : "s") +
     "#" + pose.frame +
-    "#" + pixelScale;
+    "#" + pixelScale +
+    "#pd" + getPaperdollAssetVersion();
 
   const existing = spriteCache.get(key);
   if (existing) {

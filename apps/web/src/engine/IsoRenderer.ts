@@ -22,6 +22,7 @@ import { SceneLayout, VenueProp } from "../data/WorldLayouts";
 import { drawChibiCharacter } from "./ChibiCharacter";
 import { drawIllustratedAura } from "./IllustratedAura2D";
 import {
+  getFurnitureShadowProfile,
   getFurnitureSprite,
   getLoadedSpriteSize,
   getSpriteImageSource,
@@ -4172,10 +4173,37 @@ function drawSpriteFurniture(
   const fam = entry.spriteKey.replace(/-(se|sw|ne|nw)$/, "");
   const anchorBelow = entry.anchorBelow;
   ctx.save();
-  ctx.fillStyle = "rgba(46, 28, 20, 0.24)";
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + 3, entry.shadowRx * 34, entry.shadowRz * 18, 0, 0, Math.PI * 2);
-  ctx.fill();
+  const sProf = getFurnitureShadowProfile(itemId, entry);
+  const sRot = ((Math.round(rotation) % 4) + 4) % 4;
+  const alongY = sRot === 1 || sRot === 3;
+  const hx = (alongY ? sProf.depth : sProf.length) * 0.5;
+  const hy = (alongY ? sProf.length : sProf.depth) * 0.5;
+  if (sProf.shape === "circle") {
+    for (const [sc, a] of [[1.12, 0.08], [0.96, 0.14]] as const) {
+      ctx.fillStyle = `rgba(46, 28, 20, ${a})`;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, hx * TILE_W * 0.85 * sc, hy * TILE_H * 0.85 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Isometric parallelogram aligned strictly to the tile grid axes (+x = (TILE_W/2, TILE_H/2), +y = (-TILE_W/2, TILE_H/2))
+    const ux = TILE_W * 0.5;
+    const uy = TILE_H * 0.5;
+    for (const [sc, a] of [[1.14, 0.07], [1.0, 0.15]] as const) {
+      const dx1 = hx * sc * ux;
+      const dy1 = hx * sc * uy;
+      const dx2 = -hy * sc * ux;
+      const dy2 = hy * sc * uy;
+      ctx.fillStyle = `rgba(46, 28, 20, ${a})`;
+      ctx.beginPath();
+      ctx.moveTo(cx - dx1 - dx2, cy + 2 - dy1 - dy2);
+      ctx.lineTo(cx + dx1 - dx2, cy + 2 + dy1 - dy2);
+      ctx.lineTo(cx + dx1 + dx2, cy + 2 + dy1 + dy2);
+      ctx.lineTo(cx - dx1 + dx2, cy + 2 - dy1 + dy2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   const bottom = cy + anchorBelow * pxPerUnit + entry.yOffset * pxPerUnit;

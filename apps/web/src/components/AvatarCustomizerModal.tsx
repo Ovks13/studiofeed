@@ -654,7 +654,7 @@ export function AvatarCustomizerModal({
 
           {activeDrawer === "jewelry" && (
             <div className="chip-row">
-              {JEWELRY_CATALOG.filter((j) => j.id === "none" || (avatar.jewelry ?? "none") === j.id || ownedItemSet.has(clothingItemKey("jewelry", j.id))).map((j) => {
+              {JEWELRY_CATALOG.map((j) => {
                 const isOwned = j.id === "none" || j.priceLikes === 0 || ownedItemSet.has(clothingItemKey("jewelry", j.id));
                 return (
                   <button

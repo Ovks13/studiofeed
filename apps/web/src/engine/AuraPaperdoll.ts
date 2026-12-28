@@ -1,0 +1,496 @@
+import {
+  AvatarConfig,
+  Direction8,
+  resolveAvatarOutfit,
+  sanitizeWearableHat
+} from "@studiofeed/shared";
+import { AuraPoseState, direction8ToViewSpec, hexToRgb } from "./IllustratedAuraColor";
+
+export type PaperdollView = "front" | "back" | "sit-front";
+
+const BASE = ((import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/");
+
+function assetUrl(relPath: string): string {
+  return BASE.replace(/\/?$/, "/") + "sprites/aura-paperdoll/" + relPath;
+}
+
+/** Exact set of existing -accent.png files from manifest.json (prevents 404 console errors). */
+const ACCENT_FILES = new Set<string>([
+  "bottoms/overall-skirt-back-accent.png",
+  "bottoms/overall-skirt-front-accent.png",
+  "bottoms/overall-skirt-sit-front-accent.png",
+  "bottoms/shorts-back-accent.png",
+  "bottoms/shorts-front-accent.png",
+  "bottoms/shorts-sit-front-accent.png",
+  "bottoms/skirt-back-accent.png",
+  "bottoms/skirt-front-accent.png",
+  "bottoms/skirt-sit-front-accent.png",
+  "hair/high-ponytail-back-back-accent.png",
+  "hair/high-ponytail-front-back-accent.png",
+  "hair/high-ponytail-sit-front-back-accent.png",
+  "shoes/chelsea-sit-front-accent.png",
+  "shoes/hightops-back-accent.png",
+  "shoes/hightops-front-accent.png",
+  "shoes/hightops-sit-front-accent.png",
+  "shoes/loafers-sit-front-accent.png",
+  "shoes/platform-back-accent.png",
+  "shoes/platform-front-accent.png",
+  "shoes/platform-sit-front-accent.png",
+  "shoes/runners-back-accent.png",
+  "shoes/runners-front-accent.png",
+  "shoes/runners-sit-front-accent.png",
+  "shoes/skate-back-accent.png",
+  "shoes/skate-front-accent.png",
+  "shoes/skate-sit-front-accent.png",
+  "shoes/slides-sit-front-accent.png",
+  "shoes/sneakers-back-accent.png",
+  "shoes/sneakers-front-accent.png",
+  "shoes/sneakers-sit-front-accent.png",
+  "tops/bomber-front-accent.png",
+  "tops/bomber-sit-front-accent.png",
+  "tops/puffer-front-accent.png",
+  "tops/puffer-sit-front-accent.png",
+  "tops/rugby-back-accent.png",
+  "tops/rugby-front-accent.png",
+  "tops/rugby-sit-front-accent.png",
+  "tops/zip-hoodie-front-accent.png",
+  "tops/zip-hoodie-sit-front-accent.png"
+]);
+
+const VALID_HAIR = new Set([
+  "blunt-bob", "french-crop", "high-ponytail", "medium-flow", "slick-undercut",
+  "space-buns", "textured-crop", "top-bun", "twin-braids", "wavy-curtains"
+]);
+
+const HAIR_ALIAS: Record<string, string | null> = {
+  bald: null,
+  fade: "french-crop",
+  buzz: "french-crop",
+  mohawk: "french-crop",
+  "half-shaven": "french-crop",
+  slick: "slick-undercut",
+  "slicked-wave": "slick-undercut",
+  "side-swept": "slick-undercut",
+  wavy: "wavy-curtains",
+  "messy-fringe": "wavy-curtains",
+  "layered-mop": "wavy-curtains",
+  long: "medium-flow",
+  "wavy-layers": "medium-flow",
+  "shoulder-waves": "medium-flow",
+  braids: "medium-flow",
+  dreads: "medium-flow",
+  afro: "textured-crop",
+  "big-curls": "textured-crop",
+  "choppy-pixie": "textured-crop",
+  buns: "space-buns",
+  "twin-pigtails": "space-buns",
+  bob: "blunt-bob",
+  "flipped-lob": "blunt-bob",
+  "rounded-bob": "blunt-bob",
+  ponytail: "high-ponytail"
+};
+
+const VALID_FACES = new Set([
+  "cat-smile", "cheerful", "friendly", "happy", "heart-eyes",
+  "sleepy", "smirk", "starry", "surprised", "tongue-out", "wink"
+]);
+
+const FACE_ALIAS: Record<string, string> = {
+  cool: "smirk",
+  expressive: "happy",
+  classic: "friendly",
+  dreamy: "sleepy"
+};
+
+const VALID_TOPS = new Set([
+  "bomber", "buttondown", "cropped", "hoodie", "puffer",
+  "rugby", "sweater", "tee", "turtleneck", "zip-hoodie"
+]);
+
+const TOP_ALIAS: Record<string, string> = {
+  "graphic-tee": "tee",
+  jersey: "tee",
+  tank: "tee",
+  moto: "bomber",
+  windbreaker: "bomber",
+  tech: "bomber",
+  linen: "buttondown",
+  overshirt: "buttondown",
+  blazer: "buttondown",
+  vest: "sweater"
+};
+
+const VALID_BOTTOMS = new Set([
+  "baggy", "cargo", "jeans", "joggers", "overall-skirt", "shorts", "skirt", "trousers"
+]);
+
+const BOTTOM_ALIAS: Record<string, string> = {
+  wideleg: "baggy"
+};
+
+const VALID_SHOES = new Set([
+  "chelsea", "hightops", "loafers", "platform", "runners", "skate", "slides", "sneakers"
+]);
+
+const VALID_HATS = new Set(["backwards-snapback", "beanie", "cap"]);
+
+const HAT_ALIAS: Record<string, string | null> = {
+  none: null,
+  headphones: null,
+  snapback: "cap",
+  cadet: "cap",
+  "bucket-hat": "beanie",
+  beret: "beanie",
+  fedora: "beanie",
+  cowboy: "beanie",
+  "top-hat": "beanie",
+  headband: "beanie"
+};
+
+const HAT_DEFAULT_COLORS: Record<string, string> = {
+  cap: "#3b526b",
+  beanie: "#9c4352",
+  "backwards-snapback": "#485280",
+  snapback: "#2f4a6b",
+  "bucket-hat": "#5a7243",
+  beret: "#8c3737",
+  fedora: "#8a5a34",
+  cowboy: "#a66d2e",
+  cadet: "#384152",
+  "top-hat": "#2a2d34",
+  headband: "#e8e2d5"
+};
+
+const VALID_ACCESSORIES = new Set([
+  "gold-chain",
+  "silver-chain",
+  "gold-bracelet",
+  "silver-bracelet",
+  "gold-watch",
+  "silver-watch",
+  "black-sports-watch",
+  "white-sports-watch",
+  "gold-earrings",
+  "silver-earrings",
+  "crossbody-bag"
+]);
+
+const HEAD_OVER_ACCESSORIES = new Set(["gold-earrings", "silver-earrings"]);
+
+function mapHairId(id: string | undefined): string | null {
+  if (!id) return "french-crop";
+  if (VALID_HAIR.has(id)) return id;
+  if (id in HAIR_ALIAS) return HAIR_ALIAS[id];
+  return "french-crop";
+}
+
+function mapFaceId(id: string | undefined): string {
+  if (!id) return "friendly";
+  if (VALID_FACES.has(id)) return id;
+  return FACE_ALIAS[id] ?? "friendly";
+}
+
+function mapTopId(id: string | undefined): string {
+  if (!id) return "tee";
+  if (VALID_TOPS.has(id)) return id;
+  return TOP_ALIAS[id] ?? "tee";
+}
+
+function mapBottomId(id: string | undefined): string {
+  if (!id) return "jeans";
+  if (VALID_BOTTOMS.has(id)) return id;
+  return BOTTOM_ALIAS[id] ?? "jeans";
+}
+
+function mapShoeId(id: string | undefined): string {
+  if (!id) return "sneakers";
+  if (VALID_SHOES.has(id)) return id;
+  return "sneakers";
+}
+
+function mapHatId(id: string | undefined): string | null {
+  const safe = sanitizeWearableHat(id);
+  if (!safe || safe === "none") return null;
+  if (VALID_HATS.has(safe)) return safe;
+  if (safe in HAT_ALIAS) return HAT_ALIAS[safe];
+  return "cap";
+}
+
+function mapJewelryIds(id: string | undefined): string[] {
+  if (!id || id === "none") return [];
+  if (VALID_ACCESSORIES.has(id)) return [id];
+  switch (id) {
+    case "gold-studs":
+    case "hoop-earrings":
+      return ["gold-earrings"];
+    case "watch":
+      return ["silver-watch"];
+    case "chain-watch":
+      return ["gold-chain", "gold-watch"];
+    case "pearl-necklace":
+      return ["silver-chain"];
+    case "layered-chain":
+      return ["gold-chain"];
+    default:
+      return [];
+  }
+}
+
+// ---------- Image Loader & Asset Version Counter ----------
+
+interface ImageEntry {
+  img: HTMLImageElement;
+  status: "loading" | "loaded" | "error";
+}
+
+const imageCache = new Map<string, ImageEntry>();
+let assetVersion = 0;
+
+export function getPaperdollAssetVersion(): number {
+  return assetVersion;
+}
+
+function getOrLoadImage(relPath: string): ImageEntry {
+  const existing = imageCache.get(relPath);
+  if (existing) return existing;
+  const img = new Image();
+  img.decoding = "async";
+  const entry: ImageEntry = { img, status: "loading" };
+  imageCache.set(relPath, entry);
+  img.onload = () => {
+    entry.status = "loaded";
+    assetVersion++;
+  };
+  img.onerror = () => {
+    entry.status = "error";
+    assetVersion++;
+  };
+  img.src = assetUrl(relPath);
+  return entry;
+}
+
+export function preloadPaperdollCore(): void {
+  if (typeof Image === "undefined") return;
+  for (const v of ["front", "back", "sit-front"] as PaperdollView[]) {
+    getOrLoadImage(`body/torso-${v}-shade.png`);
+    getOrLoadImage(`body/torso-${v}-ink.png`);
+    getOrLoadImage(`body/head-${v}-shade.png`);
+    getOrLoadImage(`body/head-${v}-ink.png`);
+  }
+}
+
+// ---------- Exact 2-Tone Cel Tinting Cache (RGB multiply preserving alpha & #2e1c14 ink) ----------
+
+interface TintCacheEntry {
+  canvas: HTMLCanvasElement;
+  lastUsed: number;
+}
+
+const tintCache = new Map<string, TintCacheEntry>();
+let tintClock = 0;
+const MAX_TINT_CACHE = 320;
+
+function getTintedCanvas(relPath: string, img: HTMLImageElement, hexColor: string): HTMLCanvasElement {
+  const normHex = (hexColor || "#ffffff").toLowerCase();
+  const key = relPath + "|" + normHex;
+  const hit = tintCache.get(key);
+  if (hit) {
+    hit.lastUsed = ++tintClock;
+    return hit.canvas;
+  }
+
+  const w = img.naturalWidth || 512;
+  const h = img.naturalHeight || 512;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (ctx) {
+    ctx.drawImage(img, 0, 0, w, h);
+    const [tr, tg, tb] = hexToRgb(normHex);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const d = imgData.data;
+    const rf = tr / 255;
+    const gf = tg / 255;
+    const bf = tb / 255;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      d[i] = Math.round(d[i] * rf);
+      d[i + 1] = Math.round(d[i + 1] * gf);
+      d[i + 2] = Math.round(d[i + 2] * bf);
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+
+  if (tintCache.size >= MAX_TINT_CACHE) {
+    const entries = Array.from(tintCache.entries()).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    for (let i = 0; i < 60 && i < entries.length; i++) {
+      tintCache.delete(entries[i][0]);
+    }
+  }
+  tintCache.set(key, { canvas: c, lastUsed: ++tintClock });
+  return c;
+}
+
+// ---------- Layer Stack Builder & Compositor ----------
+
+interface DrawStep {
+  relPath: string;
+  tintHex?: string;
+}
+
+function pushTintablePiece(steps: DrawStep[], folder: string, base: string, colorHex: string) {
+  steps.push({ relPath: `${folder}/${base}-shade.png`, tintHex: colorHex });
+  const accentRel = `${folder}/${base}-accent.png`;
+  if (ACCENT_FILES.has(accentRel)) {
+    steps.push({ relPath: accentRel });
+  }
+  steps.push({ relPath: `${folder}/${base}-ink.png` });
+}
+
+const PAPERDOLL_DRAW_SIZE = 232;
+const PAPERDOLL_FEET_BASELINE = 476; // from rig.json (out of 512)
+
+/**
+ * Draw the layered 512x512 paper-doll Aura centered on (0, 0) at feet baseline.
+ * Returns true if the core PNG layers are loaded and drawn; returns false while still loading
+ * so the caller can render a seamless procedural fallback for the brief initial fetch.
+ */
+export function drawPaperdollAura(
+  ctx: CanvasRenderingContext2D,
+  avatar: AvatarConfig,
+  facing: Direction8,
+  pose: AuraPoseState
+): boolean {
+  if (typeof Image === "undefined" || typeof document === "undefined") return false;
+
+  const { view: turnaroundView, mirror } = direction8ToViewSpec(facing);
+  const isBack = turnaroundView === "back" || turnaroundView === "backThreeQuarter";
+  const isSitting = pose.action === "sit";
+  const view: PaperdollView = isBack ? "back" : isSitting ? "sit-front" : "front";
+
+  const outfit = resolveAvatarOutfit(avatar);
+  const skin = avatar.skinTone || "#f3c6a5";
+  const hairId = mapHairId(avatar.hairStyle);
+  const hairColor = avatar.hairColor || "#3d291f";
+  const faceId = mapFaceId(avatar.faceStyle);
+  const topId = mapTopId(outfit.topStyle);
+  const topColor = outfit.topColor || "#4f6d8f";
+  const bottomId = mapBottomId(outfit.bottomStyle);
+  const bottomColor = outfit.bottomColor || "#3b5578";
+  const shoeId = mapShoeId(outfit.shoeStyle);
+  const shoeColor = outfit.shoeColor || "#ece9e2";
+  const hatId = mapHatId(avatar.hat);
+  const hatColor = HAT_DEFAULT_COLORS[avatar.hat ?? ""] ?? HAT_DEFAULT_COLORS[hatId ?? ""] ?? outfit.accentColor ?? "#c89e5c";
+  const hasGlasses = Boolean(avatar.glasses && avatar.glasses !== "none");
+  const accessories = mapJewelryIds(avatar.jewelry);
+  const torsoOverAcc = accessories.filter((a) => !HEAD_OVER_ACCESSORIES.has(a));
+  const headOverAcc = accessories.filter((a) => HEAD_OVER_ACCESSORIES.has(a));
+
+  const steps: DrawStep[] = [];
+
+  if (!isBack) {
+    // FRONT / SIT-FRONT:
+    // hair-back -> body/torso -> shoes -> bottoms -> tops -> torso-over accessories
+    // -> body/head (foreground over collars!) -> faces -> hair-front -> glasses -> hats -> head-over accessories
+    if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-back`, hairColor);
+    pushTintablePiece(steps, "body", `torso-${view}`, skin);
+    pushTintablePiece(steps, "shoes", `${shoeId}-${view}`, shoeColor);
+    pushTintablePiece(steps, "bottoms", `${bottomId}-${view}`, bottomColor);
+    pushTintablePiece(steps, "tops", `${topId}-${view}`, topColor);
+    for (const acc of torsoOverAcc) {
+      if (acc === "crossbody-bag") {
+        pushTintablePiece(steps, "accessories", `crossbody-bag-${view}`, "#8a5a3b");
+      } else {
+        steps.push({ relPath: `accessories/${acc}-${view}-ink.png` });
+      }
+    }
+    pushTintablePiece(steps, "body", `head-${view}`, skin);
+    steps.push({ relPath: `faces/${faceId}-${view}.png` });
+    if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
+    if (hasGlasses) steps.push({ relPath: `glasses/round-wire-${view}-ink.png` });
+    if (hatId) pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
+    for (const acc of headOverAcc) {
+      steps.push({ relPath: `accessories/${acc}-${view}-ink.png` });
+    }
+  } else {
+    // BACK:
+    // body/torso -> shoes -> bottoms -> tops -> torso-over accessories -> body/head -> hair-back (over head!) -> hats
+    pushTintablePiece(steps, "body", `torso-${view}`, skin);
+    pushTintablePiece(steps, "shoes", `${shoeId}-${view}`, shoeColor);
+    pushTintablePiece(steps, "bottoms", `${bottomId}-${view}`, bottomColor);
+    pushTintablePiece(steps, "tops", `${topId}-${view}`, topColor);
+    for (const acc of torsoOverAcc) {
+      if (acc === "crossbody-bag") {
+        pushTintablePiece(steps, "accessories", `crossbody-bag-${view}`, "#8a5a3b");
+      } else {
+        steps.push({ relPath: `accessories/${acc}-${view}-ink.png` });
+      }
+    }
+    pushTintablePiece(steps, "body", `head-${view}`, skin);
+    if (hairId) {
+      pushTintablePiece(steps, "hair", `${hairId}-${view}-back`, hairColor);
+      pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
+    }
+    if (hatId) pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
+  }
+
+  // Kick off loads for every layer in this stack; require core body + outfit to be ready before switching off fallback
+  let allReady = true;
+  const entries: { step: DrawStep; entry: ImageEntry }[] = [];
+  for (const step of steps) {
+    const entry = getOrLoadImage(step.relPath);
+    entries.push({ step, entry });
+    if (entry.status === "loading") allReady = false;
+  }
+
+  // Wait until all layers for this view are loaded (or failed) so we never flash a headless or shirtless frame
+  if (!allReady) return false;
+
+  // Body size subtle width scale
+  const bodyScaleX =
+    avatar.bodySize === "slim" ? 0.95 :
+    avatar.bodySize === "curvy" ? 1.04 :
+    avatar.bodySize === "broad" ? 1.07 : 1.0;
+
+  // Subtle walk/dance/wave/hop motion so in-game animations stay lively
+  let bobY = 0;
+  let tiltRad = 0;
+  if (pose.moving) {
+    const stride = pose.frame % 4;
+    bobY = stride === 1 || stride === 3 ? -3.2 : 0.6;
+    tiltRad = stride === 1 ? -0.028 : stride === 3 ? 0.028 : 0;
+  } else if (pose.action === "dance") {
+    bobY = pose.frame % 2 === 0 ? -4.5 : 1.0;
+    tiltRad = pose.frame % 2 === 0 ? -0.045 : 0.045;
+  } else if (pose.action === "wave") {
+    bobY = pose.frame % 2 === 0 ? -2.0 : 0;
+    tiltRad = pose.frame % 2 === 0 ? -0.03 : 0.02;
+  } else if (pose.action === "hop") {
+    bobY = pose.frame % 2 === 0 ? -12 : 0;
+  } else if (isSitting && isBack) {
+    bobY = 6;
+  }
+
+  const drawSize = PAPERDOLL_DRAW_SIZE;
+  const dx = -drawSize / 2;
+  const dy = -PAPERDOLL_FEET_BASELINE * (drawSize / 512);
+
+  ctx.save();
+  ctx.translate(0, bobY);
+  if (tiltRad !== 0) ctx.rotate(tiltRad);
+  ctx.scale((mirror ? -1 : 1) * bodyScaleX, 1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  for (const { step, entry } of entries) {
+    if (entry.status !== "loaded") continue;
+    const src: CanvasImageSource = step.tintHex
+      ? getTintedCanvas(step.relPath, entry.img, step.tintHex)
+      : entry.img;
+    ctx.drawImage(src, dx, dy, drawSize, drawSize);
+  }
+
+  ctx.restore();
+  return true;
+}

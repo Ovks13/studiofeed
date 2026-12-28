@@ -640,10 +640,15 @@ function StudioFeedWorld({
     }
   }, [isInOwnPrivateRoom, modal]);
 
-  const ownedClothingItems = useMemo(
-    () => ensureOwnedClothingItems(save.ownedClothingItems, save.avatar, save.ownedClothing),
-    [save.ownedClothingItems, save.avatar, save.ownedClothing]
-  );
+  const ownedClothingItems = useMemo(() => {
+    const base = ensureOwnedClothingItems(save.ownedClothingItems, save.avatar, save.ownedClothing);
+    if (!isFounder) return base;
+    const set = new Set(base);
+    for (const j of JEWELRY_CATALOG) {
+      if (j.id !== "none") set.add(clothingItemKey("jewelry", j.id));
+    }
+    return Array.from(set);
+  }, [save.ownedClothingItems, save.avatar, save.ownedClothing, isFounder]);
   const canEditRoomRef = useRef(canEditCurrentRoom);
   canEditRoomRef.current = canEditCurrentRoom;
 

@@ -692,27 +692,115 @@ const ISO_COS_PITCH = Math.cos(Math.PI / 6);
 /** Unit vector from the scene toward the isometric orthographic camera. */
 export const CAM_VIEW_DIR = new THREE.Vector3(0.6123724, 0.5, 0.6123724);
 
-let shadowTex: THREE.CanvasTexture | null = null;
-function getShadowTexture(): THREE.CanvasTexture {
-  if (shadowTex) return shadowTex;
+export type FurnitureShadowShape = "rect" | "strip" | "circle";
+
+export interface FurnitureShadowProfile {
+  shape: FurnitureShadowShape;
+  /** World-space shadow extent along the piece's primary axis (aligned with tile X when rot 0/2, tile Z when rot 1/3). */
+  length: number;
+  /** World-space shadow extent perpendicular to the primary axis. */
+  depth: number;
+  /** Corner roundness fraction (0..0.45) for rectangular silhouettes. */
+  cornerFrac: number;
+}
+
+/**
+ * Compute a shape- and angle-matched floor shadow profile for a furniture piece so its
+ * shadow follows the piece's exact isometric base silhouette and tile rotation.
+ */
+export function getFurnitureShadowProfile(
+  itemId: string,
+  entry: FurnitureSpriteEntry
+): FurnitureShadowProfile {
+  const id = itemId.toLowerCase();
+  if (id.startsWith("divider-") || id.includes("divider")) {
+    return { shape: "strip", length: 1.82, depth: 0.28, cornerFrac: 0.35 };
+  }
+  if (id.startsWith("stool-") || id.includes("round") || id.startsWith("plant-") || id.startsWith("lamp-")) {
+    return { shape: "circle", length: 0.72, depth: 0.72, cornerFrac: 0.5 };
+  }
+  if (entry.widthTiles === 2 || id === "studio-desk-pc" || id.includes("desk")) {
+    if (id.startsWith("coffeetable-")) {
+      return { shape: "rect", length: 1.56, depth: 0.76, cornerFrac: 0.16 };
+    }
+    if (id.startsWith("couch-") || id.startsWith("sofa-") || id.startsWith("booth-")) {
+      return { shape: "rect", length: 1.82, depth: 0.90, cornerFrac: 0.18 };
+    }
+    return { shape: "rect", length: 1.80, depth: 0.86, cornerFrac: 0.12 };
+  }
+  if (id.startsWith("speaker-") || id.startsWith("fridge-") || id.startsWith("minifridge-")) {
+    return { shape: "rect", length: 0.76, depth: 0.72, cornerFrac: 0.12 };
+  }
+  return { shape: "rect", length: 0.82, depth: 0.78, cornerFrac: 0.16 };
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const rr = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  ctx.lineTo(x + rr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+  ctx.lineTo(x, y + rr);
+  ctx.quadraticCurveTo(x, y, x + rr, y);
+  ctx.closePath();
+}
+
+const shapedShadowTexCache = new Map<string, THREE.CanvasTexture>();
+function getShapedShadowTexture(shape: FurnitureShadowShape, cornerFrac: number): THREE.CanvasTexture {
+  const key = shape + ":" + cornerFrac.toFixed(2);
+  const hit = shapedShadowTexCache.get(key);
+  if (hit) return hit;
+
+  const size = 128;
   const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 128;
+  c.width = size;
+  c.height = size;
   const ctx = c.getContext("2d");
   if (ctx) {
-    // Soft warm espresso-brown (#2e1c14) contact shadow matching the cozy illustrated palette
-    const g = ctx.createRadialGradient(64, 64, 14, 64, 64, 60);
-    g.addColorStop(0, "rgba(46, 28, 20, 0.42)");
-    g.addColorStop(0.55, "rgba(46, 28, 20, 0.30)");
-    g.addColorStop(0.82, "rgba(46, 28, 20, 0.12)");
-    g.addColorStop(1, "rgba(46, 28, 20, 0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
+    // Warm espresso-brown (#2e1c14) softly feathered shadow (~0.22 core opacity)
+    if (shape === "circle") {
+      const g = ctx.createRadialGradient(64, 64, 16, 64, 64, 56);
+      g.addColorStop(0, "rgba(46, 28, 20, 0.24)");
+      g.addColorStop(0.65, "rgba(46, 28, 20, 0.20)");
+      g.addColorStop(0.86, "rgba(46, 28, 20, 0.09)");
+      g.addColorStop(1, "rgba(46, 28, 20, 0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+    } else {
+      // Multi-layer feathered rounded rectangle matching the exact furniture base angle
+      const layers: [number, number][] = [
+        [6, 0.035],
+        [10, 0.045],
+        [14, 0.055],
+        [18, 0.060],
+        [22, 0.065]
+      ];
+      for (const [pad, alpha] of layers) {
+        const w = size - pad * 2;
+        const h = size - pad * 2;
+        const r = Math.max(4, Math.min(w, h) * cornerFrac);
+        drawRoundedRectPath(ctx, pad, pad, w, h, r);
+        ctx.fillStyle = `rgba(46, 28, 20, ${alpha})`;
+        ctx.fill();
+      }
+    }
   }
-  shadowTex = new THREE.CanvasTexture(c);
-  shadowTex.colorSpace = THREE.SRGBColorSpace;
-  shadowTex.userData.shared = true;
-  return shadowTex;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.userData.shared = true;
+  shapedShadowTexCache.set(key, tex);
+  return tex;
 }
 
 export interface SpriteFurnitureGroup extends THREE.Group {
@@ -747,18 +835,21 @@ export function buildSpriteFurniture(
   const g = new THREE.Group() as SpriteFurnitureGroup;
   g.name = "sprite-furn-" + itemId;
 
-  // Soft grounded contact shadow on the floor.
+  // Shape- and angle-matched isometric floor shadow aligned strictly to the piece's tile orientation.
+  const profile = getFurnitureShadowProfile(itemId, entry);
   const shadowMat = new THREE.MeshBasicMaterial({
-    map: getShadowTexture(),
+    map: getShapedShadowTexture(profile.shape, profile.cornerFrac),
     transparent: true,
     depthWrite: false,
     toneMapped: false,
     fog: false
   });
   const rotNorm = ((Math.round(rotation) % 4) + 4) % 4;
-  const shadowAlongZ = entry.widthTiles === 2 && (rotNorm === 1 || rotNorm === 3);
-  const swX = shadowAlongZ ? entry.shadowRz * 2 : entry.shadowRx * 2;
-  const swZ = shadowAlongZ ? entry.shadowRx * 2 : entry.shadowRz * 2;
+  const shadowAlongZ = rotNorm === 1 || rotNorm === 3;
+  // Slightly expand plane to account for the feathered outer halo in the 128x128 texture
+  const haloScale = 1.24;
+  const swX = (shadowAlongZ ? profile.depth : profile.length) * haloScale;
+  const swZ = (shadowAlongZ ? profile.length : profile.depth) * haloScale;
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(swX, swZ), shadowMat);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.015;
