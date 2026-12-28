@@ -30,7 +30,7 @@ import { getCurrentSessionAccount } from "../auth/accountStore";
 const TURN_ORDER: Direction8[] = ["S", "SW", "W", "NW", "N", "NE", "E", "SE"];
 const VIBE_STORAGE_KEY = "studiofeed_aura_vibe_v1";
 
-type DrawerTab = "hats" | "glasses" | "jewelry" | "facial" | "body" | "presets";
+type DrawerTab = "faces" | "hats" | "glasses" | "jewelry" | "facial" | "body" | "presets";
 
 function loadSavedVibe(): string {
   try {
@@ -204,7 +204,7 @@ export function AvatarCustomizerModal({
 }: AvatarCustomizerModalProps) {
   const [facing, setFacing] = useState<Direction8>("S");
   const [vibe, setVibe] = useState<string>(() => loadSavedVibe());
-  const [activeDrawer, setActiveDrawer] = useState<DrawerTab>("hats");
+  const [activeDrawer, setActiveDrawer] = useState<DrawerTab>("faces");
 
   useEffect(() => {
     saveVibe(vibe);
@@ -556,6 +556,7 @@ export function AvatarCustomizerModal({
         <div className="ac-drawer-tabs" role="tablist" aria-label="More customization options">
           {(
             [
+              ["faces", "Faces"],
               ["hats", "Hats"],
               ["glasses", "Glasses"],
               ["jewelry", "Jewelry"],
@@ -579,6 +580,21 @@ export function AvatarCustomizerModal({
         </div>
 
         <div className="ac-drawer-body">
+          {activeDrawer === "faces" && (
+            <div className="chip-row">
+              {FACE_STYLES.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={"chip" + (avatar.faceStyle === f.id ? " active" : "")}
+                  onClick={() => onChange({ faceStyle: f.id })}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {activeDrawer === "hats" && (
             <div className="chip-row">
               {wearableHats.map((h) => {

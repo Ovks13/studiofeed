@@ -17,6 +17,7 @@ import {
   disposeObject3D,
   updateAuraRigAnimation
 } from "./ThreeAuraBuilder";
+import { drawFloatingEmote } from "./ChibiCharacter";
 import { buildFurnitureMesh, buildVenuePropMesh } from "./ThreeFurnitureBuilder";
 import {
   buildSpriteFurniture,
@@ -1567,12 +1568,8 @@ export class ThreeSceneRenderer {
         ctx.fillText(text, top.x, by - 1, maxW - 14);
       }
 
-      if (ch.emote && ch.emote.age < 2.4) {
-        const rise = ch.emote.age * 22;
-        ctx.globalAlpha = Math.max(0, 1 - ch.emote.age / 2.4);
-        ctx.font = "22px system-ui, sans-serif";
-        const sym = ch.emote.id === "heart" ? "❤️" : ch.emote.id === "heartbreak" ? "💔" : "😂";
-        ctx.fillText(sym, top.x, top.y - 26 - rise);
+      if (ch.emote && ch.emote.age < 2.8) {
+        drawFloatingEmote(ctx, top.x, top.y - 16, ch.emote.id, ch.emote.age);
       }
 
       if (ch.voteBadge && ch.voteBadge.age < 2.0) {

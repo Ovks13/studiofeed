@@ -195,6 +195,121 @@ function drawShoe(
   ctx.restore();
 }
 
+/**
+ * Adorable plush-chibi sitting lower body (modeled on sit-plush-feet.jpg):
+ * compact tucked seat/pants with two chunky rounded forward-facing shoe soles resting neatly
+ * right in front of the torso on top of the seat cushion — zero long-leg clipping at any rotation!
+ */
+function drawPlushSittingLowerBody(
+  ctx: CanvasRenderingContext2D,
+  avatar: AvatarConfig,
+  view: TurnaroundView,
+  wScale: number
+) {
+  const o = resolveAvatarOutfit(avatar);
+  const bottomStyle = o.bottomStyle;
+  const bottomColor = o.bottomColor;
+  const shoeStyle = o.shoeStyle;
+  const shoeColor = o.shoeColor;
+  const skin = avatar.skinTone;
+  const isSide = view === "side";
+  const is3Q = view === "threeQuarter";
+  const isBack = view === "back" || view === "backThreeQuarter";
+  const isBoot = shoeStyle === "chelsea" || shoeStyle === "platform";
+  const isSlide = shoeStyle === "slides";
+  const soleColor = isBoot ? shade(shoeColor, -0.32) : "#f6f4ef";
+  const trimColor = luminance(shoeColor) < 0.22 ? mix(shoeColor, "#ffffff", 0.35) : o.accentColor;
+
+  const hipY = -34;
+
+  const drawPlushFoot = (fx: number, fy: number, rx: number, ry: number, rot = 0, shadeAmt = 0) => {
+    ctx.save();
+    ctx.translate(fx, fy);
+    if (rot !== 0) ctx.rotate(rot);
+
+    const col = shadeAmt === 0 ? (isSlide ? skin : shoeColor) : shade(isSlide ? skin : shoeColor, shadeAmt);
+    const buildFoot = () => {
+      ctx.beginPath();
+      ctx.roundRect(-rx, -ry, rx * 2, ry * 2, [ry * 0.82, ry * 0.82, ry * 0.72, ry * 0.72]);
+    };
+    celFillAndStroke(ctx, buildFoot, col, -ry, ry, SW * 0.94, "bottom");
+
+    if (!isBack) {
+      ctx.beginPath();
+      ctx.ellipse(0, ry * 0.08, rx * 0.62, ry * 0.56, 0, 0, Math.PI * 2);
+      ctx.fillStyle = shadeAmt < 0 ? shade(soleColor, shadeAmt * 0.5) : soleColor;
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = SW * 0.52;
+      ctx.stroke();
+
+      if (!isSlide && !isBoot) {
+        ctx.strokeStyle = rgba(trimColor, 0.8);
+        ctx.lineWidth = 2.0;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-rx * 0.28, -ry * 0.14);
+        ctx.lineTo(rx * 0.28, -ry * 0.14);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  };
+
+  if (isSide) {
+    const buildSeatPant = () => {
+      ctx.beginPath();
+      ctx.roundRect(-15 * wScale, hipY, 32 * wScale, 24, [7, 10, 8, 8]);
+    };
+    celFillAndStroke(ctx, buildSeatPant, bottomColor, hipY, hipY + 24, SW * 0.94);
+
+    if (bottomStyle === "shorts" || bottomStyle === "skirt") {
+      const buildKnee = () => {
+        ctx.beginPath();
+        ctx.ellipse(14 * wScale, -16, 7.5, 6.5, 0, 0, Math.PI * 2);
+      };
+      celFillAndStroke(ctx, buildKnee, skin, -22, -10, SW * 0.84);
+    }
+
+    drawPlushFoot(14 * wScale, -11, 10.5, 9.5, -0.1, -0.12);
+    drawPlushFoot(19 * wScale, -9.5, 11.5, 10.2, -0.06, 0);
+    return;
+  }
+
+  if (isBack) {
+    drawPlushFoot(-15 * wScale, -9.5, 9.5, 8.5, 0.1, -0.1);
+    drawPlushFoot(15 * wScale, -9.5, 9.5, 8.5, -0.1, -0.1);
+    const hw = 22.5 * wScale;
+    const buildBackSeat = () => {
+      ctx.beginPath();
+      ctx.roundRect(-hw, hipY, hw * 2, 24, [6, 6, 10, 10]);
+    };
+    celFillAndStroke(ctx, buildBackSeat, bottomColor, hipY, hipY + 24, SW * 0.95);
+    return;
+  }
+
+  // Front & 3/4-Front plush sit (exact sit-plush-feet.jpg silhouette!)
+  const hw = (is3Q ? 20.5 : 22.5) * wScale;
+  const buildLap = () => {
+    ctx.beginPath();
+    ctx.moveTo(-hw * 0.92, hipY);
+    ctx.lineTo(hw * 0.92, hipY);
+    ctx.quadraticCurveTo(hw * 1.15, hipY + 12, hw * 1.06, -12);
+    ctx.quadraticCurveTo(0, -6, -hw * 1.06, -12);
+    ctx.quadraticCurveTo(-hw * 1.15, hipY + 12, -hw * 0.92, hipY);
+    ctx.closePath();
+  };
+  celFillAndStroke(ctx, buildLap, bottomColor, hipY, -8, SW * 0.95);
+
+  if (is3Q) {
+    drawPlushFoot(13.5 * wScale, -12.5, 11.8, 10.6, 0.08, -0.08);
+    drawPlushFoot(-9.5 * wScale, -10.5, 13.0, 11.4, -0.06, 0);
+  } else {
+    drawPlushFoot(-13.8 * wScale, -11.0, 13.2, 11.6, -0.05, 0);
+    drawPlushFoot(13.8 * wScale, -11.0, 13.2, 11.6, 0.05, 0);
+  }
+}
+
 /** Draw compact stubby chibi lower body: shorts, pants, cargo, skirt + rounded shoes. */
 function drawLowerBody(
   ctx: CanvasRenderingContext2D,
@@ -212,7 +327,12 @@ function drawLowerBody(
   const isSide = view === "side";
   const isBack = view === "back" || view === "backThreeQuarter";
 
-  // Walk stride offsets (4 smooth discrete frames; perched sit stays cleanly upright & still)
+  if (pose.action === "sit") {
+    drawPlushSittingLowerBody(ctx, avatar, view, wScale);
+    return;
+  }
+
+  // Walk stride offsets (4 smooth discrete frames)
   const stride = pose.moving ? (pose.frame === 1 ? 1 : pose.frame === 3 ? -1 : 0) : 0;
   const hipY = -38;
   const ankleY = -12;
@@ -385,7 +505,7 @@ function drawArm(
     const groove = pose.frame % 2 === 0 ? 1 : -1;
     angle = -side * (0.62 + groove * side * 0.28);
   } else if (pose.action === "sit") {
-    angle = isSide ? 0.04 : -side * 0.14;
+    angle = isSide ? 0.18 : -side * 0.42;
   } else if (pose.isAtStudioPc) {
     angle = isSide ? -0.72 : -side * 0.24;
   } else if (pose.moving) {
@@ -455,8 +575,9 @@ function drawUpperBody(
   const isBack3Q = view === "backThreeQuarter";
   const isBack = view === "back" || isBack3Q;
 
-  const shoulderY = -75;
-  const hemY = topStyle === "cropped" ? -44 : -34;
+  const isSeated = pose.action === "sit";
+  const shoulderY = isSeated ? -69 : -75;
+  const hemY = topStyle === "cropped" ? (isSeated ? -40 : -44) : isSeated ? -30 : -34;
   const isOpenLayer =
     topStyle === "overshirt" || topStyle === "bomber" || topStyle === "moto" || topStyle === "blazer" || topStyle === "linen";
 
@@ -732,6 +853,23 @@ function drawHeadBase(
 }
 
 /** Draw one crisp illustrated anime-chibi eye with iris gradient, dark pupil, upper lash, and specular catchlights. */
+type ChibiEyeMode =
+  | "normal"
+  | "sleepy"
+  | "fierce"
+  | "surprised"
+  | "starry"
+  | "happy"
+  | "wink"
+  | "chevron"
+  | "heart"
+  | "crying"
+  | "angry"
+  | "shocked"
+  | "swirl"
+  | "dizzy"
+  | "smug";
+
 function drawAnimeEye(
   ctx: CanvasRenderingContext2D,
   ex: number,
@@ -740,7 +878,7 @@ function drawAnimeEye(
   h: number,
   eyeColor: string,
   isFemale: boolean,
-  mode: "normal" | "sleepy" | "fierce" | "surprised" | "starry" | "happy" | "wink",
+  mode: ChibiEyeMode,
   side: -1 | 1,
   isSideProfile = false
 ) {
@@ -749,109 +887,212 @@ function drawAnimeEye(
 
   if (mode === "happy" || mode === "wink") {
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.1;
+    ctx.lineWidth = 3.4;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(0, 2, w * 0.75, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.arc(0, 3, w * 0.78, Math.PI * 1.12, Math.PI * 1.88);
     ctx.stroke();
     ctx.restore();
     return;
   }
 
-  const eyeH = mode === "sleepy" ? h * 0.68 : mode === "fierce" ? h * 0.78 : mode === "surprised" ? h * 1.1 : h;
+  if (mode === "chevron") {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    const dir = isSideProfile ? 1 : side;
+    ctx.beginPath();
+    ctx.moveTo(dir * w * 0.65, -h * 0.52);
+    ctx.lineTo(-dir * w * 0.45, 0);
+    ctx.lineTo(dir * w * 0.65, h * 0.52);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (mode === "dizzy") {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.3;
+    ctx.lineCap = "round";
+    const r = Math.min(w, h) * 0.62;
+    ctx.beginPath();
+    ctx.moveTo(-r, -r); ctx.lineTo(r, r);
+    ctx.moveTo(r, -r); ctx.lineTo(-r, r);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (mode === "swirl") {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    const maxR = Math.min(w, h) * 0.84;
+    for (let t = 0; t <= Math.PI * 4.2; t += 0.22) {
+      const r = (t / (Math.PI * 4.2)) * maxR;
+      const px = Math.cos(t * side) * r;
+      const py = Math.sin(t) * r;
+      if (t === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const eyeH =
+    mode === "sleepy" || mode === "smug" ? h * 0.68 :
+    mode === "fierce" || mode === "angry" ? h * 0.82 :
+    mode === "surprised" || mode === "shocked" ? h * 1.08 :
+    h;
   const eyeW = isSideProfile ? w * 0.72 : w;
 
-  // Crisp white sclera
   ctx.beginPath();
   ctx.ellipse(0, 0, eyeW, eyeH, 0, 0, Math.PI * 2);
   ctx.fillStyle = "#ffffff";
   ctx.fill();
 
-  // Clip iris inside sclera
   ctx.save();
   ctx.clip();
 
-  const irisR = mode === "surprised" ? Math.min(eyeW, eyeH) * 0.56 : Math.min(eyeW, eyeH) * 0.84;
-  const irisX = isSideProfile ? eyeW * 0.24 : 0;
-  const irisY = 0.8;
-
-  const ig = ctx.createLinearGradient(0, irisY - irisR, 0, irisY + irisR);
-  ig.addColorStop(0, shade(eyeColor, -0.32));
-  ig.addColorStop(0.5, eyeColor);
-  ig.addColorStop(1, shade(eyeColor, 0.35));
-
-  ctx.beginPath();
-  ctx.ellipse(irisX, irisY, irisR * (isSideProfile ? 0.82 : 0.94), irisR * 1.05, 0, 0, Math.PI * 2);
-  ctx.fillStyle = ig;
-  ctx.fill();
-
-  // Deep pupil
-  ctx.beginPath();
-  ctx.ellipse(irisX, irisY - 0.5, irisR * 0.44, irisR * 0.52, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "#1b1210";
-  ctx.fill();
-
-  // Bright specular catchlight dots
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(irisX - irisR * 0.32, irisY - irisR * 0.36, Math.max(2.1, irisR * 0.3), 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(irisX + irisR * 0.28, irisY + irisR * 0.32, Math.max(1.2, irisR * 0.16), 0, Math.PI * 2);
-  ctx.fill();
-
-  // 4-point star sparkle for Starry Glow!
-  if (mode === "starry") {
-    ctx.fillStyle = "#fef08a";
+  if (mode === "shocked") {
+    ctx.fillStyle = "#1b1210";
     ctx.beginPath();
-    const sr = irisR * 0.55;
+    ctx.arc(isSideProfile ? eyeW * 0.2 : 0, 0, Math.max(2.3, eyeW * 0.25), 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mode === "starry") {
+    const irisR = Math.min(eyeW, eyeH) * 0.86;
+    ctx.fillStyle = shade(eyeColor, -0.35);
+    ctx.beginPath();
+    ctx.ellipse(0, 0.6, irisR * 0.94, irisR * 1.04, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fde047";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    const sr = irisR * 0.74;
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
-      const r = i % 2 === 0 ? sr : sr * 0.28;
-      const px = irisX + Math.cos(a) * r;
-      const py = irisY + Math.sin(a) * r;
+      const r = i % 2 === 0 ? sr : sr * 0.34;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+  } else if (mode === "heart") {
+    const irisR = Math.min(eyeW, eyeH) * 0.88;
+    ctx.fillStyle = "#2b1614";
+    ctx.beginPath();
+    ctx.ellipse(0, 0.5, irisR * 0.94, irisR * 1.04, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const hr = irisR * 0.58;
+    ctx.fillStyle = "#f43f5e";
+    ctx.beginPath();
+    ctx.moveTo(0, hr * 0.75);
+    ctx.bezierCurveTo(-hr * 1.25, hr * 0.05, -hr * 1.1, -hr * 0.95, 0, -hr * 0.35);
+    ctx.bezierCurveTo(hr * 1.1, -hr * 0.95, hr * 1.25, hr * 0.05, 0, hr * 0.75);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-hr * 0.42, -hr * 0.32, Math.max(1.8, hr * 0.28), 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const irisR = mode === "surprised" ? Math.min(eyeW, eyeH) * 0.60 : Math.min(eyeW, eyeH) * 0.86;
+    const irisX = isSideProfile ? eyeW * 0.24 : mode === "smug" ? eyeW * 0.22 : 0;
+    const irisY = 0.8;
+
+    const ig = ctx.createLinearGradient(0, irisY - irisR, 0, irisY + irisR);
+    ig.addColorStop(0, shade(eyeColor, -0.35));
+    ig.addColorStop(0.5, eyeColor);
+    ig.addColorStop(1, shade(eyeColor, 0.32));
+
+    ctx.beginPath();
+    ctx.ellipse(irisX, irisY, irisR * (isSideProfile ? 0.82 : 0.94), irisR * 1.05, 0, 0, Math.PI * 2);
+    ctx.fillStyle = ig;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(irisX, irisY - 0.4, irisR * 0.48, irisR * 0.56, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#1b1210";
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(irisX - irisR * 0.32, irisY - irisR * 0.36, Math.max(2.3, irisR * 0.32), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(irisX + irisR * 0.28, irisY + irisR * 0.32, Math.max(1.3, irisR * 0.17), 0, Math.PI * 2);
+    ctx.fill();
+
+    if (mode === "crying") {
+      ctx.fillStyle = "rgba(125, 211, 252, 0.72)";
+      ctx.beginPath();
+      ctx.ellipse(0, eyeH * 0.72, eyeW * 0.85, eyeH * 0.38, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  // Sleepy/fierce upper lid cover
-  if (mode === "sleepy") {
-    ctx.fillStyle = "rgba(45, 31, 26, 0.12)";
+  if (mode === "sleepy" || mode === "smug") {
+    ctx.fillStyle = "rgba(56, 32, 22, 0.16)";
     ctx.fillRect(-eyeW - 2, -eyeH - 2, eyeW * 2 + 4, eyeH * 0.72);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-eyeW - 1, -eyeH * 0.28);
+    ctx.lineTo(eyeW + 1, -eyeH * 0.28);
+    ctx.stroke();
   }
   ctx.restore();
 
-  // Bold expressive upper eyelash curve
   ctx.strokeStyle = INK;
-  ctx.lineWidth = isFemale ? 3.2 : 2.9;
+  ctx.lineWidth = isFemale ? 3.5 : 3.2;
   ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.ellipse(0, 0, eyeW, eyeH, 0, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.ellipse(0, 0, eyeW, eyeH, 0, Math.PI * 1.04, Math.PI * 1.96);
   ctx.stroke();
 
-  // Cute outer lash flick for female style
   if (isFemale && !isSideProfile) {
-    ctx.lineWidth = 2.1;
+    ctx.lineWidth = 2.3;
     ctx.beginPath();
-    ctx.moveTo(side * eyeW * 0.92, -eyeH * 0.25);
-    ctx.lineTo(side * (eyeW + 2.8), -eyeH * 0.55);
+    ctx.moveTo(side * eyeW * 0.92, -eyeH * 0.24);
+    ctx.lineTo(side * (eyeW + 3.2), -eyeH * 0.56);
     ctx.stroke();
   }
 
-  // Subtle lower rim
-  ctx.lineWidth = 1.3;
-  ctx.strokeStyle = rgba(INK, 0.55);
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = rgba(INK, 0.65);
   ctx.beginPath();
-  ctx.ellipse(0, 0, eyeW * 0.92, eyeH, 0, Math.PI * 0.15, Math.PI * 0.85);
+  ctx.ellipse(0, 0, eyeW * 0.92, eyeH, 0, Math.PI * 0.14, Math.PI * 0.86);
   ctx.stroke();
+
+  if (mode === "crying") {
+    const tx = side * eyeW * 0.72;
+    const ty = eyeH * 0.75;
+    ctx.fillStyle = "#38bdf8";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - 2);
+    ctx.quadraticCurveTo(tx + side * 5.5, ty + 6, tx + side * 2, ty + 11);
+    ctx.quadraticCurveTo(tx - side * 3.5, ty + 9, tx, ty - 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
 
   ctx.restore();
 }
 
-/** Draw all 10 Expressive Chibi Faces (+ legacy IDs) and Facial Hair! */
+/** Draw all 18 Expressive Chibi Faces (+ legacy IDs) and Facial Hair! */
 function drawIllustratedFace(
   ctx: CanvasRenderingContext2D,
   avatar: AvatarConfig,
@@ -868,7 +1109,6 @@ function drawIllustratedFace(
   const eyeColor = avatar.eyeColor || "#4a2a18";
   const f: string = avatar.faceStyle;
 
-  // Normalize legacy face IDs
   const expr =
     f === "cool" ? "smirk" :
     f === "expressive" || f === "energetic" ? "happy" :
@@ -884,67 +1124,98 @@ function drawIllustratedFace(
   const eyeH = isFemale ? 12.6 : 11.8;
   const eyeSpacing = rx * (is3Q ? 0.33 : 0.42);
 
-  const eyeMode: "normal" | "sleepy" | "fierce" | "surprised" | "starry" | "happy" | "wink" =
+  const eyeMode: ChibiEyeMode =
     expr === "sleepy" ? "sleepy" :
+    expr === "smirk" ? "smug" :
     expr === "fierce" ? "fierce" :
+    expr === "angry" ? "angry" :
     expr === "surprised" ? "surprised" :
+    expr === "shocked" ? "shocked" :
     expr === "starry" ? "starry" :
+    expr === "heart-eyes" ? "heart" :
+    expr === "crying" ? "crying" :
+    expr === "confused" ? "swirl" :
+    expr === "dizzy" ? "dizzy" :
+    expr === "tongue-out" ? "chevron" :
     expr === "happy" ? "happy" :
     "normal";
 
   if (isSide) {
-    // Side profile anime eye (Image 1!)
     const ex = hx + rx * 0.62;
     drawAnimeEye(ctx, ex, eyeY, eyeW, eyeH, eyeColor, isFemale, expr === "wink" ? "wink" : eyeMode, 1, true);
 
-    // Side profile brow
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(ex - 7, eyeY - eyeH - 5);
-    ctx.quadraticCurveTo(ex, eyeY - eyeH - (expr === "fierce" ? 3 : 8), ex + 8, eyeY - eyeH - (expr === "pout" || expr === "fierce" ? 2 : 5));
+    ctx.quadraticCurveTo(ex, eyeY - eyeH - (expr === "fierce" || expr === "angry" ? 2 : 8), ex + 8, eyeY - eyeH - (expr === "pout" || expr === "fierce" || expr === "angry" ? 1 : 5));
     ctx.stroke();
 
-    // Side profile mouth
     const mx = hx + rx * 0.84;
     const my = hy + ry * 0.62;
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.1;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    if (expr === "pout") {
-      ctx.moveTo(mx - 4, my + 1);
+    if (expr === "pout" || expr === "angry" || expr === "crying") {
+      ctx.moveTo(mx - 4, my + 2);
       ctx.quadraticCurveTo(mx, my - 2, mx + 4, my + 2);
-    } else if (expr === "surprised") {
-      ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
+    } else if (expr === "surprised" || expr === "shocked") {
+      ctx.arc(mx, my, 3.4, 0, Math.PI * 2);
     } else {
       ctx.moveTo(mx - 5, my - 1);
-      ctx.quadraticCurveTo(mx, my + 3, mx + 4, my - 1);
+      ctx.quadraticCurveTo(mx, my + 3.5, mx + 4, my - 1);
     }
     ctx.stroke();
     return;
   }
 
-  // Front & 3/4 Eyes (far eye slightly foreshortened in 3/4 view so gaze clearly follows the turned head!)
+  if (expr === "shocked") {
+    ctx.save();
+    ctx.strokeStyle = "rgba(96, 165, 250, 0.72)";
+    ctx.lineWidth = 2.0;
+    for (const ox of [-5, 0, 5]) {
+      ctx.beginPath();
+      ctx.moveTo(hx + shift + ox, eyeY - 6);
+      ctx.lineTo(hx + shift + ox - 1.5, eyeY + 8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (expr === "angry") {
+    ctx.save();
+    ctx.strokeStyle = "rgba(239, 68, 68, 0.72)";
+    ctx.lineWidth = 2.0;
+    for (const ox of [-4, 0, 4]) {
+      ctx.beginPath();
+      ctx.moveTo(hx + shift + ox, eyeY + 2);
+      ctx.lineTo(hx + shift + ox - 2, eyeY + 10);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   drawAnimeEye(ctx, hx - eyeSpacing + shift, eyeY, eyeW, eyeH, eyeColor, isFemale, eyeMode, -1);
   drawAnimeEye(ctx, hx + eyeSpacing + shift, eyeY, is3Q ? eyeW * 0.82 : eyeW, eyeH, eyeColor, isFemale, expr === "wink" ? "wink" : eyeMode, 1);
 
-  // Expressive Eyebrows
   ctx.strokeStyle = INK;
-  ctx.lineWidth = isFemale ? 2.1 : 2.5;
+  ctx.lineWidth = isFemale ? 2.3 : 2.7;
   ctx.lineCap = "round";
   for (const side of [-1, 1] as const) {
     const bx = hx + side * eyeSpacing + shift;
     const by = eyeY - eyeH - 5.5;
     ctx.beginPath();
-    if (expr === "fierce" || expr === "pout") {
-      ctx.moveTo(bx - side * 8, by + 2.5);
-      ctx.quadraticCurveTo(bx, by - 1.5, bx + side * 8, by - 2.5);
-    } else if (expr === "surprised") {
+    if (expr === "angry" || expr === "fierce" || expr === "pout") {
+      const dip = expr === "angry" ? 5.5 : 2.5;
+      ctx.moveTo(bx - side * 8.5, by + dip);
+      ctx.quadraticCurveTo(bx, by - 1, bx + side * 8.5, by - 3.5);
+    } else if (expr === "crying" || expr === "confused") {
+      ctx.moveTo(bx - side * 8, by - 3.5);
+      ctx.quadraticCurveTo(bx, by - 1, bx + side * 8, by + 3.5);
+    } else if (expr === "surprised" || expr === "shocked") {
       ctx.moveTo(bx - 7, by - 2);
-      ctx.quadraticCurveTo(bx, by - 7.5, bx + 7, by - 2);
-    } else if (expr === "sleepy") {
-      ctx.moveTo(bx - 7, by);
+      ctx.quadraticCurveTo(bx, by - 8, bx + 7, by - 2);
+    } else if (expr === "sleepy" || expr === "smirk") {
+      ctx.moveTo(bx - 7, by + (expr === "smirk" && side === 1 ? -2 : 0));
       ctx.lineTo(bx + 7, by + 1);
     } else {
       ctx.moveTo(bx - 7.5, by);
@@ -953,13 +1224,11 @@ function drawIllustratedFace(
     ctx.stroke();
   }
 
-  // Cute tiny anime nose dot/tick
   ctx.fillStyle = rgba(shade(avatar.skinTone, -0.35), 0.72);
   ctx.beginPath();
   ctx.arc(hx + shift * 1.15, hy + ry * 0.45, 1.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Expressive Mouth
   const mx = hx + shift * 1.05;
   const my = hy + ry * 0.64;
   ctx.strokeStyle = INK;
@@ -967,11 +1236,10 @@ function drawIllustratedFace(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
 
-  if (expr === "pout") {
-    // Classic cute Pout Face (Image 1's indigo boy!)
+  if (expr === "pout" || expr === "angry") {
     ctx.beginPath();
-    ctx.moveTo(mx - 6, my + 2);
-    ctx.quadraticCurveTo(mx, my - 3.5, mx + 6, my + 2);
+    ctx.moveTo(mx - 6.5, my + 2.5);
+    ctx.quadraticCurveTo(mx, my - 3.5, mx + 6.5, my + 2.5);
     ctx.stroke();
   } else if (expr === "smirk") {
     ctx.beginPath();
@@ -980,85 +1248,119 @@ function drawIllustratedFace(
     ctx.stroke();
   } else if (expr === "cat-smile") {
     ctx.beginPath();
-    ctx.moveTo(mx - 8, my - 1);
-    ctx.quadraticCurveTo(mx - 4, my + 4.5, mx, my);
-    ctx.quadraticCurveTo(mx + 4, my + 4.5, mx + 8, my - 1);
+    ctx.moveTo(mx - 8.5, my - 1);
+    ctx.quadraticCurveTo(mx - 4.2, my + 5, mx, my);
+    ctx.quadraticCurveTo(mx + 4.2, my + 5, mx + 8.5, my - 1);
+    ctx.stroke();
+  } else if (expr === "tongue-out" || expr === "dizzy") {
+    ctx.beginPath();
+    ctx.moveTo(mx - 8.5, my - 1.5);
+    ctx.quadraticCurveTo(mx, my + 3.5, mx + 8.5, my - 1.5);
+    ctx.stroke();
+
+    ctx.fillStyle = "#fb7185";
+    ctx.beginPath();
+    ctx.moveTo(mx - 4.5, my + 1);
+    ctx.quadraticCurveTo(mx, my + 12.5, mx + 5.5, my + 1);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
   } else if (expr === "sleepy") {
     ctx.beginPath();
     ctx.moveTo(mx - 4.5, my + 1);
     ctx.quadraticCurveTo(mx, my + 2.5, mx + 4.5, my + 1);
     ctx.stroke();
-  } else if (expr === "surprised") {
+  } else if (expr === "surprised" || expr === "shocked") {
     ctx.beginPath();
-    ctx.ellipse(mx, my + 1, 4.4, 5.4, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#d96b75";
+    ctx.ellipse(mx, my + 1.5, expr === "shocked" ? 5.6 : 4.5, expr === "shocked" ? 6.8 : 5.4, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#e06d70";
+    ctx.fill();
+    ctx.stroke();
+  } else if (expr === "crying") {
+    ctx.beginPath();
+    ctx.moveTo(mx - 6.5, my + 3);
+    ctx.quadraticCurveTo(mx - 2.5, my - 2, mx, my + 1.5);
+    ctx.quadraticCurveTo(mx + 2.5, my - 2, mx + 6.5, my + 3);
+    ctx.stroke();
+  } else if (expr === "confused") {
+    ctx.beginPath();
+    ctx.moveTo(mx - 7, my + 1);
+    ctx.quadraticCurveTo(mx - 3.5, my - 3, mx, my + 1);
+    ctx.quadraticCurveTo(mx + 3.5, my + 5, mx + 7, my + 1);
+    ctx.stroke();
+  } else if (expr === "happy" || expr === "cheerful" || expr === "starry") {
+    ctx.beginPath();
+    ctx.moveTo(mx - 8.5, my - 2);
+    ctx.quadraticCurveTo(mx, my + 10.5, mx + 8.5, my - 2);
+    ctx.closePath();
+    ctx.fillStyle = "#ef6c75";
     ctx.fill();
     ctx.stroke();
   } else if (expr === "fierce") {
     ctx.beginPath();
-    ctx.moveTo(mx - 7, my + 1);
-    ctx.quadraticCurveTo(mx, my - 1.5, mx + 7, my + 1);
-    ctx.stroke();
-  } else if (expr === "happy" || expr === "starry" || (expr === "friendly" && isFemale)) {
-    // Cheerful cute open anime smile (Image 1's blonde girl!)
-    ctx.beginPath();
-    ctx.moveTo(mx - 7.5, my - 1.5);
-    ctx.quadraticCurveTo(mx, my + 9.5, mx + 7.5, my - 1.5);
-    ctx.closePath();
-    ctx.fillStyle = "#e06d78";
-    ctx.fill();
+    ctx.moveTo(mx - 6.5, my + 1);
+    ctx.lineTo(mx + 6.5, my - 1);
     ctx.stroke();
   } else {
-    // Default friendly smile / wink grin
     ctx.beginPath();
-    ctx.moveTo(mx - 6.5, my - 0.5);
-    ctx.quadraticCurveTo(mx, my + 5.2, mx + 6.5, my - 0.5);
+    ctx.moveTo(mx - 7, my - 1);
+    ctx.quadraticCurveTo(mx, my + 6.5, mx + 7, my - 1);
     ctx.stroke();
+    if (isFemale || expr === "heart-eyes") {
+      ctx.fillStyle = "#ef6c75";
+      ctx.fill();
+    }
   }
 
-  // Facial Hair
   const fh = avatar.facialHair;
   if (fh && fh !== "none") {
-    const hairCol = avatar.hairColor;
+    const hairCol = shade(avatar.hairColor, -0.05);
     ctx.save();
+    ctx.fillStyle = hairCol;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
     if (fh === "stubble") {
-      ctx.fillStyle = rgba(shade(hairCol, -0.1), 0.25);
+      ctx.fillStyle = rgba(hairCol, 0.25);
       ctx.beginPath();
-      ctx.ellipse(mx, my + 4, rx * 0.58, ry * 0.26, 0, 0, Math.PI);
+      ctx.ellipse(hx + shift * 0.8, hy + ry * 0.72, rx * 0.56, ry * 0.26, 0, 0, Math.PI);
       ctx.fill();
-    } else {
-      ctx.fillStyle = hairCol;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.6;
-      if (fh === "mustache" || fh === "van-dyke" || fh === "full-beard") {
+    } else if (fh === "mustache" || fh === "van-dyke") {
+      ctx.beginPath();
+      ctx.moveTo(mx, my - 5.5);
+      ctx.quadraticCurveTo(mx - 8, my - 7.5, mx - 12, my - 1.5);
+      ctx.quadraticCurveTo(mx - 5, my - 2.5, mx, my - 3.5);
+      ctx.quadraticCurveTo(mx + 5, my - 2.5, mx + 12, my - 1.5);
+      ctx.quadraticCurveTo(mx + 8, my - 7.5, mx, my - 5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      if (fh === "van-dyke") {
         ctx.beginPath();
-        ctx.moveTo(mx - 11, my - 2);
-        ctx.quadraticCurveTo(mx, my - 7, mx + 11, my - 2);
-        ctx.quadraticCurveTo(mx, my - 2.5, mx - 11, my - 2);
+        ctx.moveTo(mx - 6, my + 5);
+        ctx.lineTo(mx + 6, my + 5);
+        ctx.quadraticCurveTo(mx, my + 16, mx - 6, my + 5);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
-      if (fh === "goatee" || fh === "van-dyke") {
-        ctx.beginPath();
-        ctx.ellipse(mx, my + 9.5, 7, 4.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      if (fh === "full-beard") {
-        ctx.beginPath();
-        ctx.moveTo(hx - rx * 0.78 + shift * 0.4, hy + ry * 0.45);
-        ctx.quadraticCurveTo(mx, hy + ry * 1.16, hx + rx * 0.78 + shift * 0.4, hy + ry * 0.45);
-        ctx.quadraticCurveTo(mx, hy + ry * 0.88, hx - rx * 0.78 + shift * 0.4, hy + ry * 0.45);
-        ctx.fill();
-        ctx.stroke();
-      }
+    } else if (fh === "goatee") {
+      ctx.beginPath();
+      ctx.roundRect(mx - 7.5, my + 4, 15, 11, 5);
+      ctx.fill();
+      ctx.stroke();
+    } else if (fh === "full-beard") {
+      ctx.beginPath();
+      ctx.moveTo(hx - rx * 0.76 + shift * 0.4, hy + ry * 0.35);
+      ctx.quadraticCurveTo(hx + shift * 0.6, hy + ry * 1.18, hx + rx * 0.76 + shift * 0.4, hy + ry * 0.35);
+      ctx.quadraticCurveTo(hx + shift * 0.6, hy + ry * 0.68, hx - rx * 0.76 + shift * 0.4, hy + ry * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
     ctx.restore();
   }
 }
 
-/** Draw Eyewear / Glasses cleanly aligned with eyes across Front, 3/4, and Side views. */
 function drawGlasses(
   ctx: CanvasRenderingContext2D,
   avatar: AvatarConfig,
@@ -1337,7 +1639,7 @@ export function drawIllustratedAura(
   }
 
   const hx = 0;
-  const hy = -121 + bobY * 0.18;
+  const hy = (pose.action === "sit" ? -115 : -121) + bobY * 0.18;
 
   ctx.save();
   if (mirror) ctx.scale(-1, 1);

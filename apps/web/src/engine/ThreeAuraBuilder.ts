@@ -246,7 +246,7 @@ export function updateAuraRigAnimation(rig: AuraRig, opts: AuraAnimOpts) {
     sitOffY = camY;
     sitOffZ = fwdZ * backTuck + camXZ;
     // Lift shoes neatly onto the top of the seat cushion
-    yOffset = 0.44;
+    yOffset = 0.40;
     shadowScale = 0.01;
   } else if (act === "hop") {
     const hop = Math.abs(Math.sin(opts.time * 6.5));

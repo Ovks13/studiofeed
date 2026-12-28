@@ -437,6 +437,53 @@ export function drawIllustratedHairBack(ctx: CanvasRenderingContext2D, spec: Hai
     return;
   }
 
+  if (st === "shoulder-waves") {
+    const shift = isSide ? -rx * 0.2 : view === "threeQuarter" ? -rx * 0.12 : 0;
+    const w = isSide ? rx * 1.02 : rx * 1.24;
+    const build = () => {
+      ctx.beginPath();
+      ctx.moveTo(hx - w * 0.92 + shift, hy - ry * 0.25);
+      ctx.bezierCurveTo(hx - w * 1.12 + shift, hy + ry * 0.35, hx - w * 0.92 + shift, hy + ry * 0.82, hx - w * 1.08 + shift, hy + ry * 1.32);
+      ctx.quadraticCurveTo(hx - w * 0.52 + shift, hy + ry * 1.46, hx + shift, hy + ry * 1.36);
+      ctx.quadraticCurveTo(hx + w * 0.52 + shift, hy + ry * 1.46, hx + w * 1.08 + shift, hy + ry * 1.32);
+      ctx.bezierCurveTo(hx + w * 0.92 + shift, hy + ry * 0.82, hx + w * 1.12 + shift, hy + ry * 0.35, hx + w * 0.92 + shift, hy - ry * 0.25);
+      ctx.closePath();
+    };
+    fillAndOutlineHair(ctx, build, shade(color, -0.06), hy - ry * 0.25, hy + ry * 1.46, strokeWidth, false, hx, hy, rx, ry);
+    return;
+  }
+
+  if (st === "flipped-lob") {
+    const shift = isSide ? -rx * 0.18 : view === "threeQuarter" ? -rx * 0.1 : 0;
+    const w = isSide ? rx * 0.96 : rx * 1.16;
+    const build = () => {
+      ctx.beginPath();
+      ctx.moveTo(hx - w * 0.9 + shift, hy - ry * 0.25);
+      ctx.quadraticCurveTo(hx - w * 1.02 + shift, hy + ry * 0.62, hx - w * 1.22 + shift, hy + ry * 1.16);
+      ctx.quadraticCurveTo(hx - w * 0.6 + shift, hy + ry * 1.28, hx + shift, hy + ry * 1.18);
+      ctx.quadraticCurveTo(hx + w * 0.6 + shift, hy + ry * 1.28, hx + w * 1.22 + shift, hy + ry * 1.16);
+      ctx.quadraticCurveTo(hx + w * 1.02 + shift, hy + ry * 0.62, hx + w * 0.9 + shift, hy - ry * 0.25);
+      ctx.closePath();
+    };
+    fillAndOutlineHair(ctx, build, shade(color, -0.07), hy - ry * 0.25, hy + ry * 1.28, strokeWidth, false, hx, hy, rx, ry);
+    return;
+  }
+
+  if (st === "rounded-bob") {
+    const shift = isSide ? -rx * 0.18 : view === "threeQuarter" ? -rx * 0.1 : 0;
+    const w = isSide ? rx * 1.0 : rx * 1.22;
+    const build = () => {
+      ctx.beginPath();
+      ctx.moveTo(hx - w * 0.96 + shift, hy - ry * 0.22);
+      ctx.bezierCurveTo(hx - w * 1.18 + shift, hy + ry * 0.45, hx - w * 1.04 + shift, hy + ry * 1.16, hx - w * 0.56 + shift, hy + ry * 1.18);
+      ctx.quadraticCurveTo(hx + shift, hy + ry * 1.22, hx + w * 0.56 + shift, hy + ry * 1.18);
+      ctx.bezierCurveTo(hx + w * 1.04 + shift, hy + ry * 1.16, hx + w * 1.18 + shift, hy + ry * 0.45, hx + w * 0.96 + shift, hy - ry * 0.22);
+      ctx.closePath();
+    };
+    fillAndOutlineHair(ctx, build, shade(color, -0.07), hy - ry * 0.22, hy + ry * 1.22, strokeWidth, false, hx, hy, rx, ry);
+    return;
+  }
+
   if (st === "blunt-bob") {
     if (!isBack) {
       const shift = isSide ? -rx * 0.18 : view === "threeQuarter" ? -rx * 0.1 : 0;
@@ -813,7 +860,7 @@ export function drawIllustratedHairFront(ctx: CanvasRenderingContext2D, spec: Ha
 
   // SIDE PROFILE VIEW (match Image 1's super-clean side profile chibi hair!)
   if (view === "side") {
-    const isFemaleLong = st === "wavy-layers" || st === "blunt-bob" || st === "twin-pigtails" || st === "twin-braids" || st === "space-buns" || st === "top-bun" || st === "high-ponytail" || st === "big-curls";
+    const isFemaleLong = st === "wavy-layers" || st === "blunt-bob" || st === "twin-pigtails" || st === "twin-braids" || st === "space-buns" || st === "top-bun" || st === "high-ponytail" || st === "big-curls" || st === "shoulder-waves" || st === "flipped-lob" || st === "rounded-bob";
     const isSlick = st === "slick-undercut" || st === "french-crop";
 
     const build = () => {
@@ -870,7 +917,7 @@ export function drawIllustratedHairFront(ctx: CanvasRenderingContext2D, spec: Ha
   const isFeminineSoft =
     st === "wavy-layers" || st === "blunt-bob" || st === "twin-pigtails" || st === "twin-braids" ||
     st === "space-buns" || st === "top-bun" || st === "high-ponytail" || st === "big-curls";
-  const isSwept = st === "side-swept" || st === "slick-undercut" || st === "half-shaven";
+  const isSwept = st === "side-swept" || st === "slick-undercut" || st === "slicked-wave" || st === "half-shaven";
   const isCurtains = st === "wavy-curtains" || st === "medium-flow";
   const isShortCrop = st === "french-crop" || st === "textured-crop" || st === "choppy-pixie";
 

@@ -174,114 +174,212 @@ export function drawChibiBubble(ctx: Ctx, x: number, bottomY: number, text: stri
 
 /** Crisp bold-outlined floating emote bubble (heart, heartbreak, laugh). */
 export function drawFloatingEmote(ctx: Ctx, x: number, bottomY: number, emote: EmoteId, age: number) {
-  const pop = age < 0.22 ? 0.5 + (age / 0.22) * 0.62 : age < 0.34 ? 1.12 - ((age - 0.22) / 0.12) * 0.12 : 1;
-  const fade = age > 3.2 ? Math.max(0, 1 - (age - 3.2) / 0.8) : 1;
-  const floatY = Math.sin(age * 4.2) * 3 - Math.min(age, 1.5) * 4;
+  const dur = 2.8;
+  if (age >= dur) return;
+  const alpha = age < 2.2 ? 1 : Math.max(0, 1 - (age - 2.2) / (dur - 2.2));
+  const pop = age < 0.16 ? 0.55 + (age / 0.16) * 0.58 : age < 0.28 ? 1.13 - ((age - 0.16) / 0.12) * 0.13 : 1;
+  const floatY = Math.sin(age * 4.5) * 2.2 - Math.min(20, age * 9);
+
+  const r = 19.5;
+  const cy = bottomY - r - 6 + floatY;
 
   ctx.save();
-  ctx.globalAlpha = fade;
-  ctx.translate(x, bottomY - 16 + floatY);
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, cy);
   ctx.scale(pop, pop);
 
-  const r = 18;
+  ctx.fillStyle = "rgba(18, 12, 10, 0.26)";
+  ctx.beginPath();
+  ctx.arc(0, 3, r + 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#fffdf7";
+  ctx.strokeStyle = "#241610";
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.save();
-  ctx.shadowColor = "rgba(15,23,42,0.3)";
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetY = 3;
-  ctx.fillStyle = "#fffdf8";
   ctx.fill();
-  ctx.restore();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.4;
   ctx.stroke();
 
-  if (emote === "heart") {
-    ctx.beginPath();
-    ctx.moveTo(0, 8.5);
-    ctx.bezierCurveTo(-13, 0.5, -10.5, -10.5, 0, -4.5);
-    ctx.bezierCurveTo(10.5, -10.5, 13, 0.5, 0, 8.5);
-    ctx.closePath();
-    ctx.fillStyle = "#f43f5e";
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.9;
-    ctx.stroke();
-    ctx.fillStyle = "rgba(255,255,255,0.75)";
-    ctx.beginPath();
-    ctx.ellipse(-4.2, -3.5, 2.3, 1.4, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (emote === "heartbreak") {
-    ctx.beginPath();
-    ctx.moveTo(-1, 8.5);
-    ctx.bezierCurveTo(-13, 0.5, -11, -10, -1.2, -4.6);
-    ctx.lineTo(-3.2, -0.5);
-    ctx.lineTo(0.2, 2.8);
-    ctx.closePath();
-    ctx.fillStyle = "#9f1239";
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.7;
-    ctx.stroke();
+  const drawHatchBlush = (bx: number, by: number, color = "#fb7185") => {
     ctx.save();
-    ctx.translate(1.8, -0.5);
-    ctx.rotate(0.14);
-    ctx.beginPath();
-    ctx.moveTo(0.2, 8.5);
-    ctx.lineTo(1.2, 2.8);
-    ctx.lineTo(-2.2, -0.5);
-    ctx.lineTo(0.4, -4.6);
-    ctx.bezierCurveTo(10.5, -10, 12.5, 0.5, 0.2, 8.5);
-    ctx.closePath();
-    ctx.fillStyle = "#e11d48";
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.7;
-    ctx.stroke();
-    ctx.restore();
-  } else {
-    ctx.beginPath();
-    ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
-    ctx.fillStyle = "#facc15";
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.9;
-    ctx.stroke();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.9;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(-6.8, -3.8); ctx.lineTo(-3.2, -2.2); ctx.lineTo(-6.8, -0.6);
-    ctx.moveTo(6.8, -3.8); ctx.lineTo(3.2, -2.2); ctx.lineTo(6.8, -0.6);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 1.5, 6.2, 0.05, Math.PI - 0.05);
-    ctx.closePath();
-    ctx.fillStyle = "#7c2d12";
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(-4.5, 1.8, 9, 2.2);
-    for (const s of [-1, 1]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    for (const dx of [-3, 0, 3]) {
       ctx.beginPath();
-      ctx.moveTo(s * 8.2, -0.5);
-      ctx.quadraticCurveTo(s * 12.5, 2.5, s * 10.5, 5.2);
-      ctx.quadraticCurveTo(s * 7.8, 4.5, s * 8.2, -0.5);
-      ctx.closePath();
-      ctx.fillStyle = "#38bdf8";
-      ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.2;
+      ctx.moveTo(bx + dx + 1, by - 2.5);
+      ctx.lineTo(bx + dx - 1.5, by + 2.5);
       ctx.stroke();
     }
+    ctx.restore();
+  };
+
+  const drawMiniHeart = (hx: number, hy: number, hr: number, fill = "#f43f5e") => {
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = "#241610";
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(0, hr * 0.85);
+    ctx.bezierCurveTo(-hr * 1.3, hr * 0.1, -hr * 1.15, -hr * 0.95, 0, -hr * 0.35);
+    ctx.bezierCurveTo(hr * 1.15, -hr * 0.95, hr * 1.3, hr * 0.1, 0, hr * 0.85);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  ctx.strokeStyle = "#241610";
+  ctx.fillStyle = "#241610";
+  ctx.lineWidth = 2.5;
+
+  if (emote === "heart") {
+    drawMiniHeart(-7.2, -2.5, 6.2);
+    drawMiniHeart(7.2, -2.5, 6.2);
+    drawHatchBlush(0, 6.8);
+  } else if (emote === "heartbreak") {
+    ctx.fillStyle = "#7dd3fc";
+    ctx.fillRect(-10.5, -2.5, 5.2, 16.5);
+    ctx.fillRect(5.3, -2.5, 5.2, 16.5);
+    ctx.strokeStyle = "#241610";
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.moveTo(-13, -3); ctx.lineTo(-3.5, -3);
+    ctx.moveTo(3.5, -3); ctx.lineTo(13, -3);
+    ctx.moveTo(-10.5, -2.5); ctx.lineTo(-10.5, 13);
+    ctx.moveTo(-5.3, -2.5); ctx.lineTo(-5.3, 14.5);
+    ctx.moveTo(5.3, -2.5); ctx.lineTo(5.3, 14.5);
+    ctx.moveTo(10.5, -2.5); ctx.lineTo(10.5, 13);
+    ctx.stroke();
+    ctx.fillStyle = "#fca5a5";
+    ctx.beginPath();
+    ctx.roundRect(-3.6, 1.5, 7.2, 10, 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (emote === "laugh") {
+    ctx.lineWidth = 2.7;
+    ctx.beginPath();
+    ctx.moveTo(-11.5, -6.5); ctx.lineTo(-4.8, -2.2); ctx.lineTo(-11.5, 2);
+    ctx.moveTo(11.5, -6.5); ctx.lineTo(4.8, -2.2); ctx.lineTo(11.5, 2);
+    ctx.stroke();
+    ctx.fillStyle = "#fda4af";
+    ctx.beginPath();
+    ctx.roundRect(-4.6, 1.2, 9.2, 10.5, [2, 2, 4, 4]);
+    ctx.fill();
+    ctx.stroke();
+    drawHatchBlush(-11, 5.5);
+    drawHatchBlush(11, 5.5);
+  } else if (emote === "wave") {
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(-7.2, -0.5, 4.6, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(7.2, -0.5, 4.6, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+    drawHatchBlush(-9.5, 5.2);
+    drawHatchBlush(9.5, 5.2);
+    ctx.beginPath();
+    ctx.arc(0, 4.5, 3.6, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+  } else if (emote === "dance" || emote === "smirk") {
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-12, -3.5); ctx.lineTo(-3.5, -2.5);
+    ctx.moveTo(3.5, -2.5); ctx.lineTo(12, -3.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-7.8, -2.5, 3.4, 0, Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(7.8, -2.5, 3.4, 0, Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-4.5, 6.2);
+    ctx.quadraticCurveTo(0.5, 9.5, 5.5, 4.8);
+    ctx.stroke();
+    if (emote === "dance") {
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(14.5, -13.5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (emote === "hop") {
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-10.5, -5.5); ctx.lineTo(-4.5, -1.5); ctx.lineTo(-10.5, 2.2);
+    ctx.moveTo(10.5, -5.5); ctx.lineTo(4.5, -1.5); ctx.lineTo(10.5, 2.2);
+    ctx.stroke();
+    ctx.fillStyle = "#fda4af";
+    ctx.beginPath();
+    ctx.roundRect(-4.2, 2.5, 8.4, 8.5, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    drawHatchBlush(0, -5.5);
+    drawMiniHeart(13, -13, 4.8);
+    drawMiniHeart(-13.5, 11.5, 4.4);
+  } else if (emote === "shocked") {
+    ctx.strokeStyle = "rgba(36, 22, 16, 0.45)";
+    ctx.lineWidth = 1.4;
+    for (const ox of [-5, -2, 1, 4]) {
+      ctx.beginPath();
+      ctx.moveTo(ox, -15); ctx.lineTo(ox, -4);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#241610";
+    ctx.lineWidth = 2.4;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(-7.5, -2, 4.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(7.5, -2, 4.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fca5a5";
+    ctx.beginPath();
+    ctx.roundRect(-4.2, 4, 8.4, 9.5, 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (emote === "angry") {
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-12.5, -5); ctx.lineTo(-3.5, -1);
+    ctx.moveTo(12.5, -5); ctx.lineTo(3.5, -1);
+    ctx.moveTo(-12, 0.5); ctx.lineTo(-4, 0.5);
+    ctx.moveTo(4, 0.5); ctx.lineTo(12, 0.5);
+    ctx.stroke();
+    ctx.fillStyle = "#fca5a5";
+    ctx.beginPath();
+    ctx.roundRect(-4.5, 4.2, 9, 8.8, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(10, -16); ctx.quadraticCurveTo(13, -12, 16, -15);
+    ctx.moveTo(15, -11); ctx.quadraticCurveTo(12, -8, 17, -7);
+    ctx.stroke();
+  } else {
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-12, -2); ctx.lineTo(-3.5, -2);
+    ctx.moveTo(3.5, -2); ctx.lineTo(12, -2);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(-7.8, -2, 3.2, 0, Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.arc(7.8, -2, 3.2, 0, Math.PI); ctx.stroke();
+    ctx.fillStyle = "#7dd3fc";
+    ctx.beginPath();
+    ctx.moveTo(11.5, -16);
+    ctx.quadraticCurveTo(16.5, -8, 11.5, -5.5);
+    ctx.quadraticCurveTo(6.5, -8, 11.5, -16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   }
+
   ctx.restore();
 }
 
-/** Floating live-track vote indicator above crowd characters. */
 export function drawVoteBadge(ctx: Ctx, x: number, bottomY: number, kind: VoteBadge, age: number) {
   const pop = age < 0.18 ? 0.4 + (age / 0.18) * 0.75 : age < 0.3 ? 1.15 - ((age - 0.18) / 0.12) * 0.15 : 1;
   const fade = age > 1.9 ? Math.max(0, 1 - (age - 1.9) / 0.6) : 1;

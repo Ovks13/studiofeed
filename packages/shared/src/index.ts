@@ -10,7 +10,7 @@ export const FOUNDER_EARNED_LIKES = 10_000_000;
 
 export type Direction8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
 export type CharacterAction = 'idle' | 'dance' | 'sit' | 'wave' | 'hop';
-export type EmoteId = 'heart' | 'heartbreak' | 'laugh';
+export type EmoteId = 'heart' | 'heartbreak' | 'laugh' | 'wave' | 'dance' | 'hop' | 'shocked' | 'angry' | 'smirk' | 'sweat';
 export type VoteBadge = 'up' | 'down';
 
 export type VenueId =
@@ -580,15 +580,23 @@ export type ClothingGender = 'male' | 'female';
 export type HeadShape = 'oval' | 'round' | 'square' | 'heart' | 'diamond' | 'long' | 'broad';
 export type FaceStyle =
   | 'friendly'
-  | 'pout'
-  | 'smirk'
-  | 'cat-smile'
-  | 'sleepy'
-  | 'happy'
   | 'wink'
+  | 'cat-smile'
+  | 'tongue-out'
+  | 'happy'
+  | 'cheerful'
   | 'surprised'
-  | 'fierce'
+  | 'sleepy'
+  | 'smirk'
+  | 'pout'
   | 'starry'
+  | 'heart-eyes'
+  | 'crying'
+  | 'angry'
+  | 'shocked'
+  | 'confused'
+  | 'dizzy'
+  | 'fierce'
   // Legacy saved face IDs (kept for backward compatibility)
   | 'cool'
   | 'expressive'
@@ -598,10 +606,10 @@ export type HairStyle =
   | 'fade' | 'wavy' | 'long' | 'afro' | 'buns' | 'bob' | 'ponytail' | 'slick'
   // Sculpted men's styles (reference cuts Hair01-Hair08 + braids & dreads)
   | 'side-swept' | 'wavy-curtains' | 'messy-fringe' | 'textured-crop' | 'layered-mop' | 'medium-flow'
-  | 'slick-undercut' | 'french-crop' | 'braids' | 'dreads'
+  | 'slick-undercut' | 'french-crop' | 'slicked-wave' | 'braids' | 'dreads'
   // Sculpted women's styles
   | 'space-buns' | 'twin-pigtails' | 'top-bun' | 'twin-braids' | 'big-curls' | 'blunt-bob' | 'high-ponytail'
-  | 'wavy-layers' | 'choppy-pixie'
+  | 'wavy-layers' | 'shoulder-waves' | 'flipped-lob' | 'rounded-bob' | 'choppy-pixie'
   // Shared styles
   | 'half-shaven' | 'mohawk' | 'buzz' | 'bald';
 
@@ -809,7 +817,11 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
   { id: 'big-curls', label: 'Big Curls' },
   { id: 'blunt-bob', label: 'Blunt Bob' },
   { id: 'high-ponytail', label: 'High Ponytail' },
-  { id: 'wavy-layers', label: 'Wavy Layers' },
+  { id: 'slicked-wave', label: 'Slicked Wave' },
+  { id: 'wavy-layers', label: 'Long Waves' },
+  { id: 'shoulder-waves', label: 'Shoulder Waves' },
+  { id: 'flipped-lob', label: 'Flipped Lob' },
+  { id: 'rounded-bob', label: 'Rounded Bob' },
   { id: 'choppy-pixie', label: 'Choppy Pixie' },
   // Shared styles
   { id: 'half-shaven', label: 'Half Shaven' },
@@ -821,20 +833,30 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
 const HAIR_LABELS = new Map<HairStyle, string>(HAIR_STYLES.map((h) => [h.id, h.label]));
 const hairOpt = (id: HairStyle, label?: string) => ({ id, label: label ?? HAIR_LABELS.get(id) ?? id });
 
-/** Men's hair stepper roster: 15 sculpted styles. */
+/** Men's hair roster: exact 9 compact chibi cuts from Chris's reference sheet. */
 export const MENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
-  hairOpt('side-swept'), hairOpt('wavy-curtains'), hairOpt('messy-fringe'), hairOpt('textured-crop'),
-  hairOpt('layered-mop'), hairOpt('medium-flow'), hairOpt('slick-undercut'), hairOpt('french-crop'),
-  hairOpt('braids', "Men's Braids"), hairOpt('dreads', "Men's Dreads"), hairOpt('afro', 'Afro'),
-  hairOpt('half-shaven'), hairOpt('mohawk'), hairOpt('buzz'), hairOpt('bald')
+  hairOpt('french-crop', 'Cropped Fringe'),
+  hairOpt('slick-undercut', 'Swept Quiff'),
+  hairOpt('wavy-curtains', 'Center Comma'),
+  hairOpt('medium-flow', 'Soft Parted'),
+  hairOpt('textured-crop', 'Spiky Brush'),
+  hairOpt('side-swept', 'Side Fringe'),
+  hairOpt('slicked-wave', 'Slicked Wave'),
+  hairOpt('messy-fringe', 'Messy Layered'),
+  hairOpt('layered-mop', 'Bowl Cut')
 ];
 
-/** Women's hair stepper roster: 14 sculpted styles. */
+/** Women's hair roster: exact 9 compact chibi cuts from Chris's reference sheet. */
 export const WOMENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
-  hairOpt('space-buns'), hairOpt('twin-pigtails'), hairOpt('top-bun'), hairOpt('twin-braids'),
-  hairOpt('big-curls'), hairOpt('blunt-bob'), hairOpt('afro', 'Full Afro'), hairOpt('high-ponytail'),
-  hairOpt('wavy-layers'), hairOpt('choppy-pixie'),
-  hairOpt('half-shaven'), hairOpt('mohawk'), hairOpt('buzz'), hairOpt('bald')
+  hairOpt('top-bun', 'Top Bun'),
+  hairOpt('space-buns', 'Twin Buns'),
+  hairOpt('twin-braids', 'Twin Braids'),
+  hairOpt('high-ponytail', 'High Ponytail'),
+  hairOpt('blunt-bob', 'Chin Bob'),
+  hairOpt('shoulder-waves', 'Shoulder Waves'),
+  hairOpt('flipped-lob', 'Flipped Lob'),
+  hairOpt('wavy-layers', 'Long Waves'),
+  hairOpt('rounded-bob', 'Rounded Bob')
 ];
 
 /**
@@ -871,16 +893,24 @@ export const BODY_SIZES: { id: BodySize; label: string }[] = [
 ];
 
 export const FACE_STYLES: { id: FaceStyle; label: string }[] = [
-  { id: 'friendly', label: 'Default' },
-  { id: 'pout', label: 'Pout Face' },
-  { id: 'smirk', label: 'Smirk' },
-  { id: 'cat-smile', label: 'Cat Smile' },
-  { id: 'sleepy', label: 'Sleepy' },
-  { id: 'happy', label: 'Happy' },
+  { id: 'friendly', label: 'Bright' },
   { id: 'wink', label: 'Wink' },
+  { id: 'cat-smile', label: 'Cat Smile' },
+  { id: 'tongue-out', label: 'Excited ><' },
+  { id: 'happy', label: 'Happy ^^' },
+  { id: 'cheerful', label: 'Open Smile' },
   { id: 'surprised', label: 'Surprised' },
-  { id: 'fierce', label: 'Fierce' },
-  { id: 'starry', label: 'Starry Glow' }
+  { id: 'sleepy', label: 'Sleepy' },
+  { id: 'smirk', label: 'Smug' },
+  { id: 'pout', label: 'Pout' },
+  { id: 'starry', label: 'Starry Wow' },
+  { id: 'heart-eyes', label: 'Heart Eyes' },
+  { id: 'crying', label: 'Teary' },
+  { id: 'angry', label: 'Angry' },
+  { id: 'shocked', label: 'Shocked' },
+  { id: 'confused', label: 'Swirl' },
+  { id: 'dizzy', label: 'Dizzy XX' },
+  { id: 'fierce', label: 'Fierce' }
 ];
 
 export const FACIAL_HAIR_STYLES: { id: FacialHairId; label: string }[] = [

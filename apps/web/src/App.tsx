@@ -504,6 +504,9 @@ function StudioFeedWorld({
       return;
     }
     setAction(a);
+    if (a === "dance" || a === "wave" || a === "hop") {
+      triggerEmote(a);
+    }
   };
 
   const triggerEmote = (id: EmoteId) => {
@@ -2513,10 +2516,18 @@ function StudioFeedWorld({
   const selectedFurniture = currentRoom?.furniture.find((f) => f.instanceId === selectedFurn) ?? null;
   const rotateSelected = () => {
     if (!currentRoom || !selectedFurniture) return;
+    const nextRot = ((selectedFurniture.rotation + 1) % 4) as 0 | 1 | 2 | 3;
     updateRoom(currentRoom.id, (r) => ({
       ...r,
-      furniture: r.furniture.map((f) => (f.instanceId === selectedFurniture.instanceId ? { ...f, rotation: (((f.rotation + 1) % 4) as 0 | 1 | 2 | 3) } : f))
+      furniture: r.furniture.map((f) => (f.instanceId === selectedFurniture.instanceId ? { ...f, rotation: nextRot } : f))
     }));
+    if (playerActionRef.current === "sit") {
+      const p = player.current;
+      if (Math.hypot(p.x - selectedFurniture.x, p.y - selectedFurniture.y) < 1.2) {
+        const seatDirs: Direction8[] = ["S", "E", "N", "W"];
+        p.facing = seatDirs[nextRot];
+      }
+    }
   };
   const recolorSelected = (color?: string) => {
     if (!currentRoom || !selectedFurniture || !canEditCurrentRoom) return;
@@ -3249,6 +3260,8 @@ function StudioFeedWorld({
           <button className="social-btn emote-btn" onClick={() => triggerEmote("heart")} title="Heart emote" aria-label="Heart emote">❤️</button>
           <button className="social-btn emote-btn" onClick={() => triggerEmote("heartbreak")} title="Heartbreak emote" aria-label="Heartbreak emote">💔</button>
           <button className="social-btn emote-btn" onClick={() => triggerEmote("laugh")} title="Laughing emote" aria-label="Laughing emote">😂</button>
+          <button className="social-btn emote-btn" onClick={() => triggerEmote("shocked")} title="Shocked emote" aria-label="Shocked emote">😱</button>
+          <button className="social-btn emote-btn" onClick={() => triggerEmote("angry")} title="Angry emote" aria-label="Angry emote">💢</button>
         </div>
       )}
 
