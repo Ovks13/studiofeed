@@ -1323,20 +1323,20 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
 
   // Keep every venue's unique stage, right-side queue, back-left exit stairs, and main dancefloor 100% clear of legacy culture props
   const STAGE_CLEAR_ZONES: Record<VenueId, { x0: number; x1: number; z0: number; z1: number }> = {
-    "the-hub":                { x0: 12, x1: 28, z0: 9, z1: 16 },
-    "nyc-boroughs":           { x0: 4,  x1: 22, z0: 0, z1: 16 },
-    "tokyo-shibuya-sky":      { x0: 16, x1: 34, z0: 0, z1: 15 },
-    "mexico-city-roma-plaza": { x0: 26, x1: 44, z0: 0, z1: 16 },
-    "london-soho-arches":     { x0: 2,  x1: 20, z0: 2, z1: 19 },
-    "berlin-underground":     { x0: 28, x1: 46, z0: 3, z1: 21 },
-    "ibiza-superclub":        { x0: 12, x1: 30, z0: 0, z1: 16 },
-    "miami-wynwood":          { x0: 7,  x1: 25, z0: 8, z1: 25 },
-    "bangkok-nightlife":      { x0: 15, x1: 33, z0: 1, z1: 18 },
-    "sydney-harbour-deck":    { x0: 22, x1: 40, z0: 0, z1: 17 },
-    "rio-carnival":           { x0: 24, x1: 42, z0: 1, z1: 19 },
-    "las-vegas-strip":        { x0: 16, x1: 34, z0: 4, z1: 20 },
-    "seoul-hongdae-night":    { x0: 4,  x1: 22, z0: 5, z1: 22 },
-    "iceland-aurora-lagoon":  { x0: 8,  x1: 26, z0: 0, z1: 16 }
+    "the-hub":                { x0: 13, x1: 27, z0: 8,  z1: 21 },
+    "nyc-boroughs":           { x0: 1,  x1: 18, z0: 2,  z1: 20 },
+    "tokyo-shibuya-sky":      { x0: 16, x1: 34, z0: 0,  z1: 15 },
+    "mexico-city-roma-plaza": { x0: 26, x1: 44, z0: 0,  z1: 16 },
+    "london-soho-arches":     { x0: 11, x1: 29, z0: 0,  z1: 15 },
+    "berlin-underground":     { x0: 22, x1: 40, z0: 4,  z1: 22 },
+    "ibiza-superclub":        { x0: 12, x1: 29, z0: 6,  z1: 23 },
+    "miami-wynwood":          { x0: 13, x1: 30, z0: 12, z1: 28 },
+    "bangkok-nightlife":      { x0: 4,  x1: 23, z0: 7,  z1: 24 },
+    "sydney-harbour-deck":    { x0: 21, x1: 39, z0: 3,  z1: 21 },
+    "rio-carnival":           { x0: 20, x1: 37, z0: 10, z1: 28 },
+    "las-vegas-strip":        { x0: 16, x1: 34, z0: 4,  z1: 20 },
+    "seoul-hongdae-night":    { x0: 1,  x1: 18, z0: 10, z1: 27 },
+    "iceland-aurora-lagoon":  { x0: 4,  x1: 21, z0: 5,  z1: 22 }
   };
   const cz = STAGE_CLEAR_ZONES[venueId];
   if (cz) {

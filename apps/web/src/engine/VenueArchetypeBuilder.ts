@@ -2780,10 +2780,9 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
   }
 
   // ── 7. Striped Beach Umbrellas, Folding Chairs & White Coastal VIP Cabanas ──
-  const umbrellaSpots: [number, number][] = [
-    [13.5, 24.5], [20.5, 24.5], [29.5, 24.5], [35.5, 24.5],
-    [14.5, 33.5], [35.5, 33.5]
-  ];
+  const umbrellaSpots: [number, number][] = isIbiza
+    ? [[31.5, 14.5], [36.5, 22.5], [29.5, 26.5], [35.5, 29.5], [14.5, 33.5], [35.5, 33.5]]
+    : [[10.5, 26.5], [32.5, 24.5], [36.5, 27.5], [14.5, 33.5], [35.5, 33.5]];
   umbrellaSpots.forEach(([x, z], i) => {
     const u = beachUmbrella(i % 2 ? st.umbrellaB : st.umbrellaA, i % 2 ? st.umbrellaA : st.umbrellaB);
     u.position.set(x, 0, z);

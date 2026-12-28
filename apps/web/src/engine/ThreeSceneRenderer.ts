@@ -663,12 +663,29 @@ export class ThreeSceneRenderer {
     stageMinY: number,
     stageMaxY: number,
     venueName: string,
-    accent: string
+    accent: string,
+    stageFacing: "S" | "E" | "N" | "W" = "S",
+    hasExit: boolean = true,
+    queueCount: number = 5
   ) {
     const scx = (stageMinX + stageMaxX) / 2;
-    const sw = stageMaxX - stageMinX + 1;
+    const scz = (stageMinY + stageMaxY) / 2;
+    // Always 12 tiles wide (local X: -5.5..+5.5) x 5 tiles deep (local Z: -2.0..+2.0)
+    const sw = 12;
+    const locMinX = -5.5;
+    const locMaxX = 5.5;
+    const locMinZ = -2.0;
+    const locMaxZ = 2.0;
+    const rotY =
+      stageFacing === "E" ? Math.PI / 2 :
+      stageFacing === "N" ? Math.PI :
+      stageFacing === "W" ? -Math.PI / 2 : 0;
+    const isCameraSideRear = stageFacing === "W" || stageFacing === "N";
+
     const stageGroup = new THREE.Group();
     stageGroup.name = "stage-dj-rig";
+    stageGroup.position.set(scx, 0, scz);
+    stageGroup.rotation.y = rotY;
 
     const metalMat = new THREE.MeshStandardMaterial({
       color: "#ffffff",
@@ -704,20 +721,119 @@ export class ThreeSceneRenderer {
       emissiveIntensity: 1.1,
       roughness: 0.2
     });
+    const stageEdgeMat = new THREE.MeshStandardMaterial({
+      color: accent,
+      emissive: new THREE.Color(accent),
+      emissiveIntensity: 0.9,
+      roughness: 0.25
+    });
+    const stageStepMat = new THREE.MeshStandardMaterial({ color: "#282e44", roughness: 0.42, metalness: 0.22 });
+
+    // ==================== 0. FRONT EDGE, ENTRY STAIRS, EXIT STAIRS & QUEUE STANCHIONS ====================
+    const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.06, 0.07), stageEdgeMat);
+    neonStrip.position.set(0, STAGE_Y - 0.03, locMaxZ + 0.51);
+    stageGroup.add(neonStrip);
+
+    // Back-right entry stairs (local x = +6.15..+6.75, local z = -1.0)
+    for (let i = 0; i < 3; i++) {
+      const sh = STAGE_Y * ((3 - i) / 3);
+      const sx = locMaxX + 0.65 + i * 0.30;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.30, sh, 1.45), stageStepMat);
+      step.position.set(sx, sh / 2, locMinZ + 1.0);
+      step.receiveShadow = true;
+      step.castShadow = true;
+      stageGroup.add(step);
+
+      const stepGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 1.45), stageEdgeMat);
+      stepGlow.position.set(sx + 0.14, sh - 0.02, locMinZ + 1.0);
+      stageGroup.add(stepGlow);
+    }
+
+    // Back-left exit stairs + green backstage corridor trim + EXIT floor marker
+    if (hasExit) {
+      const exitGlowMat = new THREE.MeshStandardMaterial({
+        color: "#34d399",
+        emissive: new THREE.Color("#10b981"),
+        emissiveIntensity: 1.0,
+        roughness: 0.25
+      });
+      for (let i = 0; i < 3; i++) {
+        const sh = STAGE_Y * ((3 - i) / 3);
+        const sx = locMinX - 0.65 - i * 0.30;
+        const step = new THREE.Mesh(new THREE.BoxGeometry(0.30, sh, 1.45), stageStepMat);
+        step.position.set(sx, sh / 2, locMinZ + 1.0);
+        step.receiveShadow = true;
+        step.castShadow = true;
+        stageGroup.add(step);
+
+        const stepGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 1.45), exitGlowMat);
+        stepGlow.position.set(sx - 0.14, sh - 0.02, locMinZ + 1.0);
+        stageGroup.add(stepGlow);
+      }
+      const corridorTrim = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.012, 0.06), exitGlowMat);
+      corridorTrim.position.set(-3.25, STAGE_Y + 0.006, locMinZ + 0.42);
+      stageGroup.add(corridorTrim);
+
+      const exitCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
+      if (exitCanvas) {
+        exitCanvas.width = 128;
+        exitCanvas.height = 64;
+        const ectx = exitCanvas.getContext("2d");
+        if (ectx) {
+          ectx.fillStyle = "rgba(6, 40, 28, 0.92)";
+          ectx.fillRect(0, 0, 128, 64);
+          ectx.strokeStyle = "#34d399";
+          ectx.lineWidth = 6;
+          ectx.strokeRect(4, 4, 120, 56);
+          ectx.fillStyle = "#a7f3d0";
+          ectx.font = "900 34px -apple-system, Segoe UI, Roboto, sans-serif";
+          ectx.textAlign = "center";
+          ectx.textBaseline = "middle";
+          ectx.fillText("EXIT", 64, 34);
+        }
+        const exitTex = new THREE.CanvasTexture(exitCanvas);
+        exitTex.colorSpace = THREE.SRGBColorSpace;
+        const exitMarker = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.78, 0.39),
+          new THREE.MeshStandardMaterial({ map: exitTex, emissive: new THREE.Color("#ffffff"), emissiveMap: exitTex, emissiveIntensity: 0.55, roughness: 0.5 })
+        );
+        exitMarker.rotation.x = -Math.PI / 2;
+        exitMarker.position.set(locMinX - 1.0, 0.012, locMinZ + 2.0);
+        stageGroup.add(exitMarker);
+      }
+    }
+
+    // Right-side stage queue velvet-rope stanchions (local x = +8.05, local z = -1..+3)
+    if (queueCount > 0) {
+      const goldMat = new THREE.MeshStandardMaterial({ color: "#f5c542", roughness: 0.25, metalness: 0.85 });
+      const ropeMat = new THREE.MeshStandardMaterial({ color: "#dc2626", roughness: 0.6 });
+      const postX = locMaxX + 2.55;
+      for (let i = 0; i < queueCount; i++) {
+        const qz = locMinZ + 1.0 + i;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.74, 10), goldMat);
+        post.position.set(postX, 0.37, qz);
+        post.castShadow = true;
+        stageGroup.add(post);
+        if (i < queueCount - 1) {
+          const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.0, 8), ropeMat);
+          rope.position.set(postX, 0.58, qz + 0.5);
+          rope.rotation.x = Math.PI / 2;
+          stageGroup.add(rope);
+        }
+      }
+    }
 
     // ==================== 1. SCULPTED 3D DJ BOOTH ====================
-    const boothZ = stageMaxY - 1.35; // Performer stands behind at y = 1, booth in front at y ~ 2.65!
+    const boothZ = locMaxZ - 1.35; // +0.65 (performer stands behind at -1.0!)
     const boothGroup = new THREE.Group();
-    boothGroup.position.set(scx, STAGE_Y, boothZ);
+    boothGroup.position.set(0, STAGE_Y, boothZ);
 
-    // Main curved/beveled DJ console body
     const consoleBody = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.05, 0.92), darkMetal);
     consoleBody.position.y = 0.525;
     consoleBody.castShadow = true;
     consoleBody.receiveShadow = true;
     boothGroup.add(consoleBody);
 
-    // Side angled wings
     for (const s of [-1, 1]) {
       const wing = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.02, 0.86), darkMetal);
       wing.position.set(s * 1.72, 0.51, -0.14);
@@ -726,7 +842,6 @@ export class ThreeSceneRenderer {
       boothGroup.add(wing);
     }
 
-    // Glowing front LED fascia & vertical EQ bars on DJ booth front
     const frontStrip = new THREE.Mesh(new THREE.BoxGeometry(3.12, 0.08, 0.05), accentGlow);
     frontStrip.position.set(0, 0.94, 0.47);
     boothGroup.add(frontStrip);
@@ -742,13 +857,11 @@ export class ThreeSceneRenderer {
       boothGroup.add(eq);
     }
 
-    // Top deck surface: Champagne-gold metallic mixing console + Dual CDJ platters + Tripod Boom Mic!
     const champagneMat = new THREE.MeshStandardMaterial({ color: "#d6c39c", roughness: 0.24, metalness: 0.84 });
     const deckTop = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 0.98), champagneMat);
     deckTop.position.y = 1.06;
     boothGroup.add(deckTop);
 
-    // Sleek angled metallic mixing desk with tactile faders, rotary knobs & glowing VU meters
     const mixerSlope = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.12, 0.62), champagneMat);
     mixerSlope.position.set(0, 1.14, 0.02);
     mixerSlope.rotation.x = 0.16;
@@ -765,7 +878,6 @@ export class ThreeSceneRenderer {
     vuBar.position.set(0, 1.23, -0.22);
     boothGroup.add(vuBar);
 
-    // Slender freestanding tripod boom microphone right beside the DJ booth!
     const micGroup = new THREE.Group();
     const micPoleMat = new THREE.MeshStandardMaterial({ color: "#334155", roughness: 0.3, metalness: 0.85 });
     const micStand = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 1.38, 10), micPoleMat);
@@ -815,20 +927,20 @@ export class ThreeSceneRenderer {
 
     // ==================== 2. LIGHTS IN FRONT OF THE BOOTH ====================
     for (let i = -3; i <= 3; i++) {
-      const fx = scx + i * 1.15;
+      const fx = i * 1.15;
       const housing = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 0.22), darkMetal);
-      housing.position.set(fx, STAGE_Y + 0.07, stageMaxY + 0.18);
+      housing.position.set(fx, STAGE_Y + 0.07, locMaxZ + 0.18);
       housing.rotation.x = -0.45;
       stageGroup.add(housing);
       const lens = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.12), i % 2 === 0 ? accentGlow : cyanGlow);
-      lens.position.set(fx, STAGE_Y + 0.12, stageMaxY + 0.14);
+      lens.position.set(fx, STAGE_Y + 0.12, locMaxZ + 0.14);
       lens.rotation.x = -0.45;
       stageGroup.add(lens);
     }
 
     // ==================== 3. LIGHTS BESIDE THE BOOTH (Left & Right Vertical Towers) ====================
     for (const s of [-1, 1]) {
-      const tx = scx + s * 3.8;
+      const tx = s * 3.8;
       const tower = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.25, 0.24), metalMat);
       tower.position.set(tx, STAGE_Y + 1.625, boothZ - 0.15);
       tower.castShadow = true;
@@ -848,23 +960,22 @@ export class ThreeSceneRenderer {
     // ==================== 4. LIGHTS ABOVE THE BOOTH (Overhead Truss + Sweeping Volumetric Beams) ====================
     const trussY = STAGE_Y + 3.55;
     const overheadBar = new THREE.Mesh(new THREE.BoxGeometry(sw - 1.2, 0.24, 0.28), metalMat);
-    overheadBar.position.set(scx, trussY, boothZ - 0.15);
+    overheadBar.position.set(0, trussY, boothZ - 0.15);
     stageGroup.add(overheadBar);
 
-    // Rear support truss columns
-    const tieLen = Math.max(1.2, boothZ - stageMinY + 0.2);
+    const tieLen = Math.max(1.2, boothZ - locMinZ + 0.2);
     for (const s of [-1, 1]) {
       const col = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), metalMat);
-      col.position.set(scx + s * (sw / 2 - 0.8), STAGE_Y + 1.8, stageMinY - 0.15);
+      col.position.set(s * (sw / 2 - 0.8), STAGE_Y + 1.8, locMinZ - 0.15);
       stageGroup.add(col);
       const topTie = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, tieLen), metalMat);
-      topTie.position.set(scx + s * (sw / 2 - 0.8), trussY, (stageMinY + boothZ) / 2 - 0.1);
+      topTie.position.set(s * (sw / 2 - 0.8), trussY, (locMinZ + boothZ) / 2 - 0.1);
       stageGroup.add(topTie);
     }
 
     this.stageBeams = [];
     for (let i = -2; i <= 2; i++) {
-      const lx = scx + i * 1.75;
+      const lx = i * 1.75;
       const head = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.30, 12), darkMetal);
       head.position.set(lx, trussY - 0.22, boothZ - 0.15);
       stageGroup.add(head);
@@ -872,7 +983,6 @@ export class ThreeSceneRenderer {
       lamp.position.set(lx, trussY - 0.36, boothZ - 0.15);
       stageGroup.add(lamp);
 
-      // Soft animated volumetric spotlight cone shader sweeping gently
       const beamMat = createStageBeamShaderMaterial(i % 2 === 0 ? "#38bdf8" : accent);
       const beam = new THREE.Mesh(new THREE.ConeGeometry(1.15, 3.8, 16, 1, true), beamMat);
       beam.position.set(lx, trussY - 2.2, boothZ + 0.45);
@@ -884,9 +994,9 @@ export class ThreeSceneRenderer {
 
     // ==================== 5. LIGHTS BEHIND THE BOOTH (Rear LED Uplight Bars) ====================
     for (let i = -2; i <= 2; i++) {
-      const bx = scx + i * 1.45;
+      const bx = i * 1.45;
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 0.18), i % 2 === 0 ? accentGlow : cyanGlow);
-      bar.position.set(bx, STAGE_Y + 0.12, stageMinY + 0.18);
+      bar.position.set(bx, STAGE_Y + 0.12, locMinZ + 0.18);
       stageGroup.add(bar);
     }
 
@@ -909,25 +1019,38 @@ export class ThreeSceneRenderer {
     const screenMat = new THREE.MeshBasicMaterial({ map: this.videoTexture! });
     const screenFrameMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.4, metalness: 0.6 });
 
-    // Center wide LED video wall
-    const mainFrame = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.75, 0.18), screenFrameMat);
-    mainFrame.position.set(scx, STAGE_Y + 1.82, stageMinY - 0.35);
-    stageGroup.add(mainFrame);
-    const mainScreen = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 2.45), screenMat);
-    mainScreen.position.set(scx, STAGE_Y + 1.82, stageMinY - 0.25);
-    stageGroup.add(mainScreen);
+    if (isCameraSideRear) {
+      // Elevated overhead truss marquee screen so camera-side stages ("W"/"N") stay 100% open & readable!
+      const mainFrame = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.35, 0.18), screenFrameMat);
+      mainFrame.position.set(0, STAGE_Y + 3.25, locMinZ - 0.25);
+      stageGroup.add(mainFrame);
+      const frontScreen = new THREE.Mesh(new THREE.PlaneGeometry(6.1, 1.12), screenMat);
+      frontScreen.position.set(0, STAGE_Y + 3.25, locMinZ - 0.15);
+      stageGroup.add(frontScreen);
+      const backScreen = new THREE.Mesh(new THREE.PlaneGeometry(6.1, 1.12), screenMat);
+      backScreen.position.set(0, STAGE_Y + 3.25, locMinZ - 0.35);
+      backScreen.rotation.y = Math.PI;
+      stageGroup.add(backScreen);
+    } else {
+      // Classic full-height rear LED video wall + angled side screens ("S"/"E")
+      const mainFrame = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.75, 0.18), screenFrameMat);
+      mainFrame.position.set(0, STAGE_Y + 1.82, locMinZ - 0.35);
+      stageGroup.add(mainFrame);
+      const mainScreen = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 2.45), screenMat);
+      mainScreen.position.set(0, STAGE_Y + 1.82, locMinZ - 0.25);
+      stageGroup.add(mainScreen);
 
-    // Flanking left & right angled LED side video screens
-    for (const s of [-1, 1]) {
-      const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.25, 0.16), screenFrameMat);
-      sideFrame.position.set(scx + s * 4.45, STAGE_Y + 1.68, stageMinY - 0.05);
-      sideFrame.rotation.y = s * -0.24;
-      stageGroup.add(sideFrame);
+      for (const s of [-1, 1]) {
+        const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.25, 0.16), screenFrameMat);
+        sideFrame.position.set(s * 4.45, STAGE_Y + 1.68, locMinZ - 0.05);
+        sideFrame.rotation.y = s * -0.24;
+        stageGroup.add(sideFrame);
 
-      const sideScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.12, 1.98), screenMat);
-      sideScreen.position.set(scx + s * 4.42, STAGE_Y + 1.68, stageMinY + 0.04);
-      sideScreen.rotation.y = s * -0.24;
-      stageGroup.add(sideScreen);
+        const sideScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.12, 1.98), screenMat);
+        sideScreen.position.set(s * 4.42, STAGE_Y + 1.68, locMinZ + 0.04);
+        sideScreen.rotation.y = s * -0.24;
+        stageGroup.add(sideScreen);
+      }
     }
 
     this.roomGroup.add(stageGroup);
@@ -1121,131 +1244,33 @@ export class ThreeSceneRenderer {
     plinth.receiveShadow = true;
     this.roomGroup.add(plinth);
 
-    // ==================== STAGE RIG, BACK-RIGHT CORNER STAIRS & RIGHT-SIDE QUEUE ====================
+    // ==================== STAGE RIG (ROTATED BY stageFacing) & BESPOKE VENUE ARCHITECTURE ====================
     if (isVenue && stageMinX < Infinity) {
-      const sw = stageMaxX - stageMinX + 1;
       const scx = (stageMinX + stageMaxX) / 2;
-      const stageEdgeMat = new THREE.MeshStandardMaterial({
-        color: accent,
-        emissive: new THREE.Color(accent),
-        emissiveIntensity: 0.9,
-        roughness: 0.25
-      });
-      const stageStepMat = new THREE.MeshStandardMaterial({ color: "#282e44", roughness: 0.42, metalness: 0.22 });
-
-      // Front glowing stage edge strip
-      const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.06, 0.07), stageEdgeMat);
-      neonStrip.position.set(scx, STAGE_Y - 0.03, stageMaxY + 0.51);
-      this.roomGroup.add(neonStrip);
-
-      // BACK-RIGHT CORNER STAGE STAIRS (at x = stageMaxX + 0.5..1.5, y = 1.0, descending to the right-side queue!)
-      for (let i = 0; i < 3; i++) {
-        const sh = STAGE_Y * ((3 - i) / 3);
-        const sx = stageMaxX + 0.65 + i * 0.30;
-        const step = new THREE.Mesh(new THREE.BoxGeometry(0.30, sh, 1.45), stageStepMat);
-        step.position.set(sx, sh / 2, stageMinY + 1.0);
-        step.receiveShadow = true;
-        step.castShadow = true;
-        this.roomGroup.add(step);
-
-        const stepGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 1.45), stageEdgeMat);
-        stepGlow.position.set(sx + 0.14, sh - 0.02, stageMinY + 1.0);
-        this.roomGroup.add(stepGlow);
-      }
-
-      // BACK-LEFT CORNER STAGE EXIT STAIRS (mirror of the back-right entrance) with glowing exit-green trim + EXIT marker
-      if (layout.stageExitSpot) {
-        const exitGlowMat = new THREE.MeshStandardMaterial({
-          color: "#34d399",
-          emissive: new THREE.Color("#10b981"),
-          emissiveIntensity: 1.0,
-          roughness: 0.25
-        });
-        for (let i = 0; i < 3; i++) {
-          const sh = STAGE_Y * ((3 - i) / 3);
-          const sx = stageMinX - 0.65 - i * 0.30;
-          const step = new THREE.Mesh(new THREE.BoxGeometry(0.30, sh, 1.45), stageStepMat);
-          step.position.set(sx, sh / 2, stageMinY + 1.0);
-          step.receiveShadow = true;
-          step.castShadow = true;
-          this.roomGroup.add(step);
-
-          const stepGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 1.45), exitGlowMat);
-          stepGlow.position.set(sx - 0.14, sh - 0.02, stageMinY + 1.0);
-          this.roomGroup.add(stepGlow);
-        }
-        // Glowing exit trim running along the backstage corridor from the performer spot to the exit stairs
-        const spotX = layout.stageSpot?.x ?? 24;
-        const corridorTrim = new THREE.Mesh(new THREE.BoxGeometry(spotX - (stageMinX - 0.5) + 0.2, 0.012, 0.06), exitGlowMat);
-        corridorTrim.position.set((spotX + stageMinX - 0.5) / 2, STAGE_Y + 0.006, stageMinY + 0.42);
-        this.roomGroup.add(corridorTrim);
-
-        // Small "EXIT" floor marker on the tile just below the exit stairs
-        const exitCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
-        if (exitCanvas) {
-          exitCanvas.width = 128;
-          exitCanvas.height = 64;
-          const ectx = exitCanvas.getContext("2d");
-          if (ectx) {
-            ectx.fillStyle = "rgba(6, 40, 28, 0.92)";
-            ectx.fillRect(0, 0, 128, 64);
-            ectx.strokeStyle = "#34d399";
-            ectx.lineWidth = 6;
-            ectx.strokeRect(4, 4, 120, 56);
-            ectx.fillStyle = "#a7f3d0";
-            ectx.font = "900 34px -apple-system, Segoe UI, Roboto, sans-serif";
-            ectx.textAlign = "center";
-            ectx.textBaseline = "middle";
-            ectx.fillText("EXIT", 64, 34);
-          }
-          const exitTex = new THREE.CanvasTexture(exitCanvas);
-          exitTex.colorSpace = THREE.SRGBColorSpace;
-          const exitMarker = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.78, 0.39),
-            new THREE.MeshStandardMaterial({ map: exitTex, emissive: new THREE.Color("#ffffff"), emissiveMap: exitTex, emissiveIntensity: 0.55, roughness: 0.5 })
-          );
-          exitMarker.rotation.x = -Math.PI / 2;
-          const floorSpot = layout.stageExitFloorSpot ?? { x: layout.stageExitSpot.x, y: layout.stageExitSpot.y + 1 };
-          exitMarker.position.set(floorSpot.x, 0.012, floorSpot.y);
-          this.roomGroup.add(exitMarker);
-        }
-      }
-
-      // RIGHT-SIDE STAGE QUEUE VELVET-ROPE STANCHIONS (flanking queueSpots along right side of stage!)
-      if (layout.queueSpots && layout.queueSpots.length > 0) {
-        const goldMat = new THREE.MeshStandardMaterial({ color: "#f5c542", roughness: 0.25, metalness: 0.85 });
-        const ropeMat = new THREE.MeshStandardMaterial({ color: "#dc2626", roughness: 0.6 });
-        for (let i = 0; i < layout.queueSpots.length; i++) {
-          const qs = layout.queueSpots[i];
-          const postX = qs.x + 0.55;
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.74, 10), goldMat);
-          post.position.set(postX, 0.37, qs.y);
-          post.castShadow = true;
-          this.roomGroup.add(post);
-          if (i < layout.queueSpots.length - 1) {
-            const nxt = layout.queueSpots[i + 1];
-            const dist = Math.hypot(nxt.x - qs.x, nxt.y - qs.y);
-            const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, dist, 8), ropeMat);
-            rope.position.set(postX, 0.58, (qs.y + nxt.y) / 2);
-            rope.rotation.x = Math.PI / 2;
-            this.roomGroup.add(rope);
-          }
-        }
-      }
-
-      // Build DJ Booth + 4-Position Lights + Animated Rear Video Screens + Bespoke Local Culture Landmarks & Billboards!
+      const scz = (stageMinY + stageMaxY) / 2;
       const screenLabel = culture ? culture.screenSubtitle : (venue?.name ?? "StudioFeed");
-      this.buildDjStageRig(stageMinX, stageMaxX, stageMinY, stageMaxY, screenLabel, culture ? culture.stageAccent : accent);
-      if (venue) {
-        this.roomGroup.add(buildVenueCultureLandmarks(venue.id));
-        this.roomGroup.add(buildVenueArchetype(venue.id));
-        this.roomGroup.add(buildVenueWorldDecor(venue.id));
-      }
-      this.accentLight1.position.set(scx, STAGE_Y + 3.4, stageMinY + 2.5);
-      this.accentLight2.position.set(scx + 5, STAGE_Y + 3.0, stageMinY + 5.5);
+      this.buildDjStageRig(
+        stageMinX,
+        stageMaxX,
+        stageMinY,
+        stageMaxY,
+        screenLabel,
+        culture ? culture.stageAccent : accent,
+        layout.stageFacing ?? "S",
+        Boolean(layout.stageExitSpot),
+        layout.queueSpots?.length ?? 0
+      );
+      this.accentLight1.position.set(scx, STAGE_Y + 3.4, scz);
+      this.accentLight2.position.set(scx + 5, STAGE_Y + 3.0, scz + 4.5);
     } else {
-      this.accentLight1.position.set(cx, 3.6, minY + 1.5);
-      this.accentLight2.position.set(maxX - 2, 3.2, cz);
+      this.accentLight1.position.set(cx, 3.8, cz - 4);
+      this.accentLight2.position.set(cx + 5, 3.4, cz + 4);
+    }
+
+    if (isVenue && venue) {
+      this.roomGroup.add(buildVenueCultureLandmarks(venue.id));
+      this.roomGroup.add(buildVenueArchetype(venue.id));
+      this.roomGroup.add(buildVenueWorldDecor(venue.id));
     }
 
     // ==================== CUTAWAY BACK-LEFT & BACK-RIGHT WALLS ====================

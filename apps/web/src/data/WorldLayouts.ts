@@ -57,8 +57,12 @@ export interface SceneLayout {
   doorTile: { x: number; y: number };
   /** Open-air beach / poolside outdoor venue (no enclosing walls). */
   outdoor?: boolean;
+  /** Cardinal stage orientation ("S" | "E" | "N" | "W") when the venue has a stage. */
+  stageFacing?: "S" | "E" | "N" | "W";
   /** Single-performer standing spot on the venue stage (behind DJ booth). */
   stageSpot?: { x: number; y: number; facing: Direction8 };
+  /** Back-right entry stair tile leading onto the stage from queue spot #0. */
+  stageEntrySpot?: { x: number; y: number; facing: Direction8 };
   /** Ordered visible stage queue spots on the right side of the stage (index 0 = #1 next up). */
   queueSpots?: { x: number; y: number; facing: Direction8 }[];
   /** Back-left corner stage exit stair tile (performers leave the stage here). */
@@ -179,55 +183,89 @@ export function buildVenueLayout(
   const W = 50;
   const H = 50;
 
-  // Per-venue unique stage placements across the 50x50 grid (NO TWO VENUES SHARE THE SAME LAYOUT!)
-  // Every stage keeps 12x5 footprint, right-side queue -> back-right entry stairs, back-left exit stairs,
-  // and twin speakers pointing "S" at level 0.
-  const STAGE_SPECS: Record<VenueId, { x0: number; y0: number; spawnX: number; spawnY: number }> = {
-    "the-hub":                { x0: 14, y0: 10, spawnX: 14, spawnY: 16 },
-    "nyc-boroughs":           { x0: 7,  y0: 1,  spawnX: 13, spawnY: 10 },
-    "tokyo-shibuya-sky":      { x0: 19, y0: 0,  spawnX: 24, spawnY: 10 },
-    "mexico-city-roma-plaza": { x0: 29, y0: 1,  spawnX: 34, spawnY: 11 },
-    "london-soho-arches":     { x0: 5,  y0: 4,  spawnX: 11, spawnY: 13 },
-    "berlin-underground":     { x0: 31, y0: 5,  spawnX: 36, spawnY: 14 },
-    "ibiza-superclub":        { x0: 15, y0: 1,  spawnX: 20, spawnY: 10 },
-    "miami-wynwood":          { x0: 10, y0: 10, spawnX: 15, spawnY: 19 },
-    "bangkok-nightlife":      { x0: 18, y0: 3,  spawnX: 23, spawnY: 12 },
-    "sydney-harbour-deck":    { x0: 25, y0: 2,  spawnX: 30, spawnY: 11 },
-    "rio-carnival":           { x0: 27, y0: 3,  spawnX: 32, spawnY: 13 },
-    "las-vegas-strip":        { x0: 19, y0: 6,  spawnX: 24, spawnY: 15 },
-    "seoul-hongdae-night":    { x0: 7,  y0: 7,  spawnX: 13, spawnY: 16 },
-    "iceland-aurora-lagoon":  { x0: 11, y0: 2,  spawnX: 16, spawnY: 10 }
+  // Per-venue unique stage orientations & placements across the 50x50 grid (NO TWO VENUES ALIKE!)
+  // "the-hub" is purely social (hasStage: false). All 13 city venues vary stageFacing ("S"|"E"|"N"|"W"),
+  // wall/corner/island position, dancefloor geometry, and player spawn point while preserving every stage rule.
+  type StageFacing = "S" | "E" | "N" | "W";
+  interface StageSpec {
+    hasStage: boolean;
+    facing: StageFacing;
+    x0: number;
+    y0: number;
+    spawnX: number;
+    spawnY: number;
+  }
+
+  const STAGE_SPECS: Record<VenueId, StageSpec> = {
+    "the-hub":                { hasStage: false, facing: "S", x0: 14, y0: 10, spawnX: 19, spawnY: 18 },
+    "nyc-boroughs":           { hasStage: true,  facing: "E", x0: 3,  y0: 5,  spawnX: 14, spawnY: 13 },
+    "tokyo-shibuya-sky":      { hasStage: true,  facing: "S", x0: 19, y0: 0,  spawnX: 24, spawnY: 13 },
+    "mexico-city-roma-plaza": { hasStage: true,  facing: "S", x0: 29, y0: 1,  spawnX: 28, spawnY: 12 },
+    "london-soho-arches":     { hasStage: true,  facing: "S", x0: 14, y0: 1,  spawnX: 23, spawnY: 12 },
+    "berlin-underground":     { hasStage: true,  facing: "W", x0: 33, y0: 7,  spawnX: 25, spawnY: 11 },
+    "ibiza-superclub":        { hasStage: true,  facing: "E", x0: 14, y0: 9,  spawnX: 24, spawnY: 15 },
+    "miami-wynwood":          { hasStage: true,  facing: "N", x0: 16, y0: 21, spawnX: 22, spawnY: 16 },
+    "bangkok-nightlife":      { hasStage: true,  facing: "E", x0: 6,  y0: 10, spawnX: 17, spawnY: 16 },
+    "sydney-harbour-deck":    { hasStage: true,  facing: "W", x0: 32, y0: 6,  spawnX: 24, spawnY: 12 },
+    "rio-carnival":           { hasStage: true,  facing: "N", x0: 23, y0: 21, spawnX: 27, spawnY: 15 },
+    "las-vegas-strip":        { hasStage: true,  facing: "S", x0: 19, y0: 6,  spawnX: 21, spawnY: 15 },
+    "seoul-hongdae-night":    { hasStage: true,  facing: "E", x0: 3,  y0: 13, spawnX: 15, spawnY: 19 },
+    "iceland-aurora-lagoon":  { hasStage: true,  facing: "E", x0: 6,  y0: 8,  spawnX: 16, spawnY: 14 }
   };
 
   const spec = STAGE_SPECS[venueId];
+  const hasStage = spec.hasStage;
+  const sFacing = spec.facing;
+
+  // Map local stage coordinates (u: 0..11 left->right, v: 0..4 back->front) to grid (x, y)
+  // matching Three.js Y-rotation: S=0, E=+PI/2, N=PI, W=-PI/2.
+  const stageLocalToGrid = (u: number, v: number): { x: number; y: number } => {
+    if (sFacing === "S") return { x: spec.x0 + u, y: spec.y0 + v };
+    if (sFacing === "E") return { x: spec.x0 + v, y: spec.y0 + 11 - u };
+    if (sFacing === "N") return { x: spec.x0 + 11 - u, y: spec.y0 + 4 - v };
+    return { x: spec.x0 + 4 - v, y: spec.y0 + u }; // "W"
+  };
+
+  const DIRS4: StageFacing[] = ["S", "E", "N", "W"];
+  const rotLocalDir = (local: StageFacing): Direction8 => {
+    const baseIdx = DIRS4.indexOf(sFacing);
+    const offIdx = DIRS4.indexOf(local);
+    return DIRS4[(baseIdx + offIdx) % 4];
+  };
+
+  const isHorizontalStage = sFacing === "S" || sFacing === "N";
   const STAGE_X0 = spec.x0;
-  const STAGE_X1 = spec.x0 + 11;
+  const STAGE_X1 = spec.x0 + (isHorizontalStage ? 11 : 4);
   const STAGE_Y0 = spec.y0;
-  const STAGE_Y1 = spec.y0 + 4;
+  const STAGE_Y1 = spec.y0 + (isHorizontalStage ? 4 : 11);
   const stageBounds = { x0: STAGE_X0, x1: STAGE_X1, y0: STAGE_Y0, y1: STAGE_Y1, spawnX: spec.spawnX, spawnY: spec.spawnY };
 
-  // ── 1. Bespoke 50x50 floor, dancefloor & water/sand/deck geometry per city (13 distinct layouts!) ──
+  // ── 1. Bespoke 50x50 floor, dancefloor & water/sand/deck geometry per city (The Hub + 13 distinct layouts!) ──
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       let kind: TileKind = "normal";
 
-      if (x >= STAGE_X0 && x <= STAGE_X1 && y >= STAGE_Y0 && y <= STAGE_Y1) {
+      if (hasStage && x >= STAGE_X0 && x <= STAGE_X1 && y >= STAGE_Y0 && y <= STAGE_Y1) {
         kind = "stage";
       } else if (venueId === "the-hub") {
-        // The Hub International Airport Terminal: polished terrazzo concourse, subtle guideways,
-        // recessed atrium live-music court, and warm timber café & lounge islands
-        if (x >= 13 && x <= 26 && y >= 15 && y <= 20) kind = "dancefloor";
+        // The Hub International Airport Terminal (PURELY SOCIAL — NO STAGE, NO DANCEFLOOR!):
+        // Polished terrazzo concourse, large central fountain & planted atrium plaza (blocked 4x4 basin at 18..21, 13..16),
+        // wide open walkways around it, and warm timber café & lounge islands
+        if (x >= 18 && x <= 21 && y >= 13 && y <= 16) {
+          kind = "accent";
+          blocked.add(tileKey(x, y));
+        } else if (x >= 14 && x <= 25 && y >= 9 && y <= 20) kind = "deck";
         else if (x >= 4 && x <= 11 && y >= 7 && y <= 24) kind = "deck";
         else if (x >= 30 && x <= 41 && y >= 7 && y <= 24) kind = "deck";
         else if (y === 5 || y === 25 || x === 12 || x === 29) kind = "accent";
       } else if (venueId === "nyc-boroughs") {
-        // NYC Rooftop: NW corner terrace stage, hardwood dancefloor below, central lounge deck island, east cocktail terrace
-        if (x >= 7 && x <= 18 && y >= 7 && y <= 14) kind = "dancefloor";
+        // NYC Rooftop: West-wall stage facing East, hardwood dancefloor east of stage, central lounge deck, east cocktail terrace
+        if (x >= 8 && x <= 16 && y >= 6 && y <= 16) kind = "dancefloor";
         else if (x >= 23 && x <= 33 && y >= 9 && y <= 19) kind = "deck";
         else if (x >= 38 && x <= 43 && y >= 8 && y <= 24) kind = "deck";
-        else if (y === 17 && x >= 7 && x <= 37) kind = "accent";
+        else if (y === 20 && x >= 7 && x <= 37) kind = "accent";
       } else if (venueId === "tokyo-shibuya-sky") {
-        // Tokyo Sky Terrace: Far-north centered sky stage, crosswalk dancefloor, east koi reflection pond, south observation deck
+        // Tokyo Sky Terrace: Far-north centered sky stage facing South, crosswalk dancefloor, east koi reflection pond, south observation deck
         if (x >= 35 && x <= 39 && y >= 7 && y <= 17) {
           kind = "water";
           blocked.add(tileKey(x, y));
@@ -236,7 +274,7 @@ export function buildVenueLayout(
         else if (x >= 10 && x <= 15 && y >= 10 && y <= 18) kind = "deck";
         else if (x >= 14 && x <= 35 && y >= 22 && y <= 28) kind = "deck";
       } else if (venueId === "mexico-city-roma-plaza") {
-        // CDMX Roma Rooftop: NE pergola stage, oval talavera mosaic dancefloor, central planter plaza, west mezcal tile bar
+        // CDMX Roma Rooftop: NE pergola stage facing South, oval talavera mosaic dancefloor, central planter plaza, west mezcal tile bar
         const cdmxOval = Math.pow((x - 34.5) / 6.2, 2) + Math.pow((y - 11.5) / 4.4, 2);
         const cdmxRing = Math.pow((x - 34.5) / 8.0, 2) + Math.pow((y - 11.5) / 6.0, 2);
         if (cdmxOval <= 1) kind = "dancefloor";
@@ -245,71 +283,71 @@ export function buildVenueLayout(
         else if (x >= 18 && x <= 25 && y >= 10 && y <= 18) kind = "deck";
         else if (y >= 26 && y <= 28 && x >= 10 && x <= 40) kind = "accent";
       } else if (venueId === "london-soho-arches") {
-        // London Underground: West-wall brick-arch stage, central sunken dance pit, east pub-booth gallery
-        if (x >= 5 && x <= 16 && y >= 10 && y <= 17) kind = "dancefloor";
-        else if (x >= 22 && x <= 40 && y >= 7 && y <= 24) kind = (y % 5 === 0) ? "accent" : "deck";
-        else if (x === 20 && y >= 5 && y <= 34) kind = "accent";
+        // London Underground: North brick-arch stage facing South (Tube behind!), central sunken dance pit, east pub-booth gallery
+        if (x >= 14 && x <= 25 && y >= 6 && y <= 13) kind = "dancefloor";
+        else if (x >= 28 && x <= 42 && y >= 7 && y <= 24) kind = (y % 5 === 0) ? "accent" : "deck";
+        else if (x === 12 && y >= 5 && y <= 34) kind = "accent";
       } else if (venueId === "berlin-underground") {
-        // Berlin Underground: East-side industrial platform stage, stark concrete techno pit, west angled booths, north bar
-        if (x >= 30 && x <= 42 && y >= 11 && y <= 19) kind = "dancefloor";
-        else if (x >= 8 && x <= 24 && y >= 8 && y <= 24) kind = (x % 6 === 0) ? "accent" : "normal";
-        else if (y === 21 && x >= 10 && x <= 42) kind = "accent";
-        else if (y >= 3 && y <= 7 && x >= 10 && x <= 26) kind = "deck";
+        // Berlin Underground: East-wall industrial stage facing West, stark concrete techno pit west of stage, west booths, north bar
+        if (x >= 23 && x <= 32 && y >= 7 && y <= 18) kind = "dancefloor";
+        else if (x >= 8 && x <= 21 && y >= 8 && y <= 24) kind = (x % 6 === 0) ? "accent" : "normal";
+        else if (y === 22 && x >= 10 && x <= 42) kind = "accent";
+        else if (y >= 2 && y <= 6 && x >= 10 && x <= 26) kind = "deck";
       } else if (venueId === "ibiza-superclub") {
-        // Ibiza Beach Club: NW beachfront deck stage framing open scenic ocean bay, curving poolside cabanas east & south
+        // Ibiza Beach Club: West boardwalk stage facing East toward poolside cabanas, open scenic ocean bay
         if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27) || (x >= 1 && x <= 12 && y <= 8)) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
-        } else if (x >= 15 && x <= 26 && y >= 7 && y <= 14) kind = "dancefloor";
-        else if ((x >= 14 && x <= 32 && y >= 6 && y <= 16) || (x >= 32 && x <= 40 && y >= 8 && y <= 22)) kind = "deck";
+        } else if (x >= 19 && x <= 27 && y >= 9 && y <= 20) kind = "dancefloor";
+        else if ((x >= 13 && x <= 31 && y >= 8 && y <= 21) || (x >= 32 && x <= 40 && y >= 8 && y <= 22)) kind = "deck";
         else if (x >= 46 || (y <= 1 && x >= 32)) kind = "accent";
         else kind = "sand";
       } else if (venueId === "miami-wynwood") {
-        // Miami Beach Courtyard: SW mural-courtyard stage facing NE, pastel art-courtyard seating & palm planters
+        // Miami Beach Courtyard: South mural terrace stage facing North into the pastel art courtyard!
         if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27) || (x >= 1 && x <= 8 && y <= 8)) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
-        } else if (x >= 10 && x <= 22 && y >= 16 && y <= 23) kind = "dancefloor";
+        } else if (x >= 16 && x <= 27 && y >= 13 && y <= 20) kind = "dancefloor";
         else if (
-          (x >= 26 && x <= 40 && y >= 7 && y <= 21) ||
-          (x >= 12 && x <= 24 && y >= 24 && y <= 34)
+          (x >= 29 && x <= 40 && y >= 7 && y <= 21) ||
+          (x >= 14 && x <= 29 && y >= 8 && y <= 12)
         ) kind = "deck";
         else if (x >= 46 || (y <= 1 && x >= 30)) kind = "accent";
         else kind = "sand";
       } else if (venueId === "bangkok-nightlife") {
-        // Bangkok Sky Market: Central-north lantern-canopy stage, octagonal dancefloor, east Songkran splash pool
-        const dx = Math.abs(x - 23.5);
-        const dy = Math.abs(y - 12.5);
-        if (dx <= 6 && dy <= 4.5 && dx + dy <= 8.5) kind = "dancefloor";
+        // Bangkok Sky Market: Mid-west lantern terrace stage facing East across octagonal market dance court, east Songkran pool
+        const dx = Math.abs(x - 16.5);
+        const dy = Math.abs(y - 15.5);
+        if (dx <= 5.5 && dy <= 5.5 && dx + dy <= 8.5) kind = "dancefloor";
         else if (x >= 37 && x <= 42 && y >= 10 && y <= 17) {
           kind = "water";
           blocked.add(tileKey(x, y));
         } else if (x >= 36 && x <= 43 && y >= 9 && y <= 18) kind = "deck";
-        else if ((x === 9 || x === 35) && y >= 6 && y <= 38) kind = "accent";
+        else if ((x === 24 || x === 35) && y >= 6 && y <= 38) kind = "accent";
       } else if (venueId === "sydney-harbour-deck") {
-        // Sydney Harbour Deck: East harbour-view stage framing Opera House, stepped timber lounge terraces & pond on west
+        // Sydney Harbour Deck: East harbour-view stage facing West toward stepped timber lounges & pond
         if (x >= 41) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
         } else if (x >= 38 && x <= 40) kind = "deck";
-        else if (x >= 24 && x <= 36 && y >= 8 && y <= 15) kind = "dancefloor";
+        else if (x >= 22 && x <= 31 && y >= 6 && y <= 17) kind = "dancefloor";
         else if (x >= 8 && x <= 14 && y >= 13 && y <= 19) {
           kind = "water";
           blocked.add(tileKey(x, y));
         } else if (x >= 7 && x <= 20 && y >= 8 && y <= 24) kind = "deck";
         else if (y >= 36 && x < 38) kind = "sand";
       } else if (venueId === "rio-carnival") {
-        // Rio Carnival: NE tropical promenade stage, circular Copacabana mosaic dancefloor, west palm lounge & south beach
-        const dist = Math.hypot(x - 32.5, y - 13);
+        // Rio Carnival: South-East carnival promenade stage facing North across circular Copacabana mosaic plaza
+        const dist = Math.hypot(x - 28.5, y - 14.5);
         if (dist <= 5.5) kind = "dancefloor";
         else if (y >= 44) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
         } else if (y >= 33 || x >= 43) kind = "sand";
         else if (y === 32 && x < 43) kind = "deck";
-        else if (x >= 8 && x <= 22 && y >= 9 && y <= 24) kind = "deck";
+        else if (x >= 8 && x <= 20 && y >= 9 && y <= 24) kind = "deck";
       } else if (venueId === "las-vegas-strip") {
-        // Las Vegas Strip: Center-north sunken amphitheater stage, twin dance pads framing illuminated fountain pool, VIP horseshoe
+        // Las Vegas Strip: Center-north sunken amphitheater stage facing South, twin dance pads framing illuminated fountain pool
         if (x >= 23 && x <= 26 && y >= 17 && y <= 21) {
           kind = "water";
           blocked.add(tileKey(x, y));
@@ -321,64 +359,81 @@ export function buildVenueLayout(
         } else if (x >= 22 && x <= 27 && y >= 16 && y <= 22) kind = "deck";
         else if (y === 24 && x >= 11 && x <= 38) kind = "accent";
       } else if (venueId === "seoul-hongdae-night") {
-        // Seoul Hongdae Night: West-flank indie-club stage, curved LED dancefloor, east neon alley lounge, NE vinyl bar
-        const kCurve = Math.pow((x - 13.0) / 6.2, 2) + Math.pow((y - 16.5) / 4.2, 2);
+        // Seoul Hongdae Night: Mid-west neon wall stage facing East across curved LED dancefloor & neon alley lounge
+        const kCurve = Math.pow((x - 13.5) / 5.2, 2) + Math.pow((y - 18.5) / 5.8, 2);
         if (kCurve <= 1) kind = "dancefloor";
         else if (x >= 25 && x <= 40 && y >= 10 && y <= 24) kind = "deck";
         else if (x >= 32 && x <= 40 && y >= 4 && y <= 9) kind = "accent";
-        else if (y === 22 && x >= 7 && x <= 24) kind = "accent";
+        else if (y === 11 && x >= 7 && x <= 24) kind = "accent";
       } else if (venueId === "iceland-aurora-lagoon") {
-        // Reykjavik Aurora Lagoon: NW basalt-ledge stage overlooking milky-ice-blue geothermal lagoon, heated pods east & south
+        // Reykjavik Aurora Lagoon: West basalt-ledge stage facing East over milky-ice-blue geothermal lagoon
         if (x >= 25 && x <= 34 && y >= 10 && y <= 16) {
           kind = "water";
           blocked.add(tileKey(x, y));
-        } else if (x >= 11 && x <= 22 && y >= 8 && y <= 14) kind = "dancefloor";
+        } else if (x >= 11 && x <= 19 && y >= 8 && y <= 19) kind = "dancefloor";
         else if (x >= 24 && x <= 35 && y >= 9 && y <= 17) kind = "deck";
-        else if ((x === 9 || x === 37) && y >= 6 && y <= 34) kind = "accent";
+        else if ((x === 21 || x === 37) && y >= 6 && y <= 34) kind = "accent";
       }
 
       tiles.push({ x, y, kind });
     }
   }
 
-  // Stage boundary: keep stage interior clear except performer spot (STAGE_X0 + 5, STAGE_Y0 + 1) & back-right access stairs
-  const spotX = STAGE_X0 + 5;
-  const corridorY = STAGE_Y0 + 1;
-  for (let x = STAGE_X0; x <= STAGE_X1; x++) {
-    for (let y = STAGE_Y0; y <= STAGE_Y1; y++) {
-      if (!(x === spotX && y === corridorY) && !(x === STAGE_X1 && y === corridorY)) {
-        blocked.add(tileKey(x, y));
+  let stageSpot: { x: number; y: number; facing: Direction8 } | undefined;
+  let stageEntrySpot: { x: number; y: number; facing: Direction8 } | undefined;
+  let queueSpots: { x: number; y: number; facing: Direction8 }[] | undefined;
+  let stageExitSpot: { x: number; y: number; facing: Direction8 } | undefined;
+  let stageExitFloorSpot: { x: number; y: number; facing: Direction8 } | undefined;
+  const backstageCorridorTiles: { x: number; y: number }[] = [];
+
+  if (hasStage) {
+    // Stage boundary: block stage deck except backstage corridor (u=-1..12, v=1)
+    for (let u = 0; u <= 11; u++) {
+      for (let v = 0; v <= 4; v++) {
+        const pt = stageLocalToGrid(u, v);
+        if (!(v === 1 && (u === 5 || u === 11))) {
+          blocked.add(tileKey(pt.x, pt.y));
+        }
       }
     }
+
+    const spotPt = stageLocalToGrid(5, 1);
+    stageSpot = { x: spotPt.x, y: spotPt.y, facing: sFacing };
+
+    // Back-right entry stairs (u = 12, v = 1)
+    const entryPt = stageLocalToGrid(12, 1);
+    stageEntrySpot = { x: entryPt.x, y: entryPt.y, facing: rotLocalDir("W") };
+
+    // Right-side stage queue line leading directly into back-right corner stairs (u = 13, v = 1..5)
+    queueSpots = [1, 2, 3, 4, 5].map((v, idx) => {
+      const qp = stageLocalToGrid(13, v);
+      return {
+        x: qp.x,
+        y: qp.y,
+        facing: idx === 0 ? rotLocalDir("W") : rotLocalDir("N")
+      };
+    });
+
+    // Back-left exit stairs (u = -1, v = 1) & exit floor landing (u = -1, v = 2)
+    const exitPt = stageLocalToGrid(-1, 1);
+    const exitFloorPt = stageLocalToGrid(-1, 2);
+    stageExitSpot = { x: exitPt.x, y: exitPt.y, facing: rotLocalDir("W") };
+    stageExitFloorSpot = { x: exitFloorPt.x, y: exitFloorPt.y, facing: sFacing };
+
+    for (let u = -1; u <= 12; u++) {
+      const cp = stageLocalToGrid(u, 1);
+      backstageCorridorTiles.push(cp);
+      blocked.delete(tileKey(cp.x, cp.y));
+    }
+    for (const qs of queueSpots) blocked.delete(tileKey(qs.x, qs.y));
+    blocked.delete(tileKey(stageExitFloorSpot.x, stageExitFloorSpot.y));
   }
-
-  // Single-performer stage spot behind DJ booth
-  const stageSpot = { x: spotX, y: corridorY, facing: "S" as Direction8 };
-
-  // Right-side stage queue line leading directly into back-right corner stairs (STAGE_X1 + 1, STAGE_Y0 + 1)
-  const queueX = STAGE_X1 + 2;
-  const queueSpots: { x: number; y: number; facing: Direction8 }[] = [
-    { x: queueX, y: corridorY, facing: "W" },
-    { x: queueX, y: corridorY + 1, facing: "N" },
-    { x: queueX, y: corridorY + 2, facing: "N" },
-    { x: queueX, y: corridorY + 3, facing: "N" },
-    { x: queueX, y: corridorY + 4, facing: "N" }
-  ];
-
-  // Ensure queue spots and back-right stair entry are always walkable
-  for (const qs of queueSpots) blocked.delete(tileKey(qs.x, qs.y));
-  blocked.delete(tileKey(STAGE_X1 + 1, corridorY));
-
-  // Backstage corridor along y = STAGE_Y0 + 1: back-left EXIT stairs <-> performer spot <-> back-right ENTRY stairs.
-  const stageExitSpot = { x: STAGE_X0 - 1, y: corridorY, facing: "W" as Direction8 };
-  const stageExitFloorSpot = { x: STAGE_X0 - 1, y: corridorY + 1, facing: "S" as Direction8 };
-  for (let x = stageExitSpot.x; x <= STAGE_X1 + 1; x++) blocked.delete(tileKey(x, corridorY));
 
   // Helper to add a prop safely (skipping water/ocean/stage/queue/exit/spawn tiles)
   const tileMap = new Map<string, TileKind>();
   for (const t of tiles) tileMap.set(tileKey(t.x, t.y), t.kind ?? "normal");
   const protectedStageZone = (x: number, y: number) =>
-    (x >= STAGE_X0 - 2 && x <= STAGE_X1 + 3 && y >= STAGE_Y0 - 1 && y <= STAGE_Y1 + 1) ||
+    (hasStage && x >= STAGE_X0 - 3 && x <= STAGE_X1 + 3 && y >= STAGE_Y0 - 3 && y <= STAGE_Y1 + 3) ||
     (Math.abs(x - spec.spawnX) <= 1 && Math.abs(y - spec.spawnY) <= 1) ||
     (x <= 2 && y >= 9 && y <= 13);
 
@@ -405,11 +460,15 @@ export function buildVenueLayout(
     addMultiSeat(props, blocked, groupId, seatTiles, facing, seat);
   };
 
-  // Both stage speakers pointing the EXACT SAME direction (facing: "S") at the exact same level (level: 0)
-  props.push({ id: "spk-l", kind: "speaker", x: STAGE_X0 - 1, y: STAGE_Y0 + 3, facing: "S", level: 0 });
-  props.push({ id: "spk-r", kind: "speaker", x: STAGE_X1 + 1, y: STAGE_Y0 + 3, facing: "S", level: 0 });
-  blocked.add(tileKey(STAGE_X0 - 1, STAGE_Y0 + 3));
-  blocked.add(tileKey(STAGE_X1 + 1, STAGE_Y0 + 3));
+  if (hasStage) {
+    // Both stage speakers pointing the EXACT SAME direction (facing: sFacing) at the exact same level (level: 0)
+    const spkL = stageLocalToGrid(-1, 3);
+    const spkR = stageLocalToGrid(12, 3);
+    props.push({ id: "spk-l", kind: "speaker", x: spkL.x, y: spkL.y, facing: sFacing, level: 0 });
+    props.push({ id: "spk-r", kind: "speaker", x: spkR.x, y: spkR.y, facing: sFacing, level: 0 });
+    blocked.add(tileKey(spkL.x, spkL.y));
+    blocked.add(tileKey(spkR.x, spkR.y));
+  }
 
   // ── 2. Bespoke Per-Venue Seating, Bars & Potted Greenery (The Hub + 13 Global Cities!) ──
   if (venueId === "the-hub") {
@@ -429,9 +488,14 @@ export function buildVenueLayout(
     addSafeMultiSeat("hub-bench-w2", [[2, 15], [2, 16], [2, 17]], "W", "bench");
     addSafeMultiSeat("hub-bench-w3", [[2, 21], [2, 22], [2, 23]], "W", "bench");
 
-    // South concourse atrium waiting benches (facing north toward the atrium stage!)
+    // South concourse atrium waiting benches (facing north into the open social plaza!)
     addSafeMultiSeat("hub-bench-s1", [[14, 23], [15, 23], [16, 23], [17, 23]], "N", "bench");
     addSafeMultiSeat("hub-bench-s2", [[21, 23], [22, 23], [23, 23], [24, 23]], "N", "bench");
+    // Central Fountain & Atrium Plaza benches framing the centerpiece fountain (wide walkways around!)
+    addSafeMultiSeat("hub-bench-c1", [[18, 9], [19, 9], [20, 9], [21, 9]], "S", "bench");
+    addSafeMultiSeat("hub-bench-c2", [[18, 20], [19, 20], [20, 20], [21, 20]], "N", "bench");
+    addSafeMultiSeat("hub-bench-c3", [[14, 13], [14, 14], [14, 15], [14, 16]], "E", "bench");
+    addSafeMultiSeat("hub-bench-c4", [[25, 13], [25, 14], [25, 15], [25, 16]], "W", "bench");
 
     // ── Helper to build 1–4 person café & lounge tables surrounded by clickable chairs ──
     const addCafeTableGroup = (
@@ -458,6 +522,12 @@ export function buildVenueLayout(
         });
       }
     };
+
+    // Central Fountain Atrium Café Tables (1–4 person hangout tables around the 4 corners of the fountain plaza!)
+    addCafeTableGroup("hub-c-t1", 15, 10, ["N", "S", "E", "W"], "bistro"); // 4-person NW fountain plaza table
+    addCafeTableGroup("hub-c-t2", 24, 10, ["N", "S", "E", "W"], "chrome"); // 4-person NE fountain plaza table
+    addCafeTableGroup("hub-c-t3", 15, 19, ["N", "E", "W"], "chrome");      // 3-person SW fountain plaza table
+    addCafeTableGroup("hub-c-t4", 24, 19, ["N", "S", "E", "W"], "bistro"); // 4-person SE fountain plaza table
 
     // West Concourse Café & Lounge Island (1, 2, 3, and 4-person tables!)
     addCafeTableGroup("hub-w-t1", 7, 9, ["N", "S", "E", "W"], "bistro");   // 4-person table
@@ -694,8 +764,10 @@ export function buildVenueLayout(
     }
   }
 
-  addExtraStageSeating(venueId, props, blocked, tileMap, isClearFloor, stageBounds);
-  addSocialDancefloorSeating(venueId, props, blocked, tileMap, isClearFloor, stageBounds);
+  if (hasStage) {
+    addExtraStageSeating(venueId, props, blocked, tileMap, isClearFloor, stageBounds);
+    addSocialDancefloorSeating(venueId, props, blocked, tileMap, isClearFloor, stageBounds);
+  }
 
   // Apply Founder custom venue prop relocations (if any)
   if (propOverrides) {
@@ -719,9 +791,11 @@ export function buildVenueLayout(
 
   // Keep the backstage corridor (left exit stairs <-> DJ booth <-> right entry stairs) + exit floor tile walkable
   // even if a venue prop landed there
-  for (let x = stageExitSpot.x; x <= STAGE_X1 + 1; x++) blocked.delete(tileKey(x, corridorY));
-  for (const qs of queueSpots) blocked.delete(tileKey(qs.x, qs.y));
-  blocked.delete(tileKey(stageExitFloorSpot.x, stageExitFloorSpot.y));
+  if (hasStage) {
+    for (const cp of backstageCorridorTiles) blocked.delete(tileKey(cp.x, cp.y));
+    if (queueSpots) for (const qs of queueSpots) blocked.delete(tileKey(qs.x, qs.y));
+    if (stageExitFloorSpot) blocked.delete(tileKey(stageExitFloorSpot.x, stageExitFloorSpot.y));
+  }
 
   const walkableTiles = new Set<string>();
   for (const t of tiles) {
@@ -732,7 +806,7 @@ export function buildVenueLayout(
   const spawn = { x: spec.spawnX, y: spec.spawnY };
   blocked.delete(tileKey(spawn.x, spawn.y));
   walkableTiles.add(tileKey(spawn.x, spawn.y));
-  const npcs = buildVenueNpcs(venueId, stageSpot, queueSpots[0], spawn, props);
+  const npcs = buildVenueNpcs(venueId, stageSpot, queueSpots?.[0], spawn, props);
 
   return {
     tiles,
@@ -742,7 +816,9 @@ export function buildVenueLayout(
     npcs,
     doorTile: { x: 0, y: 11 },
     outdoor: isOutdoor,
+    stageFacing: hasStage ? sFacing : undefined,
     stageSpot,
+    stageEntrySpot,
     queueSpots,
     stageExitSpot,
     stageExitFloorSpot,
@@ -753,8 +829,8 @@ export function buildVenueLayout(
 
 function buildVenueNpcs(
   venueId: VenueId,
-  stageSpot: { x: number; y: number; facing: Direction8 },
-  queue0: { x: number; y: number; facing: Direction8 },
+  stageSpot: { x: number; y: number; facing: Direction8 } | undefined,
+  queue0: { x: number; y: number; facing: Direction8 } | undefined,
   spawn: { x: number; y: number },
   props: VenueProp[]
 ): WorldNpc[] {
@@ -773,8 +849,8 @@ function buildVenueNpcs(
     "the-hub": {
       names: ["Maya", "Liam", "Sora", "Mateo"],
       lines: [
-        ["Welcome to The Hub! Grab a gate bench or a 4-seat café table while watching the jets outside.", "Hop in the atrium stage queue anytime to spin a live track!"],
-        ["Flight SF101 to Tokyo is boarding at Gate A1 — catching one more set before takeoff!", "Love watching the airliners taxi right past the glass windows."],
+        ["Welcome to The Hub! Grab a gate bench or a 4-seat café table while watching the jets outside.", "Best spot to meet up with friends before flying out to any city venue!"],
+        ["Flight SF101 to Tokyo is boarding at Gate A1 — hanging out by the window before takeoff!", "Love watching the chunky chibi airliners taxi right past the glass."],
         ["Pull up a chair at our café table — plenty of room for friends and proximity chat!", "The espresso kiosk on the east concourse is always buzzing."],
         ["Every StudioFeed city connects right through The Hub!"]
       ],
@@ -989,10 +1065,66 @@ function buildVenueNpcs(
     glasses: (["aviators", "none", "round-wire", "none", "wayfarers", "rimless"] as const)[(i * 3 + venueIdx) % 6]
   });
 
-  const firstSeat = props.find((p) => p.sittable);
+  const seats = props.filter((p) => p.sittable);
+  const firstSeat = seats[0];
+  const secondSeat = seats[Math.min(seats.length - 1, 6)] ?? firstSeat;
   const seatX = firstSeat ? firstSeat.x : Math.max(4, spawn.x - 4);
   const seatY = firstSeat ? firstSeat.y : Math.min(44, spawn.y + 2);
   const seatFacing: Direction8 = firstSeat?.facing ?? "N";
+
+  if (!stageSpot || !queue0) {
+    // Purely social venue (e.g. The Hub): all 4 NPCs socialize at benches, café tables & concourse!
+    const s2x = secondSeat ? secondSeat.x : Math.max(4, spawn.x - 2);
+    const s2y = secondSeat ? secondSeat.y : Math.min(44, spawn.y - 2);
+    return [
+      {
+        id: "npc-" + venueId + "-0",
+        x: Math.max(4, spawn.x - 2),
+        y: Math.max(4, spawn.y - 1),
+        homeX: Math.max(4, spawn.x - 2),
+        homeY: Math.max(4, spawn.y - 1),
+        facing: "E",
+        avatar: makeAvatar(0, "male"),
+        replies: s.lines[0],
+        initialRole: "floor"
+      },
+      {
+        id: "npc-" + venueId + "-1",
+        x: s2x,
+        y: s2y,
+        homeX: s2x,
+        homeY: s2y,
+        facing: secondSeat?.facing ?? "S",
+        sitting: Boolean(secondSeat),
+        avatar: makeAvatar(1, "female"),
+        replies: s.lines[1],
+        initialRole: "seated"
+      },
+      {
+        id: "npc-" + venueId + "-2",
+        x: seatX,
+        y: seatY,
+        homeX: seatX,
+        homeY: seatY,
+        facing: seatFacing,
+        sitting: Boolean(firstSeat),
+        avatar: makeAvatar(2, "female"),
+        replies: s.lines[2],
+        initialRole: "seated"
+      },
+      {
+        id: "npc-" + venueId + "-3",
+        x: Math.min(45, spawn.x + 2),
+        y: Math.min(45, spawn.y + 1),
+        homeX: Math.min(45, spawn.x + 2),
+        homeY: Math.min(45, spawn.y + 1),
+        facing: "N",
+        avatar: makeAvatar(3, "male"),
+        replies: s.lines[3],
+        initialRole: "floor"
+      }
+    ];
+  }
 
   return [
     // NPC 0: Starts performing on stage (home floor spot is near dancefloor when finished)
@@ -1002,7 +1134,7 @@ function buildVenueNpcs(
       y: stageSpot.y,
       homeX: Math.max(3, spawn.x - 2),
       homeY: Math.max(3, spawn.y - 1),
-      facing: "S",
+      facing: stageSpot.facing,
       avatar: makeAvatar(0, "male"),
       replies: s.lines[0],
       initialRole: "stage"
@@ -1014,7 +1146,7 @@ function buildVenueNpcs(
       y: queue0.y,
       homeX: Math.min(46, spawn.x + 2),
       homeY: spawn.y,
-      facing: "W",
+      facing: queue0.facing,
       avatar: makeAvatar(1, "female"),
       replies: s.lines[1],
       initialRole: "queue"
@@ -1224,7 +1356,7 @@ function addExtraStageSeating(
   const reservedSet = new Set(reserved.map(([x, y]) => tileKey(Math.round(x), Math.round(y))));
   // Keep stage access, queue, exits, door & spawn approaches open
   const keepOpen = (x: number, y: number) =>
-    (x >= sb.x0 - 3 && x <= sb.x1 + 4 && y >= sb.y0 - 2 && y <= sb.y1 + 2) ||
+    (x >= sb.x0 - 3 && x <= sb.x1 + 4 && y >= sb.y0 - 3 && y <= sb.y1 + 3) ||
     (x <= 2 && y >= 8 && y <= 14) ||
     (Math.abs(x - sb.spawnX) <= 2 && Math.abs(y - sb.spawnY) <= 2);
 

@@ -924,6 +924,7 @@ function StudioFeedWorld({
     if (locationRef.current.kind !== "venue" || !layout.stageSpot) return out;
     for (const t of layout.tiles) if (t.kind === "stage") out.add(tileKey(t.x, t.y));
     if (layout.stageExitSpot) out.add(tileKey(layout.stageExitSpot.x, layout.stageExitSpot.y));
+    if (layout.stageEntrySpot) out.add(tileKey(layout.stageEntrySpot.x, layout.stageEntrySpot.y));
     return out;
   };
 
@@ -1413,6 +1414,8 @@ function StudioFeedWorld({
 
   /** Back-right stage entry stairs tile (just left of the right-side queue line). */
   const stageRightStairs = (): GridPt => {
+    const entry = layoutRef.current.stageEntrySpot;
+    if (entry) return { x: entry.x, y: entry.y };
     const q = layoutRef.current.queueSpots?.[0];
     return q ? { x: q.x - 1, y: q.y } : { x: 31, y: 1 };
   };
@@ -1477,9 +1480,14 @@ function StudioFeedWorld({
       const toQueue = findPath8({ x: p.x, y: p.y }, { x: approach.x, y: approach.y }, floor);
       appendWaypoints(path, toQueue, p);
       const corridor: GridPt[] = [{ x: stairs.x, y: stairs.y }];
-      const step = spot.x >= stairs.x ? 1 : -1;
-      for (let x = stairs.x + step; step > 0 ? x <= spot.x : x >= spot.x; x += step) corridor.push({ x, y: stairs.y });
-      if (spot.y !== stairs.y) corridor.push({ x: spot.x, y: spot.y });
+      if (stairs.y === spot.y) {
+        const step = spot.x >= stairs.x ? 1 : -1;
+        for (let x = stairs.x + step; step > 0 ? x <= spot.x : x >= spot.x; x += step) corridor.push({ x, y: stairs.y });
+      } else {
+        const stepY = spot.y >= stairs.y ? 1 : -1;
+        for (let y = stairs.y + stepY; stepY > 0 ? y <= spot.y : y >= spot.y; y += stepY) corridor.push({ x: stairs.x, y });
+        if (spot.x !== stairs.x) corridor.push({ x: spot.x, y: spot.y });
+      }
       appendWaypoints(path, corridor, p);
     }
     p.pendingDesk = false;
@@ -1517,9 +1525,17 @@ function StudioFeedWorld({
     }
     const path: GridPt[] = [];
     const rx = Math.round(p.x);
+    const ry = Math.round(p.y);
     const corridor: GridPt[] = [];
-    const step = exit.x >= rx ? 1 : -1;
-    for (let x = rx; step > 0 ? x <= exit.x : x >= exit.x; x += step) corridor.push({ x, y: exit.y });
+    if (exit.y === ry) {
+      const step = exit.x >= rx ? 1 : -1;
+      for (let x = rx; step > 0 ? x <= exit.x : x >= exit.x; x += step) corridor.push({ x, y: exit.y });
+    } else if (exit.x === rx) {
+      const stepY = exit.y >= ry ? 1 : -1;
+      for (let y = ry; stepY > 0 ? y <= exit.y : y >= exit.y; y += stepY) corridor.push({ x: exit.x, y });
+    } else {
+      corridor.push({ x: exit.x, y: exit.y });
+    }
     appendWaypoints(path, corridor, p);
     appendWaypoints(path, [{ x: floor.x, y: floor.y }], p);
     p.pendingDesk = false;
@@ -3169,7 +3185,7 @@ function StudioFeedWorld({
           </div>
         )}
 
-        {location.kind === "venue" && (
+        {location.kind === "venue" && Boolean(layoutRef.current.stageSpot) && (
           <div className="hud-pill-group" style={{ marginTop: "6px" }}>
             <span className="glass-pill" style={{ fontSize: "12px", gap: "8px" }}>
               <Music size={13} color={locationAccent} />
