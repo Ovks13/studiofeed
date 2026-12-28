@@ -773,6 +773,7 @@ export interface AvatarConfig {
   jewelry?: JewelryId;
   glasses?: GlassesId;
   hat?: HatId;
+  hatColor?: string;
   /** Face / head shape. Optional: defaults to 'oval' for existing saved Auras. */
   headShape?: HeadShape;
   /** Iris color hex. Optional: defaults to warm dark brown '#4a2a18'. */
@@ -811,6 +812,18 @@ export const EYE_COLORS = [
 ];
 
 export const CLOTHING_COLOR_SWATCHES = [
+  { id: 'cream-ivory', label: 'Cream Ivory', hex: '#f4efe6' },
+  { id: 'butter-yellow', label: 'Butter Yellow', hex: '#f6e58d' },
+  { id: 'baby-sky', label: 'Baby Sky Blue', hex: '#8ecae6' },
+  { id: 'mint-pastel', label: 'Mint Pastel', hex: '#a8e6cf' },
+  { id: 'soft-lavender', label: 'Soft Lavender', hex: '#d4b8f0' },
+  { id: 'blush-coral', label: 'Blush Coral', hex: '#f497a9' },
+  { id: 'heather-grey', label: 'Heather Grey', hex: '#b8bec8' },
+  { id: 'warm-camel', label: 'Warm Camel', hex: '#d2a679' },
+  { id: 'denim-blue', label: 'Denim Blue', hex: '#5b84b1' },
+  { id: 'burgundy', label: 'Burgundy', hex: '#7c2d3e' },
+  { id: 'plum', label: 'Muted Plum', hex: '#5a4678' },
+  { id: 'charcoal-black', label: 'Charcoal Black', hex: '#23262d' },
   { id: 'obsidian', label: 'Obsidian', hex: '#181a20' },
   { id: 'charcoal', label: 'Charcoal', hex: '#343a46' },
   { id: 'slate', label: 'Slate Blue', hex: '#334e68' },
@@ -822,9 +835,7 @@ export const CLOTHING_COLOR_SWATCHES = [
   { id: 'sand', label: 'Sandstone', hex: '#cbbba2' },
   { id: 'mustard', label: 'Ochre Gold', hex: '#c4923a' },
   { id: 'terracotta', label: 'Terracotta', hex: '#b5583a' },
-  { id: 'burgundy', label: 'Burgundy', hex: '#7c2d3e' },
-  { id: 'rose', label: 'Dusty Rose', hex: '#a84a62' },
-  { id: 'plum', label: 'Muted Plum', hex: '#5a4678' }
+  { id: 'rose', label: 'Dusty Rose', hex: '#a84a62' }
 ];
 
 export const HAIR_STYLES: { id: HairStyle; label: string }[] = [

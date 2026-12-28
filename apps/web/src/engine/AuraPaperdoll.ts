@@ -433,7 +433,7 @@ export function drawPaperdollAura(
   const shoeId = mapShoeId(outfit.shoeStyle);
   const shoeColor = outfit.shoeColor || "#ece9e2";
   const hatId = mapHatId(avatar.hat);
-  const hatColor = HAT_DEFAULT_COLORS[avatar.hat ?? ""] ?? HAT_DEFAULT_COLORS[hatId ?? ""] ?? outfit.accentColor ?? "#c89e5c";
+  const hatColor = avatar.hatColor ?? HAT_DEFAULT_COLORS[avatar.hat ?? ""] ?? HAT_DEFAULT_COLORS[hatId ?? ""] ?? outfit.accentColor ?? "#c89e5c";
   const glassesId = mapGlassesId(avatar.glasses);
   // Ponytail & bun styles bake the tail / bun domes into the "-back" hair layer, which pokes out
   // past every hat (side tail, top buns). While any hat is worn, swap that back layer for a clean
@@ -447,7 +447,7 @@ export function drawPaperdollAura(
 
   if (!isBack) {
     // FRONT / SIT-FRONT / SIT-3Q:
-    // Standing: shoes -> bottoms -> tops.
+    // Standing: shoes -> bottoms -> tops (so baggy & cargo pants genuinely drape OVER the tops of the shoes!).
     // Sitting: bottoms -> shoes (forward-facing plush shoe soles sit IN FRONT of the splayed legs!) -> tops.
     if (backHairId) pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor);
     pushTintablePiece(steps, "body", `torso-${lowerView}`, skin);

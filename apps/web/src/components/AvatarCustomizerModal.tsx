@@ -624,6 +624,18 @@ export function AvatarCustomizerModal({
                   </button>
                 );
               })}
+              {(avatar.hat ?? "none") !== "none" && (
+                <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8 }}>
+                  <span className="muted small">Hat color</span>
+                  <ColorStepper
+                    ariaLabel="Hat color"
+                    color={avatar.hatColor ?? CLOTHING_COLOR_SWATCHES[0].hex}
+                    swatches={CLOTHING_COLOR_SWATCHES}
+                    allowCustomPicker
+                    onChange={(hex) => onChange({ hatColor: hex })}
+                  />
+                </div>
+              )}
             </div>
           )}
 
