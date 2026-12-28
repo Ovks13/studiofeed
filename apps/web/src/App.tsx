@@ -98,6 +98,7 @@ import {
 } from "./data/PlayerProfiles";
 import { findPath8, tileKey } from "./engine/Pathfinding";
 import { ThreeSceneRenderer } from "./engine/ThreeSceneRenderer";
+import { getFurnitureSprite, getLoadedSpriteSize, getSpriteImageSource, isSpriteFurniture } from "./engine/SpriteAssetLoader";
 import { AvatarPreview3D } from "./components/AvatarPreview3D";
 import { AvatarCustomizerModal } from "./components/AvatarCustomizerModal";
 import {
@@ -575,6 +576,14 @@ function StudioFeedWorld({
   const target = useRef<{ x: number; y: number; t: number } | null>(null);
   const pointerDown = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
   const ghost = useRef<{ x: number; y: number } | null>(null);
+  /** Ghost tile at the start of the current pointer gesture (before this press moved it). */
+  const ghostAtGestureStart = useRef<{ x: number; y: number } | null>(null);
+  /** Tile the ghost preview is parked on, mirrored into React state so the Place Here button can enable/disable. */
+  const [previewTile, setPreviewTile] = useState<{ x: number; y: number } | null>(null);
+  const setGhostTile = (x: number, y: number) => {
+    ghost.current = { x, y };
+    setPreviewTile((prev) => (prev && prev.x === x && prev.y === y ? prev : { x, y }));
+  };
   const crowdTimer = useRef(0);
   const nearDeskRef = useRef(false);
 
@@ -976,6 +985,53 @@ function StudioFeedWorld({
     };
   };
 
+  // 2D fallback: which furniture sprite's opaque pixels are under this world-space point?
+  const spriteAlphaCache = new Map<string, { w: number; h: number; data: Uint8ClampedArray }>();
+  const spritePixelHit2D = (
+    wx: number,
+    wy: number,
+    furn: { instanceId: string; itemId: string; x: number; y: number; rotation: number; customColor?: string }[]
+  ) => {
+    const pxPerUnit = 32 * Math.SQRT2;
+    const ordered = [...furn].sort((a, b) => b.x + b.y - (a.x + a.y));
+    for (const f of ordered) {
+      if (!isSpriteFurniture(f.itemId)) continue;
+      const entry = getFurnitureSprite(f.itemId, f.rotation);
+      if (!entry) continue;
+      const img = getSpriteImageSource(entry.spriteKey, f.customColor);
+      const size = getLoadedSpriteSize(entry.spriteKey);
+      if (!img || !size) continue;
+      const c = gridToWorld(f.x, f.y);
+      const h = entry.heightWorld * pxPerUnit;
+      const w = h * (size.width / size.height) * entry.widthScale;
+      const bottom = c.y + entry.anchorBelow * pxPerUnit + entry.yOffset * pxPerUnit;
+      let lx = wx - (c.x - w / 2);
+      const ly = wy - (bottom - h);
+      if (lx < 0 || ly < 0 || lx > w || ly > h) continue;
+      if (entry.flipX) lx = w - lx;
+      const key = entry.spriteKey + ":" + (f.customColor ?? "");
+      let cached = spriteAlphaCache.get(key);
+      if (!cached) {
+        try {
+          const cv = document.createElement("canvas");
+          cv.width = size.width;
+          cv.height = size.height;
+          const cx = cv.getContext("2d", { willReadFrequently: true });
+          if (!cx) continue;
+          cx.drawImage(img, 0, 0, size.width, size.height);
+          cached = { w: size.width, h: size.height, data: cx.getImageData(0, 0, size.width, size.height).data };
+          spriteAlphaCache.set(key, cached);
+        } catch {
+          continue;
+        }
+      }
+      const px = Math.min(cached.w - 1, Math.max(0, Math.floor((lx / w) * cached.w)));
+      const py = Math.min(cached.h - 1, Math.max(0, Math.floor((ly / h) * cached.h)));
+      if (cached.data[(py * cached.w + px) * 4 + 3] >= 90) return f;
+    }
+    return undefined;
+  };
+
   const hitDoorAt = (wx: number, wy: number) => {
     const d = getDoorGeometry(layoutRef.current);
     return wx >= d.x0 && wx <= d.x1 && wy >= d.y0 && wy <= d.y1;
@@ -1190,9 +1246,34 @@ function StudioFeedWorld({
       return { ...s, backpack: bp };
     });
     showToast("Placed " + (FURN_BY_ID.get(itemId)?.name ?? "furniture"));
+    ghost.current = null;
+    setPreviewTile(null);
   };
 
-  const moveFurnitureTo = (instanceId: string, x: number, y: number) => {
+  /** Commit the ghost preview (Place Here, or a confirming tap on the previewed tile). */
+  const confirmPlacement = () => {
+    const g = ghost.current;
+    if (!g || !canEditRoomRef.current) return;
+    if (placingRef.current) {
+      if (!canPlaceAt(placingRef.current, g.x, g.y)) {
+        showToast("Can't place there — pick an empty floor tile.");
+        return;
+      }
+      placeFromBackpack(placingRef.current, g.x, g.y, ghostRotRef.current);
+      setPlacingItem(null);
+      return;
+    }
+    if (movingRef.current) moveFurnitureTo(movingRef.current, g.x, g.y, ghostRotRef.current);
+  };
+
+  const cancelPlacement = () => {
+    setPlacingItem(null);
+    setMovingFurn(null);
+    ghost.current = null;
+    setPreviewTile(null);
+  };
+
+  const moveFurnitureTo = (instanceId: string, x: number, y: number, rotation = 0) => {
     const loc = locationRef.current;
     if (loc.kind !== "private") return;
     const f = currentRoomFurniture().find((ff) => ff.instanceId === instanceId);
@@ -1201,8 +1282,14 @@ function StudioFeedWorld({
       showToast("Can't move there.");
       return;
     }
-    updateRoom(loc.roomId, (r) => ({ ...r, furniture: r.furniture.map((ff) => (ff.instanceId === instanceId ? { ...ff, x, y } : ff)) }));
+    updateRoom(loc.roomId, (r) => ({
+      ...r,
+      furniture: r.furniture.map((ff) => (ff.instanceId === instanceId ? { ...ff, x, y, rotation: (rotation % 4) as 0 | 1 | 2 | 3 } : ff))
+    }));
     setMovingFurn(null);
+    setSelectedFurn(null);
+    ghost.current = null;
+    setPreviewTile(null);
   };
 
   // ------------- single-performer stage & auto-advancing queue helpers
@@ -1386,9 +1473,16 @@ function StudioFeedWorld({
   // ------------- pointer on canvas
   const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     pointerDown.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
-    if (placingRef.current || movingRef.current || movingVenuePropRef.current) {
+    ghostAtGestureStart.current = ghost.current ? { ...ghost.current } : null;
+    if (movingVenuePropRef.current) {
       const g = screenToGrid(e.clientX, e.clientY);
       ghost.current = { x: Math.round(g.x), y: Math.round(g.y) };
+    } else if (placingRef.current || movingRef.current) {
+      // Touch has no hover: pressing shows / moves the ghost preview to that tile right away.
+      if (e.pointerType !== "mouse") {
+        const g = screenToGrid(e.clientX, e.clientY);
+        setGhostTile(Math.round(g.x), Math.round(g.y));
+      }
     }
   };
 
@@ -1406,9 +1500,15 @@ function StudioFeedWorld({
       const overWall = !over && !pickMove?.characterId && !pickMove?.furnitureId && isEditableWallHit(e.clientX, e.clientY);
       canvasRef.current.style.cursor = over || overWall ? "pointer" : "";
     }
-    if (placingRef.current || movingRef.current || movingVenuePropRef.current) {
+    if (movingVenuePropRef.current) {
       const g = screenToGrid(e.clientX, e.clientY);
       ghost.current = { x: Math.round(g.x), y: Math.round(g.y) };
+    } else if (placingRef.current || movingRef.current) {
+      // Mouse hover and touch drags both slide the ghost preview across tiles in real time.
+      if (e.pointerType === "mouse" || pointerDown.current) {
+        const g = screenToGrid(e.clientX, e.clientY);
+        setGhostTile(Math.round(g.x), Math.round(g.y));
+      }
     }
   };
 
@@ -1423,13 +1523,16 @@ function StudioFeedWorld({
     const ty = Math.round(g.y);
     const loc = locationRef.current;
 
-    // build mode (private room)
-    if (placingRef.current) {
-      if (canEditRoomRef.current) placeFromBackpack(placingRef.current, tx, ty, ghostRotRef.current);
-      return;
-    }
-    if (movingRef.current) {
-      if (canEditRoomRef.current) moveFurnitureTo(movingRef.current, tx, ty);
+    // build mode (private room): preview first, commit only on a confirming tap/click
+    if (placingRef.current || movingRef.current) {
+      const before = ghostAtGestureStart.current;
+      const alreadyPreviewedHere = !!before && before.x === tx && before.y === ty;
+      if (!alreadyPreviewedHere) {
+        // First tap on this tile only parks the translucent preview there.
+        setGhostTile(tx, ty);
+        return;
+      }
+      if (canEditRoomRef.current) confirmPlacement();
       return;
     }
     // Founder public-venue prop relocation
@@ -1462,7 +1565,10 @@ function StudioFeedWorld({
     }
 
     // Click the entrance door / beach gate / rooftop penthouse door to leave
-    if (pick3d?.door || hitDoorAt(wpt.x, wpt.y)) {
+    // In 3D the door mesh itself is the hit target. The legacy 2D door rectangle is a tall
+    // box that also covers the open floor tiles beside the door, so only use it in 2D fallback.
+    const doorHit = pick3d ? Boolean(pick3d.door) : hitDoorAt(wpt.x, wpt.y);
+    if (doorHit) {
       if (selectedRef.current) setSelectedFurn(null);
       if (selectedVenuePropRef.current) setSelectedVenuePropId(null);
       leaveStageOrQueue(true);
@@ -1496,17 +1602,55 @@ function StudioFeedWorld({
     if (loc.kind === "private") {
       const furn = currentRoomFurniture();
       const canEdit = canEditRoomRef.current;
-      const seat = hitSeatAt(wpt.x, wpt.y);
-      const tileFurn = [...furn].reverse().find((f) => f.x === tx && f.y === ty);
-      const bodyFurn = seat
-        ? furn.find((f) => f.instanceId === seat.seatGroupId || (f.x === Math.round(seat.x) && f.y === Math.round(seat.y)))
-        : [...furn].reverse().find((f) => {
-            if (FURN_BY_ID.get(f.itemId)?.isFloorDecal) return false;
-            const c = gridToWorld(f.x, f.y);
-            const hSpan = f.itemId === "divider-full" ? 78 : 44;
-            return Math.abs(wpt.x - c.x) <= TILE_W / 2 && wpt.y <= c.y + 6 && wpt.y >= c.y - hSpan;
-          });
-      const hit = tileFurn ?? bodyFurn;
+      const tileFurn = [...furn].reverse().find((f) => f.x === tx && f.y === ty && !FURN_BY_ID.get(f.itemId)?.isFloorDecal);
+      // Which furniture is actually drawn under the pointer?
+      // 3D: alpha-tested raycast against the illustrated sprite / model (transparent sprite
+      // margins and contact shadows don't count). 2D fallback: the legacy body box, but only
+      // when the ground tile under the pointer is not open floor OR the box belongs to the
+      // furniture standing on that tile.
+      const groundTileOpen =
+        tileExists(tx, ty) &&
+        !tileFurn &&
+        layoutRef.current.tiles.some((t) => t.x === tx && t.y === ty);
+      let visualFurn: (typeof furn)[number] | undefined;
+      let seat = hitSeatAt(wpt.x, wpt.y);
+      if (pick3d) {
+        const opaqueId = threeRef.current?.pickFurnitureOpaque(e.clientX, e.clientY) ?? null;
+        visualFurn = opaqueId ? furn.find((f) => f.instanceId === opaqueId) : undefined;
+        // Seat hit boxes extend onto neighbouring floor; only honour them when the pointer is
+        // on the seat's own tile or on the visible seat sprite.
+        const seatNow = seat;
+        if (seatNow) {
+          const seatOwner = furn.find((f) => f.instanceId === seatNow.seatGroupId || (f.x === Math.round(seatNow.x) && f.y === Math.round(seatNow.y)));
+          const onSeatTile = !!seatOwner && seatOwner.x === tx && seatOwner.y === ty;
+          const onSeatSprite = !!seatOwner && visualFurn?.instanceId === seatOwner.instanceId;
+          if (!onSeatTile && !onSeatSprite) seat = null;
+        }
+        if (!visualFurn && tileFurn) visualFurn = tileFurn;
+      } else {
+        const seatNow2 = seat;
+        const bodyFurn = seatNow2
+          ? furn.find((f) => f.instanceId === seatNow2.seatGroupId || (f.x === Math.round(seatNow2.x) && f.y === Math.round(seatNow2.y)))
+          : [...furn].reverse().find((f) => {
+              if (FURN_BY_ID.get(f.itemId)?.isFloorDecal) return false;
+              const c = gridToWorld(f.x, f.y);
+              const hSpan = f.itemId === "divider-full" ? 78 : 44;
+              return Math.abs(wpt.x - c.x) <= TILE_W / 2 && wpt.y <= c.y + 6 && wpt.y >= c.y - hSpan;
+            });
+        visualFurn = tileFurn ?? bodyFurn;
+        if (groundTileOpen && visualFurn && !(visualFurn.x === tx && visualFurn.y === ty)) {
+          // 2D fallback: a body box spilling onto a neighbouring open floor tile shouldn't block walking
+          // unless the pointer is clearly on the furniture art above its own tile. Keep selection when
+          // the click is within the furniture tile diamond vertically? Use sprite alpha when available.
+          const spriteHit = spritePixelHit2D(wpt.x, wpt.y, furn);
+          if (spriteHit) visualFurn = spriteHit;
+          else {
+            visualFurn = undefined;
+            seat = null;
+          }
+        }
+      }
+      const hit = visualFurn;
 
       if (seat) {
         goSit(seat);
@@ -2019,7 +2163,7 @@ function StudioFeedWorld({
             const movingObj = furniture.find((f) => f.instanceId === movingRef.current);
             const itemId = placingRef.current ?? movingObj?.itemId;
             if (itemId) {
-              const rot = placingRef.current ? ghostRotRef.current : movingObj?.rotation ?? 0;
+              const rot = ghostRotRef.current;
               const gColor = placingRef.current ? (placingColorRef.current ?? s.backpackColors?.[itemId]) : movingObj?.customColor;
               ghostOpt = {
                 itemId,
@@ -2046,6 +2190,7 @@ function StudioFeedWorld({
             proximityRadius: PROXIMITY_MAX_UNITS,
             targetMarker: target.current && t - target.current.t < 1.2 ? target.current : null,
             placementGhost: ghostOpt,
+            movingFurnitureId: movingRef.current,
             selectedFurnitureId: selectedRef.current,
             selectedVenuePropId: selectedVenuePropRef.current,
             venueMoveGhost:
@@ -2813,15 +2958,23 @@ function StudioFeedWorld({
       </div>
 
       {/* Build mode banner */}
-      {(placingItem || movingFurn) && (
-        <div className="action-banner">
-          <span>{placingItem ? "Placing " + FURN_BY_ID.get(placingItem)?.name : "Tap a tile to move furniture"} · tap a floor tile</span>
-          {placingItem && (
-            <button className="btn-secondary" onClick={() => setGhostRot((r) => (r + 1) % 4)}><RotateCw size={14} /> Rotate</button>
-          )}
-          <button className="btn-secondary" onClick={() => { setPlacingItem(null); setMovingFurn(null); }}>Done</button>
-        </div>
-      )}
+      {(placingItem || movingFurn) && (() => {
+        const movingObj = movingFurn ? currentRoom?.furniture.find((f) => f.instanceId === movingFurn) : undefined;
+        const previewItemId = placingItem ?? movingObj?.itemId ?? null;
+        const previewValid = !!previewTile && !!previewItemId && canPlaceAt(previewItemId, previewTile.x, previewTile.y, movingFurn);
+        const previewName = previewItemId ? FURN_BY_ID.get(previewItemId)?.name ?? "furniture" : "furniture";
+        return (
+          <div className="action-banner placement-preview-bar" role="toolbar" aria-label="Furniture placement preview">
+            <span className="placement-preview-label">
+              {previewName}
+              <small>{previewTile ? (previewValid ? " · tap Place Here" : " · blocked spot") : " · tap a floor tile to preview"}</small>
+            </span>
+            <button className="btn-primary" data-testid="preview-place-here" disabled={!previewValid} onClick={() => confirmPlacement()}>Place Here</button>
+            <button className="btn-secondary" data-testid="preview-rotate" onClick={() => setGhostRot((r) => (r + 1) % 4)}><RotateCw size={14} /> Rotate</button>
+            <button className="btn-secondary" data-testid="preview-cancel" onClick={() => cancelPlacement()}>Cancel</button>
+          </div>
+        );
+      })()}
 
       {/* One-click furniture selection actions (Move, Rotate, Color, Pick Up — owner-only) */}
       {selectedFurniture && canEditCurrentRoom && !movingFurn && !placingItem && (
@@ -2831,7 +2984,7 @@ function StudioFeedWorld({
             {selectedFurniture.itemId === "studio-desk-pc" && (
               <button className="btn-primary" onClick={() => { setSelectedFurn(null); setFurnColorOpen(false); setModal("studio"); }}><Monitor size={14} /> Open DAW</button>
             )}
-            <button className="btn-secondary" onClick={() => { setFurnColorOpen(false); setMovingFurn(selectedFurniture.instanceId); ghost.current = { x: selectedFurniture.x, y: selectedFurniture.y }; }}><Move size={14} /> Move</button>
+            <button className="btn-secondary" onClick={() => { setFurnColorOpen(false); setMovingFurn(selectedFurniture.instanceId); setGhostRot(selectedFurniture.rotation); ghost.current = { x: selectedFurniture.x, y: selectedFurniture.y }; setPreviewTile({ x: selectedFurniture.x, y: selectedFurniture.y }); }}><Move size={14} /> Move</button>
             <button className="btn-secondary" onClick={rotateSelected}><RotateCw size={14} /> Rotate</button>
             <button className={"btn-secondary" + (furnColorOpen ? " active-btn" : "")} onClick={() => setFurnColorOpen((v) => !v)}><Palette size={14} /> Color</button>
             <button className="btn-secondary" onClick={pickupSelected}><PackageOpen size={14} /> Pick Up</button>

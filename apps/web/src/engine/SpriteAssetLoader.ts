@@ -511,6 +511,7 @@ export function buildSpriteFurniture(
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.012;
   shadow.renderOrder = 1;
+  shadow.userData.isContactShadow = true;
   g.add(shadow);
 
   const worldH = entry.heightWorld / ISO_COS_PITCH;

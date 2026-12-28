@@ -266,6 +266,56 @@ function drawVideoScreenFrame(
   ctx.strokeRect(4, 4, w - 8, h - 8);
 }
 
+
+function setGroupOpacity(root: THREE.Object3D, opacity: number) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const cloned = mats.map((m) => {
+      const c = m.clone();
+      c.transparent = true;
+      c.opacity = (m.opacity ?? 1) * opacity;
+      c.depthWrite = false;
+      return c;
+    });
+    mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
+  });
+}
+
+function makeGhostTile(): THREE.Group {
+  const g = new THREE.Group();
+  const hw = 0.46;
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -hw);
+  shape.lineTo(hw, 0);
+  shape.lineTo(0, hw);
+  shape.lineTo(-hw, 0);
+  shape.closePath();
+  const fill = new THREE.Mesh(
+    new THREE.ShapeGeometry(shape),
+    new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })
+  );
+  fill.rotation.x = Math.PI / 2;
+  fill.name = "ghost-tile-fill";
+  fill.renderOrder = 4;
+  g.add(fill);
+  const pts = [
+    new THREE.Vector3(0, 0, -hw),
+    new THREE.Vector3(hw, 0, 0),
+    new THREE.Vector3(0, 0, hw),
+    new THREE.Vector3(-hw, 0, 0)
+  ];
+  const line = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.98, depthWrite: false })
+  );
+  line.name = "ghost-tile-line";
+  line.renderOrder = 5;
+  g.add(line);
+  return g;
+}
+
 export class ThreeSceneRenderer {
   public readonly renderer: THREE.WebGLRenderer;
   public readonly scene: THREE.Scene;
@@ -297,6 +347,7 @@ export class ThreeSceneRenderer {
   private deskRing: THREE.Mesh;
   private ghostMesh: THREE.Group | null = null;
   private ghostSig = "";
+  private ghostTile: THREE.Group | null = null;
 
   private doorPanelMat: THREE.MeshStandardMaterial | THREE.MeshToonMaterial | null = null;
   private danceFloorMat: THREE.MeshStandardMaterial | THREE.MeshToonMaterial | null = null;
@@ -1137,7 +1188,8 @@ export class ThreeSceneRenderer {
     for (const f of opts.furniture) {
       activeIds.add(f.instanceId);
       const spriteReady = isSpriteFurniture(f.itemId) ? "s" + spriteAssetVersion() : "";
-      const sig = f.itemId + "|" + f.x + "|" + f.y + "|" + f.rotation + "|" + (f.customColor ?? "") + "|" + spriteReady;
+      const dimmed = opts.movingFurnitureId === f.instanceId;
+      const sig = f.itemId + "|" + f.x + "|" + f.y + "|" + f.rotation + "|" + (f.customColor ?? "") + "|" + spriteReady + (dimmed ? "|dim" : "");
       const existing = this.furnMap.get(f.instanceId);
       if (!existing || existing.sig !== sig) {
         if (existing) {
@@ -1149,10 +1201,11 @@ export class ThreeSceneRenderer {
         const mesh =
           (isSpriteFurniture(f.itemId) ? buildSpriteFurniture(f.itemId, f.rotation, f.customColor) : null) ??
           buildFurnitureMesh(item, { customColor: f.customColor, rotation: f.rotation });
-        mesh.position.set(f.x, 0, f.y);
+        mesh.position.set(f.x, dimmed ? 0.18 : 0, f.y);
         mesh.traverse((o) => {
           o.userData.furnitureId = f.instanceId;
         });
+        if (dimmed) setGroupOpacity(mesh, 0.42);
         this.furnitureGroup.add(mesh);
         this.furnMap.set(f.instanceId, { sig, mesh });
       }
@@ -1327,7 +1380,8 @@ export class ThreeSceneRenderer {
 
     if (opts.placementGhost) {
       const g = opts.placementGhost;
-      const sig = g.itemId + "|" + g.rotation + "|" + (g.valid ? "1" : "0");
+      const spriteReady = isSpriteFurniture(g.itemId) ? "s" + spriteAssetVersion() : "";
+      const sig = g.itemId + "|" + g.rotation + "|" + (g.customColor ?? "") + "|" + spriteReady;
       if (sig !== this.ghostSig) {
         if (this.ghostMesh) {
           this.fxGroup.remove(this.ghostMesh);
@@ -1336,9 +1390,16 @@ export class ThreeSceneRenderer {
         }
         const item = FURN_BY_ID.get(g.itemId);
         if (item) {
-          this.ghostMesh = buildFurnitureMesh(item, {
-            rotation: g.rotation,
-            ghost: g.valid ? "valid" : "invalid"
+          this.ghostMesh =
+            (isSpriteFurniture(g.itemId) ? buildSpriteFurniture(g.itemId, g.rotation, g.customColor) : null) ??
+            buildFurnitureMesh(item, { customColor: g.customColor, rotation: g.rotation });
+          setGroupOpacity(this.ghostMesh, 0.65);
+          this.ghostMesh.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (m.isMesh) {
+              m.castShadow = false;
+              m.renderOrder = 6;
+            }
           });
           this.fxGroup.add(this.ghostMesh);
         }
@@ -1348,8 +1409,19 @@ export class ThreeSceneRenderer {
         this.ghostMesh.visible = true;
         this.ghostMesh.position.set(g.x, 0.02, g.y);
       }
-    } else if (this.ghostMesh) {
-      this.ghostMesh.visible = false;
+      if (!this.ghostTile) {
+        this.ghostTile = makeGhostTile();
+        this.fxGroup.add(this.ghostTile);
+      }
+      this.ghostTile.visible = true;
+      this.ghostTile.position.set(g.x, 0.035, g.y);
+      const fill = this.ghostTile.getObjectByName("ghost-tile-fill") as THREE.Mesh | undefined;
+      const line = this.ghostTile.getObjectByName("ghost-tile-line") as THREE.Line | undefined;
+      if (fill) (fill.material as THREE.MeshBasicMaterial).color.set(g.valid ? 0x22c55e : 0xef4444);
+      if (line) (line.material as THREE.LineBasicMaterial).color.set(g.valid ? 0x4ade80 : 0xf87171);
+    } else {
+      if (this.ghostMesh) this.ghostMesh.visible = false;
+      if (this.ghostTile) this.ghostTile.visible = false;
     }
   }
 
@@ -1513,6 +1585,69 @@ export class ThreeSceneRenderer {
 
       ctx.restore();
     }
+  }
+
+  private alphaCache = new WeakMap<object, { w: number; h: number; data: Uint8ClampedArray }>();
+
+  /** Alpha (0..1) of a texture at uv. Returns 1 when the pixels can't be read. */
+  private textureAlphaAt(tex: THREE.Texture | null | undefined, uv: THREE.Vector2 | undefined): number {
+    if (!tex || !uv) return 1;
+    const img = tex.image as (CanvasImageSource & { width: number; height: number }) | undefined;
+    if (!img || !img.width || !img.height) return 1;
+    let cached = this.alphaCache.get(img as object);
+    if (!cached) {
+      try {
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const cx = c.getContext("2d", { willReadFrequently: true });
+        if (!cx) return 1;
+        cx.drawImage(img, 0, 0);
+        const d = cx.getImageData(0, 0, c.width, c.height);
+        cached = { w: c.width, h: c.height, data: d.data };
+        this.alphaCache.set(img as object, cached);
+      } catch {
+        return 1;
+      }
+    }
+    const u = uv.x - Math.floor(uv.x);
+    const v = uv.y - Math.floor(uv.y);
+    const px = Math.min(cached.w - 1, Math.max(0, Math.floor(u * cached.w)));
+    const py = Math.min(cached.h - 1, Math.max(0, Math.floor((tex.flipY ? 1 - v : v) * cached.h)));
+    return cached.data[(py * cached.w + px) * 4 + 3] / 255;
+  }
+
+  /**
+   * Furniture actually visible under the pointer. Illustrated sprites are camera-facing
+   * quads, so the ray only counts a hit where the sprite pixel is opaque; transparent
+   * margins and floor contact shadows never swallow a click on open floor.
+   */
+  public pickFurnitureOpaque(clientX: number, clientY: number): string | null {
+    const rect = this.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.furnitureGroup.children, true);
+    for (const hit of hits) {
+      const mesh = hit.object as THREE.Mesh;
+      if (!mesh.isMesh) continue;
+      if (mesh.userData.isContactShadow) continue;
+      const fid = mesh.userData.furnitureId as string | undefined;
+      if (!fid) continue;
+      const mat = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshBasicMaterial | undefined;
+      if (!mat || mat.visible === false) continue;
+      if (mat.map && mat.transparent) {
+        const a = this.textureAlphaAt(mat.map, hit.uv);
+        const threshold = mat.alphaTest && mat.alphaTest > 0 ? mat.alphaTest : 0.2;
+        if (a < threshold) continue;
+      } else if (mat.transparent && mat.opacity < 0.2) {
+        continue;
+      }
+      return fid;
+    }
+    return null;
   }
 
   public pickAt(clientX: number, clientY: number): ThreePickResult {

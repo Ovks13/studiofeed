@@ -4232,3 +4232,20 @@ img, canvas, svg { max-width: 100%; }
 .phone-socials-section .phone-socials-grid:not(.phone-gaming-grid) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .phone-socials-grid.phone-gaming-grid.phone-music-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .phone-socials-section { padding-bottom: 8px; }
+
+/* Live furniture move/place preview controls */
+.placement-preview-bar {
+  top: auto;
+  bottom: calc(96px + var(--safe-bottom));
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 18px;
+  border: 2px solid rgba(74, 222, 128, 0.75);
+  z-index: 40;
+}
+.placement-preview-label { display: flex; flex-direction: column; line-height: 1.15; white-space: nowrap; }
+.placement-preview-label small { font-weight: 600; opacity: 0.8; font-size: 11px; }
+.placement-preview-bar .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .placement-preview-bar { bottom: calc(168px + var(--safe-bottom)); max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; }
+}

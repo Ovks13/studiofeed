@@ -69,6 +69,8 @@ export interface RenderOptions {
   selectedVenuePropId?: string | null;
   venueMoveGhost?: { x: number; y: number; valid: boolean } | null;
   placementGhost?: { itemId: string; x: number; y: number; rotation: number; valid: boolean; customColor?: string } | null;
+  /** Furniture currently being moved: drawn dimmed/lifted at its original spot while the ghost preview shows the destination. */
+  movingFurnitureId?: string | null;
   targetMarker?: { x: number; y: number; t: number } | null;
   highlightDesk?: boolean;
   /** Pointer is hovering the exit door / gate. */
@@ -4151,7 +4153,7 @@ function drawSpriteFurniture(
   customColor: string | undefined,
   ghost: boolean
 ): boolean {
-  if (ghost || !isSpriteFurniture(itemId)) return false;
+  if (!isSpriteFurniture(itemId)) return false;
   const entry = getFurnitureSprite(itemId, rotation);
   if (!entry) return false;
   const img = getSpriteImageSource(entry.spriteKey, customColor);
@@ -4193,7 +4195,7 @@ function drawFurniture(
 
   ctx.save();
   if (ghost) {
-    ctx.globalAlpha = 0.72;
+    ctx.globalAlpha = 1;
     diamond(ctx, c.x, c.y, TILE_W - 4, TILE_H - 2);
     ctx.fillStyle = ghost.valid ? "rgba(34,197,94,0.32)" : "rgba(239,68,68,0.36)";
     ctx.fill();
@@ -4202,8 +4204,28 @@ function drawFurniture(
     ctx.stroke();
   }
 
+  const isMovingSource =
+    !!opts.movingFurnitureId && "instanceId" in f && (f as PlacedFurniture).instanceId === opts.movingFurnitureId;
+  if (ghost) ctx.globalAlpha = 0.65;
+  else if (isMovingSource) ctx.globalAlpha = 0.42;
   if (!drawSpriteFurniture(ctx, f.itemId, f.rotation, c.x, c.y, f.customColor, Boolean(ghost))) {
     drawFurnitureCore(ctx, item, c.x, c.y, f.rotation, opts.time, opts.audioPulse, f.customColor);
+  }
+  if (ghost || isMovingSource) ctx.globalAlpha = 1;
+
+  if (
+    opts.movingFurnitureId &&
+    "instanceId" in f &&
+    (f as PlacedFurniture).instanceId === opts.movingFurnitureId
+  ) {
+    // Dim the original piece while it is being moved so the ghost destination reads clearly.
+    ctx.save();
+    diamond(ctx, c.x, c.y, TILE_W - 2, TILE_H - 1);
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.95)";
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.restore();
   }
 
   if (opts.selectedFurnitureId && "instanceId" in f && (f as PlacedFurniture).instanceId === opts.selectedFurnitureId) {
