@@ -688,21 +688,34 @@ export type JewelryId =
 
 export type GlassesId =
   | 'none'
+  | 'wayfarer'
+  | 'round'
+  | 'aviator'
+  | 'oversized'
+  | 'slim-rect'
+  | 'pantos'
+  | 'cat-eye'
+  | 'navigator'
+  | 'sport-wrap'
+  | 'flat-top'
+  // Legacy aliases kept for saved accounts & NPC backward compatibility
   | 'aviators'
   | 'wayfarers'
   | 'round-wire'
-  | 'cat-eye'
   | 'rimless';
 
 export type HatId =
   | 'none'
   | 'snapback'
   | 'beanie'
-  | 'bucket-hat'
-  | 'fedora'
-  /** Legacy wearable value: studio headphones are no longer wearable (auto-stripped on load). */
-  | 'headphones'
+  | 'baseball-cap'
   | 'backwards-snapback'
+  | 'bucket-hat'
+  | 'cadet-cap'
+  | 'ivy-cap'
+  | 'fedora'
+  // Legacy aliases kept for saved accounts & NPC backward compatibility
+  | 'headphones'
   | 'cap'
   | 'beret'
   | 'cowboy'
@@ -971,26 +984,28 @@ export const JEWELRY_CATALOG: AccessoryCatalogOption<JewelryId>[] = [
 
 export const GLASSES_CATALOG: AccessoryCatalogOption<GlassesId>[] = [
   { id: 'none', label: 'None', priceLikes: 0, styleTag: 'Minimal', previewColor: '#94a3b8' },
-  { id: 'round-wire', label: 'Round Wire Glasses', priceLikes: 0, styleTag: 'Starter', previewColor: '#3b2a22' },
-  { id: 'rimless', label: 'Clear Street Frames', priceLikes: 20, styleTag: 'Minimalist', previewColor: '#bae6fd' },
-  { id: 'wayfarers', label: 'Wayfarers (Shades)', priceLikes: 35, styleTag: 'Classic Shades', previewColor: '#1e293b' },
-  { id: 'cat-eye', label: 'Cat-Eye', priceLikes: 45, styleTag: 'Editorial', previewColor: '#9f1239' },
-  { id: 'aviators', label: 'Aviators (Shades)', priceLikes: 65, styleTag: 'Tour Icon', previewColor: '#b45309' }
+  { id: 'wayfarer', label: 'Wayfarer', priceLikes: 0, styleTag: 'Starter', previewColor: '#1f1c24' },
+  { id: 'round', label: 'Round Wire', priceLikes: 0, styleTag: 'Starter', previewColor: '#3b2a22' },
+  { id: 'aviator', label: 'Aviator', priceLikes: 0, styleTag: 'Starter', previewColor: '#9c6a2b' },
+  { id: 'oversized', label: 'Oversized Retro', priceLikes: 0, styleTag: 'Starter', previewColor: '#4b3b32' },
+  { id: 'slim-rect', label: 'Slim Readers', priceLikes: 0, styleTag: 'Starter', previewColor: '#64748b' },
+  { id: 'pantos', label: 'Keyhole Pantos', priceLikes: 25, styleTag: 'Classic', previewColor: '#593a24' },
+  { id: 'cat-eye', label: 'Retro Cat-Eye', priceLikes: 35, styleTag: 'Editorial', previewColor: '#8f1d3d' },
+  { id: 'navigator', label: 'Double-Bridge Navigator', priceLikes: 45, styleTag: 'Tour Icon', previewColor: '#2b3d4f' },
+  { id: 'sport-wrap', label: 'Sport Wrap', priceLikes: 50, styleTag: 'Active', previewColor: '#1a2433' },
+  { id: 'flat-top', label: 'Flat-Top Square', priceLikes: 60, styleTag: 'Runway', previewColor: '#18181b' }
 ];
 
 export const HAT_CATALOG: AccessoryCatalogOption<HatId>[] = [
   { id: 'none', label: 'None', priceLikes: 0, styleTag: 'Minimal', previewColor: '#94a3b8' },
-  { id: 'cap', label: 'Baseball Cap', priceLikes: 0, styleTag: 'Starter', previewColor: '#334155' },
-  { id: 'beanie', label: 'Ribbed Beanie', priceLikes: 0, styleTag: 'Starter', previewColor: '#7c2d3e' },
-  { id: 'snapback', label: 'Snapback', priceLikes: 25, styleTag: 'Streetwear', previewColor: '#1e3a5f' },
-  { id: 'backwards-snapback', label: 'Backwards Snapback', priceLikes: 30, styleTag: 'Studio Vibe', previewColor: '#3730a3' },
-  { id: 'bucket-hat', label: 'Bucket Hat', priceLikes: 40, styleTag: 'Festival', previewColor: '#3f6212' },
-  { id: 'beret', label: 'Beret', priceLikes: 45, styleTag: 'Artsy', previewColor: '#7f1d1d' },
-  { id: 'headband', label: 'Headband', priceLikes: 30, styleTag: 'Sporty', previewColor: '#f8fafc' },
-  { id: 'cadet', label: 'Cadet / Captain Cap', priceLikes: 55, styleTag: 'Captain', previewColor: '#1f2937' },
-  { id: 'fedora', label: 'Fedora', priceLikes: 75, styleTag: 'Stage Icon', previewColor: '#78350f' },
-  { id: 'cowboy', label: 'Cowboy Hat', priceLikes: 80, styleTag: 'Western', previewColor: '#a16207' },
-  { id: 'top-hat', label: 'Top Hat', priceLikes: 95, styleTag: 'Showman', previewColor: '#18181b' }
+  { id: 'snapback', label: 'Snapback Cap', priceLikes: 0, styleTag: 'Starter', previewColor: '#2f4a6b' },
+  { id: 'beanie', label: 'Cuffed Beanie', priceLikes: 0, styleTag: 'Starter', previewColor: '#9c4352' },
+  { id: 'baseball-cap', label: 'Baseball Cap', priceLikes: 0, styleTag: 'Starter', previewColor: '#3b526b' },
+  { id: 'backwards-snapback', label: 'Backwards Snapback', priceLikes: 30, styleTag: 'Studio Vibe', previewColor: '#485280' },
+  { id: 'bucket-hat', label: 'Bucket Hat', priceLikes: 40, styleTag: 'Festival', previewColor: '#5a7243' },
+  { id: 'cadet-cap', label: 'Cadet Cap', priceLikes: 50, styleTag: 'Captain', previewColor: '#384152' },
+  { id: 'ivy-cap', label: 'Flat Ivy Cap', priceLikes: 55, styleTag: 'Classic', previewColor: '#6e5a47' },
+  { id: 'fedora', label: 'Fedora', priceLikes: 70, styleTag: 'Stage Icon', previewColor: '#8a5a34' }
 ];
 
 /** Studio headphones are only rendered while an Aura is at the Studio PC (never wearable). */
@@ -1069,8 +1084,8 @@ export const STARTER_SHOES: Record<ClothingGender, ShoeStyle[]> = {
   male: ['sneakers', 'hightops', 'skate', 'chelsea', 'runners'],
   female: ['runners', 'slides', 'sneakers', 'loafers', 'platform']
 };
-export const STARTER_HATS: HatId[] = ['cap', 'beanie'];
-export const STARTER_GLASSES: GlassesId[] = ['round-wire'];
+export const STARTER_HATS: HatId[] = ['snapback', 'beanie', 'baseball-cap'];
+export const STARTER_GLASSES: GlassesId[] = ['wayfarer', 'round', 'aviator', 'oversized', 'slim-rect'];
 export const STARTER_JEWELRY: JewelryId[] = ['gold-studs', 'watch'];
 
 /** Men's starter cuts: first 5 of the 9-cut sheet. The other 4 are purchasable. */

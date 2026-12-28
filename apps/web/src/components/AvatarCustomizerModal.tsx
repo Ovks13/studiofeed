@@ -604,7 +604,7 @@ export function AvatarCustomizerModal({
 
           {activeDrawer === "hats" && (
             <div className="chip-row">
-              {wearableHats.filter((h) => h.id === "none" || (avatar.hat ?? "none") === h.id || ownedItemSet.has(clothingItemKey("hat", h.id))).map((h) => {
+              {wearableHats.map((h) => {
                 const isOwned = h.id === "none" || h.priceLikes === 0 || ownedItemSet.has(clothingItemKey("hat", h.id));
                 return (
                   <button
@@ -629,7 +629,7 @@ export function AvatarCustomizerModal({
 
           {activeDrawer === "glasses" && (
             <div className="chip-row">
-              {GLASSES_CATALOG.filter((g) => g.id === "none" || (avatar.glasses ?? "none") === g.id || ownedItemSet.has(clothingItemKey("glasses", g.id))).map((g) => {
+              {GLASSES_CATALOG.map((g) => {
                 const isOwned = g.id === "none" || g.priceLikes === 0 || ownedItemSet.has(clothingItemKey("glasses", g.id));
                 return (
                   <button

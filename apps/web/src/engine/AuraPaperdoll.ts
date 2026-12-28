@@ -6,7 +6,7 @@ import {
 } from "@studiofeed/shared";
 import { AuraPoseState, direction8ToViewSpec, hexToRgb } from "./IllustratedAuraColor";
 
-export type PaperdollView = "front" | "back" | "sit-front";
+export type PaperdollView = "front" | "back" | "sit-front" | "sit-3q";
 
 const BASE = ((import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/");
 
@@ -16,36 +16,9 @@ function assetUrl(relPath: string): string {
 
 /** Exact set of existing -accent.png files from manifest.json (prevents 404 console errors). */
 const ACCENT_FILES = new Set<string>([
-  "bottoms/overall-skirt-back-accent.png",
-  "bottoms/overall-skirt-front-accent.png",
-  "bottoms/overall-skirt-sit-front-accent.png",
-  "bottoms/shorts-back-accent.png",
-  "bottoms/shorts-front-accent.png",
-  "bottoms/shorts-sit-front-accent.png",
-  "bottoms/skirt-back-accent.png",
-  "bottoms/skirt-front-accent.png",
-  "bottoms/skirt-sit-front-accent.png",
   "hair/high-ponytail-back-back-accent.png",
   "hair/high-ponytail-front-back-accent.png",
   "hair/high-ponytail-sit-front-back-accent.png",
-  "shoes/chelsea-sit-front-accent.png",
-  "shoes/hightops-back-accent.png",
-  "shoes/hightops-front-accent.png",
-  "shoes/hightops-sit-front-accent.png",
-  "shoes/loafers-sit-front-accent.png",
-  "shoes/platform-back-accent.png",
-  "shoes/platform-front-accent.png",
-  "shoes/platform-sit-front-accent.png",
-  "shoes/runners-back-accent.png",
-  "shoes/runners-front-accent.png",
-  "shoes/runners-sit-front-accent.png",
-  "shoes/skate-back-accent.png",
-  "shoes/skate-front-accent.png",
-  "shoes/skate-sit-front-accent.png",
-  "shoes/slides-sit-front-accent.png",
-  "shoes/sneakers-back-accent.png",
-  "shoes/sneakers-front-accent.png",
-  "shoes/sneakers-sit-front-accent.png",
   "tops/bomber-front-accent.png",
   "tops/bomber-sit-front-accent.png",
   "tops/puffer-front-accent.png",
@@ -54,7 +27,53 @@ const ACCENT_FILES = new Set<string>([
   "tops/rugby-front-accent.png",
   "tops/rugby-sit-front-accent.png",
   "tops/zip-hoodie-front-accent.png",
-  "tops/zip-hoodie-sit-front-accent.png"
+  "tops/zip-hoodie-sit-front-accent.png",
+  "bottoms/overall-skirt-back-accent.png",
+  "bottoms/overall-skirt-front-accent.png",
+  "bottoms/overall-skirt-sit-3q-accent.png",
+  "bottoms/overall-skirt-sit-front-accent.png",
+  "bottoms/shorts-back-accent.png",
+  "bottoms/shorts-front-accent.png",
+  "bottoms/shorts-sit-3q-accent.png",
+  "bottoms/shorts-sit-front-accent.png",
+  "bottoms/skirt-back-accent.png",
+  "bottoms/skirt-front-accent.png",
+  "bottoms/skirt-sit-3q-accent.png",
+  "bottoms/skirt-sit-front-accent.png",
+  "shoes/chelsea-sit-3q-accent.png",
+  "shoes/chelsea-sit-front-accent.png",
+  "shoes/hightops-back-accent.png",
+  "shoes/hightops-front-accent.png",
+  "shoes/hightops-sit-3q-accent.png",
+  "shoes/hightops-sit-front-accent.png",
+  "shoes/loafers-sit-3q-accent.png",
+  "shoes/loafers-sit-front-accent.png",
+  "shoes/platform-back-accent.png",
+  "shoes/platform-front-accent.png",
+  "shoes/platform-sit-3q-accent.png",
+  "shoes/platform-sit-front-accent.png",
+  "shoes/runners-back-accent.png",
+  "shoes/runners-front-accent.png",
+  "shoes/runners-sit-3q-accent.png",
+  "shoes/runners-sit-front-accent.png",
+  "shoes/skate-back-accent.png",
+  "shoes/skate-front-accent.png",
+  "shoes/skate-sit-3q-accent.png",
+  "shoes/skate-sit-front-accent.png",
+  "shoes/slides-sit-3q-accent.png",
+  "shoes/slides-sit-front-accent.png",
+  "shoes/sneakers-back-accent.png",
+  "shoes/sneakers-front-accent.png",
+  "shoes/sneakers-sit-3q-accent.png",
+  "shoes/sneakers-sit-front-accent.png",
+  "hats/backwards-snapback-front-accent.png",
+  "hats/backwards-snapback-sit-front-accent.png",
+  "hats/baseball-cap-front-accent.png",
+  "hats/baseball-cap-sit-front-accent.png",
+  "hats/fedora-back-accent.png",
+  "hats/fedora-front-accent.png",
+  "hats/fedora-sit-front-accent.png",
+  "hats/snapback-back-accent.png"
 ]);
 
 const VALID_HAIR = new Set([
@@ -132,33 +151,50 @@ const VALID_SHOES = new Set([
   "chelsea", "hightops", "loafers", "platform", "runners", "skate", "slides", "sneakers"
 ]);
 
-const VALID_HATS = new Set(["backwards-snapback", "beanie", "cap"]);
+const VALID_HATS = new Set([
+  "snapback", "beanie", "baseball-cap", "backwards-snapback",
+  "bucket-hat", "cadet-cap", "ivy-cap", "fedora"
+]);
 
 const HAT_ALIAS: Record<string, string | null> = {
   none: null,
   headphones: null,
-  snapback: "cap",
-  cadet: "cap",
-  "bucket-hat": "beanie",
-  beret: "beanie",
-  fedora: "beanie",
-  cowboy: "beanie",
-  "top-hat": "beanie",
+  cap: "baseball-cap",
+  cadet: "cadet-cap",
+  beret: "ivy-cap",
+  cowboy: "fedora",
+  "top-hat": "fedora",
   headband: "beanie"
 };
 
 const HAT_DEFAULT_COLORS: Record<string, string> = {
-  cap: "#3b526b",
-  beanie: "#9c4352",
-  "backwards-snapback": "#485280",
   snapback: "#2f4a6b",
+  beanie: "#9c4352",
+  "baseball-cap": "#3b526b",
+  cap: "#3b526b",
+  "backwards-snapback": "#485280",
   "bucket-hat": "#5a7243",
+  "cadet-cap": "#384152",
+  cadet: "#384152",
+  "ivy-cap": "#6e5a47",
   beret: "#8c3737",
   fedora: "#8a5a34",
   cowboy: "#a66d2e",
-  cadet: "#384152",
   "top-hat": "#2a2d34",
   headband: "#e8e2d5"
+};
+
+const VALID_GLASSES = new Set([
+  "wayfarer", "round", "aviator", "oversized", "slim-rect",
+  "pantos", "cat-eye", "navigator", "sport-wrap", "flat-top"
+]);
+
+const GLASSES_ALIAS: Record<string, string | null> = {
+  none: null,
+  "round-wire": "round",
+  wayfarers: "wayfarer",
+  aviators: "aviator",
+  rimless: "slim-rect"
 };
 
 const VALID_ACCESSORIES = new Set([
@@ -213,7 +249,14 @@ function mapHatId(id: string | undefined): string | null {
   if (!safe || safe === "none") return null;
   if (VALID_HATS.has(safe)) return safe;
   if (safe in HAT_ALIAS) return HAT_ALIAS[safe];
-  return "cap";
+  return "snapback";
+}
+
+function mapGlassesId(id: string | undefined): string | null {
+  if (!id || id === "none") return null;
+  if (VALID_GLASSES.has(id)) return id;
+  if (id in GLASSES_ALIAS) return GLASSES_ALIAS[id];
+  return "round";
 }
 
 function mapJewelryIds(id: string | undefined): string[] {
@@ -277,6 +320,8 @@ export function preloadPaperdollCore(): void {
     getOrLoadImage(`body/head-${v}-shade.png`);
     getOrLoadImage(`body/head-${v}-ink.png`);
   }
+  getOrLoadImage("body/torso-sit-3q-shade.png");
+  getOrLoadImage("body/torso-sit-3q-ink.png");
 }
 
 // ---------- Exact 2-Tone Cel Tinting Cache (RGB multiply preserving alpha & #2e1c14 ink) ----------
@@ -367,6 +412,8 @@ export function drawPaperdollAura(
   const { view: turnaroundView, mirror } = direction8ToViewSpec(facing);
   const isBack = turnaroundView === "back" || turnaroundView === "backThreeQuarter";
   const isSitting = pose.action === "sit";
+  const isSit3Q = isSitting && !isBack && (turnaroundView === "threeQuarter" || turnaroundView === "side");
+  const lowerView: PaperdollView = isBack ? "back" : isSit3Q ? "sit-3q" : isSitting ? "sit-front" : "front";
   const view: PaperdollView = isBack ? "back" : isSitting ? "sit-front" : "front";
 
   const outfit = resolveAvatarOutfit(avatar);
@@ -382,7 +429,7 @@ export function drawPaperdollAura(
   const shoeColor = outfit.shoeColor || "#ece9e2";
   const hatId = mapHatId(avatar.hat);
   const hatColor = HAT_DEFAULT_COLORS[avatar.hat ?? ""] ?? HAT_DEFAULT_COLORS[hatId ?? ""] ?? outfit.accentColor ?? "#c89e5c";
-  const hasGlasses = Boolean(avatar.glasses && avatar.glasses !== "none");
+  const glassesId = mapGlassesId(avatar.glasses);
   const accessories = mapJewelryIds(avatar.jewelry);
   const torsoOverAcc = accessories.filter((a) => !HEAD_OVER_ACCESSORIES.has(a));
   const headOverAcc = accessories.filter((a) => HEAD_OVER_ACCESSORIES.has(a));
@@ -390,13 +437,18 @@ export function drawPaperdollAura(
   const steps: DrawStep[] = [];
 
   if (!isBack) {
-    // FRONT / SIT-FRONT:
-    // hair-back -> body/torso -> shoes -> bottoms -> tops -> torso-over accessories
-    // -> body/head (foreground over collars!) -> faces -> hair-front -> glasses -> hats -> head-over accessories
+    // FRONT / SIT-FRONT / SIT-3Q:
+    // Standing: shoes -> bottoms -> tops.
+    // Sitting: bottoms -> shoes (forward-facing plush shoe soles sit IN FRONT of the splayed legs!) -> tops.
     if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-back`, hairColor);
-    pushTintablePiece(steps, "body", `torso-${view}`, skin);
-    pushTintablePiece(steps, "shoes", `${shoeId}-${view}`, shoeColor);
-    pushTintablePiece(steps, "bottoms", `${bottomId}-${view}`, bottomColor);
+    pushTintablePiece(steps, "body", `torso-${lowerView}`, skin);
+    if (isSitting) {
+      pushTintablePiece(steps, "bottoms", `${bottomId}-${lowerView}`, bottomColor);
+      pushTintablePiece(steps, "shoes", `${shoeId}-${lowerView}`, shoeColor);
+    } else {
+      pushTintablePiece(steps, "shoes", `${shoeId}-${lowerView}`, shoeColor);
+      pushTintablePiece(steps, "bottoms", `${bottomId}-${lowerView}`, bottomColor);
+    }
     pushTintablePiece(steps, "tops", `${topId}-${view}`, topColor);
     for (const acc of torsoOverAcc) {
       if (acc === "crossbody-bag") {
@@ -408,7 +460,7 @@ export function drawPaperdollAura(
     pushTintablePiece(steps, "body", `head-${view}`, skin);
     steps.push({ relPath: `faces/${faceId}-${view}.png` });
     if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
-    if (hasGlasses) steps.push({ relPath: `glasses/round-wire-${view}-ink.png` });
+    if (glassesId) steps.push({ relPath: `glasses/${glassesId}-${view}-ink.png` });
     if (hatId) pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
     for (const acc of headOverAcc) {
       steps.push({ relPath: `accessories/${acc}-${view}-ink.png` });
@@ -468,8 +520,8 @@ export function drawPaperdollAura(
     tiltRad = pose.frame % 2 === 0 ? -0.03 : 0.02;
   } else if (pose.action === "hop") {
     bobY = pose.frame % 2 === 0 ? -12 : 0;
-  } else if (isSitting && isBack) {
-    bobY = 6;
+  } else if (isSitting) {
+    bobY = isBack ? 6 : 8;
   }
 
   const drawSize = PAPERDOLL_DRAW_SIZE;

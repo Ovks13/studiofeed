@@ -11,9 +11,10 @@
   "views": [
     "front",
     "back",
-    "sit-front"
+    "sit-front",
+    "sit-3q"
   ],
-  "mirror": "front and back are slight 3/4 views facing right; mirror horizontally for the left-facing directions",
+  "mirror": "front, back, and sit-3q face right; mirror horizontally for the left-facing directions",
   "anchors": {
     "centerX": 256,
     "feetBaseline": 476,
@@ -35,15 +36,29 @@
     "shoulderY": 236,
     "waistSeamY": 344,
     "hipY": 356,
-    "ankleY": 444,
+    "ankleY": 440,
     "sitCushionBaseline": 412,
-    "sitFeetBaseline": 476
+    "sitFeetBaseline": 444
   },
   "layerOrder": [
     "hair-back",
     "torso",
     "shoes",
     "bottoms",
+    "tops",
+    "accessory-behind",
+    "head",
+    "face",
+    "hair-front",
+    "glasses",
+    "hat",
+    "accessory-front"
+  ],
+  "layerOrderSit": [
+    "hair-back",
+    "torso",
+    "bottoms",
+    "shoes",
     "tops",
     "accessory-behind",
     "head",
@@ -159,12 +174,26 @@
       ]
     },
     "hats": [
-      "cap",
+      "snapback",
       "beanie",
-      "backwards-snapback"
+      "baseball-cap",
+      "backwards-snapback",
+      "bucket-hat",
+      "cadet-cap",
+      "ivy-cap",
+      "fedora"
     ],
     "glasses": [
-      "round-wire"
+      "wayfarer",
+      "round",
+      "aviator",
+      "oversized",
+      "slim-rect",
+      "pantos",
+      "cat-eye",
+      "navigator",
+      "sport-wrap",
+      "flat-top"
     ],
     "accessories": [
       "crossbody-bag"
