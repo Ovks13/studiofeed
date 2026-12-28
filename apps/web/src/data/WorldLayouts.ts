@@ -1431,10 +1431,31 @@ export function buildPrivateRoomLayout(
     if (!blocked.has(k)) walkableTiles.add(k);
   }
 
+  // Spawn on the default centre tile when it is open floor; otherwise the nearest walkable tile
+  // (never inside furniture), preferring tiles away from the entrance door.
+  const defaultSpawn = { x: 4, y: 4 };
+  let spawn = defaultSpawn;
+  if (!walkableTiles.has(tileKey(defaultSpawn.x, defaultSpawn.y))) {
+    const door = { x: 0, y: 3 };
+    let best: { x: number; y: number } | null = null;
+    let bestScore = Infinity;
+    for (const k of walkableTiles) {
+      const [x, y] = k.split(",").map(Number);
+      const d = Math.abs(x - defaultSpawn.x) + Math.abs(y - defaultSpawn.y);
+      const nearDoor = Math.abs(x - door.x) + Math.abs(y - door.y) <= 1 ? 0.5 : 0;
+      const score = d + nearDoor;
+      if (score < bestScore) {
+        bestScore = score;
+        best = { x, y };
+      }
+    }
+    if (best) spawn = best;
+  }
+
   return {
     tiles,
     walkableTiles,
-    spawn: { x: 4, y: 4 },
+    spawn,
     props,
     npcs: [],
     deskPcTile,

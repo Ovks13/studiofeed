@@ -299,6 +299,21 @@ function Modal({ title, icon, onClose, children, tabs, phone, wide, studioDock }
   );
 }
 
+/** The user's own primary private room: their starter Studio Loft (Founder Loft for Ovks) if they still own it, else their first owned room. */
+function primaryOwnedRoomId(s: SaveData, email: string): string | null {
+  const me = email.toLowerCase();
+  const owned = s.rooms.filter((r) => !r.ownerEmail || r.ownerEmail.toLowerCase() === me);
+  const pool = owned.length > 0 ? owned : s.rooms;
+  const starter = pool.find((r) => r.id === "starter-studio-loft");
+  return starter?.id ?? pool[0]?.id ?? null;
+}
+
+/** Every login / page load starts in the user's own Private Room (public venues only via explicit invite links or in-game travel). */
+function defaultStartLocation(s: SaveData, email: string): Location {
+  const roomId = primaryOwnedRoomId(s, email);
+  return roomId ? { kind: "private", roomId } : { kind: "venue", venueId: DEFAULT_VENUE_ID };
+}
+
 // ---------------------------------------------------------------- App
 export default function App() {
   const [account, setAccount] = useState<AccountRecord | null>(() => getCurrentSessionAccount());
@@ -349,7 +364,7 @@ function StudioFeedWorld({
   const movingVenuePropRef = useRef<string | null>(null);
   movingVenuePropRef.current = movingVenuePropId;
 
-  const [location, setLocation] = useState<Location>({ kind: "venue", venueId: DEFAULT_VENUE_ID });
+  const [location, setLocation] = useState<Location>(() => defaultStartLocation(account.save, account.email));
   const locationRef = useRef(location);
   locationRef.current = location;
 
@@ -772,9 +787,15 @@ function StudioFeedWorld({
   useEffect(() => {
     rebuildLayout();
     const spawn = layoutRef.current.spawn;
-    player.current.x = spawn.x;
-    player.current.y = spawn.y;
-    camera.current = { ...spawn };
+    let sx = spawn.x;
+    let sy = spawn.y;
+    if (!layoutRef.current.walkableTiles.has(tileKey(sx, sy))) {
+      const first = [...layoutRef.current.walkableTiles][0];
+      if (first) [sx, sy] = first.split(",").map(Number);
+    }
+    player.current.x = sx;
+    player.current.y = sy;
+    camera.current = { x: sx, y: sy };
   }, [rebuildLayout]);
 
   // rebuild layout when furniture / rooms change
@@ -782,7 +803,10 @@ function StudioFeedWorld({
     if (location.kind === "private") {
       const room = save.rooms.find((r) => r.id === location.roomId);
       if (!room) {
-        travel({ kind: "venue", venueId: DEFAULT_VENUE_ID }, false);
+        // The private room is gone: fall back to the user's own Private Room, never a public venue.
+        const home = defaultStartLocation(saveRef.current, account.email);
+        if (home.kind === "private" && home.roomId !== location.roomId) travel(home, false);
+        else if (home.kind === "venue") travel(home, false);
         return;
       }
       layoutRef.current = buildPrivateRoomLayout(room.shape, room.furniture, FLOOR_DECALS);
@@ -2210,8 +2234,9 @@ function StudioFeedWorld({
     deepLinkHandledRef.current = true;
     try {
       const params = new URLSearchParams(window.location.search);
-      const venueParam = params.get("venue");
-      const studioParam = params.get("studio");
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#\/?\??/, ""));
+      const venueParam = params.get("venue") ?? hashParams.get("venue");
+      const studioParam = params.get("studio") ?? hashParams.get("studio");
       if (venueParam) {
         const resolved = resolveVenueId(venueParam);
         const vObj = VENUES.find((v) => v.id === resolved);
@@ -2224,9 +2249,12 @@ function StudioFeedWorld({
         if (found) {
           travel({ kind: "private", roomId: found.id });
           showToast("Entered studio via invite link: " + found.name);
-        } else if (saveRef.current.rooms[0]) {
-          travel({ kind: "private", roomId: saveRef.current.rooms[0].id });
-          showToast("Studio invite opened — entered " + saveRef.current.rooms[0].name);
+        } else {
+          const home = defaultStartLocation(saveRef.current, account.email);
+          if (home.kind === "private") {
+            travel(home, false);
+            showToast("Studio invite opened — entered " + (saveRef.current.rooms.find((r) => r.id === home.roomId)?.name ?? "your room"));
+          }
         }
       }
     } catch {
@@ -2283,7 +2311,10 @@ function StudioFeedWorld({
       for (const f of room.furniture) bp[f.itemId] = (bp[f.itemId] ?? 0) + 1;
       return { ...s, backpack: bp, rooms: s.rooms.filter((r) => r.id !== roomId) };
     });
-    if (locationRef.current.kind === "private" && locationRef.current.roomId === roomId) travel({ kind: "venue", venueId: DEFAULT_VENUE_ID });
+    if (locationRef.current.kind === "private" && locationRef.current.roomId === roomId) {
+      const remaining = saveRef.current.rooms.filter((r) => r.id !== roomId);
+      travel(defaultStartLocation({ ...saveRef.current, rooms: remaining }, account.email), false);
+    }
     showToast("Room deleted; furniture returned to Backpack.");
   };
 
@@ -3836,6 +3867,12 @@ function StudioFeedWorld({
                 onPickClothing={(id) => buyClothing(id)}
                 onDone={() => {
                   setCharacterSetupOpen(false);
+                  if (saveRef.current.rooms.length > 0) {
+                    const home = defaultStartLocation(saveRef.current, account.email);
+                    if (home.kind === "private") travel(home, false);
+                  }
+                  setModal(null);
+                  if (!walkthroughCompleted) setWalkthroughOpen(true);
                   showToast(
                     isFounder
                       ? "Founder perks active: 1,000,000 Likes & all 12 plaques unlocked!"
