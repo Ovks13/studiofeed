@@ -18,6 +18,13 @@ import {
   updateAuraRigAnimation
 } from "./ThreeAuraBuilder";
 import { buildFurnitureMesh, buildVenuePropMesh } from "./ThreeFurnitureBuilder";
+import {
+  buildSpriteFurniture,
+  isSpriteFurniture,
+  preloadFurnitureSprites,
+  setSpriteFurnitureDepthBias,
+  spriteAssetVersion
+} from "./SpriteAssetLoader";
 import { VENUE_CULTURE, buildVenueCultureLandmarks, makeVenueFloorTexture } from "./VenueCultureBuilder";
 import { buildVenueArchetype } from "./VenueArchetypeBuilder";
 import { stylizeGroupToIllustratedCel } from "./IllustratedCelStyle";
@@ -307,6 +314,7 @@ export class ThreeSceneRenderer {
   private height = 720;
 
   constructor(canvas: HTMLCanvasElement) {
+    preloadFurnitureSprites();
     this.domElement = canvas;
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -1100,11 +1108,36 @@ export class ThreeSceneRenderer {
     }
   }
 
+
+  /**
+   * Illustrated seat sprites are flat camera-facing planes. When an Aura sits on a
+   * back-facing seat (backrest on the near side) the seat sprite is pulled toward the
+   * camera along the view ray so the backrest covers the Aura's back/legs, exactly like
+   * the depth-split backrest pass in the 2D renderer. Front-facing seats stay put so the
+   * seated Aura (already biased toward the camera) renders on top of the cushion.
+   */
+  private updateSpriteSeatDepth(opts: RenderOptions) {
+    for (const f of opts.furniture) {
+      const entry = this.furnMap.get(f.instanceId);
+      if (!entry || !entry.mesh.userData?.illustratedSprite) continue;
+      const back = Boolean(entry.mesh.userData.backView);
+      let bias = 0;
+      if (back) {
+        const occupied = opts.characters.some(
+          (ch) => !ch.moving && ch.action === "sit" && Math.hypot(ch.x - f.x, ch.y - f.y) < 0.75
+        );
+        if (occupied) bias = 0.5;
+      }
+      setSpriteFurnitureDepthBias(entry.mesh, bias);
+    }
+  }
+
   private syncFurniture(opts: RenderOptions) {
     const activeIds = new Set<string>();
     for (const f of opts.furniture) {
       activeIds.add(f.instanceId);
-      const sig = f.itemId + "|" + f.x + "|" + f.y + "|" + f.rotation + "|" + (f.customColor ?? "");
+      const spriteReady = isSpriteFurniture(f.itemId) ? "s" + spriteAssetVersion() : "";
+      const sig = f.itemId + "|" + f.x + "|" + f.y + "|" + f.rotation + "|" + (f.customColor ?? "") + "|" + spriteReady;
       const existing = this.furnMap.get(f.instanceId);
       if (!existing || existing.sig !== sig) {
         if (existing) {
@@ -1113,7 +1146,9 @@ export class ThreeSceneRenderer {
         }
         const item = FURN_BY_ID.get(f.itemId);
         if (!item) continue;
-        const mesh = buildFurnitureMesh(item, { customColor: f.customColor, rotation: f.rotation });
+        const mesh =
+          (isSpriteFurniture(f.itemId) ? buildSpriteFurniture(f.itemId, f.rotation, f.customColor) : null) ??
+          buildFurnitureMesh(item, { customColor: f.customColor, rotation: f.rotation });
         mesh.position.set(f.x, 0, f.y);
         mesh.traverse((o) => {
           o.userData.furnitureId = f.instanceId;
@@ -1361,6 +1396,7 @@ export class ThreeSceneRenderer {
     }
 
     this.syncFurniture(opts);
+    this.updateSpriteSeatDepth(opts);
     this.syncVenueProps(opts);
     this.syncCharacters(opts, dt);
     this.syncFx(opts);

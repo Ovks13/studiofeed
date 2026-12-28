@@ -1,0 +1,458 @@
+import * as THREE from "three";
+
+/**
+ * Illustrated 2D sprite pipeline for StudioFeed furniture.
+ *
+ * Loads transparent illustrated PNG sprites (served from
+ * `${import.meta.env.BASE_URL}sprites/furniture/` so local dev, preview and
+ * GitHub Pages under /studiofeed/ all resolve identically), caches them as
+ * HTMLImageElements (2D fallback) and THREE.Textures (3D renderer), and
+ * produces custom-colour tinted variants on an offscreen canvas.
+ */
+
+export type SpriteRotation = 0 | 1 | 2 | 3;
+
+export interface FurnitureSpriteEntry {
+  /** Sprite file key (without .png) inside sprites/furniture/. */
+  spriteKey: string;
+  /** Footprint width in tiles (informational / shadow sizing). */
+  widthTiles: number;
+  /** On-screen sprite height in world units (before isometric pitch compensation). */
+  heightWorld: number;
+  /** Horizontal stretch applied to the sprite (used to widen the 3-seat couch). */
+  widthScale: number;
+  /** Screen-space vertical nudge in world units (+ moves the sprite down on screen). */
+  yOffset: number;
+  /** True when the sprite art is mirrored relative to the stored file. */
+  flipX: boolean;
+  /** True when this rotation shows the back of the piece (backrest on the near side). */
+  backView: boolean;
+  /** Ground contact shadow radii in world units. */
+  shadowRx: number;
+  shadowRz: number;
+}
+
+type Family = "chair" | "couch" | "pc-desk" | "speaker";
+
+interface FamilySpec {
+  heightWorld: number;
+  widthScale: number;
+  widthTiles: number;
+  yOffset: number;
+  shadowRx: number;
+  shadowRz: number;
+  /** Which upholstery mask rule to use when tinting. */
+  tint: "chair" | "couch" | "wood" | "none";
+}
+
+// Tuned against the in-game Aura (standing sprite screen height 2.65 world units).
+const FAMILIES: Record<Family, FamilySpec> = {
+  chair: { heightWorld: 1.42, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.34, tint: "chair" },
+  couch: { heightWorld: 1.5, widthScale: 1.55, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "couch" },
+  "pc-desk": { heightWorld: 1.95, widthScale: 1, widthTiles: 2, yOffset: 0.0, shadowRx: 0.95, shadowRz: 0.55, tint: "none" },
+  speaker: { heightWorld: 1.75, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.42, shadowRz: 0.32, tint: "wood" }
+};
+
+const ITEM_FAMILY: Record<string, Family> = {
+  "chair-mid": "chair",
+  "chair-retro": "chair",
+  "chair-modern": "chair",
+  "couch-mid": "couch",
+  "couch-retro": "couch",
+  "couch-booth": "couch",
+  "sofa-modern": "couch",
+  "couch-modern": "couch",
+  "couch-retro-velvet": "couch",
+  "studio-desk-pc": "pc-desk",
+  "speaker-mid": "speaker",
+  "speaker-retro": "speaker",
+  "speaker-modern": "speaker"
+};
+
+/**
+ * Rotation → sprite direction.
+ * rotation 0 faces S (screen down-left, SW front view)
+ * rotation 1 faces W (screen up-left, NW back view)
+ * rotation 2 faces N (screen up-right, NE back view)
+ * rotation 3 faces E (screen down-right, SE front view)
+ */
+const ROT_DIR: Record<SpriteRotation, { dir: "sw" | "nw" | "ne" | "se"; back: boolean }> = {
+  0: { dir: "sw", back: false },
+  1: { dir: "nw", back: true },
+  2: { dir: "ne", back: true },
+  3: { dir: "se", back: false }
+};
+
+export function isSpriteFurniture(itemId: string): boolean {
+  return itemId in ITEM_FAMILY;
+}
+
+export function getFurnitureSprite(itemId: string, rotation: number): FurnitureSpriteEntry | null {
+  const fam = ITEM_FAMILY[itemId];
+  if (!fam) return null;
+  const rot = ((((Math.round(rotation) % 4) + 4) % 4) as SpriteRotation);
+  const spec = FAMILIES[fam];
+  const rd = ROT_DIR[rot];
+  return {
+    spriteKey: fam + "-" + rd.dir,
+    widthTiles: spec.widthTiles,
+    heightWorld: spec.heightWorld,
+    widthScale: spec.widthScale,
+    yOffset: spec.yOffset,
+    flipX: false,
+    backView: rd.back,
+    shadowRx: spec.shadowRx,
+    shadowRz: spec.shadowRz
+  };
+}
+
+function spriteFamily(spriteKey: string): Family {
+  return spriteKey.replace(/-(se|sw|ne|nw)$/, "") as Family;
+}
+
+const BASE = (import.meta as unknown as { env: { BASE_URL: string } }).env.BASE_URL || "/";
+
+export function spriteUrl(spriteKey: string): string {
+  return BASE.replace(/\/?$/, "/") + "sprites/furniture/" + spriteKey + ".png";
+}
+
+interface LoadedSprite {
+  img: HTMLImageElement;
+  texture: THREE.Texture;
+  width: number;
+  height: number;
+}
+
+const loaded = new Map<string, LoadedSprite>();
+const pending = new Map<string, Promise<LoadedSprite | null>>();
+const tintedImages = new Map<string, HTMLCanvasElement>();
+const tintedTextures = new Map<string, THREE.Texture>();
+const listeners = new Set<() => void>();
+let version = 0;
+
+/** Increments whenever a sprite finishes loading (lets renderers rebuild meshes). */
+export function spriteAssetVersion(): number {
+  return version;
+}
+
+export function onSpriteAssetsLoaded(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+function configureTexture(tex: THREE.Texture) {
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 8;
+  tex.premultiplyAlpha = true;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+}
+
+export function loadSprite(spriteKey: string): Promise<LoadedSprite | null> {
+  const have = loaded.get(spriteKey);
+  if (have) return Promise.resolve(have);
+  const p = pending.get(spriteKey);
+  if (p) return p;
+  if (typeof Image === "undefined") return Promise.resolve(null);
+  const promise = new Promise<LoadedSprite | null>((resolve) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      const texture = new THREE.Texture(img);
+      configureTexture(texture);
+      texture.userData.shared = true;
+      const entry = { img, texture, width: img.naturalWidth, height: img.naturalHeight };
+      loaded.set(spriteKey, entry);
+      pending.delete(spriteKey);
+      version++;
+      listeners.forEach((cb) => cb());
+      resolve(entry);
+    };
+    img.onerror = () => {
+      pending.delete(spriteKey);
+      resolve(null);
+    };
+    img.src = spriteUrl(spriteKey);
+  });
+  pending.set(spriteKey, promise);
+  return promise;
+}
+
+/** Kick off loading of every registered furniture sprite. */
+export function preloadFurnitureSprites() {
+  const keys = new Set<string>();
+  for (const fam of Object.values(ITEM_FAMILY)) {
+    for (const d of ["se", "sw", "ne", "nw"]) keys.add(fam + "-" + d);
+  }
+  keys.forEach((k) => void loadSprite(k));
+}
+
+function hexToRgb(hex: string): [number, number, number] | null {
+  let h = hex.trim().replace("#", "");
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+  return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
+}
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn;
+  const s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  let h: number;
+  if (mx === r) h = ((g - b) / d) % 6;
+  else if (mx === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  h *= 60;
+  if (h < 0) h += 360;
+  return [h, s, l];
+}
+
+function hue2rgb(p: number, q: number, t: number) {
+  if (t < 0) t += 1;
+  if (t > 1) t -= 1;
+  if (t < 1 / 6) return p + (q - p) * 6 * t;
+  if (t < 1 / 2) return q;
+  if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+  return p;
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  if (s === 0) return [l, l, l];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const hk = h / 360;
+  return [hue2rgb(p, q, hk + 1 / 3), hue2rgb(p, q, hk), hue2rgb(p, q, hk - 1 / 3)];
+}
+
+/**
+ * Recolour upholstery / accent pixels toward `customColor` while keeping the
+ * dark ink outlines, highlights and wood / screen details intact.
+ * Returns an offscreen canvas (cached by spriteKey + colour).
+ */
+export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): HTMLCanvasElement | HTMLImageElement | null {
+  const src = loaded.get(spriteKey);
+  if (!src) {
+    void loadSprite(spriteKey);
+    return null;
+  }
+  const fam = spriteFamily(spriteKey);
+  const rule = FAMILIES[fam]?.tint ?? "none";
+  if (!customColor || rule === "none") return src.img;
+  const key = spriteKey + ":" + customColor.toLowerCase();
+  const cached = tintedImages.get(key);
+  if (cached) return cached;
+  const target = hexToRgb(customColor);
+  if (!target) return src.img;
+
+  const c = document.createElement("canvas");
+  c.width = src.width;
+  c.height = src.height;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return src.img;
+  ctx.drawImage(src.img, 0, 0);
+  const data = ctx.getImageData(0, 0, c.width, c.height);
+  const px = data.data;
+  const [th, ts, tl] = rgbToHsl(target[0], target[1], target[2]);
+
+  // Reference lightness of the source upholstery so the tint keeps its shading range.
+  const refL = rule === "couch" ? 0.42 : rule === "chair" ? 0.45 : 0.36;
+
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3];
+    if (a === 0) continue;
+    const r = px[i] / 255;
+    const g = px[i + 1] / 255;
+    const b = px[i + 2] / 255;
+    const mx = Math.max(r, g, b);
+    const orange = r - b; // warm upholstery separates from darker wood by red-blue gap & brightness
+    const [h, s, l] = rgbToHsl(r, g, b);
+    const warm = h >= 8 && h <= 48 && s > 0.3;
+    if (!warm) continue;
+    // Dark ink outlines (#2d1f1a and darker) stay untouched.
+    if (mx < 0.2 || l < 0.1) continue;
+
+    let w = 0;
+    if (rule === "chair") {
+      // Orange leather cushions: bright & strongly orange. Walnut shell stays wood.
+      w = smooth(orange, 0.5, 0.6) * smooth(mx, 0.56, 0.64);
+    } else if (rule === "couch") {
+      // Tan leather upholstery, wooden legs/base stay wood.
+      w = smooth(orange, 0.36, 0.46) * smooth(mx, 0.46, 0.54);
+    } else if (rule === "wood") {
+      // Wooden speaker cabinet: tint the wood itself, keep black drivers/grille.
+      w = smooth(mx, 0.2, 0.28);
+    }
+    if (w <= 0) continue;
+
+    const nl = Math.max(0.04, Math.min(0.96, tl + (l - refL) * 0.9));
+    const ns = ts < 0.08 ? ts : Math.min(1, ts * 0.55 + s * 0.45);
+    const [nr, ng, nb] = hslToRgb(th, ns, nl);
+    px[i] = Math.round((r + (nr - r) * w) * 255);
+    px[i + 1] = Math.round((g + (ng - g) * w) * 255);
+    px[i + 2] = Math.round((b + (nb - b) * w) * 255);
+  }
+  ctx.putImageData(data, 0, 0);
+  tintedImages.set(key, c);
+  return c;
+}
+
+function smooth(x: number, a: number, b: number) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** THREE texture for a sprite, optionally tinted. Null until the PNG has loaded. */
+export function getSpriteTexture(spriteKey: string, customColor?: string): THREE.Texture | null {
+  const src = loaded.get(spriteKey);
+  if (!src) {
+    void loadSprite(spriteKey);
+    return null;
+  }
+  const canvasOrImg = getTintedSpriteCanvas(spriteKey, customColor);
+  if (!canvasOrImg || canvasOrImg === src.img) return src.texture;
+  const key = spriteKey + ":" + (customColor ?? "").toLowerCase();
+  let tex = tintedTextures.get(key);
+  if (!tex) {
+    tex = new THREE.Texture(canvasOrImg);
+    configureTexture(tex);
+    tex.userData.shared = true;
+    tintedTextures.set(key, tex);
+  }
+  return tex;
+}
+
+export function getLoadedSpriteSize(spriteKey: string): { width: number; height: number } | null {
+  const src = loaded.get(spriteKey);
+  return src ? { width: src.width, height: src.height } : null;
+}
+
+/** Image source for the 2D canvas fallback (tinted when a custom colour is set). */
+export function getSpriteImageSource(spriteKey: string, customColor?: string): HTMLImageElement | HTMLCanvasElement | null {
+  return getTintedSpriteCanvas(spriteKey, customColor);
+}
+
+// ───────────────────────── Three.js sprite furniture ─────────────────────────
+
+const ISO_COS_PITCH = Math.cos(Math.PI / 6);
+/** Unit vector from the scene toward the isometric orthographic camera. */
+export const CAM_VIEW_DIR = new THREE.Vector3(0.6123724, 0.5, 0.6123724);
+
+let shadowTex: THREE.CanvasTexture | null = null;
+function getShadowTexture(): THREE.CanvasTexture {
+  if (shadowTex) return shadowTex;
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    g.addColorStop(0, "rgba(12, 10, 16, 0.42)");
+    g.addColorStop(0.55, "rgba(12, 10, 16, 0.22)");
+    g.addColorStop(1, "rgba(12, 10, 16, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  shadowTex = new THREE.CanvasTexture(c);
+  shadowTex.colorSpace = THREE.SRGBColorSpace;
+  shadowTex.userData.shared = true;
+  return shadowTex;
+}
+
+export interface SpriteFurnitureGroup extends THREE.Group {
+  userData: {
+    illustratedSprite: true;
+    spriteKey: string;
+    backView: boolean;
+    customColor?: string;
+    spriteMesh: THREE.Mesh;
+    spriteMat: THREE.MeshBasicMaterial;
+    basePos: THREE.Vector3;
+    [k: string]: unknown;
+  };
+}
+
+/**
+ * Build a camera-facing illustrated sprite for a registered furniture item.
+ * Returns null when the item is not registered or its PNG has not loaded yet
+ * (callers fall back to the cel-shaded 3D builder in that case).
+ */
+export function buildSpriteFurniture(
+  itemId: string,
+  rotation: number,
+  customColor?: string
+): THREE.Group | null {
+  const entry = getFurnitureSprite(itemId, rotation);
+  if (!entry) return null;
+  const tex = getSpriteTexture(entry.spriteKey, customColor);
+  const size = getLoadedSpriteSize(entry.spriteKey);
+  if (!tex || !size) return null;
+
+  const g = new THREE.Group() as SpriteFurnitureGroup;
+  g.name = "sprite-furn-" + itemId;
+
+  // Soft grounded contact shadow on the floor.
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: getShadowTexture(),
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    fog: false
+  });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(entry.shadowRx * 2, entry.shadowRz * 2), shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.012;
+  shadow.renderOrder = 1;
+  g.add(shadow);
+
+  const worldH = entry.heightWorld / ISO_COS_PITCH;
+  const worldW = worldH * (size.width / size.height) * entry.widthScale;
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    premultipliedAlpha: true,
+    alphaTest: 0.35,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    fog: false
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH), mat);
+  mesh.rotation.y = Math.PI * 0.25;
+  if (entry.flipX) mesh.scale.x = -1;
+
+  // Anchor: the bottom-centre of the art sits slightly below the tile centre so the
+  // footprint (whose front corner is lower on screen) reads as grounded on the tile.
+  const anchorBelow = ANCHOR_BELOW[spriteFamily(entry.spriteKey)] ?? 0.25;
+  const base = new THREE.Vector3(0, worldH / 2 - anchorBelow - entry.yOffset, 0);
+  mesh.position.copy(base);
+  g.add(mesh);
+
+  g.userData = {
+    illustratedSprite: true,
+    spriteKey: entry.spriteKey,
+    backView: entry.backView,
+    customColor,
+    spriteMesh: mesh,
+    spriteMat: mat,
+    basePos: base.clone()
+  };
+  return g;
+}
+
+const ANCHOR_BELOW: Record<Family, number> = {
+  chair: 0.22,
+  couch: 0.62,
+  "pc-desk": 0.34,
+  speaker: 0.2
+};
+
+/** Shift a sprite furniture mesh along the camera view ray (no screen-space drift). */
+export function setSpriteFurnitureDepthBias(g: THREE.Group, bias: number) {
+  const ud = g.userData as SpriteFurnitureGroup["userData"];
+  if (!ud?.illustratedSprite) return;
+  ud.spriteMesh.position.copy(ud.basePos).addScaledVector(CAM_VIEW_DIR, bias);
+}

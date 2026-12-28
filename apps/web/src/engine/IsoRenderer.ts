@@ -19,6 +19,13 @@ import {
 import { SceneLayout, VenueProp } from "../data/WorldLayouts";
 import { drawChibiCharacter } from "./ChibiCharacter";
 import { drawIllustratedAura } from "./IllustratedAura2D";
+import {
+  getFurnitureSprite,
+  getLoadedSpriteSize,
+  getSpriteImageSource,
+  isSpriteFurniture,
+  preloadFurnitureSprites
+} from "./SpriteAssetLoader";
 
 export const TILE_W = 64;
 export const TILE_H = 32;
@@ -4131,6 +4138,49 @@ function drawFurnitureCore(
 
 function cYOffset(cy: number, d: number) { return cy + d; }
 
+
+/** Draw a registered illustrated furniture sprite (2D fallback). Returns false if not available. */
+preloadFurnitureSprites();
+
+function drawSpriteFurniture(
+  ctx: CanvasRenderingContext2D,
+  itemId: string,
+  rotation: number,
+  cx: number,
+  cy: number,
+  customColor: string | undefined,
+  ghost: boolean
+): boolean {
+  if (ghost || !isSpriteFurniture(itemId)) return false;
+  const entry = getFurnitureSprite(itemId, rotation);
+  if (!entry) return false;
+  const img = getSpriteImageSource(entry.spriteKey, customColor);
+  const size = getLoadedSpriteSize(entry.spriteKey);
+  if (!img || !size) return false;
+  const pxPerUnit = 32 * Math.SQRT2;
+  const h = entry.heightWorld * pxPerUnit;
+  const w = h * (size.width / size.height) * entry.widthScale;
+  const fam = entry.spriteKey.replace(/-(se|sw|ne|nw)$/, "");
+  const anchorBelow = fam === "couch" ? 0.62 : fam === "pc-desk" ? 0.34 : fam === "speaker" ? 0.2 : 0.22;
+  ctx.save();
+  ctx.fillStyle = "rgba(12, 10, 16, 0.22)";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 2, entry.shadowRx * 32, entry.shadowRz * 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  const bottom = cy + anchorBelow * pxPerUnit + entry.yOffset * pxPerUnit;
+  if (entry.flipX) {
+    ctx.translate(cx, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, -w / 2, bottom - h, w, h);
+  } else {
+    ctx.drawImage(img, cx - w / 2, bottom - h, w, h);
+  }
+  ctx.restore();
+  return true;
+}
+
 function drawFurniture(
   ctx: CanvasRenderingContext2D,
   f: { itemId: string; x: number; y: number; rotation: number; customColor?: string },
@@ -4152,7 +4202,9 @@ function drawFurniture(
     ctx.stroke();
   }
 
-  drawFurnitureCore(ctx, item, c.x, c.y, f.rotation, opts.time, opts.audioPulse, f.customColor);
+  if (!drawSpriteFurniture(ctx, f.itemId, f.rotation, c.x, c.y, f.customColor, Boolean(ghost))) {
+    drawFurnitureCore(ctx, item, c.x, c.y, f.rotation, opts.time, opts.audioPulse, f.customColor);
+  }
 
   if (opts.selectedFurnitureId && "instanceId" in f && (f as PlacedFurniture).instanceId === opts.selectedFurnitureId) {
     diamond(ctx, c.x, c.y, TILE_W - 2, TILE_H - 1);
