@@ -24,7 +24,8 @@ import {
   isSpriteFurniture,
   preloadFurnitureSprites,
   setSpriteFurnitureDepthBias,
-  spriteAssetVersion
+  spriteAssetVersion,
+  furnitureSpriteWidthTiles
 } from "./SpriteAssetLoader";
 import { VENUE_CULTURE, buildVenueCultureLandmarks, makeVenueFloorTexture } from "./VenueCultureBuilder";
 import { buildVenueArchetype } from "./VenueArchetypeBuilder";
@@ -1003,24 +1004,24 @@ export class ThreeSceneRenderer {
       const backWall = new THREE.Mesh(new THREE.BoxGeometry(backW, wallH, wallT), wallMat);
       backWall.position.set(cx - wallT / 2, wallH / 2, minY - 0.5 - wallT / 2);
       backWall.receiveShadow = true;
-      backWall.userData.isRoomWall = !isVenue;
+      backWall.userData.isRoomWall = true;
       this.roomGroup.add(backWall);
 
       const backCap = new THREE.Mesh(new THREE.BoxGeometry(backW + 0.04, 0.09, wallT + 0.05), trimMat);
       backCap.position.set(cx - wallT / 2, wallH + 0.04, minY - 0.5 - wallT / 2);
-      backCap.userData.isRoomWall = !isVenue;
+      backCap.userData.isRoomWall = true;
       this.roomGroup.add(backCap);
 
       const leftD = maxY - minY + 1;
       const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, leftD), wallMat);
       leftWall.position.set(minX - 0.5 - wallT / 2, wallH / 2, cz);
       leftWall.receiveShadow = true;
-      leftWall.userData.isRoomWall = !isVenue;
+      leftWall.userData.isRoomWall = true;
       this.roomGroup.add(leftWall);
 
       const leftCap = new THREE.Mesh(new THREE.BoxGeometry(wallT + 0.05, 0.09, leftD + 0.04), trimMat);
       leftCap.position.set(minX - 0.5 - wallT / 2, wallH + 0.04, cz);
-      leftCap.userData.isRoomWall = !isVenue;
+      leftCap.userData.isRoomWall = true;
       this.roomGroup.add(leftCap);
 
       if (!isVenue) {
@@ -1158,30 +1159,201 @@ export class ThreeSceneRenderer {
     if (this.doorPanelMat && doorMatMap.has(this.doorPanelMat)) {
       this.doorPanelMat = doorMatMap.get(this.doorPanelMat) as THREE.MeshToonMaterial;
     }
+
+    // Back walls (and their trim, windows, plaques and cel outlines) sit behind every
+    // piece of room furniture. Wide camera-facing furniture billboards extend past their
+    // tile and cross the wall planes, so a depth-writing wall sliced them along a straight
+    // vertical line. Walls never write depth; they are still drawn first (opaque) and the
+    // floor / furniture in front of them is unaffected.
+    for (const group of [this.roomGroup, this.doorGroup]) {
+      group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        let wall = false;
+        let cur: THREE.Object3D | null = o;
+        while (cur) {
+          if (cur.userData?.isRoomWall || cur.userData?.isDoor) wall = true;
+          cur = cur.parent;
+        }
+        if (!wall && group === this.roomGroup && o.userData?.isOutline) {
+          // outline hulls of walls are children flagged isOutline; handled below by parent walk
+        }
+        if (!wall) return;
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mm of mats) if (mm) mm.depthWrite = false;
+      });
+    }
   }
 
 
   /**
-   * Illustrated seat sprites are flat camera-facing planes. When an Aura sits on a
-   * back-facing seat (backrest on the near side) the seat sprite is pulled toward the
-   * camera along the view ray so the backrest covers the Aura's back/legs, exactly like
-   * the depth-split backrest pass in the 2D renderer. Front-facing seats stay put so the
-   * seated Aura (already biased toward the camera) renders on top of the cushion.
+   * Global billboard ordering (all rooms, all venues, all users).
+   *
+   * Illustrated furniture and Aura sprites are camera-facing quads. Their quads are
+   * parallel, but they are vertical while the camera is pitched, and they extend past
+   * their tile, so they intersect the back walls and overlap neighbouring quads in 3D.
+   * With depth writes on, that intersection sliced sprites along straight lines (the PC
+   * desk lost its left/right edges beside the speakers and back wall), and an occupied
+   * back-facing seat was pulled toward the camera so its backrest painted over the
+   * seated Aura.
+   *
+   * Fix: billboards and room walls never write depth, and every furniture sprite and
+   * Aura is drawn back-to-front by an explicit renderOrder derived from its isometric
+   * footprint depth (front edge of gridX + gridY). A seated Aura always gets its seat's
+   * order + a small step, so it renders ON TOP of its seat for every seat type and all
+   * 4 rotations, while anything genuinely in front of the seat still draws after it.
+   * Opaque 3D geometry in front (venue props, stage) still depth-tests sprites normally.
    */
   private updateSpriteSeatDepth(opts: RenderOptions) {
+    // Occupied seats never get pulled in front of their sitter.
+    for (const entry of this.furnMap.values()) {
+      if (entry.mesh.userData?.illustratedSprite) setSpriteFurnitureDepthBias(entry.mesh, 0);
+    }
+
+    type Item = { order: number; set: (o: number) => void; seat?: { x: number; y: number; radius: number } };
+    const items: Item[] = [];
+    const ORDER_BASE = 100;
+    const ORDER_STEP = 10;
+
     for (const f of opts.furniture) {
       const entry = this.furnMap.get(f.instanceId);
-      if (!entry || !entry.mesh.userData?.illustratedSprite) continue;
-      const back = Boolean(entry.mesh.userData.backView);
-      let bias = 0;
-      if (back) {
-        const occupied = opts.characters.some(
-          (ch) => !ch.moving && ch.action === "sit" && Math.hypot(ch.x - f.x, ch.y - f.y) < 0.75
-        );
-        if (occupied) bias = 0.5;
-      }
-      setSpriteFurnitureDepthBias(entry.mesh, bias);
+      if (!entry) continue;
+      const item = FURN_BY_ID.get(f.itemId);
+      const isRug = Boolean(item?.isFloorDecal);
+      const tiles = furnitureSpriteWidthTiles(f.itemId);
+      // Long axis of multi-tile pieces runs perpendicular to the facing direction.
+      const facingEW = f.rotation % 2 === 1;
+      const halfLong = Math.max(0, (tiles - 1) / 2);
+      const front = f.x + f.y + halfLong + (tiles > 1 ? 0.0 : 0);
+      void facingEW;
+      const depth = isRug ? -1000 + f.x + f.y : front;
+      const mesh = entry.mesh;
+      const sittable = Boolean(item?.isSittable);
+      const cap = item?.seatCapacity ?? (item?.category === "couch" ? 2 : 1);
+      items.push({
+        order: depth,
+        seat: sittable ? { x: f.x, y: f.y, radius: cap > 1 ? 1.15 : 0.8 } : undefined,
+        set: (o) => {
+          mesh.traverse((obj) => {
+            if (obj.userData?.isFurnitureSprite) obj.renderOrder = o;
+            else if ((obj as THREE.Mesh).isMesh && !obj.userData?.isContactShadow && !mesh.userData?.illustratedSprite) {
+              // 3D fallback furniture keeps depth testing but joins the same ordering band.
+              obj.renderOrder = 0;
+            }
+          });
+        }
+      });
     }
+
+    // Venue lounge seats are sculpted 3D meshes: record them so seated Auras can be
+    // lifted in front of their own seat without disturbing furniture ordering.
+    const venueSeats: { x: number; y: number; mesh: THREE.Group }[] = [];
+    for (const prop of opts.layout.props) {
+      if (!prop.sittable) continue;
+      const entry = this.vpropMap.get(prop.id);
+      if (entry) venueSeats.push({ x: prop.x, y: prop.y, mesh: entry.mesh });
+    }
+
+    type CharItem = { order: number; rig: AuraRig; seated: boolean; seatRef?: Item; venueSeat?: THREE.Group };
+    const chars: CharItem[] = [];
+    for (const ch of opts.characters) {
+      const rig = this.charMap.get(ch.id);
+      if (!rig) continue;
+      const sitting = !ch.moving && ch.action === "sit";
+      let seatRef: Item | undefined;
+      let venueSeat: THREE.Group | undefined;
+      if (sitting) {
+        let best = Infinity;
+        for (const it of items) {
+          if (!it.seat) continue;
+          const d = Math.hypot(ch.x - it.seat.x, ch.y - it.seat.y);
+          if (d < it.seat.radius && d < best) {
+            best = d;
+            seatRef = it;
+          }
+        }
+        if (!seatRef) {
+          let bestV = 0.9;
+          for (const vs of venueSeats) {
+            const d = Math.hypot(ch.x - vs.x, ch.y - vs.y);
+            if (d < bestV) {
+              bestV = d;
+              venueSeat = vs.mesh;
+            }
+          }
+        }
+      }
+      chars.push({ order: ch.x + ch.y + 0.05, rig, seated: Boolean(seatRef || venueSeat), seatRef, venueSeat });
+    }
+
+    // Rank furniture by depth, then place seated Auras directly after their seat.
+    const sorted = [...items].sort((a, b) => a.order - b.order);
+    const rank = new Map<Item, number>();
+    sorted.forEach((it, i) => rank.set(it, i));
+
+    // Merge characters into the same ranking by depth.
+    type Entry = { depth: number; kind: "f" | "c"; f?: Item; c?: CharItem };
+    const all: Entry[] = [];
+    for (const it of items) all.push({ depth: it.order, kind: "f", f: it });
+    for (const c of chars) {
+      if (c.seatRef) continue; // placed relative to seat
+      all.push({ depth: c.order, kind: "c", c });
+    }
+    all.sort((a, b) => a.depth - b.depth || (a.kind === "f" ? -1 : 1));
+    const orderOf = new Map<Item, number>();
+    const charOrder = new Map<CharItem, number>();
+    all.forEach((e, i) => {
+      const o = ORDER_BASE + i * ORDER_STEP;
+      if (e.f) orderOf.set(e.f, o);
+      if (e.c) charOrder.set(e.c, o);
+    });
+    for (const c of chars) {
+      if (!c.seatRef) continue;
+      const so = orderOf.get(c.seatRef) ?? ORDER_BASE;
+      const prev = charOrder.get(c) ;
+      void prev;
+      // stack multiple sitters on one couch just above the seat
+      const bump = (c.seatRef as Item & { bumps?: number });
+      bump.bumps = (bump.bumps ?? 0) + 1;
+      charOrder.set(c, so + bump.bumps);
+    }
+
+    for (const it of items) it.set(orderOf.get(it) ?? ORDER_BASE);
+
+    // Venue seats: restore depth writes, then disable them on occupied seats so the
+    // seated Aura billboard (drawn in the transparent pass afterwards) is never
+    // depth-rejected by the seat's near-side backrest.
+    for (const vs of venueSeats) {
+      vs.mesh.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mm of mats) if (mm) mm.depthWrite = true;
+        }
+      });
+    }
+    for (const c of chars) {
+      if (!c.venueSeat) continue;
+      c.venueSeat.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mm of mats) if (mm) mm.depthWrite = false;
+        }
+      });
+      // Draw seated venue Auras after other billboards that share their depth band.
+      charOrder.set(c, (charOrder.get(c) ?? ORDER_BASE) + 2);
+    }
+
+    for (const c of chars) {
+      const o = charOrder.get(c) ?? ORDER_BASE;
+      c.rig.spriteMesh.renderOrder = o;
+      c.rig.root.renderOrder = 0;
+      c.rig.spriteMat.depthTest = !c.seated;
+      // Seated Auras must also beat any 3D seat geometry that still writes depth.
+      c.rig.spriteMesh.userData.seatedOnTop = c.seated;
+    }
+    void rank;
   }
 
   private syncFurniture(opts: RenderOptions) {
@@ -1399,7 +1571,7 @@ export class ThreeSceneRenderer {
             const m = o as THREE.Mesh;
             if (m.isMesh) {
               m.castShadow = false;
-              m.renderOrder = 6;
+              m.renderOrder = 5000;
             }
           });
           this.fxGroup.add(this.ghostMesh);

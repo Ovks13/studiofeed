@@ -163,13 +163,17 @@ export function buildAuraRig(avatar: AvatarConfig, isAtStudioPc = false): AuraRi
     alphaTest: 0.02,
     side: THREE.DoubleSide,
     toneMapped: false,
-    fog: false
+    fog: false,
+    // Aura billboards are ordered by renderOrder (isometric depth sort) together with
+    // furniture sprites, so they must not write depth that could slice neighbours.
+    depthWrite: false
   });
 
   const spriteMesh = new THREE.Mesh(getSharedPlaneGeo(), spriteMat);
   // Upright billboard facing the isometric orthographic camera at (+X, +Y, +Z)
   spriteMesh.rotation.y = Math.PI * 0.25;
   spriteMesh.position.y = BASE_SPRITE_Y;
+  spriteMesh.userData.isAuraSprite = true;
   root.add(spriteMesh);
 
   return {

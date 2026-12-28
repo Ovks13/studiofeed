@@ -278,6 +278,12 @@ const ROT_DIR: Record<SpriteRotation, { dir: "sw" | "nw" | "ne" | "se"; back: bo
   3: { dir: "se", back: false }
 };
 
+/** Footprint length in tiles along the piece's long axis (1 for single-tile pieces). */
+export function furnitureSpriteWidthTiles(itemId: string): number {
+  const fam = ITEM_FAMILY[itemId];
+  return fam ? FAMILIES[fam].widthTiles : 1;
+}
+
 export function isSpriteFurniture(itemId: string): boolean {
   return itemId in ITEM_FAMILY;
 }
@@ -657,11 +663,16 @@ export function buildSpriteFurniture(
     alphaTest: 0.35,
     side: THREE.DoubleSide,
     toneMapped: false,
-    fog: false
+    fog: false,
+    // Billboards never write depth: neighbouring sprite quads and room walls can no
+    // longer depth-slice a furniture sprite. Ordering is done by renderOrder
+    // (back-to-front isometric footprint sort in ThreeSceneRenderer).
+    depthWrite: false
   });
   applyFloorClipGuard(mat);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH), mat);
   mesh.rotation.y = Math.PI * 0.25;
+  mesh.userData.isFurnitureSprite = true;
   if (entry.flipX) mesh.scale.x = -1;
 
   // Anchor: the bottom-centre of the art sits slightly below the tile centre so the

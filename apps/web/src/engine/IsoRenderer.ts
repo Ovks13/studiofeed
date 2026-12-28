@@ -2741,6 +2741,11 @@ function seatPartFor(x: number, y: number, opts: RenderOptions): "all" | "base" 
 }
 
 function seatNeedsFrontBackrest(x: number, y: number, opts: RenderOptions): boolean {
+  // Seated Auras always render ON TOP of their seat (all seats, all rotations), so the
+  // backrest is never re-drawn over a seated character.
+  void x;
+  void opts;
+  return false;
   return opts.characters.some(
     (ch) =>
       !ch.moving &&
