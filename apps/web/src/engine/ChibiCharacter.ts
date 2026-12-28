@@ -48,10 +48,10 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   // Draw cached Route 2 illustrated sprite matching 3D ThreeAuraBuilder scale 1:1
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  const unitScale = 0.387 * scale;
+  const unitScale = 0.298 * scale;
   const drawW = AURA_LOGICAL_W * unitScale;
   const drawH = AURA_LOGICAL_H * unitScale;
-  const sitOffset = isSitting ? 3 * scale : 0;
+  const sitOffset = isSitting ? -14 * scale : 0;
   ctx.drawImage(
     sprite,
     c.x - AURA_ANCHOR_X * unitScale,
@@ -65,7 +65,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   ctx.save();
   ctx.font = (ch.isPlayer ? "700 " : "600 ") + "10.5px -apple-system, Segoe UI, Roboto, sans-serif";
   const name = a.displayName;
-  let ny = c.y - 118 * scale;
+  let ny = c.y - (isSitting ? 88 : 74) * scale;
   if (name) {
     const tw = ctx.measureText(name).width;
     ctx.beginPath();
@@ -84,7 +84,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   }
   ctx.restore();
 
-  const topAnchor = c.y - 84 * scale;
+  const topAnchor = c.y - (isSitting ? 72 : 58) * scale;
   if (ch.bubble) {
     drawChibiBubble(ctx, c.x, Math.min(ny, topAnchor) - 14, ch.bubble, ch.isPlayer);
   }

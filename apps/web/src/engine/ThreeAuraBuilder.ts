@@ -105,7 +105,7 @@ function getSharedSpriteTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture 
 // Compensating the vertical plane height by 1 / cos(30°) cancels vertical foreshortening so every
 // in-game Aura projects at an exact 1:1 aspect ratio matching the straight-on Customizer!
 const ISO_CAM_COS_PITCH = Math.cos(Math.PI / 6);
-export const SPRITE_SCREEN_H = 2.65;
+export const SPRITE_SCREEN_H = 1.58;
 const SPRITE_WORLD_H = SPRITE_SCREEN_H / ISO_CAM_COS_PITCH;
 const SPRITE_WORLD_W = SPRITE_SCREEN_H * (AURA_LOGICAL_W / AURA_LOGICAL_H);
 const ANCHOR_BOTTOM_FRAC = (AURA_LOGICAL_H - AURA_ANCHOR_Y) / AURA_LOGICAL_H;
@@ -125,7 +125,7 @@ function getSharedPlaneGeo(): THREE.PlaneGeometry {
 
 function getSharedShadowGeo(): THREE.CircleGeometry {
   if (!sharedShadowGeo) {
-    sharedShadowGeo = new THREE.CircleGeometry(0.46, 24);
+    sharedShadowGeo = new THREE.CircleGeometry(0.35, 24);
     sharedShadowGeo.userData.shared = true;
   }
   return sharedShadowGeo;
@@ -231,22 +231,22 @@ export function updateAuraRigAnimation(rig: AuraRig, opts: AuraAnimOpts) {
   let sitOffY = 0;
   let sitOffZ = 0;
   if (act === "sit") {
-    // 1) Tuck seated Aura flush against the seat's backrest (-fwd)
+    // Simple upright cushion perch: settle the compact chibi cleanly on top of the seat cushion
+    // facing the seat's direction, with zero bent-leg deformation or clipping!
     const fwdX = Math.sin(opts.targetYaw);
     const fwdZ = Math.cos(opts.targetYaw);
     const isBackFacingSeat = viewDir === "NE" || viewDir === "NW" || viewDir === "N";
-    const backTuck = isBackFacingSeat ? -0.06 : -0.08;
-    // 2) Shift along the orthographic camera view ray (+0.6124, +0.5, +0.6124):
-    //    ZERO screen-space drift while clearing the seat cushion & front apron in the Z-buffer.
-    //    For back-facing seats (NE/NW/N), use a gentler depth offset so the seat backrest naturally frames behind!
-    const camDepth = isBackFacingSeat ? 0.32 : 0.56;
+    const backTuck = isBackFacingSeat ? -0.02 : -0.05;
+    // Shift along the orthographic camera view ray (+0.6124, +0.5, +0.6124) for zero screen drift
+    // while keeping the perched chibi cleanly in front of the cushion in the Z-buffer.
+    const camDepth = isBackFacingSeat ? 0.28 : 0.52;
     const camXZ = 0.6123724 * camDepth;
     const camY = 0.5 * camDepth;
     sitOffX = fwdX * backTuck + camXZ;
     sitOffY = camY;
     sitOffZ = fwdZ * backTuck + camXZ;
-    // Seat butt squarely DOWN IN the seat cushion at SPRITE_SCREEN_H = 2.65
-    yOffset = -0.05;
+    // Lift shoes neatly onto the top of the seat cushion
+    yOffset = 0.44;
     shadowScale = 0.01;
   } else if (act === "hop") {
     const hop = Math.abs(Math.sin(opts.time * 6.5));

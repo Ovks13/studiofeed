@@ -82,8 +82,8 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
         ctx.clearRect(0, 0, w, h);
 
         const cx = w / 2;
-        const pedY = h * 0.855;
-        const scale = Math.min(w / 205, h / 292) * 0.96;
+        const pedY = h * 0.84;
+        const scale = Math.min(w / 185, h / 225) * 0.94;
 
         // Subtle studio backlight halo behind the Aura
         const halo = ctx.createRadialGradient(cx, h * 0.48, 8, cx, h * 0.48, w * 0.56);

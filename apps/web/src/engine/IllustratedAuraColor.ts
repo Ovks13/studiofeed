@@ -1,8 +1,8 @@
 import { AvatarConfig, CharacterAction, Direction8, resolveAvatarOutfit } from "@studiofeed/shared";
 
 /** Warm dark-brown hand-drawn ink outline matching the Route 2 illustrated style. */
-export const INK = "#2d1f1a";
-export const INK_SOFT = "rgba(45, 31, 26, 0.55)";
+export const INK = "#382016";
+export const INK_SOFT = "rgba(56, 32, 22, 0.52)";
 
 export type TurnaroundView = "front" | "threeQuarter" | "side" | "backThreeQuarter" | "back";
 
