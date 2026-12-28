@@ -234,18 +234,19 @@ export function updateAuraRigAnimation(rig: AuraRig, opts: AuraAnimOpts) {
     // 1) Tuck seated Aura flush against the seat's backrest (-fwd)
     const fwdX = Math.sin(opts.targetYaw);
     const fwdZ = Math.cos(opts.targetYaw);
-    const backTuck = -0.04;
-    // 2) Shift along the orthographic camera view ray (+0.6124, +0.5, +0.6124) by 0.58 units:
-    //    ZERO screen-space drift while clearing the chair's front cushion & apron in the Z-buffer
-    //    so the outstretched letter-L legs & forward-facing shoe soles show 100% cleanly!
-    const camDepth = 0.58;
+    const isBackFacingSeat = viewDir === "NE" || viewDir === "NW" || viewDir === "N";
+    const backTuck = isBackFacingSeat ? -0.06 : -0.08;
+    // 2) Shift along the orthographic camera view ray (+0.6124, +0.5, +0.6124):
+    //    ZERO screen-space drift while clearing the seat cushion & front apron in the Z-buffer.
+    //    For back-facing seats (NE/NW/N), use a gentler depth offset so the seat backrest naturally frames behind!
+    const camDepth = isBackFacingSeat ? 0.32 : 0.56;
     const camXZ = 0.6123724 * camDepth;
     const camY = 0.5 * camDepth;
     sitOffX = fwdX * backTuck + camXZ;
     sitOffY = camY;
     sitOffZ = fwdZ * backTuck + camXZ;
-    // Seat butt squarely DOWN IN the seat cushion (between armrests, backrest rising behind back!)
-    yOffset = -0.06;
+    // Seat butt squarely DOWN IN the seat cushion at SPRITE_SCREEN_H = 2.65
+    yOffset = -0.05;
     shadowScale = 0.01;
   } else if (act === "hop") {
     const hop = Math.abs(Math.sin(opts.time * 6.5));

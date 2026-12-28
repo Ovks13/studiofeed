@@ -366,8 +366,8 @@ function drawSeatedLowerBody(
   const isWide = bottomStyle === "wideleg" || bottomStyle === "baggy" || isCargo;
   const isJoggers = bottomStyle === "joggers";
 
-  const hipY = -44;
-  const legThick = (isWide ? 16.5 : isJoggers ? 13.5 : 15) * wScale;
+  const hipY = -48;
+  const legThick = (isWide ? 15.5 : isJoggers ? 13.0 : 14.5) * wScale;
 
   // 1) SIDE PROFILE (E / mirrored W): textbook letter "L" — horizontal parallel legs + upright shoes with visible soles!
   if (view === "side") {
@@ -427,30 +427,31 @@ function drawSeatedLowerBody(
   }
 
   // 2) THREE-QUARTER FRONT (SE / mirrored SW — PRIMARY ISOMETRIC SEAT VIEW, 1:1 with reference!):
-  // Parallel outstretched legs resting along the isometric cushion (~24° angle), upright chunky shoes side-by-side at front lip!
+  // Parallel outstretched legs resting along the exact 26.5° (dy = 0.5*dx) isometric seat cushion,
+  // with upright chunky shoes resting side-by-side right at the front lip (soles clearly visible off the floor!).
   if (view === "threeQuarter") {
     const drawParallel3QLeg = (isNearLeg: boolean) => {
       const col = isNearLeg ? bottomColor : shade(bottomColor, -0.14);
       const skinCol = isNearLeg ? skin : shade(skin, -0.12);
 
-      // Clean parallel side-by-side isometric legs (matching the 3 seated reference avatars!)
-      const hipX = (isNearLeg ? -8 : 5) * wScale;
-      const hipPosY = isNearLeg ? hipY + 4 : hipY - 3;
-      const dx = 35 * wScale;
-      const dy = 16; // crisp ~24° isometric seat cushion slope!
+      // Clean parallel side-by-side isometric legs tucked into seat cushion (matching the 3 seated reference avatars!)
+      const hipX = (isNearLeg ? -9 : 3) * wScale;
+      const hipPosY = isNearLeg ? hipY + 4 : hipY - 2;
+      const dx = 28 * wScale;
+      const dy = dx * 0.5; // exact 26.565° orthographic isometric seat cushion slope!
       const tipX = hipX + dx;
       const tipY = hipPosY + dy;
 
       if (isShorts || isSkirt) {
         const buildBare = () => {
           ctx.beginPath();
-          ctx.moveTo(hipX, hipPosY - 5.5);
-          ctx.lineTo(tipX, tipY - 5.5);
-          ctx.lineTo(tipX - 2, tipY + 6.5);
-          ctx.lineTo(hipX - 2, hipPosY + 6.5);
+          ctx.moveTo(hipX, hipPosY - 5.2);
+          ctx.lineTo(tipX, tipY - 5.2);
+          ctx.lineTo(tipX - 2, tipY + 6.2);
+          ctx.lineTo(hipX - 2, hipPosY + 6.2);
           ctx.closePath();
         };
-        celFillAndStroke(ctx, buildBare, skinCol, hipPosY - 6, tipY + 8, SW * 0.9, "bottom");
+        celFillAndStroke(ctx, buildBare, skinCol, hipPosY - 6, tipY + 7, SW * 0.9, "bottom");
       }
 
       if (!isSkirt) {
@@ -459,23 +460,23 @@ function drawSeatedLowerBody(
         const endY = hipPosY + dy * frac;
         const buildPant = () => {
           ctx.beginPath();
-          ctx.moveTo(hipX - 9 * wScale, hipPosY - legThick * 0.52);
-          ctx.lineTo(endX + 2, endY - legThick * 0.46);
-          ctx.quadraticCurveTo(endX + 5, endY + 1, endX - 1, endY + legThick * 0.50);
-          ctx.lineTo(hipX - 9 * wScale, hipPosY + legThick * 0.58);
-          ctx.quadraticCurveTo(hipX - 14 * wScale, hipPosY + legThick * 0.06, hipX - 9 * wScale, hipPosY - legThick * 0.52);
+          ctx.moveTo(hipX - 8 * wScale, hipPosY - legThick * 0.50);
+          ctx.lineTo(endX + 2, endY - legThick * 0.44);
+          ctx.quadraticCurveTo(endX + 4.5, endY + 1, endX - 1, endY + legThick * 0.48);
+          ctx.lineTo(hipX - 8 * wScale, hipPosY + legThick * 0.56);
+          ctx.quadraticCurveTo(hipX - 13 * wScale, hipPosY + legThick * 0.06, hipX - 8 * wScale, hipPosY - legThick * 0.50);
           ctx.closePath();
         };
-        celFillAndStroke(ctx, buildPant, col, hipPosY - legThick * 0.55, endY + legThick * 0.58, SW * 0.95, "bottom");
+        celFillAndStroke(ctx, buildPant, col, hipPosY - legThick * 0.52, endY + legThick * 0.56, SW * 0.95, "bottom");
         // Crisp 90° waist bend crease & subtle knee/cuff drape
-        drawCrease(ctx, hipX + 2, hipPosY - legThick * 0.34, hipX - 1, hipPosY + 2, hipX - 4, hipPosY + legThick * 0.38, col, 1.75);
+        drawCrease(ctx, hipX + 1.5, hipPosY - legThick * 0.34, hipX - 1, hipPosY + 1.5, hipX - 4, hipPosY + legThick * 0.36, col, 1.75);
         if (!isShorts) {
-          drawCrease(ctx, endX - 6, endY - legThick * 0.35, endX - 4, endY, endX - 7, endY + legThick * 0.38, col, 1.4);
+          drawCrease(ctx, endX - 5.5, endY - legThick * 0.34, endX - 3.5, endY, endX - 6.5, endY + legThick * 0.36, col, 1.4);
         }
       }
 
-      // Upright chunky shoe at tip of leg (toe pointing up, thick visible sole along front/bottom!)
-      drawSeatedOutstretchedShoe(ctx, tipX + 4, tipY + 1, shoeColor, o.accentColor, 0.28, 0.95, !isNearLeg);
+      // Upright chunky shoe right at the front lip of the seat cushion (toe pointing up, thick sole clearly off the floor!)
+      drawSeatedOutstretchedShoe(ctx, tipX + 3, tipY + 1, shoeColor, o.accentColor, 0.32, 0.90, !isNearLeg);
     };
 
     // Draw far (upper-right) leg first, then near (lower-left) leg cleanly in front!
@@ -496,25 +497,30 @@ function drawSeatedLowerBody(
     return;
   }
 
-  // 3) BACK THREE-QUARTER (NE / mirrored NW): butt nestled down in cushion, leg tips & shoes peeking forward!
+  // 3) BACK THREE-QUARTER (NE / mirrored NW): butt nestled down in cushion, legs sloping up-right (-26.5°) along cushion!
   if (view === "backThreeQuarter") {
     const drawBack3QLeg = (isNearLeg: boolean) => {
       const col = isNearLeg ? bottomColor : shade(bottomColor, -0.15);
-      const hipX = (isNearLeg ? -8 : 2) * wScale;
-      const tipX = (isNearLeg ? 19 : 28) * wScale;
-      const legY = hipY + (isNearLeg ? 4 : -1);
+      // Legs run away from the camera along the seat: mostly upward on screen, modestly outward,
+      // so the shoes peek past the torso toward the far lip instead of sticking sideways over the armrests.
+      const hipX = (isNearLeg ? -4 : 5) * wScale;
+      const hipPosY = isNearLeg ? hipY + 3 : hipY - 3;
+      const dx = 14 * wScale;
+      const dy = -dx * 1.9;
+      const tipX = hipX + dx;
+      const tipY = hipPosY + dy;
 
-      drawSeatedOutstretchedShoe(ctx, tipX + 3, legY, shoeColor, o.accentColor, 0.14, 0.88, !isNearLeg);
+      drawSeatedOutstretchedShoe(ctx, tipX + 2, tipY - 1, shoeColor, o.accentColor, -0.22, 0.86, !isNearLeg);
 
       const buildPant = () => {
         ctx.beginPath();
-        ctx.moveTo(hipX - 10 * wScale, legY - legThick * 0.50);
-        ctx.lineTo(tipX, legY - legThick * 0.44);
-        ctx.lineTo(tipX, legY + legThick * 0.48);
-        ctx.lineTo(hipX - 10 * wScale, legY + legThick * 0.56);
+        ctx.moveTo(hipX - 9 * wScale, hipPosY - legThick * 0.48);
+        ctx.lineTo(tipX, tipY - legThick * 0.42);
+        ctx.lineTo(tipX, tipY + legThick * 0.46);
+        ctx.lineTo(hipX - 9 * wScale, hipPosY + legThick * 0.54);
         ctx.closePath();
       };
-      celFillAndStroke(ctx, buildPant, col, legY - legThick * 0.52, legY + legThick * 0.58, SW * 0.92, "bottom");
+      celFillAndStroke(ctx, buildPant, col, tipY - legThick * 0.5, hipPosY + legThick * 0.56, SW * 0.92, "bottom");
     };
 
     drawBack3QLeg(false);
@@ -812,9 +818,18 @@ function drawArm(
   const isTank = topStyle === "tank";
   const isShortSleeve = topStyle === "tee" || topStyle === "linen" || topStyle === "cropped";
   const isSide = view === "side";
+  const is3Q = view === "threeQuarter";
+  const isBack3Q = view === "backThreeQuarter";
 
-  const sx = isSide ? 0 : side * 27.5 * wScale;
-  const sy = shoulderY + 6;
+  // In 3/4 isometric views, anchor arms neatly along the turned shoulders so they stay cleanly inside seat armrests!
+  const sx = isSide
+    ? 0
+    : is3Q
+      ? (side === -1 ? -15.5 : 16.0) * wScale
+      : isBack3Q
+        ? side * 18.5 * wScale
+        : side * 27.5 * wScale;
+  const sy = shoulderY + (is3Q && side === -1 ? 7 : 6);
 
   // Determine arm rotation angle (Canvas 2D: -angle swings downward +Y arm outward to +X right, +angle swings to -X left)
   let angle = -side * 0.14;
@@ -827,13 +842,14 @@ function drawArm(
     angle = -side * (0.58 + groove * side * 0.26);
   } else if (pose.action === "sit") {
     if (isSide) {
-      angle = -0.10; // arm hanging naturally down by side with hand resting on cushion beside hip!
-    } else if (view === "threeQuarter") {
-      angle = side === 1 ? -0.12 : 0.12; // relaxed arms down beside hips on the seat cushion
-    } else if (view === "backThreeQuarter") {
-      angle = side === 1 ? -0.12 : 0.12;
+      angle = -0.08; // arm hanging naturally down by side with hand resting on cushion beside hip!
+    } else if (is3Q) {
+      // Near arm (-1) hangs straight down near torso with hand resting gently forward on hip/lap; far arm (+1) tucks along far hip
+      angle = side === -1 ? -0.10 : -0.14;
+    } else if (isBack3Q) {
+      angle = side === 1 ? -0.08 : 0.08;
     } else {
-      angle = -side * 0.08;
+      angle = -side * 0.06;
     }
   } else if (pose.isAtStudioPc) {
     angle = isSide ? -0.78 : -side * 0.22;
@@ -909,29 +925,35 @@ function drawUpperBody(
   const accent = o.accentColor;
   const skin = avatar.skinTone;
   const isSide = view === "side";
-  const isBack = view === "back" || view === "backThreeQuarter";
+  const is3Q = view === "threeQuarter";
+  const isBack3Q = view === "backThreeQuarter";
+  const isBack = view === "back" || isBack3Q;
   const isSeated = pose.action === "sit";
 
-  const shoulderY = isSeated ? -100 : -132;
-  const hemY = topStyle === "cropped" ? (isSeated ? -52 : -84) : isSeated ? -40 : -70;
+  const shoulderY = isSeated ? -103 : -132;
+  const hemY = topStyle === "cropped" ? (isSeated ? -56 : -84) : isSeated ? -45 : -70;
   const isOpenLayer =
     topStyle === "overshirt" || topStyle === "bomber" || topStyle === "moto" || topStyle === "blazer" || topStyle === "linen";
 
-  // Far arm (behind torso in side view, or both arms behind/beside in front/back)
-  if (!isSide) {
-    drawArm(ctx, -1, avatar, view, pose, wScale, shoulderY);
-    drawArm(ctx, 1, avatar, view, pose, wScale, shoulderY);
-  } else {
-    // Far arm peeking slightly behind torso in side profile
+  // Far arm layering:
+  // - Side profile: far arm behind torso
+  // - 3/4 Front: far arm (+1) tucked neatly behind front chest edge; near arm (-1) drawn OVER torso below (1:1 with reference!)
+  // - Front / Back / Back-3/4: both arms drawn behind/beside torso
+  if (isSide) {
     ctx.save();
     ctx.translate(4, 0);
     drawArm(ctx, -1, avatar, view, pose, wScale, shoulderY);
     ctx.restore();
+  } else if (is3Q) {
+    drawArm(ctx, 1, avatar, view, pose, wScale, shoulderY);
+  } else {
+    drawArm(ctx, -1, avatar, view, pose, wScale, shoulderY);
+    drawArm(ctx, 1, avatar, view, pose, wScale, shoulderY);
   }
 
   // Optional subtle midriff skin under cropped top (only if cropped)
   if (topStyle === "cropped") {
-    const mw = (isSide ? 13 : 20) * wScale;
+    const mw = (isSide ? 13 : is3Q || isBack3Q ? 16.5 : 20) * wScale;
     const buildMid = () => {
       ctx.beginPath();
       ctx.roundRect(-mw, hemY - 4, mw * 2, 13, 3);
@@ -939,12 +961,23 @@ function drawUpperBody(
     celFillAndStroke(ctx, buildMid, skin, hemY - 4, hemY + 9, SW * 0.85);
   }
 
-  // Main torso shape
-  const tw = (isSide ? 17.5 : 25.5) * wScale;
-  const bw = (isSide ? 18.5 : topStyle === "tee" || topStyle === "hoodie" ? 27.5 : 25.0) * wScale;
+  // Main torso shape — properly foreshortened in 3/4 views so torso clearly turns in the facing direction!
+  const tw = (isSide ? 17.5 : is3Q || isBack3Q ? 20.5 : 25.5) * wScale;
+  const bw = (isSide ? 18.5 : is3Q || isBack3Q ? (topStyle === "tee" || topStyle === "hoodie" ? 22.0 : 20.5) : topStyle === "tee" || topStyle === "hoodie" ? 27.5 : 25.0) * wScale;
 
   const buildTorso = () => {
     ctx.beginPath();
+    if (seatedTurn3Q) {
+      // Seated 3/4: chest front (+X) pushed toward the seat's forward axis, back (-X) flattened against the backrest,
+      // shoulders sloping down toward the facing direction so the torso reads as turned, not straight front.
+      ctx.moveTo(-tw * 0.70, shoulderY + 3);
+      ctx.quadraticCurveTo(tw * 0.15, shoulderY - 6, tw * 0.98, shoulderY + 1);
+      ctx.quadraticCurveTo(tw * 1.30, shoulderY + 9, bw * 1.08, hemY - 4);
+      ctx.quadraticCurveTo(bw * 0.25, hemY + 5, -bw * 0.78, hemY - 3);
+      ctx.quadraticCurveTo(-tw * 1.02, shoulderY + 9, -tw * 0.70, shoulderY + 3);
+      ctx.closePath();
+      return;
+    }
     ctx.moveTo(-tw * 0.82, shoulderY);
     ctx.quadraticCurveTo(0, shoulderY - 5, tw * 0.82, shoulderY);
     ctx.quadraticCurveTo(tw * 1.15, shoulderY + 6, bw, hemY - 4);
@@ -1128,9 +1161,11 @@ function drawUpperBody(
     ctx.restore();
   }
 
-  // Near arm in Side Profile (drawn OVER torso so sleeve & hand in pocket look crisp like Image 1!)
+  // Near arm in Side Profile & 3/4 Front (drawn OVER torso so near shoulder, sleeve & hand rest naturally at hip/lap!)
   if (isSide) {
     drawArm(ctx, 1, avatar, view, pose, wScale, shoulderY);
+  } else if (is3Q) {
+    drawArm(ctx, -1, avatar, view, pose, wScale, shoulderY);
   }
 }
 
@@ -1184,8 +1219,9 @@ function drawHeadBase(
   };
 
   if (!isSide) {
-    if (!isBack34) drawEar(hx - rx * 0.96, hy + ry * 0.14, 7.2, 9.5);
-    drawEar(hx + rx * 0.96, hy + ry * 0.14, 7.2, 9.5);
+    // In 3/4 front view (facing +X), only the near ear (-X) is visible — far ear is tucked behind the turned cheek!
+    if (!isBack34) drawEar(hx - rx * 0.94, hy + ry * 0.14, 7.2, 9.5);
+    if (view !== "threeQuarter") drawEar(hx + rx * 0.94, hy + ry * 0.14, 7.2, 9.5);
   }
 
   // Head contour
@@ -1201,6 +1237,16 @@ function drawHeadBase(
       ctx.quadraticCurveTo(hx + rx * 0.96, hy + ry * 0.62, hx + rx * 0.72, hy + ry * 0.88 * chinDrop);
       ctx.quadraticCurveTo(hx + rx * 0.22, hy + ry * 1.04 * chinDrop, hx - rx * 0.38, hy + ry * 0.92);
       ctx.bezierCurveTo(hx - rx * 0.98, hy + ry * 0.72, hx - rx * 1.02, hy - ry, hx - rx * 0.1, hy - ry);
+    } else if (view === "threeQuarter") {
+      // True 3/4 turned anime-chibi head (facing +X): far cheek gently tapered & chin turned toward facing direction!
+      const jw = rx * jawWidth;
+      const chinY = hy + ry * chinDrop;
+      const chinX = hx + rx * (seatedTurn3Q ? 0.30 : 0.14);
+      ctx.moveTo(hx, hy - ry);
+      ctx.bezierCurveTo(hx + rx * 0.76, hy - ry, hx + rx * 0.99, hy - ry * 0.38, hx + rx * 0.94, hy + ry * 0.16);
+      ctx.bezierCurveTo(hx + rx * 0.92, hy + ry * 0.68, chinX + jw * 0.56, chinY, chinX, chinY);
+      ctx.bezierCurveTo(chinX - jw * 0.80, chinY, hx - rx * 0.98, hy + ry * 0.68, hx - rx * 1.00, hy + ry * 0.16);
+      ctx.bezierCurveTo(hx - rx * 1.05, hy - ry * 0.38, hx - rx * 0.78, hy - ry, hx, hy - ry);
     } else {
       // Rounded anime-chibi head honoring all 7 Face Shapes (Oval, Round, Square, Heart, Diamond, Long, Broad)
       const jw = rx * jawWidth;
@@ -1242,9 +1288,10 @@ function drawHeadBase(
     if (isSide) {
       drawBlush(hx + rx * 0.62, hy + ry * 0.42, 11);
     } else {
-      const shift = view === "threeQuarter" ? rx * 0.16 : 0;
-      drawBlush(hx - rx * 0.48 + shift, hy + ry * 0.44, 11);
-      drawBlush(hx + rx * 0.48 + shift, hy + ry * 0.44, 11);
+      const shift = view === "threeQuarter" ? rx * 0.28 : 0;
+      const bSpan = view === "threeQuarter" ? rx * 0.40 : rx * 0.48;
+      drawBlush(hx - bSpan + shift, hy + ry * 0.44, 10.5);
+      drawBlush(hx + bSpan + shift, hy + ry * 0.44, view === "threeQuarter" ? 8.5 : 10.5);
     }
     ctx.restore();
   }
@@ -1401,11 +1448,12 @@ function drawIllustratedFace(
     f === "mysterious" ? "fierce" :
     f;
 
-  const shift = view === "threeQuarter" ? rx * 0.18 : 0;
+  const is3Q = view === "threeQuarter";
+  const shift = is3Q ? rx * (seatedTurn3Q ? 0.46 : 0.28) : 0;
   const eyeY = hy + ry * 0.22;
   const eyeW = isFemale ? 9.6 : 9.0;
   const eyeH = isFemale ? 11.0 : 9.8;
-  const eyeSpacing = rx * (view === "threeQuarter" ? 0.37 : 0.42);
+  const eyeSpacing = rx * (is3Q ? 0.33 : 0.42);
 
   const eyeMode: "normal" | "sleepy" | "fierce" | "surprised" | "starry" | "happy" | "wink" =
     expr === "sleepy" ? "sleepy" :
@@ -1448,9 +1496,9 @@ function drawIllustratedFace(
     return;
   }
 
-  // Front & 3/4 Eyes
-  drawAnimeEye(ctx, hx - eyeSpacing + shift, eyeY, eyeW, eyeH, eyeColor, isFemale, eyeMode, -1);
-  drawAnimeEye(ctx, hx + eyeSpacing + shift, eyeY, eyeW, eyeH, eyeColor, isFemale, expr === "wink" ? "wink" : eyeMode, 1);
+  // Front & 3/4 Eyes (far eye slightly foreshortened in 3/4 view so gaze clearly follows the turned head!)
+  drawAnimeEye(ctx, hx - eyeSpacing + shift, eyeY, seatedTurn3Q ? eyeW * 0.9 : eyeW, eyeH, eyeColor, isFemale, eyeMode, -1);
+  drawAnimeEye(ctx, hx + eyeSpacing + shift, eyeY, is3Q ? eyeW * (seatedTurn3Q ? 0.66 : 0.82) : eyeW, eyeH, eyeColor, isFemale, expr === "wink" ? "wink" : eyeMode, 1);
 
   // Expressive Eyebrows
   ctx.strokeStyle = INK;
@@ -1595,7 +1643,7 @@ function drawGlasses(
   if (!g || g === "none" || view === "back" || view === "backThreeQuarter") return;
 
   const isSide = view === "side";
-  const shift = view === "threeQuarter" ? rx * 0.18 : 0;
+  const shift = view === "threeQuarter" ? rx * 0.28 : 0;
   const ey = hy + ry * 0.22;
   const isShades = g === "aviators" || g === "wayfarers";
   const lensFill = isShades ? "rgba(22, 26, 36, 0.82)" : "rgba(226, 242, 255, 0.24)";
@@ -1621,7 +1669,7 @@ function drawGlasses(
     return;
   }
 
-  const sp = rx * (view === "threeQuarter" ? 0.37 : 0.42);
+  const sp = rx * (view === "threeQuarter" ? 0.33 : 0.42);
   for (const side of [-1, 1] as const) {
     const ex = hx + side * sp + shift;
     ctx.beginPath();
@@ -1831,6 +1879,9 @@ function drawStudioPcHeadphones(
  * Expects origin (0, 0) to be at the character's ground contact point (between sneakers).
  * Total standing character height is ~236 logical units (y from 0 up to -236).
  */
+/** Set while drawing a seated Aura so 3/4 views turn the head, face, torso and arms toward the seat's forward axis. */
+let seatedTurn3Q = false;
+
 export function drawIllustratedAura(
   ctx: CanvasRenderingContext2D,
   avatar: AvatarConfig,
@@ -1860,11 +1911,12 @@ export function drawIllustratedAura(
   }
 
   const isSeated = pose.action === "sit";
+  seatedTurn3Q = isSeated && view === "threeQuarter";
   const seatTorsoShiftX = isSeated
-    ? view === "side" ? -12 : view === "threeQuarter" ? -9 : view === "backThreeQuarter" ? -7 : 0
+    ? view === "side" ? -10 : view === "threeQuarter" ? -7 : view === "backThreeQuarter" ? -6 : 0
     : 0;
   const hx = seatTorsoShiftX;
-  const hy = (isSeated ? -146 : -178) + bobY * 0.2;
+  const hy = (isSeated ? -149 : -178) + bobY * 0.2;
 
   ctx.save();
   if (mirror) ctx.scale(-1, 1);

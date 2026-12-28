@@ -51,7 +51,7 @@ export function drawChibiCharacter(ctx: Ctx, ch: RenderCharacter, scale = 1) {
   const unitScale = 0.387 * scale;
   const drawW = AURA_LOGICAL_W * unitScale;
   const drawH = AURA_LOGICAL_H * unitScale;
-  const sitOffset = isSitting ? 4 * scale : 0;
+  const sitOffset = isSitting ? 3 * scale : 0;
   ctx.drawImage(
     sprite,
     c.x - AURA_ANCHOR_X * unitScale,

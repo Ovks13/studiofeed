@@ -904,7 +904,7 @@ function StudioFeedWorld({
         seats.push({ x: f.x, y: f.y, facing });
       } else {
         // Sofas & booths: multiple distinct clickable seat slots
-        const offsets = cap === 2 ? [-0.26, 0.26] : [-0.32, 0, 0.32];
+        const offsets = cap === 2 ? [-0.22, 0.22] : [-0.30, 0, 0.30];
         const alongY = facing === "E" || facing === "W";
         for (const off of offsets) {
           seats.push({
