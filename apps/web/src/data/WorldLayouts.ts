@@ -12,7 +12,7 @@ import { tileKey } from "../engine/Pathfinding";
 
 export interface VenueProp {
   id: string;
-  kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "desk-pc" | "lamp" | "plant" | "table" | "cabana";
+  kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "desk-pc" | "lamp" | "plant" | "table" | "cabana" | "arcade" | "cooler" | "vinyl-shelf" | "lava-lamp" | "neon-art";
   /** Lounge seat style for venue seating (defaults to "booth"). */
   seat?: "chair" | "couch" | "booth" | "lounger" | "cabana" | "bistro" | "chrome" | "ottoman" | "pouf" | "bench";
   /** Multi-seat sofa/booth slot position so adjacent seats render as one continuous piece. */
@@ -1049,7 +1049,7 @@ function buildVenueNpcs(
     displayName: s.names[i],
     gender,
     clothingId: gender === "female" ? "f-cropped-neon" : "m-street-hoodie",
-    topStyle: (["bear-hoodie", "puffer", "cat-hoodie", "bomber", "frog-hoodie", "overshirt", "sweater", "tee"] as const)[(i + venueIdx) % 8],
+    topStyle: (["hoodie", "puffer", "zip-hoodie", "bomber", "rugby", "overshirt", "sweater", "tee"] as const)[(i + venueIdx) % 8],
     topColor: s.tops[i],
     bottomStyle: (["baggy", "cargo", "jeans", "shorts", "trousers", "skirt", "joggers"] as const)[(i * 2 + venueIdx) % 7],
     bottomColor: "#1f2937",
@@ -1649,6 +1649,59 @@ function addSocialDancefloorSeating(
     }
   }
 
+  // Sprinkle chunky retro-modern lounge props naturally across each of the 14 existing public venues
+  // without blocking spawn, stage, doors, or existing seats.
+  const loungePropPool: Record<VenueId, VenueProp["kind"][]> = {
+    "the-hub": ["cooler", "vinyl-shelf", "lava-lamp", "arcade"],
+    "bangkok-nightlife": ["cooler", "lava-lamp", "neon-art", "vinyl-shelf"],
+    "berlin-underground": ["arcade", "neon-art", "vinyl-shelf", "cooler"],
+    "ibiza-superclub": ["cooler", "lava-lamp", "neon-art", "cooler"],
+    "rio-carnival": ["cooler", "lava-lamp", "neon-art", "vinyl-shelf"],
+    "nyc-boroughs": ["vinyl-shelf", "arcade", "cooler", "lava-lamp"],
+    "las-vegas-strip": ["arcade", "neon-art", "cooler", "lava-lamp"],
+    "tokyo-shibuya-sky": ["arcade", "neon-art", "cooler", "vinyl-shelf"],
+    "miami-wynwood": ["cooler", "neon-art", "lava-lamp", "arcade"],
+    "mexico-city-roma-plaza": ["vinyl-shelf", "cooler", "lava-lamp", "neon-art"],
+    "seoul-hongdae-night": ["arcade", "neon-art", "vinyl-shelf", "cooler"],
+    "sydney-harbour-deck": ["cooler", "lava-lamp", "vinyl-shelf", "neon-art"],
+    "london-soho-arches": ["vinyl-shelf", "arcade", "lava-lamp", "cooler"],
+    "iceland-aurora-lagoon": ["lava-lamp", "cooler", "vinyl-shelf", "neon-art"]
+  };
+  const wantedKinds = loungePropPool[venueId as VenueId] ?? ["arcade", "cooler", "vinyl-shelf", "lava-lamp"];
+  let placedLounge = 0;
+  for (let pass = 0; pass < wantedKinds.length; pass++) {
+    const k = wantedKinds[pass];
+    let bestSpot: { x: number; y: number; score: number } | null = null;
+    for (let y = 7; y <= 30; y += 2) {
+      for (let x = 6; x <= 42; x += 2) {
+        const tk = tileKey(x, y);
+        if (!baseFree(x, y)) continue;
+        // Keep a 1-tile ring clear around it so Auras can walk & view cleanly
+        if (Math.hypot(x - dcx, y - dcy) < 4.5 || Math.hypot(x - dcx, y - dcy) > 17) continue;
+        let tooClose = false;
+        for (const p of props) {
+          if (Math.hypot(p.x - x, p.y - y) < 2.4) { tooClose = true; break; }
+        }
+        if (tooClose) continue;
+        const score = 20 - Math.abs(Math.hypot(x - dcx, y - dcy) - 9.5) + ((x * 7 + y * 13 + pass * 19) % 5) * 0.25;
+        if (!bestSpot || score > bestSpot.score) bestSpot = { x, y, score };
+      }
+    }
+    if (bestSpot) {
+      props.push({
+        id: `lounge-prop-${venueId}-${pass}-${k}`,
+        kind: k,
+        x: bestSpot.x,
+        y: bestSpot.y,
+        facing: dirToward(bestSpot.x, bestSpot.y, dcx, dcy)
+      });
+      blocked.add(tileKey(bestSpot.x, bestSpot.y));
+      occupied.add(tileKey(bestSpot.x, bestSpot.y));
+      placedLounge++;
+    }
+  }
+  void placedLounge;
+
   // Turn every existing perimeter / terrace / side-wing seat toward the dancefloor centre.
   // Keep multi-seat horizontal sofas angled (NE/N/NW) so adjacent seats stay flush as one continuous sofa.
   for (const p of props) {
@@ -1686,6 +1739,13 @@ export function buildPrivateRoomLayout(
     // 10 x 15
     for (let x = 0; x < 10; x++) {
       for (let y = 0; y < 15; y++) {
+        tiles.push({ x, y, kind: "normal" });
+      }
+    }
+  } else if (shape === "penthouse") {
+    // 12 x 12 Luxury Panoramic Penthouse Suite
+    for (let x = 0; x < 12; x++) {
+      for (let y = 0; y < 12; y++) {
         tiles.push({ x, y, kind: "normal" });
       }
     }

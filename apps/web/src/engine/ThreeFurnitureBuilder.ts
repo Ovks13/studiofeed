@@ -427,6 +427,38 @@ export function buildFurnitureMesh(
     }
 
     case "couch": {
+      if (item.id === "couch-plush-modular") {
+        // Chunky marshmallow modular lounge sofa with rounded puffy cushions & glossy highlights
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.14, 0.88), m.dark);
+        plinth.position.set(0, 0.07, 0);
+        g.add(plinth);
+        for (const cx of [-0.56, 0, 0.56]) {
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.28, 0.74), m.primary);
+          seat.position.set(cx, 0.28, 0.06);
+          g.add(seat);
+          const gloss = new THREE.Mesh(
+            new THREE.BoxGeometry(0.36, 0.03, 0.14),
+            stdMat("#ffffff", 0.2, 0, { transparent: true, opacity: 0.42 })
+          );
+          gloss.position.set(cx, 0.43, 0.22);
+          g.add(gloss);
+          const backCush = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.26), m.primaryLight);
+          backCush.position.set(cx, 0.58, -0.26);
+          g.add(backCush);
+          const topPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.52, 10), m.accent);
+          topPipe.rotation.z = Math.PI / 2;
+          topPipe.position.set(cx, 0.83, -0.26);
+          g.add(topPipe);
+        }
+        // Puffy rounded armrests
+        for (const ax of [-0.90, 0.90]) {
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.82, 12), m.primaryDark);
+          arm.rotation.x = Math.PI / 2;
+          arm.position.set(ax, 0.44, 0);
+          g.add(arm);
+        }
+        break;
+      }
       const isBooth = item.id.includes("booth") || item.id.includes("sofa") || item.id.includes("velvet");
       const legH = item.style === "modern" ? 0.14 : 0.20;
       const w = 0.92;
@@ -656,6 +688,47 @@ export function buildFurnitureMesh(
     }
 
     case "lamp": {
+      if (item.id === "lamp-lava") {
+        // Chunky glowing lava lamp with animated floating blobs (stackable on tables!)
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.15, 0.14, 14), m.metal);
+        base.position.y = 0.07;
+        g.add(base);
+        const liquidMat = stdMat(primaryHex, 0.15, 0.05, {
+          emissive: new THREE.Color(primaryHex),
+          emissiveIntensity: 0.72,
+          transparent: true,
+          opacity: 0.76
+        });
+        const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.115, 0.36, 16), liquidMat);
+        bottle.position.y = 0.32;
+        g.add(bottle);
+        const blobMat = stdMat(accentHex, 0.2, 0.05, {
+          emissive: new THREE.Color(accentHex),
+          emissiveIntensity: 0.95
+        });
+        const blobSpecs: [number, number, number, number][] = [
+          [0.048, 0, 0.24, 0],
+          [0.038, 0.025, 0.34, -0.015],
+          [0.032, -0.02, 0.42, 0.018]
+        ];
+        blobSpecs.forEach(([r, bx, by, bz], idx) => {
+          const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), blobMat);
+          blob.position.set(bx, by, bz);
+          blob.userData.lavaBlob = idx + 1;
+          blob.userData.lavaBaseY = by;
+          g.add(blob);
+        });
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.072, 0.09, 14), m.metal);
+        cap.position.y = 0.54;
+        g.add(cap);
+        const gloss = new THREE.Mesh(
+          new THREE.BoxGeometry(0.022, 0.24, 0.022),
+          stdMat("#ffffff", 0.1, 0, { transparent: true, opacity: 0.65 })
+        );
+        gloss.position.set(-0.045, 0.33, 0.075);
+        g.add(gloss);
+        break;
+      }
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.04, 16), m.metal);
       base.position.y = 0.02;
       g.add(base);
@@ -935,9 +1008,200 @@ export function buildFurnitureMesh(
       }
       break;
     }
+
+    case "arcade": {
+      // Chunky Glowing Retro Arcade Cabinet
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.38, 0.66), m.primary);
+      cab.position.set(0, 0.69, -0.04);
+      g.add(cab);
+      // Side trim stripes
+      for (const sx of [-0.39, 0.39]) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.32, 0.68), m.accent);
+        stripe.position.set(sx, 0.69, -0.04);
+        g.add(stripe);
+      }
+      // Glowing marquee top
+      const marquee = new THREE.Mesh(
+        new THREE.BoxGeometry(0.72, 0.22, 0.16),
+        stdMat(accentHex, 0.2, 0.1, { emissive: new THREE.Color(accentHex), emissiveIntensity: 0.95 })
+      );
+      marquee.position.set(0, 1.28, 0.28);
+      g.add(marquee);
+      // Angled animated glowing CRT screen
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.46, 0.08), m.dark);
+      bezel.position.set(0, 0.94, 0.24);
+      bezel.rotation.x = -0.22;
+      g.add(bezel);
+      const crtMat = stdMat("#22d3ee", 0.15, 0.1, {
+        emissive: new THREE.Color("#22d3ee"),
+        emissiveIntensity: 0.95
+      });
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 0.06), crtMat);
+      screen.position.set(0, 0.94, 0.27);
+      screen.rotation.x = -0.22;
+      screen.userData.animatedArcadeScreen = true;
+      g.add(screen);
+      // Control deck + joystick + bright buttons
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.12, 0.32), m.primaryDark);
+      deck.position.set(0, 0.64, 0.32);
+      g.add(deck);
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.10, 8), m.metal);
+      stick.position.set(-0.18, 0.74, 0.36);
+      g.add(stick);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), stdMat("#ef4444", 0.25));
+      knob.position.set(-0.18, 0.80, 0.36);
+      g.add(knob);
+      const btnCols = ["#fbbf24", "#ec4899", "#22c55e", "#38bdf8"];
+      btnCols.forEach((bc, bi) => {
+        const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 10), stdMat(bc, 0.25));
+        btn.position.set(0.04 + bi * 0.08, 0.71, 0.35 + (bi % 2) * 0.04);
+        g.add(btn);
+      });
+      // Coin door glow
+      const coinDoor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.05), m.dark);
+      coinDoor.position.set(0, 0.32, 0.30);
+      g.add(coinDoor);
+      const coinSlot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.05, 0.06),
+        stdMat("#f97316", 0.2, 0, { emissive: new THREE.Color("#f97316"), emissiveIntensity: 0.9 })
+      );
+      coinSlot.position.set(0, 0.34, 0.31);
+      g.add(coinSlot);
+      break;
+    }
+
+    case "cooler": {
+      // Chunky Customizable Drink Cooler with colorful cans inside
+      const feet = [[-0.28, -0.20], [0.28, -0.20], [-0.28, 0.20], [0.28, 0.20]] as [number, number][];
+      addLegs(g, feet, 0.14, m.dark, false, 0.04, 0.035);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.56, 0.56), m.primary);
+      body.position.set(0, 0.42, 0);
+      g.add(body);
+      // Glossy top rim & open-display glass lid
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.08, 0.60), stdMat("#f8fafc", 0.25));
+      rim.position.set(0, 0.72, 0);
+      g.add(rim);
+      const iceBed = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.06, 0.46), stdMat("#bae6fd", 0.18));
+      iceBed.position.set(0, 0.74, 0);
+      g.add(iceBed);
+      const canCols = ["#ef4444", "#fbbf24", "#22c55e", "#38bdf8", "#ec4899", "#a855f7"];
+      canCols.forEach((cc, ci) => {
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.16, 10), stdMat(cc, 0.22, 0.25));
+        can.position.set(-0.22 + (ci % 3) * 0.22, 0.80, ci < 3 ? -0.09 : 0.09);
+        g.add(can);
+      });
+      // Front badge & LED accent bar
+      const badge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.14, 0.04),
+        stdMat(accentHex, 0.25, 0.1, { emissive: new THREE.Color(accentHex), emissiveIntensity: 0.55 })
+      );
+      badge.position.set(0, 0.44, 0.29);
+      g.add(badge);
+      break;
+    }
+
+    case "vinyl-shelf": {
+      // Chunky Walnut Vinyl Record Shelf packed with colorful record sleeves + top deck
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.48), m.primary);
+      frame.position.set(0, 0.44, 0);
+      g.add(frame);
+      const cavity = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.44), m.dark);
+      cavity.position.set(0, 0.26, 0.04);
+      g.add(cavity);
+      const cavityTop = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.30, 0.44), m.dark);
+      cavityTop.position.set(0, 0.64, 0.04);
+      g.add(cavityTop);
+      const sleeveCols = ["#ef4444", "#fbbf24", "#22c55e", "#38bdf8", "#ec4899", "#a855f7", "#f97316", "#14b8a6"];
+      for (let i = 0; i < 8; i++) {
+        const sl = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.28, 0.36), stdMat(sleeveCols[i], 0.45));
+        sl.position.set(-0.30 + i * 0.085, 0.26, 0.06);
+        sl.rotation.z = (i % 3 === 0) ? 0.08 : -0.04;
+        g.add(sl);
+      }
+      for (let i = 0; i < 6; i++) {
+        const sl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.25, 0.36), stdMat(sleeveCols[(i + 3) % 8], 0.45));
+        sl.position.set(-0.26 + i * 0.10, 0.63, 0.06);
+        sl.rotation.z = (i % 2 === 0) ? -0.06 : 0.05;
+        g.add(sl);
+      }
+      // Top vinyl player platter
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.06, 0.38), m.dark);
+      deck.position.set(-0.08, 0.91, 0);
+      g.add(deck);
+      const vinyl = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 18), stdMat("#111827", 0.2, 0.4));
+      vinyl.position.set(-0.12, 0.95, 0);
+      g.add(vinyl);
+      const label = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.025, 12), m.accent);
+      label.position.set(-0.12, 0.955, 0);
+      g.add(label);
+      break;
+    }
+
+    case "neon-art": {
+      // Chunky Neon Music-Note & Equalizer Wall Art
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.62, 0.08), m.dark);
+      plaque.position.set(0, 1.38, -0.34);
+      g.add(plaque);
+      const neonPrimary = stdMat(primaryHex, 0.15, 0.1, {
+        emissive: new THREE.Color(primaryHex),
+        emissiveIntensity: 1.05
+      });
+      const neonAccent = stdMat(accentHex, 0.15, 0.1, {
+        emissive: new THREE.Color(accentHex),
+        emissiveIntensity: 1.05
+      });
+      // Glowing music note (stem + head + flag)
+      const noteHead = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), neonPrimary);
+      noteHead.scale.set(1.2, 0.85, 0.6);
+      noteHead.position.set(-0.24, 1.24, -0.28);
+      g.add(noteHead);
+      const noteStem = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.30, 0.04), neonPrimary);
+      noteStem.position.set(-0.18, 1.39, -0.28);
+      g.add(noteStem);
+      const noteBeam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.04), neonPrimary);
+      noteBeam.position.set(-0.12, 1.53, -0.28);
+      noteBeam.rotation.z = -0.18;
+      g.add(noteBeam);
+      // 4 animated glowing equalizer bars
+      for (let i = 0; i < 4; i++) {
+        const barH = 0.14 + (i % 3) * 0.08;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.065, barH, 0.04), i % 2 === 0 ? neonAccent : neonPrimary);
+        bar.position.set(0.02 + i * 0.10, 1.20 + barH / 2, -0.28);
+        bar.userData.neonEqBar = i + 1;
+        bar.userData.neonBaseY = 1.20;
+        bar.userData.neonBaseH = barH;
+        g.add(bar);
+      }
+      break;
+    }
+
+    case "dance-tile": {
+      // Walkable Light-Up Pulsing LED Dance Tile (beat-synced!)
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.05, 0.96), m.dark);
+      frame.position.y = 0.025;
+      g.add(frame);
+      const glowMat = stdMat(primaryHex, 0.18, 0.1, {
+        emissive: new THREE.Color(primaryHex),
+        emissiveIntensity: 0.82
+      });
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.055, 0.84), glowMat);
+      pad.position.y = 0.032;
+      pad.userData.danceTile = true;
+      pad.userData.dancePrimary = primaryHex;
+      pad.userData.danceAccent = accentHex;
+      g.add(pad);
+      const center = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.06, 0.42),
+        stdMat(accentHex, 0.15, 0.1, { emissive: new THREE.Color(accentHex), emissiveIntensity: 0.95 })
+      );
+      center.position.y = 0.036;
+      center.userData.danceTileCore = true;
+      g.add(center);
+      break;
+    }
   }
 
-  if (item.category !== "rug") {
+  if (item.category !== "rug" && item.category !== "dance-tile") {
     applyShadows(g, true, true);
   }
 
@@ -1428,6 +1692,82 @@ export function buildVenuePropMesh(
         }
       }
       break;
+    }
+
+    case "arcade": {
+      const item: FurnitureItem = {
+        id: "arcade-retro",
+        name: "Retro Arcade",
+        style: "retro",
+        category: "arcade",
+        priceLikes: 0,
+        primaryColor: variantIdx % 2 === 0 ? "#6366f1" : "#ec4899",
+        accentColor: accentHex,
+        description: ""
+      };
+      const built = buildFurnitureMesh(item, { rotation: 0 });
+      if (prop.facing) built.rotation.y = direction8ToWorldYaw(prop.facing as Direction8);
+      return built;
+    }
+    case "cooler": {
+      const item: FurnitureItem = {
+        id: "cooler-custom",
+        name: "Drink Cooler",
+        style: "retro",
+        category: "cooler",
+        priceLikes: 0,
+        primaryColor: variantIdx % 2 === 0 ? "#14b8a6" : "#f59e0b",
+        accentColor: accentHex,
+        description: ""
+      };
+      const built = buildFurnitureMesh(item, { rotation: 0 });
+      if (prop.facing) built.rotation.y = direction8ToWorldYaw(prop.facing as Direction8);
+      return built;
+    }
+    case "vinyl-shelf": {
+      const item: FurnitureItem = {
+        id: "vinyl-shelf",
+        name: "Vinyl Shelf",
+        style: "mid-century",
+        category: "vinyl-shelf",
+        priceLikes: 0,
+        primaryColor: "#92400e",
+        accentColor: accentHex,
+        description: ""
+      };
+      const built = buildFurnitureMesh(item, { rotation: 0 });
+      if (prop.facing) built.rotation.y = direction8ToWorldYaw(prop.facing as Direction8);
+      return built;
+    }
+    case "lava-lamp": {
+      const item: FurnitureItem = {
+        id: "lamp-lava",
+        name: "Lava Lamp",
+        style: "retro",
+        category: "lamp",
+        priceLikes: 0,
+        primaryColor: accentHex,
+        accentColor: "#fde047",
+        description: ""
+      };
+      const built = buildFurnitureMesh(item, { rotation: 0 });
+      if (prop.facing) built.rotation.y = direction8ToWorldYaw(prop.facing as Direction8);
+      return built;
+    }
+    case "neon-art": {
+      const item: FurnitureItem = {
+        id: "neon-music-art",
+        name: "Neon Art",
+        style: "modern",
+        category: "neon-art",
+        priceLikes: 0,
+        primaryColor: accentHex,
+        accentColor: "#22d3ee",
+        description: ""
+      };
+      const built = buildFurnitureMesh(item, { rotation: 0 });
+      if (prop.facing) built.rotation.y = direction8ToWorldYaw(prop.facing as Direction8);
+      return built;
     }
   }
 

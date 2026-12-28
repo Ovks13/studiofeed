@@ -310,7 +310,27 @@ export function styleLabel(s: FurnitureStyle) {
   return s === "retro" ? "Retro" : s === "mid-century" ? "Mid-Century" : "Modern";
 }
 export function categoryLabel(c: FurnitureCategory) {
-  return { "desk-pc": "Studio PC", chair: "Chair", couch: "Couch", speaker: "Speaker", divider: "Room Divider", "full-fridge": "Full Fridge", "mini-fridge": "Mini Fridge", rug: "Rug", poster: "Poster", lamp: "Lamp", plant: "Plant", stool: "Stool", "side-table": "Side Table", "coffee-table": "Coffee Table" }[c];
+  return {
+    "desk-pc": "Studio PC",
+    chair: "Chair",
+    couch: "Couch",
+    speaker: "Speaker",
+    divider: "Room Divider",
+    "full-fridge": "Full Fridge",
+    "mini-fridge": "Mini Fridge",
+    rug: "Rug",
+    poster: "Poster",
+    lamp: "Lamp",
+    plant: "Plant",
+    stool: "Stool",
+    "side-table": "Side Table",
+    "coffee-table": "Coffee Table",
+    arcade: "Arcade Cabinet",
+    cooler: "Drink Cooler",
+    "vinyl-shelf": "Vinyl Shelf",
+    "neon-art": "Neon Wall Art",
+    "dance-tile": "Dance Tile"
+  }[c];
 }
 
 // ---------------- Backpack ----------------
@@ -480,6 +500,7 @@ function ShapePreview({ shape }: { shape: RoomShapeId }) {
   const cells: [number, number][] = [];
   if (shape === "square") for (let x = 0; x < 10; x++) for (let y = 0; y < 10; y++) cells.push([x, y]);
   else if (shape === "medium-rect") for (let x = 0; x < 10; x++) for (let y = 0; y < 15; y++) cells.push([x, y]);
+  else if (shape === "penthouse") for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) cells.push([x, y]);
   else {
     for (let x = 0; x < 15; x++) for (let y = 0; y < 7; y++) cells.push([x, y]);
     for (let x = 0; x < 7; x++) for (let y = 7; y < 15; y++) cells.push([x, y]);

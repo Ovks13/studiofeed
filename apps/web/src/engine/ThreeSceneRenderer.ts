@@ -8,6 +8,9 @@ import {
   RoomStyle,
   WallPatternId,
   getFurnitureCenterOffset,
+  getTableSurfaceHeight,
+  isTableSurfaceItem,
+  isTabletopPropItem,
   getFurnitureFootprintTiles
 } from "@studiofeed/shared";
 import { RenderOptions } from "./IsoRenderer";
@@ -546,6 +549,7 @@ export class ThreeSceneRenderer {
 
   private proximityRing: THREE.Mesh;
   private targetRing: THREE.Mesh;
+  private hoverTileMesh: THREE.Mesh;
   private selectRing: THREE.Mesh;
   private deskRing: THREE.Mesh;
   private ghostMesh: THREE.Group | null = null;
@@ -644,6 +648,27 @@ export class ThreeSceneRenderer {
     this.targetRing.renderOrder = 2;
     this.selectRing.renderOrder = 2;
     this.deskRing.renderOrder = 2;
+
+    // Subtle crisp isometric tile-hover highlight square
+    const hoverGeo = new THREE.PlaneGeometry(0.92, 0.92);
+    const hoverMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    this.hoverTileMesh = new THREE.Mesh(hoverGeo, hoverMat);
+    this.hoverTileMesh.rotation.x = -Math.PI / 2;
+    this.hoverTileMesh.visible = false;
+    this.hoverTileMesh.renderOrder = 1;
+    const hoverOutline = new THREE.LineSegments(
+      new THREE.EdgesGeometry(hoverGeo),
+      new THREE.LineBasicMaterial({ color: 0x2a1b12, transparent: true, opacity: 0.55 })
+    );
+    hoverOutline.position.z = 0.002;
+    this.hoverTileMesh.add(hoverOutline);
+    this.fxGroup.add(this.hoverTileMesh);
   }
 
   private getCachedTexture(kind: "floor" | "wall", pattern: string, color: string): THREE.CanvasTexture {
@@ -1353,18 +1378,36 @@ export class ThreeSceneRenderer {
           return wg;
         };
 
-        const winBack = buildWindow(1.8, 1.15);
-        winBack.position.set(cx + 0.4, 1.65, minY - 0.5 + 0.02);
-        winBack.userData.isRoomWall = true;
-        winBack.userData.isWallDecor = true;
-        this.roomGroup.add(winBack);
+        const isPenthouse = opts.scene.type === "private" && opts.scene.shape === "penthouse";
+        if (isPenthouse) {
+          // Luxury Penthouse Suite: wide panoramic skyline windows on both walls!
+          const winBack = buildWindow(Math.max(4.4, (maxX - minX) * 0.52), 1.68);
+          winBack.position.set(cx + 0.6, 1.56, minY - 0.5 + 0.02);
+          winBack.userData.isRoomWall = true;
+          winBack.userData.isWallDecor = true;
+          this.roomGroup.add(winBack);
 
-        const winLeft = buildWindow(1.7, 1.15);
-        winLeft.rotation.y = Math.PI / 2;
-        winLeft.position.set(minX - 0.5 + 0.02, 1.65, cz + 1.4);
-        winLeft.userData.isRoomWall = true;
-        winLeft.userData.isWallDecor = true;
-        this.roomGroup.add(winLeft);
+          const winLeft = buildWindow(Math.max(4.0, (maxY - minY) * 0.48), 1.68);
+          winLeft.rotation.y = Math.PI / 2;
+          winLeft.position.set(minX - 0.5 + 0.02, 1.56, cz + 1.6);
+          winLeft.userData.isRoomWall = true;
+          winLeft.userData.isWallDecor = true;
+          this.roomGroup.add(winLeft);
+        } else {
+          // Standard Private Room: STRICTLY 1 WINDOW PER WALL
+          const winBack = buildWindow(1.8, 1.15);
+          winBack.position.set(cx + 0.4, 1.65, minY - 0.5 + 0.02);
+          winBack.userData.isRoomWall = true;
+          winBack.userData.isWallDecor = true;
+          this.roomGroup.add(winBack);
+
+          const winLeft = buildWindow(1.7, 1.15);
+          winLeft.rotation.y = Math.PI / 2;
+          winLeft.position.set(minX - 0.5 + 0.02, 1.65, cz + 1.4);
+          winLeft.userData.isRoomWall = true;
+          winLeft.userData.isWallDecor = true;
+          this.roomGroup.add(winLeft);
+        }
 
         const plaques: PlaqueMilestone[] = opts.unlockedPlaques ?? [];
         const plaqueList = plaques.slice(0, 6);
@@ -1704,12 +1747,27 @@ export class ThreeSceneRenderer {
   }
 
   private syncFurniture(opts: RenderOptions) {
+    // Build a lookup of table surface heights & centers per (x,y) tile so small tabletop props sit dead-center on tables!
+    const tableSurfaceAt = new Map<string, { y: number; cx: number; cz: number }>();
+    for (const tf of opts.furniture) {
+      if (!isTableSurfaceItem(tf.itemId)) continue;
+      const h = getTableSurfaceHeight(tf.itemId);
+      const tOff = getFurnitureCenterOffset(tf.itemId, tf.rotation);
+      const cx = tf.x + tOff.dx;
+      const cz = tf.y + tOff.dy;
+      for (const tile of getFurnitureFootprintTiles(tf.itemId, tf.x, tf.y, tf.rotation)) {
+        tableSurfaceAt.set(tile.x + "," + tile.y, { y: h, cx, cz });
+      }
+    }
+
     const activeIds = new Set<string>();
     for (const f of opts.furniture) {
       activeIds.add(f.instanceId);
       const spriteReady = isSpriteFurniture(f.itemId) ? "s" + spriteAssetVersion() : "";
       const dimmed = opts.movingFurnitureId === f.instanceId;
-      const sig = f.itemId + "|" + f.x + "|" + f.y + "|" + f.rotation + "|" + (f.customColor ?? "") + "|" + spriteReady + (dimmed ? "|dim" : "");
+      const stackSurf = isTabletopPropItem(f.itemId) ? tableSurfaceAt.get(f.x + "," + f.y) : undefined;
+      const stackY = stackSurf ? stackSurf.y : 0;
+      const sig = f.itemId + "|" + f.x + "|" + f.y + "|" + f.rotation + "|" + (f.customColor ?? "") + "|" + spriteReady + (dimmed ? "|dim" : "") + "|sy" + stackY.toFixed(2) + (stackSurf ? "|sc" + stackSurf.cx.toFixed(1) + "," + stackSurf.cz.toFixed(1) : "");
       const existing = this.furnMap.get(f.instanceId);
       if (!existing || existing.sig !== sig) {
         if (existing) {
@@ -1722,7 +1780,14 @@ export class ThreeSceneRenderer {
           (isSpriteFurniture(f.itemId) ? buildSpriteFurniture(f.itemId, f.rotation, f.customColor) : null) ??
           buildFurnitureMesh(item, { customColor: f.customColor, rotation: f.rotation });
         const cOff = getFurnitureCenterOffset(f.itemId, f.rotation);
-        mesh.position.set(f.x + cOff.dx, dimmed ? 0.18 : 0, f.y + cOff.dy);
+        if (stackY > 0.01) {
+          mesh.traverse((o) => {
+            if (o.userData?.isContactShadow) o.visible = false;
+          });
+        }
+        const px = stackSurf ? stackSurf.cx : f.x + cOff.dx;
+        const pz = stackSurf ? stackSurf.cz : f.y + cOff.dy;
+        mesh.position.set(px, stackY + (dimmed ? 0.18 : 0), pz);
         mesh.traverse((o) => {
           o.userData.furnitureId = f.instanceId;
         });
@@ -1900,6 +1965,15 @@ export class ThreeSceneRenderer {
       this.proximityRing.visible = false;
     }
 
+    if (opts.hoverTile && !opts.placementGhost && !opts.venueMoveGhost) {
+      this.hoverTileMesh.visible = true;
+      this.hoverTileMesh.position.set(opts.hoverTile.x, 0.025, opts.hoverTile.y);
+      const pulse = 0.20 + 0.07 * Math.sin(opts.time * 4.2);
+      (this.hoverTileMesh.material as THREE.MeshBasicMaterial).opacity = pulse;
+    } else {
+      this.hoverTileMesh.visible = false;
+    }
+
     if (opts.targetMarker) {
       const age = Math.max(0, opts.time - opts.targetMarker.t);
       const s = 0.65 + Math.min(1, age * 1.4) * 0.55;
@@ -1970,8 +2044,19 @@ export class ThreeSceneRenderer {
       const gOff = getFurnitureCenterOffset(g.itemId, g.rotation);
       const gTiles = getFurnitureFootprintTiles(g.itemId, g.x, g.y, g.rotation);
       if (this.ghostMesh) {
+        let ghostY = 0.02;
+        if (isTabletopPropItem(g.itemId)) {
+          for (const tf of opts.furniture) {
+            if (!isTableSurfaceItem(tf.itemId)) continue;
+            const hit = getFurnitureFootprintTiles(tf.itemId, tf.x, tf.y, tf.rotation).some((t) => t.x === g.x && t.y === g.y);
+            if (hit) {
+              ghostY = getTableSurfaceHeight(tf.itemId) + 0.02;
+              break;
+            }
+          }
+        }
         this.ghostMesh.visible = true;
-        this.ghostMesh.position.set(g.x + gOff.dx, 0.02, g.y + gOff.dy);
+        this.ghostMesh.position.set(g.x + gOff.dx, ghostY, g.y + gOff.dy);
       }
       if (!this.ghostTile) {
         this.ghostTile = makeGhostTile();
@@ -2085,6 +2170,7 @@ export class ThreeSceneRenderer {
     this.syncFurniture(opts);
     this.updateSpriteSeatDepth(opts);
     this.syncVenueProps(opts);
+    this.animateLoungeProps(opts.time, opts.audioPulse);
     updateStylizedShaderTime(opts.time, opts.audioPulse);
     this.syncCharacters(opts, dt);
     this.syncFx(opts);
@@ -2094,6 +2180,51 @@ export class ThreeSceneRenderer {
     if (overlayCtx) {
       this.renderOverlay(overlayCtx, this.width, this.height, opts);
     }
+  }
+
+  private animateLoungeProps(time: number, audioPulse: number) {
+    const beat = Math.min(1, Math.max(0, audioPulse));
+    const animateTree = (root: THREE.Object3D) => {
+      root.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const ud = obj.userData;
+        if (ud.lavaBlob) {
+          const idx = ud.lavaBlob as number;
+          const baseY = (ud.lavaBaseY as number) ?? 0.32;
+          obj.position.y = baseY + Math.sin(time * (1.1 + idx * 0.35) + idx * 2.1) * 0.055;
+        } else if (ud.animatedArcadeScreen) {
+          const mat = mesh.material as THREE.MeshToonMaterial;
+          if (mat && mat.emissive) {
+            const hue = (time * 0.14) % 1;
+            mat.emissive.setHSL(hue, 0.85, 0.56);
+            mat.emissiveIntensity = 0.85 + beat * 0.45 + 0.12 * Math.sin(time * 5.0);
+          }
+        } else if (ud.neonEqBar) {
+          const idx = ud.neonEqBar as number;
+          const baseY = (ud.neonBaseY as number) ?? 1.2;
+          const baseH = (ud.neonBaseH as number) ?? 0.18;
+          const sc = 0.55 + 0.65 * Math.abs(Math.sin(time * (3.2 + idx * 0.9) + idx)) + beat * 0.55;
+          obj.scale.y = sc;
+          obj.position.y = baseY + (baseH * sc) / 2;
+        } else if (ud.danceTile) {
+          const mat = mesh.material as THREE.MeshToonMaterial;
+          if (mat && mat.emissive) {
+            const px = obj.parent?.position.x ?? 0;
+            const pz = obj.parent?.position.z ?? 0;
+            const wave = 0.5 + 0.5 * Math.sin(time * 4.5 + px * 0.7 + pz * 0.7);
+            mat.emissiveIntensity = 0.55 + wave * 0.45 + beat * 0.75;
+          }
+        } else if (ud.danceTileCore) {
+          const mat = mesh.material as THREE.MeshToonMaterial;
+          if (mat && mat.emissive) {
+            mat.emissiveIntensity = 0.75 + beat * 0.95 + 0.25 * Math.sin(time * 6.5);
+          }
+        }
+      });
+    };
+    animateTree(this.furnitureGroup);
+    animateTree(this.venuePropsGroup);
   }
 
   private projectToScreen(x: number, y: number, z: number): { x: number; y: number } {
@@ -2166,21 +2297,94 @@ export class ThreeSceneRenderer {
         ctx.fillText(qLabel, top.x, top.y - 20);
       }
 
-      if (ch.bubble) {
-        ctx.font = "600 12px system-ui, -apple-system, sans-serif";
-        const maxW = 210;
-        const text = ch.bubble.length > 84 ? ch.bubble.slice(0, 81) + "…" : ch.bubble;
-        const bw = Math.min(maxW, ctx.measureText(text).width + 20);
-        const by = top.y - 38;
-        ctx.fillStyle = ch.isPlayer ? "rgba(255, 255, 255, 0.96)" : "rgba(15, 23, 42, 0.92)";
-        ctx.strokeStyle = ch.isPlayer ? "rgba(168, 85, 247, 0.55)" : "rgba(148, 163, 184, 0.4)";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.roundRect(top.x - bw / 2, by - 14, bw, 26, 12);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = ch.isPlayer ? "#0f172a" : "#f8fafc";
-        ctx.fillText(text, top.x, by - 1, maxW - 14);
+      // Upward-floating stacking rounded white speech bubbles with thick #2A1B12 dark outlines
+      const bubbleList =
+        ch.bubbles && ch.bubbles.length > 0
+          ? ch.bubbles
+          : ch.bubble
+            ? [{ id: "single", text: ch.bubble, age: 0.4 }]
+            : [];
+      if (bubbleList.length > 0) {
+        ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+        const maxW = 228;
+        const visible = bubbleList.slice(-3);
+        for (let bi = 0; bi < visible.length; bi++) {
+          const item = visible[visible.length - 1 - bi];
+          const age = Math.max(0, item.age);
+          const fade = age > 4.2 ? Math.max(0, 1 - (age - 4.2) / 1.0) : 1;
+          if (fade <= 0.02) continue;
+          const drift = Math.min(24, age * 4.5);
+          const stackOffset = bi * 34;
+          const text = item.text.length > 84 ? item.text.slice(0, 81) + "…" : item.text;
+          const bw = Math.min(maxW, ctx.measureText(text).width + 24);
+          const bh = 28;
+          const bx = top.x - bw / 2;
+          const by = top.y - 42 - stackOffset - drift;
+
+          ctx.save();
+          ctx.globalAlpha = fade;
+          // Crisp offset cel drop shadow
+          ctx.fillStyle = "rgba(42, 27, 18, 0.28)";
+          ctx.beginPath();
+          ctx.roundRect(bx + 2, by - bh / 2 + 3, bw, bh, 13);
+          ctx.fill();
+
+          // Classic rounded white speech bubble with thick #2A1B12 outline
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#2A1B12";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.roundRect(bx, by - bh / 2, bw, bh, 13);
+          ctx.fill();
+          ctx.stroke();
+
+          // Subtle glossy top highlight strip inside bubble
+          ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+          ctx.beginPath();
+          ctx.roundRect(bx + 6, by - bh / 2 + 2.5, bw - 12, 4, 2);
+          ctx.fill();
+
+          // Speech pointer tail on the newest (bottom-most) bubble
+          if (bi === 0) {
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.moveTo(top.x - 5, by + bh / 2 - 1);
+            ctx.lineTo(top.x, by + bh / 2 + 6);
+            ctx.lineTo(top.x + 5, by + bh / 2 - 1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#2A1B12";
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(top.x - 5.5, by + bh / 2);
+            ctx.lineTo(top.x, by + bh / 2 + 6.5);
+            ctx.lineTo(top.x + 5.5, by + bh / 2);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = "#2A1B12";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(text, top.x, by, maxW - 18);
+          ctx.restore();
+        }
+      }
+
+      // Cheerful floating music notes when a track plays live on stage!
+      if (opts.scene.type === "venue" && opts.liveTrackTitle && (ch.action === "dance" || onStage)) {
+        const phase = (opts.time * 0.9 + ch.x * 0.37) % 1;
+        const noteY = top.y - 24 - phase * 34;
+        const noteX = top.x + Math.sin(opts.time * 3.5 + ch.y) * 14 + 18;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(phase * Math.PI) * 0.92;
+        ctx.font = "800 15px system-ui, sans-serif";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#2A1B12";
+        const glyph = Math.floor(ch.x + ch.y) % 2 === 0 ? "♪" : "♫";
+        ctx.strokeText(glyph, noteX, noteY);
+        ctx.fillStyle = opts.scene.venue.accentColor;
+        ctx.fillText(glyph, noteX, noteY);
+        ctx.restore();
       }
 
       if (ch.emote && ch.emote.age < 2.8) {

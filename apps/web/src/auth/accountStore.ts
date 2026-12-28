@@ -48,6 +48,8 @@ export interface SaveData {
   backpack: Record<string, number>;
   rooms: PrivateRoom[];
   roomSlots: number;
+  /** True once the player unlocks the 12x12 Panoramic Penthouse Suite (500 Likes). */
+  penthouseUnlocked?: boolean;
   tracks: StudioTrack[];
   settings: { controlMode: ControlMode; showProximity: boolean; muted: boolean; phoneStyle?: PhoneStyle; uiTheme?: UiTheme };
   friends: Friend[];

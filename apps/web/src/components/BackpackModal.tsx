@@ -27,7 +27,12 @@ const CATEGORY_LABELS: Record<FurnitureCategory, string> = {
   plant: "Plants",
   stool: "Stools",
   "side-table": "Side Tables",
-  "coffee-table": "Coffee Tables"
+  "coffee-table": "Coffee Tables",
+  arcade: "Arcade Cabinets",
+  cooler: "Drink Coolers",
+  "vinyl-shelf": "Vinyl Shelves",
+  "neon-art": "Neon Wall Art",
+  "dance-tile": "Dance Tiles"
 };
 
 function SlotThumb({ item, customColor, size = 48 }: { item: FurnitureItem; customColor?: string; size?: number }) {

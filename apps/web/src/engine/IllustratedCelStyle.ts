@@ -2,8 +2,8 @@ import * as THREE from "three";
 import { enhanceCelMaterialWithShader } from "./StylizedShaders";
 
 /** Warm dark-brown hand-drawn ink outline matching the Route 2 illustrated Auras. */
-export const CEL_INK_HEX = "#2d1f1a";
-export const CEL_INK_COLOR = 0x2d1f1a;
+export const CEL_INK_HEX = "#2A1B12";
+export const CEL_INK_COLOR = 0x2a1b12;
 
 let sharedGradientMap: THREE.DataTexture | null = null;
 let sharedContactShadowTex: THREE.CanvasTexture | null = null;
@@ -58,9 +58,9 @@ function getContactShadowTexture(): THREE.CanvasTexture {
   c.height = size;
   const ctx = c.getContext("2d")!;
   const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.06, size / 2, size / 2, size * 0.48);
-  grad.addColorStop(0, "rgba(45, 31, 26, 0.44)");
-  grad.addColorStop(0.55, "rgba(45, 31, 26, 0.22)");
-  grad.addColorStop(1, "rgba(45, 31, 26, 0)");
+  grad.addColorStop(0, "rgba(42, 27, 18, 0.52)");
+  grad.addColorStop(0.55, "rgba(42, 27, 18, 0.25)");
+  grad.addColorStop(1, "rgba(42, 27, 18, 0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(c);
@@ -160,10 +160,10 @@ export function stylizeGroupToIllustratedCel(
   opts: CelStylizeOptions = {}
 ): Map<THREE.Material, THREE.Material> {
   const mode = opts.mode ?? "furniture";
-  const edgeThreshold = opts.edgeThreshold ?? (mode === "venue" ? 32 : 28);
-  const edgeOpacity = opts.edgeOpacity ?? (mode === "venue" ? 0.68 : 0.84);
-  const hullScale = opts.hullScale ?? (mode === "venue" ? 1.022 : 1.032);
-  const brighten = opts.brighten ?? (mode === "venue" ? 0.05 : 0.07);
+  const edgeThreshold = opts.edgeThreshold ?? (mode === "venue" ? 30 : 25);
+  const edgeOpacity = opts.edgeOpacity ?? (mode === "venue" ? 0.78 : 0.92);
+  const hullScale = opts.hullScale ?? (mode === "venue" ? 1.026 : 1.038);
+  const brighten = opts.brighten ?? (mode === "venue" ? 0.06 : 0.09);
 
   const matMap = new Map<THREE.Material, THREE.Material>();
   const meshesToOutline: THREE.Mesh[] = [];

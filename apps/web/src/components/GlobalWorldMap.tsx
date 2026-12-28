@@ -282,6 +282,17 @@ export function GlobalWorldMap({
   const [tab, setTab] = useState<NavTab>(initialTab);
   const [selectedId, setSelectedId] = useState<VenueId>(currentVenueId ?? DEFAULT_VENUE_ID);
   const [hoverId, setHoverId] = useState<VenueId | null>(null);
+  const [liveTick, setLiveTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setLiveTick((n) => n + 1), 6500);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const liveVisitorCount = (v: VenueInfo, idx: number): number => {
+    const base = Math.max(5, Math.min(18, Math.round((v.baseCrowd / 100) * 18)));
+    const delta = Math.round(Math.sin(liveTick * 0.9 + idx * 1.7));
+    return Math.max(4, Math.min(19, base + delta));
+  };
   const [bottomTab, setBottomTab] = useState<"preview" | "help">(currentVenueId ? "preview" : "help");
   const [selectedAura, setSelectedAura] = useState<string | null>(null);
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -309,7 +320,7 @@ export function GlobalWorldMap({
         {(
           [
             ["public", "Public View"],
-            ["studios", "User Studios"],
+            ["studios", "My Room"],
             ["auras", "Auras"]
           ] as [NavTab, string][]
         ).map(([id, label]) => (
@@ -395,7 +406,7 @@ export function GlobalWorldMap({
             </div>
 
             <div className="sfn-list" role="list" aria-label="Public venues">
-              {VENUE_PINS.map((pin) => {
+              {VENUE_PINS.map((pin, pinIdx) => {
                 const v = VENUES.find((vv) => vv.id === pin.id)!;
                 const active = selectedVenue.id === pin.id && bottomTab === "preview";
                 const hovered = hoverId === pin.id;
@@ -417,6 +428,9 @@ export function GlobalWorldMap({
                       {v.name}
                       {here && <span className="sfn-here-tag">Here</span>}
                     </button>
+                    <span className="sfn-visitor-count" title="Live visitors in venue">
+                      {liveVisitorCount(v, pinIdx)}/20 Auras
+                    </span>
                     {onCopyVenueLink && (
                       <button
                         type="button"

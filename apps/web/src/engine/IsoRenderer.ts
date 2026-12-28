@@ -47,6 +47,8 @@ export interface RenderCharacter {
   moving: boolean;
   walkPhase: number;
   bubble?: string;
+  /** Upward-floating stacking speech bubbles (newest last). */
+  bubbles?: { id: string; text: string; age: number }[];
   action?: CharacterAction;
   actionTime?: number;
   beatPulse?: number;
@@ -75,6 +77,8 @@ export interface RenderOptions {
   /** Furniture currently being moved: drawn dimmed/lifted at its original spot while the ghost preview shows the destination. */
   movingFurnitureId?: string | null;
   targetMarker?: { x: number; y: number; t: number } | null;
+  /** Subtle isometric tile-hover highlight under the pointer. */
+  hoverTile?: { x: number; y: number } | null;
   highlightDesk?: boolean;
   /** Pointer is hovering the exit door / gate. */
   doorHover?: boolean;

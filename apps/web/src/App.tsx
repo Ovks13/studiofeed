@@ -22,6 +22,9 @@ import {
   DOWNVOTE_CUTOFF,
   Direction8,
   EXTRA_ROOM_SLOT_COST,
+  PENTHOUSE_UNLOCK_COST,
+  isTableSurfaceItem,
+  isTabletopPropItem,
   FLOOR_PATTERNS,
   FloorPatternId,
   PLAQUE_MILESTONES,
@@ -261,7 +264,9 @@ interface LiveTrack {
 }
 
 interface Bubble {
+  id: string;
   text: string;
+  createdAt: number;
   until: number;
 }
 
@@ -584,12 +589,16 @@ function StudioFeedWorld({
 
   // ------------- simulation refs (mutated by game loop)
   const player = useRef({ x: 6, y: 8, facing: "S" as Direction8, path: [] as { x: number; y: number }[], moving: false, walkPhase: 0, pendingDesk: false });
-  const npcs = useRef<(WorldNpc & { homeX: number; homeY: number; targetX: number; targetY: number; phase: number; bubbleUntil: number; bubbleText: string; waypoints?: { x: number; y: number }[] })[]>([]);
+  const npcs = useRef<(WorldNpc & { homeX: number; homeY: number; targetX: number; targetY: number; phase: number; bubbleUntil: number; bubbleText: string; bubbles?: Bubble[]; nextChatAt?: number; isInvitedFriend?: boolean; waypoints?: { x: number; y: number }[] })[]>([]);
   const layoutRef = useRef<SceneLayout>(buildVenueLayout(DEFAULT_VENUE_ID));
   const keys = useRef(new Set<string>());
   const joy = useRef({ x: 0, y: 0, active: false, id: -1 });
   const camera = useRef({ x: 6, y: 8 });
-  const bubbles = useRef<{ player?: Bubble }>({});
+  const bubbles = useRef<{ player: Bubble[] }>({ player: [] });
+  const hoverTileRef = useRef<{ x: number; y: number } | null>(null);
+  const [callFriendsOn, setCallFriendsOn] = useState(false);
+  const callFriendsRef = useRef(false);
+  callFriendsRef.current = callFriendsOn;
   const pulse = useRef(0);
   const target = useRef<{ x: number; y: number; t: number } | null>(null);
   const pointerDown = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
@@ -707,7 +716,7 @@ function StudioFeedWorld({
         const alt = [...layout.walkableTiles][i] ?? "8,8";
         [x, y] = alt.split(",").map(Number);
       }
-      return { ...n, x, y, homeX: n.homeX, homeY: n.homeY, targetX: x, targetY: y, phase: i * 1.7, bubbleUntil: 0, bubbleText: "" };
+      return { ...n, x, y, homeX: n.homeX, homeY: n.homeY, targetX: x, targetY: y, phase: i * 1.7, bubbleUntil: 0, bubbleText: "", bubbles: [], nextChatAt: performance.now() + 2500 + i * 2800 };
     });
     syncStageHud();
   }, []);
@@ -733,9 +742,43 @@ function StudioFeedWorld({
       }),
       travelVenue: (venueId: VenueId) => travel({ kind: "venue", venueId }, false),
       travelRoom: (roomId: string) => travel({ kind: "private", roomId }, false),
-      openWorldMap: () => {
-        setWorldTab("venues");
+      openWorldMap: (tab: "venues" | "rooms" = "venues") => {
+        setWorldTab(tab);
         setModal("world");
+      },
+      toggleCallFriends: (force?: boolean) => toggleCallFriends(force),
+      openPhoneTab: (app: "friends" | "catalogue" | "clothes" | "socials" | "feed" | "messenger") => {
+        setPhoneApp(app as typeof phoneApp);
+        setModal("phone");
+      },
+      triggerVenueChatter: () => {
+        const now = performance.now();
+        const lines = ["This venue goes crazy!", "Love these chunky lounge props!", "Dropping a +1 Like on this beat!", "Check out the retro arcade!"];
+        npcs.current.slice(0, 4).forEach((n, idx) => {
+          const line = lines[idx % lines.length];
+          n.bubbleText = line;
+          n.bubbleUntil = now + 8000;
+          n.bubbles = [{ id: uid("vb"), text: line, createdAt: now - idx * 400, until: now + 8000 }];
+        });
+        return true;
+      },
+      placeLoungeShowcase: () => {
+        const loc = locationRef.current;
+        if (loc.kind !== "private") return false;
+        const showcase = [
+          ...createStarterRoomFurniture(),
+          { instanceId: "demo-sofa", itemId: "couch-plush-modular", x: 1, y: 5, rotation: 0 as const },
+          { instanceId: "demo-table", itemId: "coffeetable-mid", x: 4, y: 5, rotation: 0 as const },
+          { instanceId: "demo-lava", itemId: "lamp-lava", x: 4, y: 5, rotation: 0 as const },
+          { instanceId: "demo-arcade", itemId: "arcade-retro", x: 8, y: 3, rotation: 0 as const },
+          { instanceId: "demo-vinyl", itemId: "vinyl-shelf", x: 1, y: 2, rotation: 0 as const },
+          { instanceId: "demo-cooler", itemId: "cooler-custom", x: 7, y: 6, rotation: 0 as const },
+          { instanceId: "demo-neon", itemId: "neon-music-art", x: 6, y: 0, rotation: 0 as const },
+          { instanceId: "demo-tile-1", itemId: "dance-tile-led", x: 5, y: 7, rotation: 0 as const },
+          { instanceId: "demo-tile-2", itemId: "dance-tile-led", x: 6, y: 7, rotation: 0 as const }
+        ];
+        updateRoom(loc.roomId, (r) => ({ ...r, furniture: showcase }));
+        return true;
       },
       openFirstNpcProfile: () => {
         const npc = npcs.current[0];
@@ -806,7 +849,8 @@ function StudioFeedWorld({
       playerActionRef.current = "idle";
       setPlayerAction("idle");
       camera.current = { x: sx, y: sy };
-      bubbles.current.player = undefined;
+      bubbles.current.player = [];
+      setCallFriendsOn(false);
       setPlacingItem(null);
       setSelectedFurn(null);
       setMovingFurn(null);
@@ -1303,6 +1347,22 @@ function StudioFeedWorld({
         }
       }
     }
+    // Table Small-Prop Stacking: small tabletop props (lava lamps, plants, mini speakers) can sit directly on top of coffee/side tables!
+    if (isTabletopPropItem(itemId)) {
+      const tableUnder = furn.find(
+        (f) =>
+          f.instanceId !== ignoreInstance &&
+          isTableSurfaceItem(f.itemId) &&
+          getFurnitureFootprintTiles(f.itemId, f.x, f.y, f.rotation).some((ft) => ft.x === x && ft.y === y)
+      );
+      if (tableUnder) {
+        const anotherTopProp = furn.some(
+          (f) => f.instanceId !== ignoreInstance && f.x === x && f.y === y && isTabletopPropItem(f.itemId)
+        );
+        return !anotherTopProp;
+      }
+    }
+
     // Collect all tiles occupied by other solid furniture
     const occupiedKeys = new Set<string>();
     for (const f of furn) {
@@ -1385,9 +1445,22 @@ function StudioFeedWorld({
       showToast("Can't move there.");
       return;
     }
+    const oldTableTiles = isTableSurfaceItem(f.itemId)
+      ? new Set(getFurnitureFootprintTiles(f.itemId, f.x, f.y, f.rotation).map((t) => tileKey(t.x, t.y)))
+      : null;
+    const dx = x - f.x;
+    const dy = y - f.y;
     updateRoom(loc.roomId, (r) => ({
       ...r,
-      furniture: r.furniture.map((ff) => (ff.instanceId === instanceId ? { ...ff, x, y, rotation: (rotation % 4) as 0 | 1 | 2 | 3 } : ff))
+      furniture: r.furniture.map((ff) => {
+        if (ff.instanceId === instanceId) {
+          return { ...ff, x, y, rotation: (rotation % 4) as 0 | 1 | 2 | 3 };
+        }
+        if (oldTableTiles && isTabletopPropItem(ff.itemId) && oldTableTiles.has(tileKey(ff.x, ff.y))) {
+          return { ...ff, x: ff.x + dx, y: ff.y + dy };
+        }
+        return ff;
+      })
     }));
     setMovingFurn(null);
     setSelectedFurn(null);
@@ -1723,6 +1796,14 @@ function StudioFeedWorld({
       setDoorTip(over ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : null);
       const overWall = !over && !pickMove?.characterId && !pickMove?.furnitureId && isEditableWallHit(e.clientX, e.clientY);
       canvasRef.current.style.cursor = over || overWall ? "pointer" : "";
+      if (!over && !overWall && !placingRef.current && !movingRef.current) {
+        const hg = screenToGrid(e.clientX, e.clientY);
+        const hx = Math.round(hg.x);
+        const hy = Math.round(hg.y);
+        hoverTileRef.current = layoutRef.current.walkableTiles.has(tileKey(hx, hy)) ? { x: hx, y: hy } : null;
+      } else {
+        hoverTileRef.current = null;
+      }
     }
     if (movingVenuePropRef.current) {
       const g = screenToGrid(e.clientX, e.clientY);
@@ -2022,7 +2103,10 @@ function StudioFeedWorld({
     chatTimestampsRef.current.push(nowMs);
     setChatInput("");
     const now = performance.now();
-    bubbles.current.player = { text, until: now + 5000 };
+    bubbles.current.player = [
+      ...bubbles.current.player.filter((b) => b.until > now).slice(-2),
+      { id: uid("pb"), text, createdAt: now, until: now + 5400 }
+    ];
     const me = saveRef.current.avatar.displayName || "You";
     const listeners = npcs.current.filter((n) => isWithinProximity(player.current.x, player.current.y, n.x, n.y));
     pushChat({ senderId: "me", senderName: me, text, heardByCount: listeners.length });
@@ -2047,8 +2131,13 @@ function StudioFeedWorld({
         if (blocked.includes(n.id) || blocked.includes(lowerName) || muted.includes(n.id) || muted.includes(lowerName) || vMuted.includes(n.id) || vMuted.includes(lowerName)) return;
         if (!isWithinProximity(player.current.x, player.current.y, n.x, n.y)) return;
         const reply = n.replies[Math.floor(Math.random() * n.replies.length)];
+        const rNow = performance.now();
         n.bubbleText = reply;
-        n.bubbleUntil = performance.now() + 4800;
+        n.bubbleUntil = rNow + 5200;
+        n.bubbles = [
+          ...(n.bubbles ?? []).filter((b) => b.until > rNow).slice(-2),
+          { id: uid("nb"), text: reply, createdAt: rNow, until: rNow + 5200 }
+        ];
         pushChat({ senderId: n.id, senderName: n.avatar.displayName, text: reply });
       }, 900 + i * 1100);
     });
@@ -2383,9 +2472,50 @@ function StudioFeedWorld({
           const loc = locationRef.current;
           const nowSec = now / 1000;
           const liveBeat = liveRef.current ? Math.min(1, 0.25 + pulse.current) : 0;
+          const activeRoomForChat = loc.kind === "private" ? findRoomById(loc.roomId, s) : null;
           const chars: RenderCharacter[] = [];
           for (const n of npcs.current) {
+            if (n.nextChatAt && now >= n.nextChatAt) {
+              n.nextChatAt = now + (n.isInvitedFriend ? 5200 + Math.random() * 3800 : 8500 + Math.random() * 7500);
+              let line = "";
+              if (n.isInvitedFriend && activeRoomForChat) {
+                const fIds = new Set(activeRoomForChat.furniture.map((f) => f.itemId));
+                const compliments: string[] = [
+                  "Obsessed with your studio setup!",
+                  "Cozy vibes in here, love the decor!",
+                  "This room layout is so clean!"
+                ];
+                if (fIds.has("lamp-lava")) compliments.push("That glowing lava lamp on the table is fire!");
+                if (fIds.has("arcade-retro")) compliments.push("No way, a retro arcade cabinet?! Let's play!");
+                if (fIds.has("vinyl-shelf")) compliments.push("That vinyl record shelf is such a vibe!");
+                if (fIds.has("cooler-custom")) compliments.push("Cold drinks in the cooler — best host ever!");
+                if (fIds.has("couch-plush-modular")) compliments.push("This plush modular sofa is SO comfy!");
+                if (fIds.has("dance-tile-led")) compliments.push("These light-up dance tiles go crazy!");
+                if (fIds.has("neon-music-art")) compliments.push("Loving that neon music-note wall art!");
+                line = compliments[Math.floor(Math.random() * compliments.length)];
+              } else if (loc.kind === "venue" && isWithinProximity(p.x, p.y, n.x, n.y)) {
+                const pool = n.replies.length > 0 ? n.replies : ["This venue goes crazy!", "Who's up next on stage?", "Love the chibi vibes!"];
+                line = pool[Math.floor(Math.random() * pool.length)];
+              } else if (loc.kind === "venue" && Math.hypot(p.x - n.x, p.y - n.y) <= 7.5 && Math.random() < 0.45) {
+                const ambient = liveRef.current
+                  ? ["This beat is fire!", "Turn it up!", "Dropping a +1 Like!"]
+                  : ["Love hanging out here!", "Check out the lounge props!", "Anyone dropping a 30s beat?"];
+                line = ambient[Math.floor(Math.random() * ambient.length)];
+              }
+              if (line) {
+                n.bubbleText = line;
+                n.bubbleUntil = now + 5200;
+                n.bubbles = [
+                  ...(n.bubbles ?? []).filter((b) => b.until > now).slice(-2),
+                  { id: uid("nb"), text: line, createdAt: now, until: now + 5200 }
+                ];
+              }
+            }
+
             const vb = voteBadgesRef.current.get(n.id);
+            const activeNpcBubbles = (n.bubbles ?? [])
+              .filter((b) => b.until > now)
+              .map((b) => ({ id: b.id, text: b.text, age: Math.max(0, (now - b.createdAt) / 1000) }));
             chars.push({
               id: n.id,
               x: n.x,
@@ -2393,16 +2523,19 @@ function StudioFeedWorld({
               facing: n.facing,
               avatar: n.avatar,
               isPlayer: false,
-              moving: false,
+              moving: Math.hypot(n.targetX - n.x, n.targetY - n.y) > 0.12,
               walkPhase: n.phase * 2,
               action: n.sitting ? "sit" : stagePerformerRef.current?.id === n.id || liveRef.current ? "dance" : "idle",
               actionTime: n.phase,
               beatPulse: liveBeat,
               bubble: n.bubbleUntil > now ? n.bubbleText : undefined,
+              bubbles: activeNpcBubbles,
               voteBadge: vb && vb.until > nowSec ? { kind: vb.kind, age: nowSec - vb.startedAt } : undefined
             });
           }
-          const pb = bubbles.current.player;
+          const pbList = bubbles.current.player
+            .filter((b) => b.until > now)
+            .map((b) => ({ id: b.id, text: b.text, age: Math.max(0, (now - b.createdAt) / 1000) }));
           const pe = playerEmoteRef.current;
           const pvb = voteBadgesRef.current.get("player");
           chars.push({
@@ -2417,7 +2550,8 @@ function StudioFeedWorld({
             action: playerActionRef.current,
             actionTime: Math.max(0, nowSec - actionStartRef.current),
             beatPulse: liveBeat,
-            bubble: pb && pb.until > now ? pb.text : undefined,
+            bubble: pbList.length > 0 ? pbList[pbList.length - 1].text : undefined,
+            bubbles: pbList,
             emote: pe && pe.until > nowSec ? { id: pe.id, age: nowSec - pe.startedAt } : undefined,
             voteBadge: pvb && pvb.until > nowSec ? { kind: pvb.kind, age: nowSec - pvb.startedAt } : undefined,
             isAtStudioPc: modalRef.current === "studio"
@@ -2449,7 +2583,7 @@ function StudioFeedWorld({
 
           const sceneOpts: RenderOptions = {
             layout: layoutRef.current,
-            scene: venue ? { type: "venue", venue } : { type: "private", accent: "#a855f7" },
+            scene: venue ? { type: "venue", venue } : { type: "private", accent: "#a855f7", shape: activeRoomObj?.shape },
             furniture,
             characters: chars,
             camera: camera.current,
@@ -2477,6 +2611,7 @@ function StudioFeedWorld({
                 : null,
             highlightDesk: nd,
             doorHover: doorHoverRef.current,
+            hoverTile: hoverTileRef.current,
             liveTrackTitle: liveRef.current?.track.title ?? (stagePerformerRef.current?.isNpc ? stagePerformerRef.current.trackTitle ?? null : null),
             stageQueueIds: stageQueueRef.current.map((e) => e.id),
             stagePerformerId: stagePerformerRef.current?.id ?? null,
@@ -2699,10 +2834,179 @@ function StudioFeedWorld({
   const [editingRoom, setEditingRoom] = useState<string | null>(null);
   const [guestPreview, setGuestPreview] = useState<{ roomId: string; passcode: string; asFriend: boolean; name: string } | null>(null);
 
+  const unlockPenthouseSuite = () => {
+    const s = saveRef.current;
+    if (s.penthouseUnlocked) {
+      const existing = s.rooms.find((r) => r.shape === "penthouse");
+      if (existing) {
+        travel({ kind: "private", roomId: existing.id });
+        return;
+      }
+    }
+    if (!isFounder && s.likes < PENTHOUSE_UNLOCK_COST) {
+      showToast(`Need ${PENTHOUSE_UNLOCK_COST} Likes to unlock the Penthouse Suite.`);
+      return;
+    }
+    const phRoom: PrivateRoom = {
+      id: uid("room"),
+      name: "Penthouse Suite",
+      shape: "penthouse",
+      access: { mode: "open", passcode: "", vipGuestList: [], capacityLimit: 24 },
+      furniture: createStarterRoomFurniture(),
+      style: { ...DEFAULT_ROOM_STYLE, wallColor: "#243452", floorColor: "#8b6844", floorPattern: "herringbone" },
+      ownerEmail: account.email,
+      ownerName: s.avatar.displayName,
+      createdAt: Date.now()
+    };
+    setSave((prev) => ({
+      ...prev,
+      likes: isFounder ? prev.likes : prev.likes - PENTHOUSE_UNLOCK_COST,
+      penthouseUnlocked: true,
+      roomSlots: Math.max(prev.roomSlots, prev.rooms.length + 1),
+      rooms: [...prev.rooms, phRoom]
+    }));
+    showToast("Penthouse Suite unlocked! Panoramic 12 × 12 loft ready.");
+    travel({ kind: "private", roomId: phRoom.id });
+  };
+
+  const toggleCallFriends = (forceState?: boolean) => {
+    const loc = locationRef.current;
+    if (loc.kind !== "private" || !canEditRoomRef.current) return;
+    const next = typeof forceState === "boolean" ? forceState : !callFriendsRef.current;
+    setCallFriendsOn(next);
+    if (!next) {
+      npcs.current = [];
+      showToast("Your friends headed out. Call them back anytime!");
+      return;
+    }
+    const room = findRoomById(loc.roomId, saveRef.current);
+    const walkList = [...layoutRef.current.walkableTiles].map((k) => {
+      const [x, y] = k.split(",").map(Number);
+      return { x, y };
+    });
+    const seats = listSeats();
+    const guestTemplates: { id: string; name: string; avatar: AvatarConfig; compliment: string }[] = [
+      {
+        id: "friend-guest-maya",
+        name: "Maya",
+        avatar: {
+          displayName: "Maya",
+          gender: "female",
+          skinTone: "#f0c29e",
+          bodySize: "slim",
+          headShape: "round",
+          faceStyle: "cheerful",
+          hairStyle: "space-buns",
+          hairColor: "#2d1f1a",
+          clothingId: "street-hoodie",
+          topStyle: "hoodie",
+          topColor: "#ec4899",
+          bottomStyle: "cargo",
+          bottomColor: "#334155",
+          shoeStyle: "sneakers",
+          shoeColor: "#f8fafc",
+          glasses: "round",
+          hat: "none",
+          jewelry: "none"
+        },
+        compliment: "Love the glowing lava lamp & cozy studio setup!"
+      },
+      {
+        id: "friend-guest-kai",
+        name: "Kai",
+        avatar: {
+          displayName: "Kai",
+          gender: "male",
+          skinTone: "#d89c72",
+          bodySize: "athletic",
+          headShape: "round",
+          faceStyle: "happy",
+          hairStyle: "textured-crop",
+          hairColor: "#1f1814",
+          clothingId: "street-hoodie",
+          topStyle: "bomber",
+          topColor: "#3b82f6",
+          bottomStyle: "baggy",
+          bottomColor: "#3b5578",
+          shoeStyle: "hightops",
+          shoeColor: "#fef08a",
+          glasses: "none",
+          hat: "backwards-snapback",
+          hatColor: "#ef4444",
+          jewelry: "gold-chain"
+        },
+        compliment: "This retro arcade cabinet & lounge vibe is fire!"
+      },
+      {
+        id: "friend-guest-nova",
+        name: "Nova",
+        avatar: {
+          displayName: "Nova",
+          gender: "female",
+          skinTone: "#8d5b3e",
+          bodySize: "slim",
+          headShape: "round",
+          faceStyle: "wink",
+          hairStyle: "high-ponytail",
+          hairColor: "#3d261a",
+          clothingId: "street-hoodie",
+          topStyle: "puffer",
+          topColor: "#14b8a6",
+          bottomStyle: "skirt",
+          bottomColor: "#594854",
+          shoeStyle: "platform",
+          shoeColor: "#1e293b",
+          glasses: "none",
+          hat: "beanie",
+          hatColor: "#f59e0b",
+          jewelry: "none"
+        },
+        compliment: "Obsessed with the decor in here! So comfy!"
+      }
+    ];
+    const now = performance.now();
+    const spawned = guestTemplates.map((g, idx) => {
+      const seat = seats[idx];
+      const spot = seat
+        ? { x: seat.x, y: seat.y, sitting: true, facing: seat.facing }
+        : (() => {
+            const w = walkList[Math.min(walkList.length - 1, Math.floor((idx + 1) * walkList.length * 0.28))] ?? { x: 4, y: 5 };
+            return { x: w.x, y: w.y, sitting: false, facing: "S" as Direction8 };
+          })();
+      const hasLava = room?.furniture.some((f) => f.itemId === "lamp-lava");
+      const firstLine = idx === 0 && hasLava ? "Love the lava lamp stacked on the table!" : g.compliment;
+      return {
+        id: g.id,
+        x: spot.x,
+        y: spot.y,
+        homeX: spot.x,
+        homeY: spot.y,
+        targetX: spot.x,
+        targetY: spot.y,
+        facing: spot.facing,
+        avatar: g.avatar,
+        sitting: spot.sitting,
+        replies: [firstLine, "This room is such a vibe!", "Let's jam on the beats!"],
+        phase: idx * 2.1,
+        bubbleText: firstLine,
+        bubbleUntil: now + 6200,
+        bubbles: [{ id: uid("fb"), text: firstLine, createdAt: now, until: now + 6200 }],
+        nextChatAt: now + 4500 + idx * 2400,
+        isInvitedFriend: true
+      };
+    });
+    npcs.current = spawned;
+    showToast("Called 3 friends over to visit your studio!");
+  };
+
   const createRoom = () => {
     const s = saveRef.current;
     if (s.rooms.length >= s.roomSlots) {
       showToast("Room limit reached (" + s.roomSlots + "). Buy an extra slot with Likes.");
+      return;
+    }
+    if (newRoomShape === "penthouse" && !s.penthouseUnlocked && !isFounder) {
+      showToast(`Unlock the Penthouse Suite for ${PENTHOUSE_UNLOCK_COST} Likes first!`);
       return;
     }
     const shape = ROOM_SHAPES.find((r) => r.id === newRoomShape)!;
@@ -2822,18 +3126,36 @@ function StudioFeedWorld({
     if (!currentRoom || !selectedFurniture || !canEditCurrentRoom) return;
     const itemId = selectedFurniture.itemId;
     const savedColor = sanitizeHexColor(selectedFurniture.customColor);
-    updateRoom(currentRoom.id, (r) => ({ ...r, furniture: r.furniture.filter((f) => f.instanceId !== selectedFurniture.instanceId) }));
+    const stackedIds = new Set<string>();
+    const stackedItemIds: string[] = [];
+    if (isTableSurfaceItem(itemId)) {
+      const tKeys = new Set(
+        getFurnitureFootprintTiles(itemId, selectedFurniture.x, selectedFurniture.y, selectedFurniture.rotation).map((t) => tileKey(t.x, t.y))
+      );
+      for (const ff of currentRoom.furniture) {
+        if (ff.instanceId !== selectedFurniture.instanceId && isTabletopPropItem(ff.itemId) && tKeys.has(tileKey(ff.x, ff.y))) {
+          stackedIds.add(ff.instanceId);
+          stackedItemIds.push(ff.itemId);
+        }
+      }
+    }
+    updateRoom(currentRoom.id, (r) => ({
+      ...r,
+      furniture: r.furniture.filter((f) => f.instanceId !== selectedFurniture.instanceId && !stackedIds.has(f.instanceId))
+    }));
     setSave((s) => {
       const nextColors = savedColor ? { ...(s.backpackColors ?? {}), [itemId]: savedColor } : s.backpackColors;
+      const bp = { ...s.backpack, [itemId]: (s.backpack[itemId] ?? 0) + 1 };
+      for (const sid of stackedItemIds) bp[sid] = (bp[sid] ?? 0) + 1;
       return {
         ...s,
-        backpack: { ...s.backpack, [itemId]: (s.backpack[itemId] ?? 0) + 1 },
+        backpack: bp,
         ...(nextColors ? { backpackColors: nextColors } : {})
       };
     });
     setSelectedFurn(null);
     setFurnColorOpen(false);
-    showToast("Picked up into Backpack.");
+    showToast(stackedItemIds.length > 0 ? "Picked up table & stacked prop(s) into Backpack." : "Picked up into Backpack.");
   };
 
   // ------------- Founder-exclusive public venue furniture actions
@@ -3607,13 +3929,23 @@ function StudioFeedWorld({
               {backpackCount > 0 && <span className="nav-badge">{backpackCount}</span>}
             </button>
             {isInOwnPrivateRoom && (
-              <button
-                className={"nav-btn" + (modal === "closet" ? " active" : "") + (wtTarget === "closet" ? " wt-highlight" : "")}
-                onClick={() => setModal(modal === "closet" ? null : "closet")}
-                data-testid="nav-closet-btn"
-              >
-                <ClosetHangerIcon size={18} /> Closet
-              </button>
+              <>
+                <button
+                  className={"nav-btn" + (callFriendsOn ? " active" : "")}
+                  onClick={() => toggleCallFriends()}
+                  data-testid="nav-call-friends-btn"
+                  title="Invite AI friends to visit, sit on your furniture, and compliment your decor"
+                >
+                  <Users size={18} /> {callFriendsOn ? "Friends Here" : "Call Friends"}
+                </button>
+                <button
+                  className={"nav-btn" + (modal === "closet" ? " active" : "") + (wtTarget === "closet" ? " wt-highlight" : "")}
+                  onClick={() => setModal(modal === "closet" ? null : "closet")}
+                  data-testid="nav-closet-btn"
+                >
+                  <ClosetHangerIcon size={18} /> Closet
+                </button>
+              </>
             )}
             <button className={"nav-btn" + (modal === "help" ? " active" : "")} onClick={() => setModal(modal === "help" ? null : "help")}>
               <HelpCircle size={18} /> Help
@@ -4143,6 +4475,26 @@ function StudioFeedWorld({
                     </div>
                   );
                 })}
+              </div>
+
+              <div className="card-box penthouse-unlock-card" style={{ marginTop: 12 }}>
+                <div className="row-between">
+                  <div>
+                    <div className="card-title">Penthouse Suite · 12 × 12 Panoramic</div>
+                    <div className="muted small">
+                      {save.penthouseUnlocked || isFounder
+                        ? "Unlocked! Panoramic floor-to-ceiling skyline windows & luxury extra floor space."
+                        : `Luxury 12 × 12 skyline loft with panoramic windows & extra floor space.`}
+                    </div>
+                  </div>
+                  <button className="btn-primary" onClick={unlockPenthouseSuite} data-testid="unlock-penthouse-btn">
+                    {save.penthouseUnlocked || isFounder ? (
+                      <>Enter Penthouse</>
+                    ) : (
+                      <>Unlock · <Heart size={13} /> {PENTHOUSE_UNLOCK_COST} Likes</>
+                    )}
+                  </button>
+                </div>
               </div>
 
               <h4 className="section-title" style={{ marginTop: 14 }}>Visit a Friend's Private Room</h4>
@@ -4894,6 +5246,7 @@ function ShapePreview({ shape }: { shape: RoomShapeId }) {
   const cells: [number, number][] = [];
   if (shape === "square") for (let x = 0; x < 10; x++) for (let y = 0; y < 10; y++) cells.push([x, y]);
   else if (shape === "medium-rect") for (let x = 0; x < 15; x++) for (let y = 0; y < 10; y++) cells.push([x, y]);
+  else if (shape === "penthouse") for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) cells.push([x, y]);
   else {
     for (let x = 0; x < 15; x++) for (let y = 0; y < 7; y++) cells.push([x, y]);
     for (let x = 0; x < 7; x++) for (let y = 7; y < 15; y++) cells.push([x, y]);

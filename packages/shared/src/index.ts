@@ -4,6 +4,7 @@ export const TRACK_MAX_SECONDS = 30;
 export const DOWNVOTE_CUTOFF = 10; // More than 10 downvotes (>10) ends track immediately
 export const DEFAULT_ROOM_LIMIT = 2;
 export const EXTRA_ROOM_SLOT_COST = 40;
+export const PENTHOUSE_UNLOCK_COST = 500;
 export const STARTER_LIKES = 100;
 export const FOUNDER_STARTER_LIKES = 1_000_000;
 export const FOUNDER_EARNED_LIKES = 10_000_000;
@@ -323,7 +324,7 @@ export function resolveVenueId(id: string | null | undefined): VenueId {
   return DEFAULT_VENUE_ID;
 }
 
-export type RoomShapeId = 'square' | 'medium-rect' | 'large-v';
+export type RoomShapeId = 'square' | 'medium-rect' | 'large-v' | 'penthouse';
 
 export interface RoomShapeInfo {
   id: RoomShapeId;
@@ -352,8 +353,15 @@ export const ROOM_SHAPES: RoomShapeInfo[] = [
     id: 'large-v',
     name: 'Large V-Shape',
     dimensionsLabel: 'Two Connected Wings (V-Shape)',
-    description: 'Architectural dual-wing V-shaped penthouse with two connected halls.',
+    description: 'Architectural dual-wing V-shaped studio with two connected halls.',
     tileCount: 175
+  },
+  {
+    id: 'penthouse',
+    name: 'Penthouse Suite',
+    dimensionsLabel: '12 × 12 Panoramic',
+    description: 'Luxury 12 × 12 skyline loft with panoramic floor-to-ceiling windows and extra floor space (500 Likes unlock).',
+    tileCount: 144
   }
 ];
 
@@ -503,7 +511,12 @@ export type FurnitureCategory =
   | 'plant'
   | 'stool'
   | 'side-table'
-  | 'coffee-table';
+  | 'coffee-table'
+  | 'arcade'
+  | 'cooler'
+  | 'vinyl-shelf'
+  | 'neon-art'
+  | 'dance-tile';
 
 export interface FurnitureItem {
   id: string;
@@ -517,6 +530,7 @@ export interface FurnitureItem {
   isWallMount?: boolean;  // posters sit cleanly along walls or edges
   isSittable?: boolean;   // chairs & couches can be sat on
   seatCapacity?: number;  // 1 for chairs/stools, 2-3 for sofas/booths
+  isTabletopProp?: boolean; // small props that can stack on top of coffee & side tables
   description: string;
 }
 
@@ -609,7 +623,16 @@ export const FURNITURE_CATALOG: FurnitureItem[] = [
   { id: 'plant-string-pearls', name: 'String of Pearls', style: 'retro', category: 'plant', priceLikes: 10, primaryColor: '#f6e4d0', accentColor: '#72b858', description: 'Trailing beaded string-of-pearls draping over a cream bulb pot.' },
   { id: 'plant-tulips-pot', name: 'Blooming Tulips Pot', style: 'retro', category: 'plant', priceLikes: 9, primaryColor: '#e8a87c', accentColor: '#fb7185', description: 'Cheerful coral and blush tulips blooming in a glazed peach pot.' },
   { id: 'plant-daisy-planter', name: 'Sunny Daisy Planter', style: 'mid-century', category: 'plant', priceLikes: 8, primaryColor: '#b7dfd1', accentColor: '#fffbeb', description: 'Crisp white daisies with golden centers in a pastel sage ceramic pot.' },
-  { id: 'plant-coral-blossom', name: 'Coral Blossom Pot', style: 'modern', category: 'plant', priceLikes: 10, primaryColor: '#f4d9c6', accentColor: '#fb923c', description: 'Clusters of five-petal coral blossoms in a blush terracotta pot.' }
+  { id: 'plant-coral-blossom', name: 'Coral Blossom Pot', style: 'modern', category: 'plant', priceLikes: 10, primaryColor: '#f4d9c6', accentColor: '#fb923c', isTabletopProp: true, description: 'Clusters of five-petal coral blossoms in a blush terracotta pot. Stackable on tables.' },
+
+  // Retro-Modern Chibi Diorama Lounge Props
+  { id: 'couch-plush-modular', name: 'Plush Modular Lounge Sofa', style: 'modern', category: 'couch', priceLikes: 28, primaryColor: '#e05a6d', accentColor: '#fde68a', isSittable: true, seatCapacity: 3, description: 'Chunky oversized marshmallow modular lounge sofa with glossy piping (3 seats).' },
+  { id: 'arcade-retro', name: 'Glowing Retro Arcade Cabinet', style: 'retro', category: 'arcade', priceLikes: 32, primaryColor: '#6366f1', accentColor: '#22d3ee', description: 'Chunky retro arcade machine with animated glowing screen, joystick & marquee.' },
+  { id: 'cooler-custom', name: 'Customizable Drink Cooler', style: 'retro', category: 'cooler', priceLikes: 18, primaryColor: '#14b8a6', accentColor: '#fef08a', description: 'Chibi lounge drink cooler stocked with chilled cans & customizable color shell.' },
+  { id: 'lamp-lava', name: 'Glowing Lava Lamp', style: 'retro', category: 'lamp', priceLikes: 14, primaryColor: '#f43f5e', accentColor: '#fbbf24', isTabletopProp: true, description: 'Animated glowing lava lamp with floating wax blobs. Stackable on tables!' },
+  { id: 'vinyl-shelf', name: 'Vinyl Record Shelf', style: 'mid-century', category: 'vinyl-shelf', priceLikes: 22, primaryColor: '#92400e', accentColor: '#f59e0b', description: 'Chunky walnut record shelf packed with colorful vinyl sleeves and a top deck.' },
+  { id: 'neon-music-art', name: 'Neon Music-Note & EQ Wall Art', style: 'modern', category: 'neon-art', priceLikes: 20, primaryColor: '#ec4899', accentColor: '#22d3ee', isWallMount: true, description: 'Chunky dark-outlined wall plaque with glowing neon music note & pulsing equalizer bars.' },
+  { id: 'dance-tile-led', name: 'Light-Up Pulsing Dance Tile', style: 'modern', category: 'dance-tile', priceLikes: 12, primaryColor: '#a855f7', accentColor: '#38bdf8', isFloorDecal: true, description: 'Walkable isometric LED dance floor tile that pulses in sync with the music beat.' }
 ];
 
 export type BodySize = 'slim' | 'athletic' | 'curvy' | 'broad';
@@ -671,10 +694,7 @@ export type TopStyle =
   | 'rugby'
   | 'windbreaker'
   | 'jersey'
-  | 'graphic-tee'
-  | 'bear-hoodie'
-  | 'cat-hoodie'
-  | 'frog-hoodie';
+  | 'graphic-tee';
 
 export type BottomStyle =
   | 'jeans'
@@ -1086,10 +1106,7 @@ export const TOP_CATALOG: ClothingPieceOption<TopStyle>[] = [
   { id: 'linen', name: 'Open Resort Shirt', gender: 'unisex', defaultColor: '#3b7a8c', priceLikes: 40, styleTag: 'Riviera' },
   { id: 'moto', name: 'Moto Jacket', gender: 'unisex', defaultColor: '#24252a', priceLikes: 65, styleTag: 'Stage Edge' },
   { id: 'blazer', name: 'Tailored Blazer', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 85, styleTag: 'VIP Lounge' },
-  { id: 'tech', name: 'Tech Pullover', gender: 'unisex', defaultColor: '#1c212b', priceLikes: 95, styleTag: 'Underground' },
-  { id: 'bear-hoodie', name: 'Bear Onesie Hoodie', gender: 'unisex', defaultColor: '#eb6a58', priceLikes: 55, styleTag: 'Animal Onesie' },
-  { id: 'cat-hoodie', name: 'Cat-Ear Hoodie', gender: 'unisex', defaultColor: '#f5adc3', priceLikes: 55, styleTag: 'Animal Onesie' },
-  { id: 'frog-hoodie', name: 'Frog Onesie Hoodie', gender: 'unisex', defaultColor: '#3bb0a8', priceLikes: 55, styleTag: 'Animal Onesie' }
+  { id: 'tech', name: 'Tech Pullover', gender: 'unisex', defaultColor: '#1c212b', priceLikes: 95, styleTag: 'Underground' }
 ];
 
 export const BOTTOM_CATALOG: ClothingPieceOption<BottomStyle>[] = [
@@ -1293,10 +1310,14 @@ export interface ResolvedOutfit {
   accentColor: string;
 }
 
+const REMOVED_TOP_STYLES = new Set<string>(['bear-hoodie', 'cat-hoodie', 'frog-hoodie']);
+
 export function resolveAvatarOutfit(avatar: AvatarConfig): ResolvedOutfit {
   const preset = CLOTHING_CATALOG.find((c) => c.id === avatar.clothingId) ?? CLOTHING_CATALOG[0];
+  const rawTop = avatar.topStyle ?? preset.topStyle ?? 'hoodie';
+  const topStyle: TopStyle = REMOVED_TOP_STYLES.has(rawTop as string) ? 'hoodie' : rawTop;
   return {
-    topStyle: avatar.topStyle ?? preset.topStyle ?? 'hoodie',
+    topStyle,
     topColor: avatar.topColor || preset.topColor,
     bottomStyle: avatar.bottomStyle ?? preset.bottomStyle ?? 'joggers',
     bottomColor: avatar.bottomColor || preset.bottomColor,
@@ -1501,6 +1522,43 @@ export function getFurnitureCenterOffset(itemId: string, rotation: number): { dx
   if (getFurnitureFootprintSize(itemId) === 1) return { dx: 0, dy: 0 };
   const rot = ((Math.round(rotation) % 4) + 4) % 4;
   return rot === 1 || rot === 3 ? { dx: 0, dy: 0.5 } : { dx: 0.5, dy: 0 };
+}
+
+const TABLE_SURFACE_CATEGORIES = new Set<FurnitureCategory>(["coffee-table", "side-table"]);
+const TABLETOP_PROP_IDS = new Set<string>([
+  "lamp-lava",
+  "lamp-cube",
+  "lamp-studio-desk",
+  "monitor-speakers",
+  "cd-stack-blank",
+  "plant-monstera-pot",
+  "plant-trailing-ivy",
+  "plant-aloe-succulent",
+  "plant-string-pearls",
+  "plant-tulips-pot",
+  "plant-daisy-planter",
+  "plant-coral-blossom"
+]);
+
+/** True if this furniture item is a coffee table or side table that can hold small tabletop props. */
+export function isTableSurfaceItem(itemId: string): boolean {
+  const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
+  return Boolean(item && TABLE_SURFACE_CATEGORIES.has(item.category));
+}
+
+/** True if this small prop can be stacked directly on top of a coffee table or side table. */
+export function isTabletopPropItem(itemId: string): boolean {
+  if (TABLETOP_PROP_IDS.has(itemId)) return true;
+  const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
+  return Boolean(item?.isTabletopProp);
+}
+
+/** Surface height (in Three.js world units) for stacking tabletop props on a given table item. */
+export function getTableSurfaceHeight(tableItemId: string): number {
+  const item = FURNITURE_CATALOG.find((f) => f.id === tableItemId);
+  if (!item) return 0.56;
+  if (item.category === "side-table") return 0.56;
+  return 0.34;
 }
 
 export function createStarterRoomFurniture(): PlacedFurniture[] {

@@ -16,6 +16,23 @@ export interface FurnitureCollection {
  */
 export const FURNITURE_COLLECTIONS: FurnitureCollection[] = [
   {
+    id: "chibi-lounge-props",
+    title: "RETRO-MODERN LOUNGE PROPS",
+    tabLabel: "Lounge Props",
+    blurb:
+      "Chunky cel-shaded lounge favorites: plush modular sofa, glowing retro arcade cabinet, customizable drink cooler, stackable lava lamp, vinyl record shelf, neon music-note wall art, and beat-synced light-up dance tiles.",
+    accent: "#ec4899",
+    itemIds: [
+      "couch-plush-modular",
+      "arcade-retro",
+      "cooler-custom",
+      "lamp-lava",
+      "vinyl-shelf",
+      "neon-music-art",
+      "dance-tile-led"
+    ]
+  },
+  {
     id: "studio-essentials",
     title: "STUDIO ESSENTIALS",
     blurb:

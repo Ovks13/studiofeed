@@ -19,22 +19,9 @@ const ACCENT_FILES = new Set<string>([
   "hair/high-ponytail-back-back-accent.png",
   "hair/high-ponytail-front-back-accent.png",
   "hair/high-ponytail-sit-front-back-accent.png",
-  "tops/bear-hoodie-front-accent.png",
-  "tops/bear-hoodie-hood-front-accent.png",
-  "tops/bear-hoodie-hood-sit-front-accent.png",
-  "tops/bear-hoodie-sit-front-accent.png",
   "tops/bomber-back-accent.png",
   "tops/bomber-front-accent.png",
   "tops/bomber-sit-front-accent.png",
-  "tops/cat-hoodie-front-accent.png",
-  "tops/cat-hoodie-hood-front-accent.png",
-  "tops/cat-hoodie-hood-sit-front-accent.png",
-  "tops/cat-hoodie-sit-front-accent.png",
-  "tops/frog-hoodie-back-accent.png",
-  "tops/frog-hoodie-front-accent.png",
-  "tops/frog-hoodie-hood-front-accent.png",
-  "tops/frog-hoodie-hood-sit-front-accent.png",
-  "tops/frog-hoodie-sit-front-accent.png",
   "tops/hoodie-front-accent.png",
   "tops/hoodie-sit-front-accent.png",
   "tops/overshirt-front-accent.png",
@@ -149,15 +136,21 @@ const FACE_ALIAS: Record<string, string> = {
   dreamy: "sleepy"
 };
 
+const LAYERED_BG_TOPS = new Set([
+  "hoodie", "zip-hoodie", "puffer", "bomber", "overshirt",
+  "buttondown", "sweater", "rugby", "turtleneck"
+]);
+
 const VALID_TOPS = new Set([
   "bomber", "buttondown", "cropped", "hoodie", "puffer",
   "rugby", "sweater", "tee", "turtleneck", "zip-hoodie",
-  "overshirt", "bear-hoodie", "cat-hoodie", "frog-hoodie"
+  "overshirt"
 ]);
 
-const ANIMAL_HOODIE_TOPS = new Set(["bear-hoodie", "cat-hoodie", "frog-hoodie"]);
-
 const TOP_ALIAS: Record<string, string> = {
+  "bear-hoodie": "hoodie",
+  "cat-hoodie": "hoodie",
+  "frog-hoodie": "hoodie",
   "graphic-tee": "tee",
   jersey: "tee",
   tank: "tee",
@@ -463,8 +456,7 @@ export function drawPaperdollAura(
   // Ponytail & bun styles bake the tail / bun domes into the "-back" hair layer, which pokes out
   // past every hat (side tail, top buns). While any hat is worn, swap that back layer for a clean
   // tucked hair cap (medium-flow) and keep the style's own front bangs / face-framing locks.
-  const isAnimalHoodie = ANIMAL_HOODIE_TOPS.has(topId);
-  const backHairId = (hatId || isAnimalHoodie) && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId) ? HAT_TUCKED_BACK_HAIR : hairId;
+  const backHairId = hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId) ? HAT_TUCKED_BACK_HAIR : hairId;
   const accessories = mapJewelryIds(avatar.jewelry);
   const torsoOverAcc = accessories.filter((a) => !HEAD_OVER_ACCESSORIES.has(a));
   const headOverAcc = accessories.filter((a) => HEAD_OVER_ACCESSORIES.has(a));
@@ -476,6 +468,10 @@ export function drawPaperdollAura(
     // Standing: shoes -> bottoms -> tops (so baggy & cargo pants genuinely drape OVER the tops of the shoes!).
     // Sitting: bottoms -> shoes (forward-facing plush shoe soles sit IN FRONT of the splayed legs!) -> tops.
     if (backHairId) pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor);
+    // Background clothing depth layer (rear hood cowl, jacket collar & inner back hem behind torso/head)
+    if (LAYERED_BG_TOPS.has(topId)) {
+      pushTintablePiece(steps, "tops", `${topId}-bg-${view}`, topColor);
+    }
     pushTintablePiece(steps, "body", `torso-${lowerView}`, skin);
     if (isSitting) {
       pushTintablePiece(steps, "bottoms", `${bottomId}-${lowerView}`, bottomColor);
@@ -485,6 +481,8 @@ export function drawPaperdollAura(
       pushTintablePiece(steps, "bottoms", `${bottomId}-${lowerView}`, bottomColor);
     }
     pushTintablePiece(steps, "tops", `${topId}-${view}`, topColor);
+    // Visible skin-tinted chibi hands peeking crisply out of sleeve cuffs (behind wrist accessories)
+    pushTintablePiece(steps, "body", `hands-${lowerView}`, skin);
     for (const acc of torsoOverAcc) {
       if (acc === "crossbody-bag") {
         pushTintablePiece(steps, "accessories", `crossbody-bag-${view}`, "#8a5a3b");
@@ -496,9 +494,7 @@ export function drawPaperdollAura(
     steps.push({ relPath: `faces/${faceId}-${view}.png` });
     if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
     if (glassesId) steps.push({ relPath: `glasses/${glassesId}-${view}-ink.png` });
-    if (isAnimalHoodie) {
-      pushTintablePiece(steps, "tops", `${topId}-hood-${view}`, topColor);
-    } else if (hatId) {
+    if (hatId) {
       pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
     }
     for (const acc of headOverAcc) {
@@ -511,6 +507,7 @@ export function drawPaperdollAura(
     pushTintablePiece(steps, "shoes", `${shoeId}-${view}`, shoeColor);
     pushTintablePiece(steps, "bottoms", `${bottomId}-${view}`, bottomColor);
     pushTintablePiece(steps, "tops", `${topId}-${view}`, topColor);
+    pushTintablePiece(steps, "body", `hands-${view}`, skin);
     for (const acc of torsoOverAcc) {
       if (acc === "crossbody-bag") {
         pushTintablePiece(steps, "accessories", `crossbody-bag-${view}`, "#8a5a3b");
@@ -523,9 +520,7 @@ export function drawPaperdollAura(
       pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor);
       pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
     }
-    if (isAnimalHoodie) {
-      pushTintablePiece(steps, "tops", `${topId}-hood-${view}`, topColor);
-    } else if (hatId) {
+    if (hatId) {
       pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
     }
   }
