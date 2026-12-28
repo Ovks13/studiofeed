@@ -29,15 +29,11 @@ function canonicalStyle(style: HairStyle): string {
 
 /** Create a rich 4-stop cel-shaded vertical hair gradient (luminous crown -> vibrant mid -> shaded body -> deep tips). */
 function hairGradient(ctx: CanvasRenderingContext2D, color: string, topY: number, botY: number): CanvasGradient {
-  const lum = luminance(color);
+  // Clean, rich, mostly flat cel fill with a subtle warm shadow toward the lower edge
   const g = ctx.createLinearGradient(0, topY, 0, botY);
-  const topTint = lum < 0.16 ? 0.24 : 0.16;
-  const midShade = lum < 0.16 ? -0.10 : -0.07;
-  const botShade = lum < 0.16 ? -0.28 : -0.24;
-  g.addColorStop(0, shade(color, topTint));
-  g.addColorStop(0.36, color);
-  g.addColorStop(0.72, shade(color, midShade));
-  g.addColorStop(1, shade(color, botShade));
+  g.addColorStop(0, shade(color, 0.04));
+  g.addColorStop(0.55, color);
+  g.addColorStop(1, shade(color, -0.12));
   return g;
 }
 
@@ -74,8 +70,8 @@ function fillAndOutlineHair(
   const shGrad = ctx.createLinearGradient(hx - rx * 0.9, topY, hx + rx * 1.15, botY);
   shGrad.addColorStop(0, "rgba(0,0,0,0)");
   shGrad.addColorStop(0.54, "rgba(0,0,0,0)");
-  shGrad.addColorStop(0.80, rgba(shade(color, -0.42), 0.28));
-  shGrad.addColorStop(1, rgba(shade(color, -0.56), 0.48));
+  shGrad.addColorStop(0.80, rgba(shade(color, -0.42), 0.18));
+  shGrad.addColorStop(1, rgba(shade(color, -0.56), 0.32));
   ctx.fillStyle = shGrad;
   ctx.fillRect(hx - rx * 2.6, topY - 24, rx * 5.2, botY - topY + 70);
 
@@ -85,39 +81,20 @@ function fillAndOutlineHair(
   ctx.ellipse(hx + rx * 0.12, botY + ry * 0.12, rx * 1.35, Math.max(12, (botY - topY) * 0.24), 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Soft cozy crown speckles (subtle warm lighter-brown dabs like the approved preview) instead of grey gloss bands
   if (withHighlight) {
-    // Crisp illustrated cel-shaded highlight ribbon arcing across the crown!
     const lum = luminance(color);
-    const hlAlpha = lum < 0.18 ? 0.30 : lum > 0.75 ? 0.44 : 0.36;
-    const hlColor = rgba(shade(color, 0.78), hlAlpha);
-    ctx.strokeStyle = hlColor;
-    ctx.lineCap = "round";
-
-    // Left glossy curved ribbon
-    ctx.lineWidth = Math.max(3.5, ry * 0.13);
-    ctx.beginPath();
-    ctx.moveTo(hx - rx * 0.72, hy - ry * 0.46);
-    ctx.quadraticCurveTo(hx - rx * 0.38, hy - ry * 0.72, hx - rx * 0.08, hy - ry * 0.56);
-    ctx.stroke();
-
-    // Right glossy curved ribbon
-    ctx.lineWidth = Math.max(3.0, ry * 0.11);
-    ctx.beginPath();
-    ctx.moveTo(hx + rx * 0.12, hy - ry * 0.58);
-    ctx.quadraticCurveTo(hx + rx * 0.42, hy - ry * 0.70, hx + rx * 0.68, hy - ry * 0.46);
-    ctx.stroke();
-
-    // Crisp bright specular accent glint along upper crown arc
-    ctx.strokeStyle = rgba("#ffffff", lum < 0.18 ? 0.18 : 0.30);
-    ctx.lineWidth = Math.max(1.8, ry * 0.055);
-    ctx.beginPath();
-    ctx.moveTo(hx - rx * 0.56, hy - ry * 0.56);
-    ctx.quadraticCurveTo(hx - rx * 0.36, hy - ry * 0.69, hx - rx * 0.18, hy - ry * 0.60);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(hx + rx * 0.24, hy - ry * 0.62);
-    ctx.quadraticCurveTo(hx + rx * 0.42, hy - ry * 0.68, hx + rx * 0.56, hy - ry * 0.55);
-    ctx.stroke();
+    ctx.fillStyle = rgba(shade(color, lum < 0.18 ? 0.42 : 0.30), lum < 0.18 ? 0.34 : 0.30);
+    const spots: Array<[number, number, number, number, number]> = [
+      [-0.50, -0.70, 0.085, 0.060, -0.5],
+      [-0.34, -0.80, 0.050, 0.038, -0.4],
+      [0.46, -0.74, 0.070, 0.050, 0.5],
+    ];
+    for (const [ox, oy, srx, sry, rot] of spots) {
+      ctx.beginPath();
+      ctx.ellipse(hx + rx * ox, hy + ry * oy, Math.max(1.6, rx * srx), Math.max(1.2, ry * sry), rot, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   ctx.restore();
@@ -142,7 +119,7 @@ function drawStrandHints(
 ) {
   ctx.save();
   ctx.lineCap = "round";
-  if (withSheen) {
+  if (false && withSheen) {
     const lum = luminance(color);
     ctx.strokeStyle = rgba(shade(color, 0.55), lum < 0.18 ? 0.20 : 0.28);
     ctx.lineWidth = width * 0.85;
@@ -194,11 +171,7 @@ function drawCoilClusters(
     ctx.arc(x, y, r, a - 0.8, a + 1.5);
     ctx.stroke();
 
-    ctx.strokeStyle = hiCol;
-    ctx.lineWidth = strokeW * 0.45;
-    ctx.beginPath();
-    ctx.arc(x - 1.2, y - 1.2, r * 0.68, a + Math.PI - 0.6, a + Math.PI + 1.0);
-    ctx.stroke();
+    void hiCol;
   }
   ctx.restore();
 }
@@ -487,13 +460,15 @@ export function drawIllustratedHairBack(ctx: CanvasRenderingContext2D, spec: Hai
   if (st === "blunt-bob") {
     if (!isBack) {
       const shift = isSide ? -rx * 0.18 : view === "threeQuarter" ? -rx * 0.1 : 0;
-      const w = isSide ? rx * 0.95 : rx * 1.18;
+      const w = isSide ? rx * 0.95 : rx * 1.0;
       const build = () => {
         ctx.beginPath();
         ctx.moveTo(hx - w + shift, hy - ry * 0.2);
-        ctx.quadraticCurveTo(hx - w * 1.06 + shift, hy + ry * 0.65, hx - w * 0.94 + shift, hy + ry * 1.12);
-        ctx.lineTo(hx + w * 0.94 + shift, hy + ry * 1.12);
-        ctx.quadraticCurveTo(hx + w * 1.06 + shift, hy + ry * 0.65, hx + w + shift, hy - ry * 0.2);
+        ctx.quadraticCurveTo(hx - w * 1.06 + shift, hy + ry * 0.62, hx - w * 0.98 + shift, hy + ry * 1.00);
+        ctx.quadraticCurveTo(hx - w * 0.94 + shift, hy + ry * 1.16, hx - w * 0.74 + shift, hy + ry * 1.14);
+        ctx.quadraticCurveTo(hx + shift, hy + ry * 1.20, hx + w * 0.74 + shift, hy + ry * 1.14);
+        ctx.quadraticCurveTo(hx + w * 0.94 + shift, hy + ry * 1.16, hx + w * 0.98 + shift, hy + ry * 1.00);
+        ctx.quadraticCurveTo(hx + w * 1.06 + shift, hy + ry * 0.62, hx + w + shift, hy - ry * 0.2);
         ctx.closePath();
       };
       fillAndOutlineHair(ctx, build, shade(color, -0.08), hy - ry * 0.2, hy + ry * 1.15, strokeWidth, false, hx, hy, rx, ry);
@@ -924,22 +899,27 @@ export function drawIllustratedHairFront(ctx: CanvasRenderingContext2D, spec: Ha
   const buildMainCrown = () => {
     ctx.beginPath();
     if (isFeminineSoft) {
-      // Smooth rounded anime-chibi crown + soft curved bangs + cheek-framing side locks (Image 1 blonde girl!)
-      ctx.moveTo(hx - rx * 1.08, hy + ry * 0.05);
-      ctx.bezierCurveTo(hx - rx * 1.18, hy - ry * 0.82, hx - rx * 0.62, hy - ry * 1.24, hx + shift * 0.4, hy - ry * 1.22);
-      ctx.bezierCurveTo(hx + rx * 0.68, hy - ry * 1.24, hx + rx * 1.18, hy - ry * 0.82, hx + rx * 1.08, hy + ry * 0.05);
-      // Right cheek-framing side lock
-      ctx.quadraticCurveTo(hx + rx * 1.16, hy + ry * 0.62, hx + rx * 0.92, hy + ry * 0.98);
-      ctx.quadraticCurveTo(hx + rx * 0.78, hy + ry * 0.45, hx + rx * 0.84, hy - ry * 0.06);
-      // Soft tapered bangs across forehead (right -> center -> left)
-      ctx.quadraticCurveTo(hx + rx * 0.62 + shift, hy - ry * 0.14, hx + rx * 0.46 + shift, hy - ry * 0.02);
-      ctx.quadraticCurveTo(hx + rx * 0.34 + shift, hy - ry * 0.34, hx + rx * 0.18 + shift, hy - ry * 0.04);
-      ctx.quadraticCurveTo(hx + shift, hy - ry * 0.32, hx - rx * 0.14 + shift, hy - ry * 0.02);
-      ctx.quadraticCurveTo(hx - rx * 0.32 + shift, hy - ry * 0.34, hx - rx * 0.48 + shift, hy - ry * 0.04);
-      ctx.quadraticCurveTo(hx - rx * 0.68, hy - ry * 0.18, hx - rx * 0.84, hy - ry * 0.06);
+      // Smooth rounded cozy crown + organic notched/parted bangs + slim softly curved cheek-framing locks (ears peek out)
+      ctx.moveTo(hx - rx * 1.0, hy - ry * 0.02);
+      ctx.bezierCurveTo(hx - rx * 1.16, hy - ry * 0.84, hx - rx * 0.62, hy - ry * 1.24, hx + shift * 0.4, hy - ry * 1.22);
+      ctx.bezierCurveTo(hx + rx * 0.68, hy - ry * 1.24, hx + rx * 1.14, hy - ry * 0.84, hx + rx * 1.0, hy - ry * 0.02);
+      // Right cheek-framing side lock: slim, gently curving outward to a soft rounded tip
+      ctx.bezierCurveTo(hx + rx * 1.03, hy + ry * 0.36, hx + rx * 1.04, hy + ry * 0.66, hx + rx * 0.98, hy + ry * 0.86);
+      ctx.quadraticCurveTo(hx + rx * 0.95, hy + ry * 0.96, hx + rx * 0.89, hy + ry * 0.84);
+      ctx.bezierCurveTo(hx + rx * 0.84, hy + ry * 0.56, hx + rx * 0.84, hy + ry * 0.22, hx + rx * 0.86, hy - ry * 0.10);
+      // Notched bangs (right -> left): side lock, notch, parted center locks, notch, side lock
+      ctx.bezierCurveTo(hx + rx * 0.78 + shift, hy - ry * 0.02, hx + rx * 0.64 + shift, hy + ry * 0.00, hx + rx * 0.56 + shift, hy - ry * 0.12);
+      ctx.quadraticCurveTo(hx + rx * 0.50 + shift, hy - ry * 0.26, hx + rx * 0.43 + shift, hy - ry * 0.12);
+      ctx.bezierCurveTo(hx + rx * 0.38 + shift, hy + ry * 0.00, hx + rx * 0.18 + shift, hy + ry * 0.02, hx + rx * 0.08 + shift, hy - ry * 0.08);
+      ctx.quadraticCurveTo(hx + rx * 0.02 + shift, hy - ry * 0.20, hx - rx * 0.03 + shift, hy - ry * 0.32);
+      ctx.quadraticCurveTo(hx - rx * 0.08 + shift, hy - ry * 0.18, hx - rx * 0.12 + shift, hy - ry * 0.04);
+      ctx.bezierCurveTo(hx - rx * 0.20 + shift, hy + ry * 0.02, hx - rx * 0.38 + shift, hy + ry * 0.00, hx - rx * 0.44 + shift, hy - ry * 0.12);
+      ctx.quadraticCurveTo(hx - rx * 0.50 + shift, hy - ry * 0.26, hx - rx * 0.57 + shift, hy - ry * 0.12);
+      ctx.bezierCurveTo(hx - rx * 0.65 + shift, hy + ry * 0.00, hx - rx * 0.78 + shift, hy - ry * 0.02, hx - rx * 0.86, hy - ry * 0.10);
       // Left cheek-framing side lock
-      ctx.quadraticCurveTo(hx - rx * 0.78, hy + ry * 0.45, hx - rx * 0.92, hy + ry * 0.98);
-      ctx.quadraticCurveTo(hx - rx * 1.16, hy + ry * 0.62, hx - rx * 1.08, hy + ry * 0.05);
+      ctx.bezierCurveTo(hx - rx * 0.84, hy + ry * 0.22, hx - rx * 0.84, hy + ry * 0.56, hx - rx * 0.89, hy + ry * 0.84);
+      ctx.quadraticCurveTo(hx - rx * 0.95, hy + ry * 0.96, hx - rx * 1.02, hy + ry * 0.86);
+      ctx.bezierCurveTo(hx - rx * 1.04, hy + ry * 0.66, hx - rx * 1.03, hy + ry * 0.36, hx - rx * 1.0, hy - ry * 0.02);
     } else if (isSwept) {
       // Stylish side-swept / undercut / half-shaven crown
       const leftDrop = st === "half-shaven" ? -ry * 0.38 : -ry * 0.06;
@@ -1002,13 +982,10 @@ export function drawIllustratedHairFront(ctx: CanvasRenderingContext2D, spec: Ha
   } else if (isCurtains || isFeminineSoft) {
     // Crisp center/off-center part line + radiating sculpted bangs & side-lock separations
     const partX = hx + shift * 0.35;
+    // Soft center part only; bang notches define the locks (clean flat cel look)
     drawStrandHints(ctx, color, [
-      [partX, hy - ry * 1.12, partX, hy - ry * 0.82, partX, hy - ry * 0.48],
-      [partX - rx * 0.06, hy - ry * 0.95, hx - rx * 0.48, hy - ry * 0.76, hx - rx * 0.84, hy - ry * 0.18],
-      [partX + rx * 0.06, hy - ry * 0.95, hx + rx * 0.48, hy - ry * 0.76, hx + rx * 0.84, hy - ry * 0.18],
-      [hx - rx * 0.42 + shift * 0.3, hy - ry * 0.72, hx - rx * 0.46 + shift * 0.3, hy - ry * 0.38, hx - rx * 0.36 + shift * 0.3, hy - ry * 0.06],
-      [hx + rx * 0.42 + shift * 0.3, hy - ry * 0.72, hx + rx * 0.46 + shift * 0.3, hy - ry * 0.38, hx + rx * 0.36 + shift * 0.3, hy - ry * 0.06],
-    ], strokeWidth * 0.58);
+      [partX, hy - ry * 1.10, partX, hy - ry * 0.86, partX - rx * 0.02, hy - ry * 0.62],
+    ], strokeWidth * 0.46);
   } else if (isSwept) {
     // Swept directional side part + sleek sculpted flow lines
     const partX = hx - rx * 0.44 + shift * 0.3;

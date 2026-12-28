@@ -1810,6 +1810,41 @@ function drawFrontCollarOverlay(
 }
 
 /** Draw the sculpted chibi head with 7 Face Shapes, ears, soft cheek blush, and bangs shadow. */
+function drawPeekEars(
+  ctx: CanvasRenderingContext2D,
+  avatar: AvatarConfig,
+  view: TurnaroundView,
+  hx: number,
+  hy: number,
+  rx: number,
+  ry: number
+) {
+  const skin = avatar.skinTone;
+  const ear = (ex: number, ey: number, erx: number, ery: number) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, erx, ery, 0, 0, Math.PI * 2);
+    ctx.fillStyle = skin;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = SW * 0.8;
+    ctx.stroke();
+    ctx.strokeStyle = rgba(shade(skin, -0.35), 0.55);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(ex, ey, erx * 0.46, 0.3, Math.PI * 1.1);
+    ctx.stroke();
+    ctx.restore();
+  };
+  if (view === "side") {
+    ear(hx - rx * 0.08, hy + ry * 0.22, 7.0, 9.6);
+    return;
+  }
+  // small rounded ear peeking at the side of the face
+  if (view !== "backThreeQuarter") ear(hx - rx * 0.93, hy + ry * 0.2, 5.6, 7.6);
+  if (view !== "threeQuarter") ear(hx + rx * 0.93, hy + ry * 0.2, 5.6, 7.6);
+}
+
 function drawHeadBase(
   ctx: CanvasRenderingContext2D,
   avatar: AvatarConfig,
@@ -1870,9 +1905,9 @@ function drawHeadBase(
     if (isSide) {
       // Adorable side-profile anime-chibi head with subtle cute nose bump & soft chin (Image 1!)
       ctx.moveTo(hx - rx * 0.1, hy - ry);
-      ctx.bezierCurveTo(hx + rx * 0.68, hy - ry, hx + rx * 0.98, hy - ry * 0.45, hx + rx * 0.94, hy + ry * 0.08);
-      // Cute small chibi nose bump
-      ctx.quadraticCurveTo(hx + rx * 1.08, hy + ry * 0.22, hx + rx * 0.94, hy + ry * 0.34);
+      ctx.bezierCurveTo(hx + rx * 0.68, hy - ry, hx + rx * 0.98, hy - ry * 0.45, hx + rx * 0.95, hy + ry * 0.08);
+      // Smooth rounded profile (no nose bump)
+      ctx.quadraticCurveTo(hx + rx * 0.97, hy + ry * 0.22, hx + rx * 0.94, hy + ry * 0.34);
       // Soft lips & rounded chin
       ctx.quadraticCurveTo(hx + rx * 0.96, hy + ry * 0.62, hx + rx * 0.72, hy + ry * 0.88 * chinDrop);
       ctx.quadraticCurveTo(hx + rx * 0.22, hy + ry * 1.04 * chinDrop, hx - rx * 0.38, hy + ry * 0.92);
@@ -1916,22 +1951,19 @@ function drawHeadBase(
     ctx.fillRect(hx - rx * 1.2, hy - ry * 0.42, rx * 2.4, ry * 0.55);
 
     // Warm rosy cheek blush
-    const drawBlush = (bx: number, by: number, br: number) => {
-      const bg = ctx.createRadialGradient(bx, by, 1, bx, by, br);
-      bg.addColorStop(0, "rgba(244, 114, 128, 0.34)");
-      bg.addColorStop(1, "rgba(244, 114, 128, 0)");
-      ctx.fillStyle = bg;
+    const drawBlush = (bx: number, by: number, brx: number) => {
+      ctx.fillStyle = "rgba(240, 146, 134, 0.50)";
       ctx.beginPath();
-      ctx.ellipse(bx, by, br * 1.2, br * 0.72, 0, 0, Math.PI * 2);
+      ctx.ellipse(bx, by, brx, brx * 0.62, 0, 0, Math.PI * 2);
       ctx.fill();
     };
     if (isSide) {
-      drawBlush(hx + rx * 0.62, hy + ry * 0.42, 11);
+      drawBlush(hx + rx * 0.66, hy + ry * 0.47, 7.5);
     } else {
       const shift = view === "threeQuarter" ? rx * 0.28 : 0;
-      const bSpan = view === "threeQuarter" ? rx * 0.40 : rx * 0.48;
-      drawBlush(hx - bSpan + shift, hy + ry * 0.44, 10.5);
-      drawBlush(hx + bSpan + shift, hy + ry * 0.44, view === "threeQuarter" ? 8.5 : 10.5);
+      const bSpan = view === "threeQuarter" ? rx * 0.50 : rx * 0.60;
+      drawBlush(hx - bSpan + shift, hy + ry * 0.47, 8.2);
+      drawBlush(hx + bSpan + shift * 1.2, hy + ry * 0.47, view === "threeQuarter" ? 6.6 : 8.2);
     }
     ctx.restore();
   }
@@ -1960,52 +1992,78 @@ type ChibiEyeMode =
   | "dizzy"
   | "smug";
 
+/** Solid deep-espresso dot-eye ink (matches the approved dot-eyes preview: no whites, irises, or highlights). */
+const DOT_INK = "#21140f";
+
+/** Draw one clean cozy chibi eye: solid vertical-oval dot, or a minimalist line expression. */
 function drawAnimeEye(
   ctx: CanvasRenderingContext2D,
   ex: number,
   ey: number,
   w: number,
   h: number,
-  eyeColor: string,
-  isFemale: boolean,
+  _eyeColor: string,
+  _isFemale: boolean,
   mode: ChibiEyeMode,
   side: -1 | 1,
   isSideProfile = false
 ) {
   ctx.save();
   ctx.translate(ex, ey);
+  ctx.strokeStyle = DOT_INK;
+  ctx.fillStyle = DOT_INK;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
 
-  if (mode === "happy" || mode === "wink") {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.4;
-    ctx.lineCap = "round";
+  // Dot proportions: plump tall vertical oval
+  const dw = isSideProfile ? 3.7 : 4.5;
+  const dh = 7.3;
+
+  const dot = (sx = 1, sy = 1, ox = 0) => {
     ctx.beginPath();
-    ctx.arc(0, 3, w * 0.78, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.ellipse(ox, 0, dw * sx, dh * sy, 0, 0, Math.PI * 2);
+    ctx.fillStyle = DOT_INK;
+    ctx.fill();
+  };
+
+  if (mode === "happy") {
+    // ^^ closed happy arc
+    ctx.lineWidth = 3.3;
+    ctx.beginPath();
+    ctx.moveTo(-dw * 1.25, dh * 0.28);
+    ctx.quadraticCurveTo(0, -dh * 0.62, dw * 1.25, dh * 0.28);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (mode === "wink") {
+    // crisp curved ^ wink
+    ctx.lineWidth = 3.3;
+    ctx.beginPath();
+    ctx.moveTo(-dw * 1.3, dh * 0.3);
+    ctx.quadraticCurveTo(0, -dh * 0.6, dw * 1.3, dh * 0.3);
     ctx.stroke();
     ctx.restore();
     return;
   }
 
   if (mode === "chevron") {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.4;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    // > < excited laugh
+    ctx.lineWidth = 3.3;
     const dir = isSideProfile ? 1 : side;
     ctx.beginPath();
-    ctx.moveTo(dir * w * 0.65, -h * 0.52);
-    ctx.lineTo(-dir * w * 0.45, 0);
-    ctx.lineTo(dir * w * 0.65, h * 0.52);
+    ctx.moveTo(dir * dw * 1.05, -dh * 0.5);
+    ctx.lineTo(-dir * dw * 0.75, 0);
+    ctx.lineTo(dir * dw * 1.05, dh * 0.5);
     ctx.stroke();
     ctx.restore();
     return;
   }
 
   if (mode === "dizzy") {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.3;
-    ctx.lineCap = "round";
-    const r = Math.min(w, h) * 0.62;
+    ctx.lineWidth = 3.1;
+    const r = dw * 1.15;
     ctx.beginPath();
     ctx.moveTo(-r, -r); ctx.lineTo(r, r);
     ctx.moveTo(r, -r); ctx.lineTo(-r, r);
@@ -2015,13 +2073,11 @@ function drawAnimeEye(
   }
 
   if (mode === "swirl") {
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = "round";
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    const maxR = Math.min(w, h) * 0.84;
-    for (let t = 0; t <= Math.PI * 4.2; t += 0.22) {
-      const r = (t / (Math.PI * 4.2)) * maxR;
+    const maxR = dw * 1.45;
+    for (let t = 0; t <= Math.PI * 3.6; t += 0.22) {
+      const r = (t / (Math.PI * 3.6)) * maxR;
       const px = Math.cos(t * side) * r;
       const py = Math.sin(t) * r;
       if (t === 0) ctx.moveTo(px, py);
@@ -2032,41 +2088,24 @@ function drawAnimeEye(
     return;
   }
 
-  const eyeH =
-    mode === "sleepy" || mode === "smug" ? h * 0.68 :
-    mode === "fierce" || mode === "angry" ? h * 0.82 :
-    mode === "surprised" || mode === "shocked" ? h * 1.08 :
-    h;
-  const eyeW = isSideProfile ? w * 0.72 : w;
-
-  ctx.beginPath();
-  ctx.ellipse(0, 0, eyeW, eyeH, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-
-  ctx.save();
-  ctx.clip();
-
-  if (mode === "shocked") {
-    ctx.fillStyle = "#1b1210";
+  if (mode === "heart") {
+    const hr = dw * 1.45;
     ctx.beginPath();
-    ctx.arc(isSideProfile ? eyeW * 0.2 : 0, 0, Math.max(2.3, eyeW * 0.25), 0, Math.PI * 2);
+    ctx.moveTo(0, hr * 0.95);
+    ctx.bezierCurveTo(-hr * 1.45, hr * 0.05, -hr * 1.2, -hr * 1.05, 0, -hr * 0.38);
+    ctx.bezierCurveTo(hr * 1.2, -hr * 1.05, hr * 1.45, hr * 0.05, 0, hr * 0.95);
+    ctx.closePath();
     ctx.fill();
-  } else if (mode === "starry") {
-    const irisR = Math.min(eyeW, eyeH) * 0.86;
-    ctx.fillStyle = shade(eyeColor, -0.35);
-    ctx.beginPath();
-    ctx.ellipse(0, 0.6, irisR * 0.94, irisR * 1.04, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.restore();
+    return;
+  }
 
-    ctx.fillStyle = "#fde047";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.4;
+  if (mode === "starry") {
+    const sr = dw * 1.6;
     ctx.beginPath();
-    const sr = irisR * 0.74;
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      const r = i % 2 === 0 ? sr : sr * 0.34;
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 === 0 ? sr : sr * 0.46;
       const px = Math.cos(a) * r;
       const py = Math.sin(a) * r;
       if (i === 0) ctx.moveTo(px, py);
@@ -2074,109 +2113,48 @@ function drawAnimeEye(
     }
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
-  } else if (mode === "heart") {
-    const irisR = Math.min(eyeW, eyeH) * 0.88;
-    ctx.fillStyle = "#2b1614";
-    ctx.beginPath();
-    ctx.ellipse(0, 0.5, irisR * 0.94, irisR * 1.04, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    const hr = irisR * 0.58;
-    ctx.fillStyle = "#f43f5e";
-    ctx.beginPath();
-    ctx.moveTo(0, hr * 0.75);
-    ctx.bezierCurveTo(-hr * 1.25, hr * 0.05, -hr * 1.1, -hr * 0.95, 0, -hr * 0.35);
-    ctx.bezierCurveTo(hr * 1.1, -hr * 0.95, hr * 1.25, hr * 0.05, 0, hr * 0.75);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(-hr * 0.42, -hr * 0.32, Math.max(1.8, hr * 0.28), 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    const irisR = mode === "surprised" ? Math.min(eyeW, eyeH) * 0.60 : Math.min(eyeW, eyeH) * 0.86;
-    const irisX = isSideProfile ? eyeW * 0.24 : mode === "smug" ? eyeW * 0.22 : 0;
-    const irisY = 0.8;
-
-    const ig = ctx.createLinearGradient(0, irisY - irisR, 0, irisY + irisR);
-    ig.addColorStop(0, shade(eyeColor, -0.35));
-    ig.addColorStop(0.5, eyeColor);
-    ig.addColorStop(1, shade(eyeColor, 0.32));
-
-    ctx.beginPath();
-    ctx.ellipse(irisX, irisY, irisR * (isSideProfile ? 0.82 : 0.94), irisR * 1.05, 0, 0, Math.PI * 2);
-    ctx.fillStyle = ig;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.ellipse(irisX, irisY - 0.4, irisR * 0.48, irisR * 0.56, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#1b1210";
-    ctx.fill();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(irisX - irisR * 0.32, irisY - irisR * 0.36, Math.max(2.3, irisR * 0.32), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(irisX + irisR * 0.28, irisY + irisR * 0.32, Math.max(1.3, irisR * 0.17), 0, Math.PI * 2);
-    ctx.fill();
-
-    if (mode === "crying") {
-      ctx.fillStyle = "rgba(125, 211, 252, 0.72)";
-      ctx.beginPath();
-      ctx.ellipse(0, eyeH * 0.72, eyeW * 0.85, eyeH * 0.38, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.restore();
+    return;
   }
 
   if (mode === "sleepy" || mode === "smug") {
-    ctx.fillStyle = "rgba(56, 32, 22, 0.16)";
-    ctx.fillRect(-eyeW - 2, -eyeH - 2, eyeW * 2 + 4, eyeH * 0.72);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.8;
+    // Flat-top half-lidded dot: lower rounded half of the oval
+    const top = -dh * 0.02;
     ctx.beginPath();
-    ctx.moveTo(-eyeW - 1, -eyeH * 0.28);
-    ctx.lineTo(eyeW + 1, -eyeH * 0.28);
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = isFemale ? 3.5 : 3.2;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.ellipse(0, 0, eyeW, eyeH, 0, Math.PI * 1.04, Math.PI * 1.96);
-  ctx.stroke();
-
-  if (isFemale && !isSideProfile) {
-    ctx.lineWidth = 2.3;
-    ctx.beginPath();
-    ctx.moveTo(side * eyeW * 0.92, -eyeH * 0.24);
-    ctx.lineTo(side * (eyeW + 3.2), -eyeH * 0.56);
-    ctx.stroke();
-  }
-
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = rgba(INK, 0.65);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, eyeW * 0.92, eyeH, 0, Math.PI * 0.14, Math.PI * 0.86);
-  ctx.stroke();
-
-  if (mode === "crying") {
-    const tx = side * eyeW * 0.72;
-    const ty = eyeH * 0.75;
-    ctx.fillStyle = "#38bdf8";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(tx, ty - 2);
-    ctx.quadraticCurveTo(tx + side * 5.5, ty + 6, tx + side * 2, ty + 11);
-    ctx.quadraticCurveTo(tx - side * 3.5, ty + 9, tx, ty - 2);
+    ctx.moveTo(-dw, top);
+    ctx.lineTo(dw, top);
+    ctx.bezierCurveTo(dw * 1.02, dh * 0.78, dw * 0.62, dh, 0, dh);
+    ctx.bezierCurveTo(-dw * 0.62, dh, -dw * 1.02, dh * 0.78, -dw, top);
     ctx.closePath();
     ctx.fill();
+    // clean flat lid line slightly wider than the dot
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-dw * 1.25, top - 0.4);
+    ctx.lineTo(dw * 1.25, top - 0.4);
     ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (mode === "surprised" || mode === "shocked") {
+    dot(1.08, 1.08);
+  } else if (mode === "fierce" || mode === "angry") {
+    dot(1.0, 0.9);
+  } else {
+    dot();
+  }
+
+  if (mode === "crying") {
+    const tx = side * (dw + 2.2);
+    const ty = dh * 0.55;
+    ctx.fillStyle = "#9fd8f5";
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - 1.5);
+    ctx.quadraticCurveTo(tx + side * 3.6, ty + 4.2, tx + side * 1.2, ty + 7.2);
+    ctx.quadraticCurveTo(tx - side * 2.6, ty + 5.6, tx, ty - 1.5);
+    ctx.closePath();
+    ctx.fill();
   }
 
   ctx.restore();
@@ -2209,10 +2187,10 @@ function drawIllustratedFace(
 
   const is3Q = view === "threeQuarter";
   const shift = is3Q ? rx * 0.28 : 0;
-  const eyeY = hy + ry * 0.22;
-  const eyeW = isFemale ? 10.6 : 10.0;
-  const eyeH = isFemale ? 12.6 : 11.8;
-  const eyeSpacing = rx * (is3Q ? 0.33 : 0.42);
+  const eyeY = hy + ry * 0.24;
+  const eyeW = 4.5;
+  const eyeH = 7.3;
+  const eyeSpacing = rx * (is3Q ? 0.31 : 0.37);
 
   const eyeMode: ChibiEyeMode =
     expr === "sleepy" ? "sleepy" :
@@ -2235,7 +2213,7 @@ function drawIllustratedFace(
     drawAnimeEye(ctx, ex, eyeY, eyeW, eyeH, eyeColor, isFemale, expr === "wink" ? "wink" : eyeMode, 1, true);
 
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.1;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(ex - 7, eyeY - eyeH - 5);
@@ -2260,39 +2238,15 @@ function drawIllustratedFace(
     return;
   }
 
-  if (expr === "shocked") {
-    ctx.save();
-    ctx.strokeStyle = "rgba(96, 165, 250, 0.72)";
-    ctx.lineWidth = 2.0;
-    for (const ox of [-5, 0, 5]) {
-      ctx.beginPath();
-      ctx.moveTo(hx + shift + ox, eyeY - 6);
-      ctx.lineTo(hx + shift + ox - 1.5, eyeY + 8);
-      ctx.stroke();
-    }
-    ctx.restore();
-  } else if (expr === "angry") {
-    ctx.save();
-    ctx.strokeStyle = "rgba(239, 68, 68, 0.72)";
-    ctx.lineWidth = 2.0;
-    for (const ox of [-4, 0, 4]) {
-      ctx.beginPath();
-      ctx.moveTo(hx + shift + ox, eyeY + 2);
-      ctx.lineTo(hx + shift + ox - 2, eyeY + 10);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
   drawAnimeEye(ctx, hx - eyeSpacing + shift, eyeY, eyeW, eyeH, eyeColor, isFemale, eyeMode, -1);
   drawAnimeEye(ctx, hx + eyeSpacing + shift, eyeY, is3Q ? eyeW * 0.82 : eyeW, eyeH, eyeColor, isFemale, expr === "wink" ? "wink" : eyeMode, 1);
 
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = isFemale ? 2.3 : 2.7;
+  ctx.strokeStyle = rgba(INK, 0.9);
+  ctx.lineWidth = 2.1;
   ctx.lineCap = "round";
   for (const side of [-1, 1] as const) {
     const bx = hx + side * eyeSpacing + shift;
-    const by = eyeY - eyeH - 5.5;
+    const by = eyeY - eyeH - 6.5;
     ctx.beginPath();
     if (expr === "angry" || expr === "fierce" || expr === "pout") {
       const dip = expr === "angry" ? 5.5 : 2.5;
@@ -2314,10 +2268,6 @@ function drawIllustratedFace(
     ctx.stroke();
   }
 
-  ctx.fillStyle = rgba(shade(avatar.skinTone, -0.35), 0.72);
-  ctx.beginPath();
-  ctx.arc(hx + shift * 1.15, hy + ry * 0.45, 1.5, 0, Math.PI * 2);
-  ctx.fill();
 
   const mx = hx + shift * 1.05;
   const my = hy + ry * 0.64;
@@ -2362,8 +2312,8 @@ function drawIllustratedFace(
     ctx.stroke();
   } else if (expr === "surprised" || expr === "shocked") {
     ctx.beginPath();
-    ctx.ellipse(mx, my + 1.5, expr === "shocked" ? 5.6 : 4.5, expr === "shocked" ? 6.8 : 5.4, 0, 0, Math.PI * 2);
-    ctx.fillStyle = "#e06d70";
+    ctx.ellipse(mx, my + 1.5, expr === "shocked" ? 4.6 : 3.6, expr === "shocked" ? 5.4 : 4.2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#e8746a";
     ctx.fill();
     ctx.stroke();
   } else if (expr === "crying") {
@@ -2383,23 +2333,32 @@ function drawIllustratedFace(
     ctx.moveTo(mx - 8.5, my - 2);
     ctx.quadraticCurveTo(mx, my + 10.5, mx + 8.5, my - 2);
     ctx.closePath();
-    ctx.fillStyle = "#ef6c75";
+    ctx.fillStyle = "#e8746a";
     ctx.fill();
+    ctx.lineWidth = 2.2;
     ctx.stroke();
   } else if (expr === "fierce") {
     ctx.beginPath();
     ctx.moveTo(mx - 6.5, my + 1);
     ctx.lineTo(mx + 6.5, my - 1);
     ctx.stroke();
-  } else {
+  } else if (expr === "wink" || expr === "heart-eyes") {
+    // cheerful open grin
     ctx.beginPath();
-    ctx.moveTo(mx - 7, my - 1);
-    ctx.quadraticCurveTo(mx, my + 6.5, mx + 7, my - 1);
+    ctx.moveTo(mx - 7.5, my - 1.5);
+    ctx.quadraticCurveTo(mx, my + 10, mx + 7.5, my - 1.5);
+    ctx.closePath();
+    ctx.fillStyle = "#e8746a";
+    ctx.fill();
+    ctx.lineWidth = 2.2;
     ctx.stroke();
-    if (isFemale || expr === "heart-eyes") {
-      ctx.fillStyle = "#ef6c75";
-      ctx.fill();
-    }
+  } else {
+    // gentle curved smile
+    ctx.beginPath();
+    ctx.moveTo(mx - 6, my - 1);
+    ctx.quadraticCurveTo(mx, my + 5.2, mx + 6, my - 1);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
   }
 
   const fh = avatar.facialHair;
@@ -2465,10 +2424,10 @@ function drawGlasses(
 
   const isSide = view === "side";
   const shift = view === "threeQuarter" ? rx * 0.28 : 0;
-  const ey = hy + ry * 0.22;
+  const ey = hy + ry * 0.24;
   const isShades = g === "aviators" || g === "wayfarers";
-  const lensFill = isShades ? "rgba(22, 26, 36, 0.82)" : "rgba(226, 242, 255, 0.20)";
-  const frameCol = g === "round-wire" ? "#2a211c" : g === "aviators" ? "#c99b43" : g === "rimless" ? "#94a3b8" : "#1f1d24";
+  const lensFill = isShades ? "rgba(22, 26, 36, 0.82)" : "rgba(255, 250, 240, 0.06)";
+  const frameCol = g === "round-wire" ? "#2e1c14" : g === "aviators" ? "#c99b43" : g === "rimless" ? "#94a3b8" : "#1f1d24";
 
   ctx.save();
   ctx.strokeStyle = frameCol;
@@ -2491,8 +2450,8 @@ function drawGlasses(
     return;
   }
 
-  const sp = rx * (view === "threeQuarter" ? 0.33 : 0.42);
-  const lensR = 12.2;
+  const sp = rx * (view === "threeQuarter" ? 0.31 : 0.37);
+  const lensR = 12.6;
   for (const side of [-1, 1] as const) {
     const ex = hx + side * sp + shift;
     ctx.beginPath();
@@ -2510,16 +2469,7 @@ function drawGlasses(
     ctx.fillStyle = lensFill;
     ctx.fill();
     ctx.stroke();
-    if (g === "round-wire" && !isShades) {
-      // tiny lens glint
-      ctx.save();
-      ctx.strokeStyle = "rgba(255,255,255,0.75)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(ex, ey, lensR * 0.62, Math.PI * 1.1, Math.PI * 1.45);
-      ctx.stroke();
-      ctx.restore();
-    }
+
   }
   // Bridge
   ctx.strokeStyle = frameCol;
@@ -2591,7 +2541,7 @@ function drawHat(
 
   ctx.save();
   const topY = hy - ry * 1.22;
-  const bandY = hy - ry * 0.40;
+  let bandY = hy - ry * 0.40;
 
   if (hat === "headband") {
     const col = "#f4f1ea";
@@ -2605,6 +2555,7 @@ function drawHat(
   }
 
   if (hat === "beanie") {
+    bandY = hy - ry * 0.56; // sit higher so the parted bangs peek out below the ribbed cuff
     const hatColor = shade(o.topColor, -0.08) === shade(o.topColor, -0.08) ? mix(o.topColor, "#7c2d3e", 0.15) : o.topColor;
     const buildDome = () => {
       ctx.beginPath();
@@ -2978,6 +2929,11 @@ export function drawIllustratedAura(
 
   // LAYER 6: Crown hair, bangs, side locks & buns (cohesive single outer outline!)
   drawIllustratedHairFront(ctx, hairSpec);
+
+  // LAYER 6a: Cute rounded ears peek out over slim cheek-framing hair (approved dot-eye preview)
+  if (view !== "back" && view !== "backThreeQuarter") {
+    drawPeekEars(ctx, avatar, view, hx, hy, rx, ry);
+  }
 
   // LAYER 6b: Hood resting down the back / bunched behind the neck stays visible over back hair
   {
