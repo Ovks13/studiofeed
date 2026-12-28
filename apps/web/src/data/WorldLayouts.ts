@@ -97,6 +97,61 @@ function addMultiSeat(
   });
 }
 
+/** True for the four diagonal Direction8 values that render venue furniture straight-on (90 degrees on screen). */
+function isDiagonalFacing(f: Direction8): boolean {
+  return f === "NE" || f === "NW" || f === "SE" || f === "SW";
+}
+
+/**
+ * Snap diagonal venue-furniture facings onto the isometric grid.
+ * Multi-seat sofas / booths / cabanas keep their backrest along the row they are laid out on:
+ * rows along grid X face N or S, rows along grid Y face E or W. Single seats snap to the
+ * neighbouring cardinal facing closest to where they already point.
+ */
+function snapVenueFurnitureToIsometricFacings(props: VenueProp[]) {
+  const groups = new Map<string, VenueProp[]>();
+  for (const p of props) {
+    if (!p.facing || !isDiagonalFacing(p.facing)) continue;
+    if (p.seatGroupId && p.multiSlot && p.multiSlot !== "single") {
+      if (!groups.has(p.seatGroupId)) groups.set(p.seatGroupId, []);
+      groups.get(p.seatGroupId)!.push(p);
+    }
+  }
+  const grouped = new Set<VenueProp>();
+  for (const members of groups.values()) {
+    for (const m of members) grouped.add(m);
+  }
+  // Include every member of an affected group (even ones already cardinal) so the row stays uniform.
+  for (const p of props) {
+    if (p.seatGroupId && groups.has(p.seatGroupId)) grouped.add(p);
+  }
+  for (const p of props) {
+    if (!p.facing || !isDiagonalFacing(p.facing) || grouped.has(p)) continue;
+    p.facing = nearestCardinalFacing(p.facing);
+  }
+  for (const members of groups.values()) {
+    const all = props.filter((p) => p.seatGroupId === members[0].seatGroupId);
+    const xs = new Set(all.map((p) => p.x));
+    const ys = new Set(all.map((p) => p.y));
+    const alongX = xs.size >= ys.size;
+    const f = members[0].facing!;
+    let snapped: Direction8;
+    if (alongX) snapped = f === "SE" || f === "SW" ? "S" : "N";
+    else snapped = f === "NE" || f === "SE" ? "E" : "W";
+    for (const m of all) m.facing = snapped;
+  }
+}
+
+function nearestCardinalFacing(f: Direction8): Direction8 {
+  switch (f) {
+    case "NE": return "N";
+    case "NW": return "N";
+    case "SE": return "S";
+    case "SW": return "S";
+    default: return f;
+  }
+}
+
 export function buildVenueLayout(
   rawVenueId: VenueId | string,
   propOverrides?: Record<string, { x: number; y: number; facing?: Direction8 }>
@@ -593,6 +648,13 @@ export function buildVenueLayout(
       blocked.add(tileKey(p.x, p.y));
     }
   }
+
+  // 45-degree isometric furniture rule: venue furniture may only face the four
+  // wall-aligned isometric directions (N / E / S / W world axes, which project as the
+  // 45-degree diagonals of the isometric floor grid). Diagonal facings (NE / NW / SE / SW)
+  // rotate a piece 45 degrees off the grid, so it renders straight-on with horizontal and
+  // vertical screen edges. Snap every diagonal facing to the nearest grid-aligned facing.
+  snapVenueFurnitureToIsometricFacings(props);
 
   // Keep the back-left exit stairs + exit floor tile walkable even if a venue prop landed there
   blocked.delete(tileKey(stageExitSpot.x, stageExitSpot.y));

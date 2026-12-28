@@ -2061,3 +2061,14 @@
   .desk-prompt.chat-open { bottom: calc(246px + var(--safe-bottom)) !important; }
 }
 :root { color-scheme: light; }
+
+
+/* FOUNDER badge in the top HUD pill: crisp espresso ink on warm gold, readable at a glance. */
+.hud-founder-tag {
+  background: #f5c84c !important;
+  color: #2e1c14 !important;
+  border: 1.5px solid #2e1c14 !important;
+  box-shadow: 0 1.5px 0 #2e1c14 !important;
+  font-weight: 800 !important;
+  text-shadow: none !important;
+}

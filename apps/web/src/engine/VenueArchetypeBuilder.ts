@@ -123,6 +123,16 @@ function graffitiTexture(base: string, palette: string[], seed: number, text: st
 // ---------------------------------------------------------------------------
 // Shared props
 // ---------------------------------------------------------------------------
+/**
+ * Decorative venue furniture (beanbags, low tables, cabanas, benches, sala pavilions) must sit on
+ * the isometric grid like every other piece: yaw snapped to the nearest multiple of 90 degrees,
+ * which projects as one of the four 45-degree wall-aligned isometric angles. Never 45-degree
+ * world yaws, which render furniture straight-on (horizontal / vertical screen edges).
+ */
+function snapFurnitureYawToIsoGrid(yaw: number): number {
+  return Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
+}
+
 function foldingChair(color: string, frame = "#3b3f4a"): THREE.Group {
   const grp = new THREE.Group();
   const f = M(frame, { metalness: 0.6, roughness: 0.4 });
@@ -1988,7 +1998,7 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
   beanbagSpots.forEach(([bx, bz, rot], i) => {
     const bb = buildSandBeanbag(beanbagColors[i % beanbagColors.length], inkMat);
     bb.position.set(bx, 0, bz);
-    bb.rotation.y = rot;
+    bb.rotation.y = snapFurnitureYawToIsoGrid(rot);
     g.add(bb);
   });
 
@@ -1999,7 +2009,7 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
   ] as [number, number, number][]) {
     const tbl = buildLowBeachTable(isIbiza ? "#8c5a32" : "#b07b4f", inkMat, true);
     tbl.position.set(tx, 0, tz);
-    tbl.rotation.y = rot;
+    tbl.rotation.y = snapFurnitureYawToIsoGrid(rot);
     g.add(tbl);
   }
 
@@ -2015,7 +2025,7 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
     for (const s of [-1, 1]) {
       const ch = beachChair(st.chairCols[(i + s + 2) % st.chairCols.length]);
       ch.position.set(x + s * 0.78, 0, z + 0.35);
-      ch.rotation.y = Math.PI + s * 0.15;
+      ch.rotation.y = Math.PI;
       g.add(ch);
     }
   });
@@ -2028,7 +2038,7 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
   ] as [number, number, number][]) {
     const cb = cabana(st.cabanaFrame, st.cabanaFabric, st.cabanaStripe);
     cb.position.set(x, 0, z);
-    cb.rotation.y = r;
+    cb.rotation.y = snapFurnitureYawToIsoGrid(r);
     g.add(cb);
   }
 
@@ -2175,7 +2185,7 @@ function buildOutdoor(g: THREE.Group, city: "bangkok" | "sydney") {
       box(s, 3.3, 0.1, 2.9, gold, 0, 2.78, 0);
       box(s, 2.6, 0.35, 1.2, M("#fde68a", { roughness: 0.7 }), 0, 0.25, -0.6);
       s.position.set(x, 0, z);
-      s.rotation.y = rot;
+      s.rotation.y = snapFurnitureYawToIsoGrid(rot);
       g.add(s);
     };
     sala(8, 30, 0.6);
@@ -2216,7 +2226,7 @@ function buildOutdoor(g: THREE.Group, city: "bangkok" | "sydney") {
     for (const [x, z, r] of [[14, 33, 0.1], [17, 33.5, 0], [32, 33.5, 0], [35, 33, -0.1], [15, 37, 0.1], [34, 37, -0.1]] as [number, number, number][]) {
       const ch = beachChair(["#b45309", "#fde68a"][Math.round(x) % 2]);
       ch.position.set(x, 0, z);
-      ch.rotation.y = Math.PI + r;
+      ch.rotation.y = Math.PI;
       g.add(ch);
     }
     // riverside night sky stars
@@ -2282,7 +2292,7 @@ function buildOutdoor(g: THREE.Group, city: "bangkok" | "sydney") {
       sail.castShadow = true;
       s.add(sail);
       s.position.set(x, 0, z);
-      s.rotation.y = rot;
+      s.rotation.y = snapFurnitureYawToIsoGrid(rot);
       g.add(s);
     };
     shadeSail(10, 34, 0.2);
@@ -2313,7 +2323,7 @@ function buildOutdoor(g: THREE.Group, city: "bangkok" | "sydney") {
     for (const [x, z, r] of [[9, 37, 0.3], [11.5, 37.5, 0.3], [38, 37.5, -0.3], [40.5, 37, -0.3], [22, 44, 0], [27, 44, 0]] as [number, number, number][]) {
       const ch = beachChair(["#38bdf8", "#f8fafc", "#fbbf24"][Math.round(x) % 3]);
       ch.position.set(x, 0, z);
-      ch.rotation.y = Math.PI + r;
+      ch.rotation.y = Math.PI;
       g.add(ch);
     }
     // festoon lights
@@ -2526,7 +2536,7 @@ function buildUnderground(g: THREE.Group, city: "berlin" | "london") {
   for (const [x, z, r] of [[12, 30, 0.2], [37, 30, -0.2], [14, 38, 0.1], [35, 38, -0.1], [24.5, 43, 0], [8, 24, 1.2], [42, 36, -1.2]] as [number, number, number][]) {
     const b = bench(benchWood, 2.8);
     b.position.set(x, 0, z);
-    b.rotation.y = r;
+    b.rotation.y = snapFurnitureYawToIsoGrid(r);
     g.add(b);
   }
 
