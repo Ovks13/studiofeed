@@ -18,7 +18,7 @@ import {
   resolveAvatarOutfit,
   SHOE_CATALOG,
   SKIN_TONES,
-  STARTER_OWNED_CLOTHING_ITEMS,
+  starterItemKeysForGender,
   TOP_CATALOG,
   clothingItemKey
 } from "@studiofeed/shared";
@@ -213,7 +213,7 @@ export function AvatarCustomizerModal({
   const outfit = resolveAvatarOutfit(avatar);
   const wearableHats = HAT_CATALOG.filter((h) => h.id !== "headphones");
 
-  const ownedItemSet = new Set<string>(ownedItems && ownedItems.length > 0 ? ownedItems : STARTER_OWNED_CLOTHING_ITEMS);
+  const ownedItemSet = new Set<string>(ownedItems && ownedItems.length > 0 ? ownedItems : starterItemKeysForGender(avatar.gender));
   // Always treat currently equipped pieces as owned so the player is never locked out of their active look
   if (outfit.topStyle) ownedItemSet.add(clothingItemKey("top", outfit.topStyle));
   if (outfit.bottomStyle) ownedItemSet.add(clothingItemKey("bottom", outfit.bottomStyle));
@@ -221,14 +221,21 @@ export function AvatarCustomizerModal({
   if (avatar.hat && avatar.hat !== "headphones") ownedItemSet.add(clothingItemKey("hat", avatar.hat));
   if (avatar.glasses) ownedItemSet.add(clothingItemKey("glasses", avatar.glasses));
   if (avatar.jewelry) ownedItemSet.add(clothingItemKey("jewelry", avatar.jewelry));
+  if (avatar.hairStyle) ownedItemSet.add(clothingItemKey("hair", avatar.hairStyle));
+  if (avatar.faceStyle) ownedItemSet.add(clothingItemKey("face", avatar.faceStyle));
 
-  const ownedTops = TOP_CATALOG.filter((t) => t.priceLikes === 0 || ownedItemSet.has(clothingItemKey("top", t.id)));
-  const ownedBottoms = BOTTOM_CATALOG.filter((b) => b.priceLikes === 0 || ownedItemSet.has(clothingItemKey("bottom", b.id)));
-  const ownedShoes = SHOE_CATALOG.filter((s) => s.priceLikes === 0 || ownedItemSet.has(clothingItemKey("shoe", s.id)));
+  const ownedTops = TOP_CATALOG.filter((t) => ownedItemSet.has(clothingItemKey("top", t.id)));
+  const ownedBottoms = BOTTOM_CATALOG.filter((b) => ownedItemSet.has(clothingItemKey("bottom", b.id)));
+  const ownedShoes = SHOE_CATALOG.filter((s) => ownedItemSet.has(clothingItemKey("shoe", s.id)));
 
-  const hairRoster = getHairStylesForGender(avatar.gender, avatar.hairStyle);
+  const hairRoster = getHairStylesForGender(avatar.gender, avatar.hairStyle).filter(
+    (h) => h.id === avatar.hairStyle || ownedItemSet.has(clothingItemKey("hair", h.id))
+  );
+  const ownedFaces = FACE_STYLES.filter(
+    (f) => f.id === avatar.faceStyle || ownedItemSet.has(clothingItemKey("face", f.id))
+  );
   const hairIdx = hairRoster.findIndex((h) => h.id === avatar.hairStyle);
-  const faceIdx = FACE_STYLES.findIndex((f) => f.id === avatar.faceStyle);
+  const faceIdx = ownedFaces.findIndex((f) => f.id === avatar.faceStyle);
   const topIdx = ownedTops.findIndex((t) => t.id === outfit.topStyle);
   const bottomIdx = ownedBottoms.findIndex((b) => b.id === outfit.bottomStyle);
   const shoeIdx = ownedShoes.findIndex((s) => s.id === outfit.shoeStyle);
@@ -326,7 +333,7 @@ export function AvatarCustomizerModal({
             <div className="ac-part-box" title={`Hair: ${currentHair.label}`}>
               <PartIcon kind="hair" />
               <div className="ac-part-text">
-                <span className="ac-part-caption">Hair</span>
+                <span className="ac-part-caption">Hair · {hairRoster.length}/{getHairStylesForGender(avatar.gender).length}</span>
                 <span className="ac-part-label">{currentHair.label}</span>
               </div>
             </div>
@@ -346,14 +353,14 @@ export function AvatarCustomizerModal({
               type="button"
               className="ac-arrow-btn"
               aria-label="Previous face style"
-              onClick={() => onChange({ faceStyle: cycleItem(FACE_STYLES, faceIdx, -1).id })}
+              onClick={() => onChange({ faceStyle: cycleItem(ownedFaces, faceIdx, -1).id })}
             >
               <ChevronLeft size={16} />
             </button>
             <div className="ac-part-box" title={`Face: ${currentFace.label}`}>
               <PartIcon kind="face" />
               <div className="ac-part-text">
-                <span className="ac-part-caption">Expression</span>
+                <span className="ac-part-caption">Expression · {ownedFaces.length}/{FACE_STYLES.length}</span>
                 <span className="ac-part-label">{currentFace.label}</span>
               </div>
             </div>
@@ -361,7 +368,7 @@ export function AvatarCustomizerModal({
               type="button"
               className="ac-arrow-btn"
               aria-label="Next face style"
-              onClick={() => onChange({ faceStyle: cycleItem(FACE_STYLES, faceIdx, 1).id })}
+              onClick={() => onChange({ faceStyle: cycleItem(ownedFaces, faceIdx, 1).id })}
             >
               <ChevronRight size={16} />
             </button>
@@ -582,7 +589,7 @@ export function AvatarCustomizerModal({
         <div className="ac-drawer-body">
           {activeDrawer === "faces" && (
             <div className="chip-row">
-              {FACE_STYLES.map((f) => (
+              {ownedFaces.map((f) => (
                 <button
                   key={f.id}
                   type="button"
@@ -597,7 +604,7 @@ export function AvatarCustomizerModal({
 
           {activeDrawer === "hats" && (
             <div className="chip-row">
-              {wearableHats.map((h) => {
+              {wearableHats.filter((h) => h.id === "none" || (avatar.hat ?? "none") === h.id || ownedItemSet.has(clothingItemKey("hat", h.id))).map((h) => {
                 const isOwned = h.id === "none" || h.priceLikes === 0 || ownedItemSet.has(clothingItemKey("hat", h.id));
                 return (
                   <button
@@ -622,7 +629,7 @@ export function AvatarCustomizerModal({
 
           {activeDrawer === "glasses" && (
             <div className="chip-row">
-              {GLASSES_CATALOG.map((g) => {
+              {GLASSES_CATALOG.filter((g) => g.id === "none" || (avatar.glasses ?? "none") === g.id || ownedItemSet.has(clothingItemKey("glasses", g.id))).map((g) => {
                 const isOwned = g.id === "none" || g.priceLikes === 0 || ownedItemSet.has(clothingItemKey("glasses", g.id));
                 return (
                   <button
@@ -647,7 +654,7 @@ export function AvatarCustomizerModal({
 
           {activeDrawer === "jewelry" && (
             <div className="chip-row">
-              {JEWELRY_CATALOG.map((j) => {
+              {JEWELRY_CATALOG.filter((j) => j.id === "none" || (avatar.jewelry ?? "none") === j.id || ownedItemSet.has(clothingItemKey("jewelry", j.id))).map((j) => {
                 const isOwned = j.id === "none" || j.priceLikes === 0 || ownedItemSet.has(clothingItemKey("jewelry", j.id));
                 return (
                   <button

@@ -2248,6 +2248,7 @@ function StudioFeedWorld({
     const key = clothingItemKey(category, id);
     setSave((s) => {
       const currentOwned = ensureOwnedClothingItems(s.ownedClothingItems, s.avatar, s.ownedClothing);
+      const storedOwned = Array.isArray(s.ownedClothingItems) ? s.ownedClothingItems : [];
       if (currentOwned.includes(key)) {
         showToast(name + " is already in your Closet!");
         return s;
@@ -2260,7 +2261,7 @@ function StudioFeedWorld({
       return {
         ...s,
         likes: s.likes - priceLikes,
-        ownedClothingItems: [...currentOwned, key]
+        ownedClothingItems: [...storedOwned, key]
       };
     });
   };
@@ -3697,6 +3698,7 @@ function StudioFeedWorld({
             <ClothesCatalogueApp
               likes={likes}
               ownedItems={ownedClothingItems}
+              gender={save.avatar.gender}
               inOwnPrivateRoom={isInOwnPrivateRoom}
               onBuyItem={buyClothingItem}
               onOpenCloset={isInOwnPrivateRoom ? () => setModal("closet") : undefined}

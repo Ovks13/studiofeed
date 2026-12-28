@@ -221,7 +221,7 @@ export function createInitialSave(opts: {
     hairStyle: isFounder ? "fade" : "ponytail",
     hairColor: "#241914",
     bodySize: "athletic",
-    faceStyle: isFounder ? "cool" : "friendly",
+    faceStyle: isFounder ? "cool" : "cheerful",
     skinTone: "#d89b6a"
   };
   const starterPresets = ["m-street-hoodie", "m-bomber-gold", "f-cropped-neon", "f-sunset-dress"];

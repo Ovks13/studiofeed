@@ -273,6 +273,7 @@ function drawPlushSittingLowerBody(
 
     drawPlushFoot(14 * wScale, -11, 10.5, 9.5, -0.1, -0.12);
     drawPlushFoot(19 * wScale, -9.5, 11.5, 10.2, -0.06, 0);
+    drawBottomDetails(ctx, avatar, view, { action: "sit" } as AuraPoseState, wScale);
     return;
   }
 
@@ -285,6 +286,7 @@ function drawPlushSittingLowerBody(
       ctx.roundRect(-hw, hipY, hw * 2, 24, [6, 6, 10, 10]);
     };
     celFillAndStroke(ctx, buildBackSeat, bottomColor, hipY, hipY + 24, SW * 0.95);
+    drawBottomDetails(ctx, avatar, view, { action: "sit" } as AuraPoseState, wScale);
     return;
   }
 
@@ -308,6 +310,7 @@ function drawPlushSittingLowerBody(
     drawPlushFoot(-13.8 * wScale, -11.0, 13.2, 11.6, -0.05, 0);
     drawPlushFoot(13.8 * wScale, -11.0, 13.2, 11.6, 0.05, 0);
   }
+  drawBottomDetails(ctx, avatar, view, { action: "sit" } as AuraPoseState, wScale);
 }
 
 /** Draw compact stubby chibi lower body: shorts, pants, cargo, skirt + rounded shoes. */
@@ -338,7 +341,7 @@ function drawLowerBody(
   const ankleY = -12;
   const footY = 0;
 
-  const isSkirt = bottomStyle === "skirt";
+  const isSkirt = bottomStyle === "skirt" || bottomStyle === "overall-skirt";
   const isShorts = bottomStyle === "shorts";
   const isCargo = bottomStyle === "cargo";
   const isWide = bottomStyle === "wideleg" || bottomStyle === "baggy" || isCargo;
@@ -394,6 +397,7 @@ function drawLowerBody(
       };
       celFillAndStroke(ctx, buildSkirt, bottomColor, hipY, skBot, SW * 0.92);
     }
+    drawBottomDetails(ctx, avatar, view, pose, wScale);
     return;
   }
 
@@ -432,6 +436,7 @@ function drawLowerBody(
       ctx.closePath();
     };
     celFillAndStroke(ctx, buildSkirt, bottomColor, hipY, skBot, SW * 0.95);
+    drawBottomDetails(ctx, avatar, view, pose, wScale);
     return;
   }
 
@@ -465,9 +470,34 @@ function drawLowerBody(
   ctx.lineTo(0, crotchY - (isBack ? 0 : 2));
   ctx.stroke();
   ctx.restore();
+  drawBottomDetails(ctx, avatar, view, pose, wScale);
 }
 
-/** Draw a stubby rounded chibi arm tucked neatly beside the compact torso. */
+/** Sleeve treatment for each compact chibi top. */
+type SleeveKind = "none" | "short" | "long" | "oversized" | "puffy";
+
+const SHORT_SLEEVE_TOPS = new Set(["tee", "graphic-tee", "jersey", "cropped", "linen", "vest"]);
+const OVERSIZED_SLEEVE_TOPS = new Set(["hoodie", "zip-hoodie", "sweater", "turtleneck", "puffer", "windbreaker", "tech"]);
+const OPEN_LAYER_TOPS = new Set(["overshirt", "bomber", "moto", "blazer", "linen", "zip-hoodie", "puffer"]);
+const HOOD_TOPS = new Set(["hoodie", "zip-hoodie"]);
+
+function sleeveKindFor(topStyle: string): SleeveKind {
+  if (topStyle === "tank") return "none";
+  if (SHORT_SLEEVE_TOPS.has(topStyle)) return "short";
+  if (topStyle === "puffer") return "puffy";
+  if (OVERSIZED_SLEEVE_TOPS.has(topStyle)) return "oversized";
+  return "long";
+}
+
+function innerShirtColor(topColor: string): string {
+  return luminance(topColor) > 0.78 ? "#e6e1d6" : "#f6f3ec";
+}
+
+function detailInk(color: string, alpha = 0.62): string {
+  return rgba(shade(color, -0.55), alpha);
+}
+
+/** Draw a stubby rounded chibi arm with soft oversized sleeves that drape over the arm. */
 function drawArm(
   ctx: CanvasRenderingContext2D,
   side: -1 | 1,
@@ -481,11 +511,13 @@ function drawArm(
   const topStyle = o.topStyle;
   const topColor = o.topColor;
   const skin = avatar.skinTone;
-  const isTank = topStyle === "tank";
-  const isShortSleeve = topStyle === "tee" || topStyle === "linen" || topStyle === "cropped";
+  const kind = sleeveKindFor(topStyle);
+  const isTank = kind === "none";
+  const isShortSleeve = kind === "short";
   const isSide = view === "side";
   const is3Q = view === "threeQuarter";
   const isBack3Q = view === "backThreeQuarter";
+  const isBack = view === "back" || isBack3Q;
 
   const sx = isSide
     ? 0
@@ -529,13 +561,85 @@ function drawArm(
   }
 
   if (!isTank) {
-    const sleeveLen = isShortSleeve ? 14 : 21;
-    const sleeveW = isShortSleeve ? 9.8 : 8.8;
+    const oversized = kind === "oversized" || kind === "puffy";
+    const sleeveLen = isShortSleeve ? 14 : oversized ? 20.5 : 21;
+    const sleeveW = isShortSleeve ? 9.6 : kind === "puffy" ? 11.6 : oversized ? 11.0 : 9.0;
+    const sleeveColor = topStyle === "vest" ? innerShirtColor(topColor) : topColor;
+    const cuffW = oversized ? sleeveW * 0.86 : sleeveW;
     const buildSleeve = () => {
       ctx.beginPath();
-      ctx.roundRect(-sleeveW, -4, sleeveW * 2, sleeveLen + 4, [7, 7, 5, 5]);
+      if (kind === "puffy") {
+        ctx.moveTo(-sleeveW * 0.8, -4);
+        ctx.quadraticCurveTo(-sleeveW * 1.18, sleeveLen * 0.45, -cuffW, sleeveLen);
+        ctx.quadraticCurveTo(0, sleeveLen + 3.2, cuffW, sleeveLen);
+        ctx.quadraticCurveTo(sleeveW * 1.18, sleeveLen * 0.45, sleeveW * 0.8, -4);
+        ctx.quadraticCurveTo(0, -7.5, -sleeveW * 0.8, -4);
+      } else if (oversized) {
+        ctx.moveTo(-sleeveW * 0.82, -4);
+        ctx.quadraticCurveTo(-sleeveW * 1.08, sleeveLen * 0.5, -cuffW, sleeveLen);
+        ctx.quadraticCurveTo(0, sleeveLen + 2.6, cuffW, sleeveLen);
+        ctx.quadraticCurveTo(sleeveW * 1.08, sleeveLen * 0.5, sleeveW * 0.82, -4);
+        ctx.quadraticCurveTo(0, -7, -sleeveW * 0.82, -4);
+      } else {
+        ctx.roundRect(-sleeveW, -4, sleeveW * 2, sleeveLen + 4, [7, 7, 5, 5]);
+      }
+      ctx.closePath();
     };
-    celFillAndStroke(ctx, buildSleeve, topColor, -4, sleeveLen + 1, SW * 0.9);
+    celFillAndStroke(ctx, buildSleeve, sleeveColor, -4, sleeveLen + 1, SW * 0.9);
+
+    ctx.save();
+    buildSleeve();
+    ctx.clip();
+    if (kind === "puffy") {
+      ctx.strokeStyle = detailInk(sleeveColor, 0.6);
+      ctx.lineWidth = 1.7;
+      for (const yy of [3.5, 9.5, 15]) {
+        ctx.beginPath();
+        ctx.moveTo(-sleeveW * 1.3, yy);
+        ctx.quadraticCurveTo(0, yy + 2.2, sleeveW * 1.3, yy);
+        ctx.stroke();
+      }
+      ctx.fillStyle = rgba(innerShirtColor(topColor), 0.92);
+      ctx.fillRect(-sleeveW * 1.4, 4.5, sleeveW * 2.8, 3.4);
+      ctx.fillRect(-sleeveW * 1.4, 11, sleeveW * 2.8, 3.4);
+    } else if (oversized) {
+      // soft inner fold where the sleeve drapes
+      drawCrease(ctx, -sleeveW * 0.35, 4, -sleeveW * 0.55, 10, -sleeveW * 0.3, sleeveLen - 6, sleeveColor, 1.5);
+    }
+    ctx.restore();
+
+    // Ribbed / banded cuff
+    if (!isShortSleeve) {
+      const cuffH = topStyle === "sweater" || topStyle === "turtleneck" ? 5.2 : oversized ? 4.4 : 3.6;
+      const buildCuff = () => {
+        ctx.beginPath();
+        ctx.roundRect(-cuffW - 0.6, sleeveLen - cuffH + 0.6, (cuffW + 0.6) * 2, cuffH + 1.4, 2.2);
+      };
+      celFillAndStroke(ctx, buildCuff, shade(sleeveColor, -0.06), sleeveLen - cuffH, sleeveLen + 2, SW * 0.62);
+      if (topStyle === "sweater" || topStyle === "turtleneck") {
+        ctx.strokeStyle = detailInk(sleeveColor, 0.6);
+        ctx.lineWidth = 1.2;
+        for (let x = -cuffW + 2.2; x < cuffW - 1; x += 2.6) {
+          ctx.beginPath();
+          ctx.moveTo(x, sleeveLen - cuffH + 1.6);
+          ctx.lineTo(x, sleeveLen + 1.2);
+          ctx.stroke();
+        }
+      }
+    } else if (topStyle === "jersey" || topStyle === "rugby") {
+      ctx.fillStyle = rgba(innerShirtColor(topColor), 0.9);
+      ctx.fillRect(-sleeveW, sleeveLen - 2.6, sleeveW * 2, 2.4);
+    }
+
+    // Striped sleeve band on the mood-hoodie style (kept subtle)
+    if (topStyle === "windbreaker" && !isBack) {
+      ctx.save();
+      buildSleeve();
+      ctx.clip();
+      ctx.fillStyle = rgba(innerShirtColor(topColor), 0.85);
+      ctx.fillRect(-sleeveW * 1.4, 6, sleeveW * 2.8, 3);
+      ctx.restore();
+    }
   }
 
   const buildHand = () => {
@@ -557,6 +661,202 @@ function drawArm(
   ctx.restore();
 }
 
+function drawRibTicks(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  color: string,
+  step = 2.8
+) {
+  ctx.save();
+  ctx.strokeStyle = detailInk(color, 0.6);
+  ctx.lineWidth = 1.25;
+  ctx.lineCap = "round";
+  for (let x = x0 + step * 0.6; x < x1 - step * 0.3; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, y0);
+    ctx.lineTo(x, y1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Folded hood draped around the neck (front), bunched behind the neck (side), resting down the back (back). */
+function drawHood(
+  ctx: CanvasRenderingContext2D,
+  topColor: string,
+  view: TurnaroundView,
+  wScale: number,
+  shoulderY: number,
+  behind: boolean
+) {
+  const isSide = view === "side";
+  const isBack = view === "back" || view === "backThreeQuarter";
+  const is3Q = view === "threeQuarter" || view === "backThreeQuarter";
+  const hoodColor = shade(topColor, -0.04);
+
+  if (behind) {
+    if (isBack) {
+      // Hood resting down the back, rounded teardrop
+      const hw = 17 * wScale;
+      const build = () => {
+        ctx.beginPath();
+        ctx.moveTo(-hw, shoulderY - 1);
+        ctx.bezierCurveTo(-hw * 1.08, shoulderY + 20, -hw * 0.6, shoulderY + 27, 0, shoulderY + 27.5);
+        ctx.bezierCurveTo(hw * 0.6, shoulderY + 27, hw * 1.08, shoulderY + 20, hw, shoulderY - 1);
+        ctx.quadraticCurveTo(0, shoulderY - 7, -hw, shoulderY - 1);
+        ctx.closePath();
+      };
+      celFillAndStroke(ctx, build, hoodColor, shoulderY - 6, shoulderY + 28, SW * 0.86);
+      drawCrease(ctx, -hw * 0.55, shoulderY + 8, 0, shoulderY + 15, hw * 0.55, shoulderY + 8, hoodColor, 1.6);
+      // center seam
+      ctx.strokeStyle = detailInk(hoodColor, 0.55);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, shoulderY + 1);
+      ctx.lineTo(0, shoulderY + 25);
+      ctx.stroke();
+    } else if (isSide) {
+      // Hood bunched behind the neck, peeking out at the back
+      const build = () => {
+        ctx.beginPath();
+        ctx.moveTo(-4, shoulderY - 7);
+        ctx.bezierCurveTo(-20 * wScale, shoulderY - 6, -22 * wScale, shoulderY + 14, -12 * wScale, shoulderY + 19);
+        ctx.quadraticCurveTo(-3, shoulderY + 18, 2, shoulderY + 8);
+        ctx.closePath();
+      };
+      celFillAndStroke(ctx, build, hoodColor, shoulderY - 7, shoulderY + 19, SW * 0.84);
+      drawCrease(ctx, -15 * wScale, shoulderY + 1, -13 * wScale, shoulderY + 8, -8 * wScale, shoulderY + 13, hoodColor, 1.5);
+    }
+    return;
+  }
+
+  if (isBack || isSide) return;
+
+  // Front / 3-4 front: folded hood collar wrapped around the neck, two soft lobes meeting at the center
+  const shift = is3Q ? 3 : 0;
+  const hw = 17.5 * wScale;
+  const buildCollar = () => {
+    ctx.beginPath();
+    ctx.moveTo(-hw + shift * 0.4, shoulderY - 3);
+    ctx.bezierCurveTo(-hw * 1.12 + shift * 0.4, shoulderY + 8, -hw * 0.7, shoulderY + 13.5, shift, shoulderY + 12.5);
+    ctx.bezierCurveTo(hw * 0.7 + shift * 0.6, shoulderY + 13.5, hw * 1.12 + shift * 0.6, shoulderY + 8, hw + shift * 0.6, shoulderY - 3);
+    ctx.quadraticCurveTo(hw * 0.55 + shift, shoulderY - 8.5, shift, shoulderY - 6.5);
+    ctx.quadraticCurveTo(-hw * 0.55 + shift, shoulderY - 8.5, -hw + shift * 0.4, shoulderY - 3);
+    ctx.closePath();
+  };
+  celFillAndStroke(ctx, buildCollar, hoodColor, shoulderY - 8, shoulderY + 14, SW * 0.84);
+  // fold line of the rolled hood
+  ctx.save();
+  ctx.strokeStyle = detailInk(hoodColor, 0.6);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-hw * 0.82 + shift * 0.4, shoulderY + 1.5);
+  ctx.quadraticCurveTo(shift, shoulderY + 9.5, hw * 0.82 + shift * 0.6, shoulderY + 1.5);
+  ctx.stroke();
+  // center notch where the hood opening meets
+  ctx.beginPath();
+  ctx.moveTo(shift, shoulderY - 6);
+  ctx.lineTo(shift, shoulderY + 1);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDrawstrings(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  shoulderY: number,
+  topColor: string
+) {
+  const cord = luminance(topColor) > 0.6 ? shade(topColor, -0.45) : "#f4f1ea";
+  for (const s of [-1, 1] as const) {
+    const cx = x + s * 4.2;
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx, shoulderY + 10);
+    ctx.quadraticCurveTo(cx + s * 0.8, shoulderY + 17, cx + s * 1.2, shoulderY + 23);
+    ctx.stroke();
+    ctx.strokeStyle = cord;
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+    // aglet tip
+    ctx.beginPath();
+    ctx.roundRect(cx + s * 1.2 - 1.5, shoulderY + 22.5, 3, 4.2, 1.2);
+    ctx.fillStyle = cord;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawKangarooPocket(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  hemY: number,
+  wScale: number,
+  topColor: string
+) {
+  const pw = 13.5 * wScale;
+  const top = hemY - 16;
+  const build = () => {
+    ctx.beginPath();
+    ctx.moveTo(-pw + x, top + 1);
+    ctx.lineTo(pw + x, top + 1);
+    ctx.lineTo(pw * 0.86 + x, hemY - 3.5);
+    ctx.lineTo(-pw * 0.86 + x, hemY - 3.5);
+    ctx.closePath();
+  };
+  ctx.save();
+  build();
+  ctx.fillStyle = shade(topColor, -0.06);
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.1;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+  // pocket openings on the slanted sides
+  ctx.strokeStyle = detailInk(topColor, 0.7);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-pw + x, top + 1.5);
+  ctx.lineTo(-pw * 0.55 + x, top + 8);
+  ctx.moveTo(pw + x, top + 1.5);
+  ctx.lineTo(pw * 0.55 + x, top + 8);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHemBand(
+  ctx: CanvasRenderingContext2D,
+  buildTorso: () => void,
+  bw: number,
+  hemY: number,
+  topColor: string,
+  ribbed: boolean,
+  bandH = 6
+) {
+  ctx.save();
+  buildTorso();
+  ctx.clip();
+  ctx.fillStyle = shade(topColor, -0.07);
+  ctx.fillRect(-bw * 1.4, hemY - bandH, bw * 2.8, bandH + 8);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.moveTo(-bw * 1.4, hemY - bandH);
+  ctx.quadraticCurveTo(0, hemY - bandH + 3, bw * 1.4, hemY - bandH);
+  ctx.stroke();
+  if (ribbed) drawRibTicks(ctx, -bw, bw, hemY - bandH + 1.6, hemY + 3, topColor);
+  ctx.restore();
+}
+
 /** Draw compact chibi torso & top (tee, hoodie, jacket, sweater, cropped top, etc.). */
 function drawUpperBody(
   ctx: CanvasRenderingContext2D,
@@ -574,12 +874,18 @@ function drawUpperBody(
   const is3Q = view === "threeQuarter";
   const isBack3Q = view === "backThreeQuarter";
   const isBack = view === "back" || isBack3Q;
+  const frontish = !isBack && !isSide;
+  const shift = is3Q ? 3.5 : isBack3Q ? -3.5 : isSide ? 5 : 0;
 
   const isSeated = pose.action === "sit";
   const shoulderY = isSeated ? -69 : -75;
   const hemY = topStyle === "cropped" ? (isSeated ? -40 : -44) : isSeated ? -30 : -34;
-  const isOpenLayer =
-    topStyle === "overshirt" || topStyle === "bomber" || topStyle === "moto" || topStyle === "blazer" || topStyle === "linen";
+  const isOpenLayer = OPEN_LAYER_TOPS.has(topStyle);
+  const hasHood = HOOD_TOPS.has(topStyle);
+  const oversizedBody = OVERSIZED_SLEEVE_TOPS.has(topStyle);
+  const inner = innerShirtColor(topColor);
+
+  if (hasHood) drawHood(ctx, topColor, view, wScale, shoulderY, true);
 
   if (isSide) {
     ctx.save();
@@ -602,8 +908,9 @@ function drawUpperBody(
     celFillAndStroke(ctx, buildMid, skin, hemY - 3, hemY + 7, SW * 0.85);
   }
 
-  const tw = (isSide ? 16.0 : is3Q || isBack3Q ? 19.5 : 23.5) * wScale;
-  const bw = (isSide ? 17.0 : is3Q || isBack3Q ? 20.5 : 25.0) * wScale;
+  const grow = oversizedBody ? 1.08 : 1;
+  const tw = (isSide ? 16.0 : is3Q || isBack3Q ? 19.5 : 23.5) * wScale * grow;
+  const bw = (isSide ? 17.0 : is3Q || isBack3Q ? 20.5 : 25.0) * wScale * grow;
 
   const buildTorso = () => {
     ctx.beginPath();
@@ -615,70 +922,353 @@ function drawUpperBody(
     ctx.closePath();
   };
 
-  celFillAndStroke(ctx, buildTorso, topColor, shoulderY - 4, hemY + 4, SW * 0.96);
+  // Base torso: layered tops start from the inner tee so the opening reads cleanly
+  const layeredInner = topStyle === "vest" || topStyle === "zip-hoodie" || topStyle === "puffer" || topStyle === "overshirt";
+  celFillAndStroke(ctx, buildTorso, layeredInner ? inner : topColor, shoulderY - 4, hemY + 4, SW * 0.96);
 
-  if (isOpenLayer && !isBack && !isSide) {
-    const innerColor = luminance(topColor) < 0.35 ? "#1f2229" : "#f4f1ea";
-    const shift = is3Q ? 4 : 0;
-    const innerW = 8.2 * wScale;
+  if (layeredInner) {
+    // Outer garment panels on both sides, open down the middle
+    const gapTop = topStyle === "vest" ? 7.5 : topStyle === "puffer" ? 7.2 : 6.4;
+    const gapBot = topStyle === "vest" ? 8.5 : topStyle === "puffer" ? 8.4 : 7.2;
+    const panelColor = topColor;
+    for (const s of [-1, 1] as const) {
+      const buildPanel = () => {
+        ctx.beginPath();
+        if (s < 0) {
+          ctx.moveTo(-tw * 0.84, shoulderY);
+          ctx.quadraticCurveTo(-tw * 0.4 + shift * 0.3, shoulderY - 3.2, -gapTop + shift, shoulderY - 1.5);
+          if (topStyle === "vest") {
+            ctx.lineTo(shift - 1.5, shoulderY + 13);
+            ctx.lineTo(-gapBot + shift, hemY + 1.5);
+          } else {
+            ctx.lineTo(-gapBot + shift, hemY + 2.2);
+          }
+          ctx.quadraticCurveTo(-bw * 0.6, hemY + 3.6, -bw, hemY - 3);
+          ctx.quadraticCurveTo(-tw * 1.12, shoulderY + 6, -tw * 0.84, shoulderY);
+        } else {
+          ctx.moveTo(tw * 0.84, shoulderY);
+          ctx.quadraticCurveTo(tw * 0.4 + shift * 0.3, shoulderY - 3.2, gapTop + shift, shoulderY - 1.5);
+          if (topStyle === "vest") {
+            ctx.lineTo(shift + 1.5, shoulderY + 13);
+            ctx.lineTo(gapBot + shift, hemY + 1.5);
+          } else {
+            ctx.lineTo(gapBot + shift, hemY + 2.2);
+          }
+          ctx.quadraticCurveTo(bw * 0.6, hemY + 3.6, bw, hemY - 3);
+          ctx.quadraticCurveTo(tw * 1.12, shoulderY + 6, tw * 0.84, shoulderY);
+        }
+        ctx.closePath();
+      };
+      if (isSide && s < 0) continue;
+      celFillAndStroke(ctx, buildPanel, panelColor, shoulderY - 4, hemY + 4, SW * 0.8);
+
+      // panel details
+      ctx.save();
+      buildPanel();
+      ctx.clip();
+      if (topStyle === "puffer") {
+        ctx.strokeStyle = detailInk(panelColor, 0.62);
+        ctx.lineWidth = 1.7;
+        for (let yy = shoulderY + 7; yy < hemY - 2; yy += 6.2) {
+          ctx.beginPath();
+          ctx.moveTo(-bw * 1.4, yy);
+          ctx.quadraticCurveTo(0, yy + 2.4, bw * 1.4, yy);
+          ctx.stroke();
+        }
+      } else if (topStyle === "overshirt") {
+        // denim chest pocket
+        if (frontish && ((s < 0 && !is3Q) || s > 0)) {
+          const px = s * bw * 0.52 + shift * 0.4;
+          ctx.strokeStyle = detailInk(panelColor, 0.75);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(px - 4.2, shoulderY + 11, 8.4, 8, 1.5);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    if (frontish && topStyle !== "vest") {
+      // zipper teeth along the opening edges
+      ctx.save();
+      ctx.fillStyle = rgba("#d9d3c7", 0.95);
+      for (const s of [-1, 1] as const) {
+        for (let yy = shoulderY + 4; yy < hemY - 1; yy += 3.2) {
+          const t = (yy - shoulderY) / (hemY - shoulderY);
+          const gx = shift + s * (gapTop + (gapBot - gapTop) * t) - s * 1.2;
+          ctx.fillRect(gx - 0.7, yy, 1.5, 1.6);
+        }
+      }
+      ctx.restore();
+    }
+
+    if (frontish && (topStyle === "overshirt" || topStyle === "puffer")) {
+      // buttons / snaps
+      ctx.fillStyle = topStyle === "puffer" ? shade(topColor, -0.35) : "#e8dcc4";
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1;
+      const bx = topStyle === "overshirt" ? -bw * 0.55 + shift : 0;
+      if (topStyle === "overshirt") {
+        for (const yy of [shoulderY + 15, shoulderY + 24, shoulderY + 33]) {
+          if (yy > hemY - 2) continue;
+          ctx.beginPath();
+          ctx.arc(bx, yy, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }
+
+    if (topStyle === "vest" && frontish) {
+      // argyle diamonds on the vest panels
+      ctx.save();
+      buildTorso();
+      ctx.clip();
+      const line = luminance(topColor) > 0.6 ? rgba(shade(topColor, -0.5), 0.55) : rgba("#f6f3ec", 0.55);
+      ctx.strokeStyle = line;
+      ctx.lineWidth = 1.2;
+      for (let k = -4; k <= 4; k++) {
+        ctx.beginPath();
+        ctx.moveTo(k * 7 - 20, shoulderY - 4);
+        ctx.lineTo(k * 7 + 20, hemY + 6);
+        ctx.moveTo(k * 7 + 20, shoulderY - 4);
+        ctx.lineTo(k * 7 - 20, hemY + 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+      // little tie / bow at the collar
+      ctx.save();
+      ctx.translate(shift, shoulderY + 4.5);
+      ctx.fillStyle = "#b8404f";
+      ctx.fill(buildBowPath(ctx));
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = "#9a3040";
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if (isOpenLayer && frontish) {
+    // bomber / moto / blazer: open front over an inner tee
+    const innerW = 7.6 * wScale;
     ctx.save();
     buildTorso();
     ctx.clip();
     ctx.beginPath();
-    ctx.rect(-innerW + shift, shoulderY - 3, innerW * 2, hemY - shoulderY + 8);
-    ctx.fillStyle = innerColor;
+    ctx.moveTo(-innerW + shift, shoulderY - 3);
+    ctx.lineTo(innerW + shift, shoulderY - 3);
+    ctx.lineTo(innerW * 0.8 + shift, hemY + 6);
+    ctx.lineTo(-innerW * 0.8 + shift, hemY + 6);
+    ctx.closePath();
+    ctx.fillStyle = inner;
     ctx.fill();
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.2;
     ctx.stroke();
+    ctx.restore();
+
+    if (topStyle === "blazer") {
+      // lapels
+      ctx.save();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.fillStyle = shade(topColor, -0.08);
+      for (const s of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(s * tw * 0.55 + shift * 0.3, shoulderY - 1);
+        ctx.lineTo(s * innerW + shift, shoulderY + 3);
+        ctx.lineTo(s * (innerW + 4) + shift, shoulderY + 16);
+        ctx.lineTo(s * innerW * 0.9 + shift, shoulderY + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = shade(topColor, -0.4);
+      ctx.beginPath();
+      ctx.arc(shift + innerW + 3.5, shoulderY + 24, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (topStyle === "moto") {
+      ctx.save();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-tw * 0.7, shoulderY + 2);
+      ctx.lineTo(shift - innerW, shoulderY + 15);
+      ctx.stroke();
+      ctx.strokeStyle = "#c9ccd3";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(shift + innerW + 2, shoulderY + 18);
+      ctx.lineTo(bw * 0.7, shoulderY + 24);
+      ctx.stroke();
+      ctx.restore();
+    } else if (topStyle === "bomber") {
+      drawHemBand(ctx, buildTorso, bw, hemY, topColor, true, 5.5);
+    }
+  }
+
+  // ---- Closed-top details ----
+  if (topStyle === "hoodie" && frontish) {
+    drawKangarooPocket(ctx, shift, hemY, wScale, topColor);
+    drawHemBand(ctx, buildTorso, bw, hemY, topColor, false, 5.5);
+    drawDrawstrings(ctx, shift, shoulderY, topColor);
+    // soft sleeve-to-body fold lines
+    drawCrease(ctx, -bw * 0.78, shoulderY + 12, -bw * 0.7, shoulderY + 20, -bw * 0.82, hemY - 8, topColor, 1.5);
+    drawCrease(ctx, bw * 0.78, shoulderY + 12, bw * 0.7, shoulderY + 20, bw * 0.82, hemY - 8, topColor, 1.5);
+  } else if (topStyle === "hoodie" && isSide) {
+    drawHemBand(ctx, buildTorso, bw, hemY, topColor, false, 5.5);
+    drawCrease(ctx, 2, shoulderY + 14, 5, shoulderY + 22, 1, hemY - 8, topColor, 1.5);
+  } else if (topStyle === "hoodie" && isBack) {
+    drawHemBand(ctx, buildTorso, bw, hemY, topColor, false, 5.5);
+  }
+
+  if (topStyle === "sweater") {
+    // ribbed crewneck collar
+    if (!isBack) {
+      const buildCollar = () => {
+        ctx.beginPath();
+        ctx.ellipse(shift * 0.6, shoulderY - 0.5, 11.5, 5.2, 0, 0, Math.PI * 2);
+      };
+      celFillAndStroke(ctx, buildCollar, shade(topColor, -0.05), shoulderY - 6, shoulderY + 5, SW * 0.66);
+      ctx.save();
+      buildCollar();
+      ctx.clip();
+      drawRibTicks(ctx, shift * 0.6 - 11, shift * 0.6 + 11, shoulderY - 6, shoulderY + 5, topColor, 2.5);
+      ctx.restore();
+    }
+    drawHemBand(ctx, buildTorso, bw, hemY, topColor, true, 6.5);
+    if (frontish) {
+      drawCrease(ctx, -bw * 0.7, shoulderY + 16, -bw * 0.55, shoulderY + 24, -bw * 0.72, hemY - 9, topColor, 1.5);
+      drawCrease(ctx, bw * 0.72, shoulderY + 18, bw * 0.6, shoulderY + 25, bw * 0.7, hemY - 9, topColor, 1.5);
+    }
+  }
+
+  if (topStyle === "turtleneck") {
+    drawHemBand(ctx, buildTorso, bw, hemY, topColor, true, 6);
+  }
+
+  if ((topStyle === "tee" || topStyle === "graphic-tee" || topStyle === "jersey") && frontish) {
+    drawCrease(ctx, -bw * 0.7, hemY - 12, -bw * 0.6, hemY - 7, -bw * 0.66, hemY - 2, topColor, 1.4);
+    drawCrease(ctx, bw * 0.66, hemY - 11, bw * 0.58, hemY - 6, bw * 0.7, hemY - 2, topColor, 1.4);
+  }
+
+  if (topStyle === "graphic-tee" && frontish) {
+    // small bold bear-trio graphic
+    const gy = shoulderY + 22;
+    const cols = ["#6cc070", "#2b2b30", "#6cc070"];
+    cols.forEach((c, i) => {
+      const gx = shift + (i - 1) * 6.2;
+      ctx.beginPath();
+      ctx.arc(gx - 2.2, gy - 4.2, 1.5, 0, Math.PI * 2);
+      ctx.arc(gx + 2.2, gy - 4.2, 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = c;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(gx - 3.4, gy - 4.5, 6.8, 10, 3);
+      ctx.fillStyle = c;
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+  }
+
+  if (topStyle === "jersey") {
+    ctx.save();
+    buildTorso();
+    ctx.clip();
+    ctx.fillStyle = rgba(inner, 0.9);
+    ctx.fillRect(-bw * 1.4, shoulderY + 9, bw * 2.8, 3.2);
+    ctx.fillRect(-bw * 1.4, hemY - 9, bw * 2.8, 2.6);
+    ctx.restore();
+    if (frontish) {
+      ctx.save();
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = INK;
+      ctx.fillStyle = inner;
+      ctx.strokeText("7", shift, shoulderY + 24);
+      ctx.fillText("7", shift, shoulderY + 24);
+      ctx.restore();
+    }
+  }
+
+  if (topStyle === "rugby") {
+    ctx.save();
+    buildTorso();
+    ctx.clip();
+    const stripe = luminance(topColor) > 0.62 ? shade(topColor, -0.42) : inner;
+    ctx.fillStyle = rgba(stripe, 0.92);
+    for (let yy = shoulderY + 8; yy < hemY - 3; yy += 9) {
+      ctx.fillRect(-bw * 1.4, yy, bw * 2.8, 4);
+    }
     ctx.restore();
   }
 
-  if (topStyle === "hoodie") {
-    if (isBack) {
-      const buildHood = () => {
-        ctx.beginPath();
-        ctx.moveTo(-15 * wScale, shoulderY + 1);
-        ctx.quadraticCurveTo(0, shoulderY + 19, 15 * wScale, shoulderY + 1);
-        ctx.quadraticCurveTo(0, shoulderY - 3, -15 * wScale, shoulderY + 1);
-        ctx.closePath();
-      };
-      celFillAndStroke(ctx, buildHood, shade(topColor, -0.05), shoulderY - 3, shoulderY + 19, SW * 0.82);
-    } else if (!isSide) {
-      const shift = is3Q ? 3.5 : 0;
-      ctx.beginPath();
-      ctx.roundRect(-12 * wScale + shift, hemY - 15, 24 * wScale, 11, 3.5);
-      ctx.fillStyle = shade(topColor, -0.07);
-      ctx.fill();
+  if (topStyle === "windbreaker" || topStyle === "tech") {
+    if (frontish || isSide) {
+      // half zip
+      ctx.save();
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-
-      ctx.strokeStyle = "#f1f5f9";
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = "round";
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(-3.8 + shift, shoulderY + 5); ctx.lineTo(-4.5 + shift, shoulderY + 16);
-      ctx.moveTo(3.8 + shift, shoulderY + 5); ctx.lineTo(4.5 + shift, shoulderY + 16);
+      ctx.moveTo(shift, shoulderY + 1);
+      ctx.lineTo(shift, shoulderY + 15);
       ctx.stroke();
+      ctx.fillStyle = "#d9d3c7";
+      ctx.fillRect(shift - 1.4, shoulderY + 12, 2.8, 3.6);
+      ctx.restore();
     }
-  } else if (topStyle === "buttondown" && !isBack && !isSide) {
-    const shift = is3Q ? 3.5 : 0;
-    ctx.strokeStyle = rgba(shade(topColor, -0.5), 0.75);
-    ctx.lineWidth = 2.1;
-    ctx.beginPath();
-    ctx.moveTo(shift, shoulderY + 4);
-    ctx.lineTo(shift, hemY);
-    ctx.stroke();
-  } else if (topStyle === "tech" && !isBack) {
-    ctx.strokeStyle = rgba(accent, 0.88);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-bw * 0.68, shoulderY + 15);
-    ctx.lineTo(bw * 0.68, shoulderY + 15);
-    ctx.stroke();
+    // contrast chest stripe
+    ctx.save();
+    buildTorso();
+    ctx.clip();
+    ctx.fillStyle = rgba(topStyle === "tech" ? accent : inner, 0.85);
+    ctx.fillRect(-bw * 1.4, shoulderY + 17, bw * 2.8, 3);
+    ctx.restore();
+    if (frontish) {
+      // zip pockets
+      ctx.strokeStyle = detailInk(topColor, 0.75);
+      ctx.lineWidth = 1.5;
+      for (const s of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(s * bw * 0.55 + shift, hemY - 13);
+        ctx.lineTo(s * bw * 0.72 + shift, hemY - 4);
+        ctx.stroke();
+      }
+    }
+    drawHemBand(ctx, buildTorso, bw, hemY, topColor, false, 4.5);
   }
 
+  if (topStyle === "buttondown" && frontish) {
+    ctx.strokeStyle = detailInk(topColor, 0.75);
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(shift, shoulderY + 6);
+    ctx.lineTo(shift, hemY);
+    ctx.stroke();
+    ctx.fillStyle = "#f6f3ec";
+    for (const yy of [shoulderY + 12, shoulderY + 20, shoulderY + 28]) {
+      ctx.beginPath();
+      ctx.arc(shift, yy, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (topStyle === "tank" && frontish) {
+    // shoulder straps hint
+    ctx.strokeStyle = detailInk(topColor, 0.6);
+    ctx.lineWidth = 1.5;
+  }
+
+  // ---- Neck ----
   const neckY = shoulderY - 6;
   const buildNeck = () => {
     ctx.beginPath();
@@ -686,17 +1276,71 @@ function drawUpperBody(
   };
   celFillAndStroke(ctx, buildNeck, skin, neckY - 3, shoulderY + 8, SW * 0.8);
 
-  if (!isOpenLayer) {
+  if (topStyle === "turtleneck") {
+    const buildTurtle = () => {
+      ctx.beginPath();
+      ctx.roundRect(-10.5, shoulderY - 12.5, 21, 14, [5, 5, 3, 3]);
+    };
+    celFillAndStroke(ctx, buildTurtle, shade(topColor, 0.02), shoulderY - 13, shoulderY + 2, SW * 0.78);
+    ctx.save();
+    buildTurtle();
+    ctx.clip();
+    drawRibTicks(ctx, -10.5, 10.5, shoulderY - 12, shoulderY + 2, topColor, 2.6);
+    ctx.restore();
+  } else if (topStyle === "buttondown" || topStyle === "vest" || topStyle === "rugby" || topStyle === "overshirt" || topStyle === "linen") {
+    // pointed collar
+    if (!isBack) {
+      ctx.save();
+      ctx.fillStyle = topStyle === "vest" || topStyle === "overshirt" ? inner : shade(topColor, 0.06);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.lineJoin = "round";
+      for (const s of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(s * 9.5 + shift * 0.3, shoulderY - 5);
+        ctx.lineTo(s * 2.2 + shift, shoulderY - 3.5);
+        ctx.lineTo(s * 6.5 + shift, shoulderY + 5.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.ellipse(0, shoulderY - 2, 11, 4, 0, Math.PI, Math.PI * 2);
+      ctx.fillStyle = shade(topStyle === "vest" ? inner : topColor, 0.05);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+  }
+
+  if (!isOpenLayer && topStyle !== "vest" && topStyle !== "sweater" && topStyle !== "turtleneck" && !hasHood && topStyle !== "buttondown" && topStyle !== "rugby") {
     ctx.beginPath();
-    ctx.arc(0, shoulderY + 1, 9.5, 0.15, Math.PI - 0.15);
+    ctx.arc(shift * 0.5, shoulderY + 1, 9.5, 0.15, Math.PI - 0.15);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2.4;
     ctx.stroke();
   }
 
-  if (!isBack && avatar.jewelry && avatar.jewelry !== "none" && avatar.jewelry !== "watch" && avatar.jewelry !== "hoop-earrings" && avatar.jewelry !== "gold-studs") {
-    const j = avatar.jewelry;
-    const shift = isSide ? 4 : is3Q ? 3 : 0;
+  if (hasHood) drawHood(ctx, topColor, view, wScale, shoulderY, false);
+
+  // rugby collar drawn after hood? no hood. Draw ribbed polo collar
+  if (topStyle === "rugby" && !isBack) {
+    ctx.save();
+    ctx.fillStyle = inner;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(shift * 0.5 - 8, shoulderY - 3, 16, 6, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const j = avatar.jewelry;
+  if (!isBack && j && j !== "none" && j !== "watch" && j !== "hoop-earrings" && j !== "gold-studs" && j !== "crossbody-bag" && j !== "cozy-scarf") {
     const chainCol = j === "silver-chain" ? "#dbe3ec" : j === "pearl-necklace" ? "#f8fafc" : "#eab84a";
     ctx.save();
     ctx.strokeStyle = INK;
@@ -717,6 +1361,452 @@ function drawUpperBody(
   } else if (is3Q) {
     drawArm(ctx, -1, avatar, view, pose, wScale, shoulderY);
   }
+}
+
+function buildBowPath(ctx: CanvasRenderingContext2D): Path2D {
+  const p = new Path2D();
+  p.moveTo(0, 0);
+  p.lineTo(-6.5, -3.2);
+  p.lineTo(-6.5, 3.2);
+  p.closePath();
+  p.moveTo(0, 0);
+  p.lineTo(6.5, -3.2);
+  p.lineTo(6.5, 3.2);
+  p.closePath();
+  void ctx;
+  return p;
+}
+
+
+/** Bottom details: belts, cargo pouches, pleats, cuffs, stripes — standing & plush sitting. */
+function drawBottomDetails(
+  ctx: CanvasRenderingContext2D,
+  avatar: AvatarConfig,
+  view: TurnaroundView,
+  pose: AuraPoseState,
+  wScale: number
+) {
+  const o = resolveAvatarOutfit(avatar);
+  const bs = o.bottomStyle;
+  const col = o.bottomColor;
+  const isSide = view === "side";
+  const isBack = view === "back" || view === "backThreeQuarter";
+  const seated = pose.action === "sit";
+  const hipY = seated ? -34 : -38;
+  const ink = detailInk(col, 0.7);
+  const belt = "#4a2e1f";
+  const metal = "#d8b25a";
+
+  const waistBand = (hw: number, y: number, h: number, color: string) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-hw, y, hw * 2, h, 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const hw = (isSide ? 15 : 22) * wScale;
+
+  if (bs === "cargo") {
+    if (!isBack) {
+      waistBand(hw * 0.98, hipY - 1, 4.6, belt);
+      if (!isSide) {
+        ctx.beginPath();
+        ctx.roundRect(-3.6, hipY - 1.8, 7.2, 6.2, 1.4);
+        ctx.fillStyle = metal;
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    } else {
+      waistBand(hw * 0.98, hipY - 1, 4.6, belt);
+    }
+    // hip cargo pouches with flap
+    const pockets = isSide ? [0.35] : isBack ? [] : [-1, 1];
+    for (const s of pockets) {
+      const px = isSide ? 6 : s * hw * 0.72;
+      ctx.beginPath();
+      ctx.roundRect(px - 5.2, hipY + 7, 10.4, 11, 2);
+      ctx.fillStyle = shade(col, -0.05);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px - 5.2, hipY + 10.5);
+      ctx.lineTo(px + 5.2, hipY + 10.5);
+      ctx.stroke();
+    }
+    if (isBack) {
+      for (const s of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.roundRect(s * hw * 0.45 - 5, hipY + 6, 10, 8, 1.8);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+    }
+    // relaxed fold lines
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    if (!seated) {
+      for (const s of isSide ? [1] : [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(s * hw * 0.45, hipY + 20);
+        ctx.quadraticCurveTo(s * hw * 0.6, hipY + 23, s * hw * 0.8, hipY + 21);
+        ctx.stroke();
+      }
+    }
+  } else if (bs === "skirt" || bs === "overall-skirt") {
+    // pleats
+    ctx.save();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    const bot = seated ? -12 : hipY + 21;
+    const n = isSide ? 3 : 6;
+    for (let i = 0; i < n; i++) {
+      const x = -hw * 0.8 + (i + 0.5) * ((hw * 1.6) / n) + (isSide ? 3 : 0);
+      ctx.beginPath();
+      ctx.moveTo(x * 0.82, hipY + 5);
+      ctx.lineTo(x * 1.05, bot - 1);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // waistband
+    waistBand(hw * 0.9, hipY - 1, 3.8, shade(col, -0.1));
+    if (bs === "skirt") {
+      // subtle plaid cross lines
+      ctx.save();
+      ctx.strokeStyle = detailInk(col, 0.35);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-hw * 1.05, hipY + 12);
+      ctx.quadraticCurveTo(0, hipY + 15, hw * 1.05, hipY + 12);
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else if (bs === "shorts") {
+    waistBand(hw * 0.95, hipY - 1.5, 4.2, shade(col, -0.12));
+    if (!isBack && !seated) {
+      // button
+      ctx.beginPath();
+      ctx.arc(0, hipY + 0.6, 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = metal;
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  } else if (bs === "joggers") {
+    // side stripes + ankle cuffs
+    ctx.save();
+    ctx.strokeStyle = rgba(luminance(col) > 0.6 ? shade(col, -0.45) : "#f1ede4", 0.9);
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    if (isSide) {
+      ctx.beginPath();
+      ctx.moveTo(1, hipY + 4);
+      ctx.lineTo(seated ? 8 : 2, seated ? -14 : -12);
+      ctx.stroke();
+    } else {
+      for (const s of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(s * hw * 0.92, hipY + 4);
+        ctx.lineTo(s * (seated ? hw * 0.95 : hw * 1.02), seated ? -16 : -12);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    waistBand(hw * 0.92, hipY - 1, 3.6, shade(col, -0.1));
+    if (!seated) {
+      ctx.save();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      const cy = -12;
+      if (isSide) {
+        ctx.beginPath();
+        ctx.moveTo(-10, cy);
+        ctx.lineTo(11, cy);
+        ctx.stroke();
+      } else {
+        for (const s of [-1, 1] as const) {
+          ctx.beginPath();
+          ctx.moveTo(s * 3.5, cy);
+          ctx.lineTo(s * hw * 0.95, cy);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  } else if (bs === "jeans" || bs === "baggy" || bs === "wideleg") {
+    // cuffed hems
+    if (!seated) {
+      ctx.save();
+      const cy = -13.5;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.7;
+      if (isSide) {
+        ctx.beginPath();
+        ctx.moveTo(-11, cy);
+        ctx.lineTo(12, cy);
+        ctx.stroke();
+      } else {
+        for (const s of [-1, 1] as const) {
+          ctx.beginPath();
+          ctx.moveTo(s * 3.2, cy);
+          ctx.lineTo(s * hw * 1.02, cy);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    if (!isBack) {
+      // front pockets
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5;
+      if (isSide) {
+        ctx.beginPath();
+        ctx.moveTo(8, hipY + 3);
+        ctx.quadraticCurveTo(5, hipY + 8, 1, hipY + 9);
+        ctx.stroke();
+      } else {
+        for (const s of [-1, 1] as const) {
+          ctx.beginPath();
+          ctx.moveTo(s * hw * 0.95, hipY + 3);
+          ctx.quadraticCurveTo(s * hw * 0.7, hipY + 8.5, s * hw * 0.42, hipY + 9);
+          ctx.stroke();
+        }
+      }
+    }
+    if (bs !== "jeans") {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-hw * 0.5, hipY + 16);
+      ctx.quadraticCurveTo(-hw * 0.3, hipY + 19, -hw * 0.55, hipY + 22);
+      ctx.stroke();
+    }
+  } else if (bs === "trousers") {
+    waistBand(hw * 0.92, hipY - 1, 3.4, shade(col, -0.12));
+    if (!seated && !isSide) {
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.4;
+      for (const s of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(s * hw * 0.5, hipY + 8);
+        ctx.lineTo(s * hw * 0.55, -13);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+/** Suspender straps for the overall skirt, drawn over the top. */
+function drawOverallStraps(
+  ctx: CanvasRenderingContext2D,
+  avatar: AvatarConfig,
+  view: TurnaroundView,
+  pose: AuraPoseState,
+  wScale: number
+) {
+  const o = resolveAvatarOutfit(avatar);
+  if (o.bottomStyle !== "overall-skirt") return;
+  const col = o.bottomColor;
+  const isSide = view === "side";
+  const isBack = view === "back" || view === "backThreeQuarter";
+  const seated = pose.action === "sit";
+  const shoulderY = seated ? -69 : -75;
+  const hipY = seated ? -34 : -38;
+  ctx.save();
+  ctx.lineCap = "round";
+  const strap = (x1: number, y1: number, x2: number, y2: number) => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 6.2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 3.4;
+    ctx.stroke();
+  };
+  if (isSide) {
+    strap(1, shoulderY + 1, 4, hipY + 1);
+  } else if (isBack) {
+    // straps cross on the back
+    strap(-12 * wScale, shoulderY + 1, 8 * wScale, hipY + 1);
+    strap(12 * wScale, shoulderY + 1, -8 * wScale, hipY + 1);
+  } else {
+    strap(-13 * wScale, shoulderY + 1, -12 * wScale, hipY + 1);
+    strap(13 * wScale, shoulderY + 1, 12 * wScale, hipY + 1);
+    for (const s of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.arc(s * 12 * wScale, hipY + 1.5, 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = "#d8b25a";
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/** Crossbody sling bag and cozy scarf, layered over tops. */
+function drawWearableAccessories(
+  ctx: CanvasRenderingContext2D,
+  avatar: AvatarConfig,
+  view: TurnaroundView,
+  pose: AuraPoseState,
+  wScale: number
+) {
+  const j = avatar.jewelry;
+  if (j !== "crossbody-bag" && j !== "cozy-scarf") return;
+  const isSide = view === "side";
+  const isBack = view === "back" || view === "backThreeQuarter";
+  const seated = pose.action === "sit";
+  const shoulderY = seated ? -69 : -75;
+  const hemY = seated ? -30 : -34;
+
+  if (j === "cozy-scarf") {
+    const scarf = "#c9554a";
+    const build = () => {
+      ctx.beginPath();
+      if (isSide) {
+        ctx.roundRect(-12, shoulderY - 6, 24, 11, 5);
+      } else {
+        ctx.roundRect(-15 * wScale, shoulderY - 6, 30 * wScale, 11.5, 5.5);
+      }
+    };
+    celFillAndStroke(ctx, build, scarf, shoulderY - 6, shoulderY + 6, SW * 0.78);
+    // knit lines
+    ctx.save();
+    build();
+    ctx.clip();
+    ctx.strokeStyle = detailInk(scarf, 0.55);
+    ctx.lineWidth = 1.2;
+    for (let x = -16; x <= 16; x += 3.2) {
+      ctx.beginPath();
+      ctx.moveTo(x, shoulderY - 6);
+      ctx.lineTo(x, shoulderY + 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+    if (!isBack) {
+      // hanging tail
+      const tx = isSide ? 6 : 6 * wScale;
+      const buildTail = () => {
+        ctx.beginPath();
+        ctx.roundRect(tx, shoulderY + 3, 7.5, 22, [2, 2, 3, 3]);
+      };
+      celFillAndStroke(ctx, buildTail, shade(scarf, -0.05), shoulderY + 3, shoulderY + 25, SW * 0.7);
+      ctx.strokeStyle = detailInk(scarf, 0.7);
+      ctx.lineWidth = 1.2;
+      for (const yy of [shoulderY + 21, shoulderY + 23]) {
+        ctx.beginPath();
+        ctx.moveTo(tx + 1, yy);
+        ctx.lineTo(tx + 6.5, yy);
+        ctx.stroke();
+      }
+    } else {
+      // knot at back
+      ctx.beginPath();
+      ctx.ellipse(0, shoulderY + 4, 4.5, 3.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = shade(scarf, -0.08);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+    return;
+  }
+
+  // Crossbody sling bag
+  const bag = "#8a5a3b";
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  if (isSide) {
+    ctx.moveTo(-6, shoulderY + 2);
+    ctx.quadraticCurveTo(2, shoulderY + 18, 6, hemY - 2);
+  } else if (isBack) {
+    ctx.moveTo(-15 * wScale, shoulderY + 1);
+    ctx.lineTo(15 * wScale, hemY - 4);
+  } else {
+    ctx.moveTo(-15 * wScale, shoulderY + 1);
+    ctx.quadraticCurveTo(-2, shoulderY + 20, 13 * wScale, hemY - 3);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "#3b2a22";
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+  ctx.restore();
+
+  const bx = isSide ? 8 : isBack ? 14 * wScale : 15 * wScale;
+  const by = hemY - 4;
+  const buildBag = () => {
+    ctx.beginPath();
+    ctx.roundRect(bx - 8, by - 6, 16, 13, 4);
+  };
+  celFillAndStroke(ctx, buildBag, bag, by - 6, by + 7, SW * 0.72);
+  ctx.beginPath();
+  ctx.moveTo(bx - 7, by - 1);
+  ctx.quadraticCurveTo(bx, by + 2, bx + 7, by - 1);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+
+function drawFrontCollarOverlay(
+  ctx: CanvasRenderingContext2D,
+  avatar: AvatarConfig,
+  view: TurnaroundView,
+  pose: AuraPoseState,
+  wScale: number
+) {
+  const o = resolveAvatarOutfit(avatar);
+  const topStyle = o.topStyle;
+  if (topStyle !== "turtleneck" && topStyle !== "sweater") return;
+  const topColor = o.topColor;
+  const seated = pose.action === "sit";
+  const shoulderY = seated ? -69 : -75;
+  const isSide = view === "side";
+  const isBack = view === "back" || view === "backThreeQuarter";
+  const shift = view === "threeQuarter" ? 2.5 : isSide ? 3 : view === "backThreeQuarter" ? -2 : 0;
+  if (topStyle === "turtleneck") {
+    const build = () => {
+      ctx.beginPath();
+      ctx.roundRect(-11 + shift, shoulderY - 13.5, 22, 15, [6, 6, 4, 4]);
+    };
+    celFillAndStroke(ctx, build, shade(topColor, 0.03), shoulderY - 14, shoulderY + 2, SW * 0.8);
+    ctx.save();
+    build();
+    ctx.clip();
+    drawRibTicks(ctx, -11 + shift, 11 + shift, shoulderY - 13, shoulderY + 2, topColor, 2.7);
+    ctx.restore();
+    return;
+  }
+  if (isBack) return;
+  const build = () => {
+    ctx.beginPath();
+    ctx.ellipse(shift, shoulderY - 1.5, isSide ? 9 : 12, 5.6, 0, 0, Math.PI * 2);
+  };
+  celFillAndStroke(ctx, build, shade(topColor, -0.04), shoulderY - 7, shoulderY + 4, SW * 0.68);
+  ctx.save();
+  build();
+  ctx.clip();
+  drawRibTicks(ctx, shift - 12, shift + 12, shoulderY - 7, shoulderY + 5, topColor, 2.5);
+  ctx.restore();
 }
 
 /** Draw the sculpted chibi head with 7 Face Shapes, ears, soft cheek blush, and bangs shadow. */
@@ -1377,35 +2467,37 @@ function drawGlasses(
   const shift = view === "threeQuarter" ? rx * 0.28 : 0;
   const ey = hy + ry * 0.22;
   const isShades = g === "aviators" || g === "wayfarers";
-  const lensFill = isShades ? "rgba(22, 26, 36, 0.82)" : "rgba(226, 242, 255, 0.24)";
-  const frameCol = g === "round-wire" || g === "aviators" ? "#c99b43" : g === "rimless" ? "#94a3b8" : "#1f1d24";
+  const lensFill = isShades ? "rgba(22, 26, 36, 0.82)" : "rgba(226, 242, 255, 0.20)";
+  const frameCol = g === "round-wire" ? "#2a211c" : g === "aviators" ? "#c99b43" : g === "rimless" ? "#94a3b8" : "#1f1d24";
 
   ctx.save();
   ctx.strokeStyle = frameCol;
-  ctx.lineWidth = g === "round-wire" || g === "rimless" ? 1.8 : 2.6;
+  ctx.lineWidth = g === "round-wire" ? 2.3 : g === "rimless" ? 1.8 : 2.6;
+  ctx.lineCap = "round";
 
   if (isSide) {
     const ex = hx + rx * 0.64;
     ctx.beginPath();
-    ctx.roundRect(ex - 7, ey - 10, 14, 18, 5);
+    if (g === "round-wire") ctx.arc(ex, ey, 11.5, 0, Math.PI * 2);
+    else ctx.roundRect(ex - 7, ey - 10, 14, 18, 5);
     ctx.fillStyle = lensFill;
     ctx.fill();
     ctx.stroke();
-    // Temple arm to ear
     ctx.beginPath();
-    ctx.moveTo(ex - 7, ey - 4);
-    ctx.lineTo(hx - rx * 0.1, ey - 3);
+    ctx.moveTo(ex - (g === "round-wire" ? 11.5 : 7), ey - 4);
+    ctx.lineTo(hx - rx * 0.12, ey - 3);
     ctx.stroke();
     ctx.restore();
     return;
   }
 
   const sp = rx * (view === "threeQuarter" ? 0.33 : 0.42);
+  const lensR = 12.2;
   for (const side of [-1, 1] as const) {
     const ex = hx + side * sp + shift;
     ctx.beginPath();
     if (g === "round-wire") {
-      ctx.arc(ex, ey, 12.5, 0, Math.PI * 2);
+      ctx.arc(ex, ey, lensR, 0, Math.PI * 2);
     } else if (g === "cat-eye") {
       ctx.moveTo(ex - 13, ey - 8);
       ctx.lineTo(ex + 13, ey - 11);
@@ -1418,16 +2510,68 @@ function drawGlasses(
     ctx.fillStyle = lensFill;
     ctx.fill();
     ctx.stroke();
+    if (g === "round-wire" && !isShades) {
+      // tiny lens glint
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,255,255,0.75)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(ex, ey, lensR * 0.62, Math.PI * 1.1, Math.PI * 1.45);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   // Bridge
+  ctx.strokeStyle = frameCol;
   ctx.beginPath();
-  ctx.moveTo(hx - sp + 13 + shift, ey - 2);
-  ctx.lineTo(hx + sp - 13 + shift, ey - 2);
+  if (g === "round-wire") {
+    const left = hx - sp + lensR + shift;
+    const right = hx + sp - lensR + shift;
+    ctx.moveTo(left, ey - 1);
+    ctx.quadraticCurveTo((left + right) / 2, ey - 7.5, right, ey - 1);
+  } else {
+    ctx.moveTo(hx - sp + 13 + shift, ey - 2);
+    ctx.lineTo(hx + sp - 13 + shift, ey - 2);
+  }
+  ctx.stroke();
+
+  // temples toward ears
+  if (g === "round-wire") {
+    ctx.beginPath();
+    ctx.moveTo(hx - sp - lensR + shift, ey - 2);
+    ctx.lineTo(hx - rx * 0.98, ey - 4);
+    if (view !== "threeQuarter") {
+      ctx.moveTo(hx + sp + lensR + shift, ey - 2);
+      ctx.lineTo(hx + rx * 0.98, ey - 4);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function panelSeams(
+  ctx: CanvasRenderingContext2D,
+  hx: number,
+  topY: number,
+  bandY: number,
+  rx: number,
+  color: string
+) {
+  ctx.save();
+  ctx.strokeStyle = detailInk(color, 0.55);
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(hx, topY + 2);
+  ctx.lineTo(hx, bandY);
+  ctx.moveTo(hx - rx * 0.55, topY + 6);
+  ctx.quadraticCurveTo(hx - rx * 0.62, (topY + bandY) / 2, hx - rx * 0.72, bandY);
+  ctx.moveTo(hx + rx * 0.55, topY + 6);
+  ctx.quadraticCurveTo(hx + rx * 0.62, (topY + bandY) / 2, hx + rx * 0.72, bandY);
   ctx.stroke();
   ctx.restore();
 }
 
-/** Draw Hats (Snapback, Backwards Snapback with rear-projecting brim, Classic Cap, Beanie, Bucket Hat, Fedora). */
+/** Draw Hats sized to fully cover the compact chibi crown. */
 function drawHat(
   ctx: CanvasRenderingContext2D,
   avatar: AvatarConfig,
@@ -1441,40 +2585,64 @@ function drawHat(
   if (!hat || hat === "none") return;
 
   const o = resolveAvatarOutfit(avatar);
-  const hatColor = hat === "fedora" ? "#5a3d2b" : shade(o.topColor, -0.15);
-  const brimColor = shade(hatColor, -0.18);
   const isSide = view === "side";
   const isBack = view === "back" || view === "backThreeQuarter";
+  const is3Q = view === "threeQuarter" || view === "backThreeQuarter";
 
   ctx.save();
-  const topY = hy - ry * 1.28;
-  const bandY = hy - ry * 0.42;
+  const topY = hy - ry * 1.22;
+  const bandY = hy - ry * 0.40;
+
+  if (hat === "headband") {
+    const col = "#f4f1ea";
+    const build = () => {
+      ctx.beginPath();
+      ctx.roundRect(hx - rx * 1.06, hy - ry * 0.62, rx * 2.12, 11, 5);
+    };
+    celFillAndStroke(ctx, build, col, hy - ry * 0.62, hy - ry * 0.62 + 11, SW * 0.8);
+    ctx.restore();
+    return;
+  }
 
   if (hat === "beanie") {
+    const hatColor = shade(o.topColor, -0.08) === shade(o.topColor, -0.08) ? mix(o.topColor, "#7c2d3e", 0.15) : o.topColor;
     const buildDome = () => {
       ctx.beginPath();
-      ctx.moveTo(hx - rx * 1.04, bandY + 4);
-      ctx.bezierCurveTo(hx - rx * 1.06, topY - 12, hx + rx * 1.06, topY - 12, hx + rx * 1.04, bandY + 4);
+      ctx.moveTo(hx - rx * 1.06, bandY + 2);
+      ctx.bezierCurveTo(hx - rx * 1.12, topY - 16, hx + rx * 1.12, topY - 16, hx + rx * 1.06, bandY + 2);
       ctx.closePath();
     };
-    celFillAndStroke(ctx, buildDome, hatColor, topY - 10, bandY + 5, SW);
-    // Ribbed cuff
+    celFillAndStroke(ctx, buildDome, hatColor, topY - 14, bandY + 4, SW);
+    const cuffTop = bandY - 8;
     const buildCuff = () => {
       ctx.beginPath();
-      ctx.roundRect(hx - rx * 1.07, bandY - 9, rx * 2.14, 15, 6);
+      ctx.roundRect(hx - rx * 1.1, cuffTop, rx * 2.2, 16, 6);
     };
-    celFillAndStroke(ctx, buildCuff, shade(hatColor, 0.08), bandY - 9, bandY + 6, SW * 0.92);
+    celFillAndStroke(ctx, buildCuff, shade(hatColor, 0.06), cuffTop, cuffTop + 16, SW * 0.9);
+    ctx.save();
+    buildCuff();
+    ctx.clip();
+    ctx.strokeStyle = detailInk(hatColor, 0.6);
+    ctx.lineWidth = 1.5;
+    for (let x = hx - rx * 1.02; x < hx + rx * 1.05; x += 4.2) {
+      ctx.beginPath();
+      ctx.moveTo(x, cuffTop + 2);
+      ctx.lineTo(x, cuffTop + 14);
+      ctx.stroke();
+    }
+    ctx.restore();
     ctx.restore();
     return;
   }
 
   if (hat === "bucket-hat") {
+    const hatColor = shade(o.topColor, -0.12);
     const buildCrown = () => {
       ctx.beginPath();
-      ctx.moveTo(hx - rx * 0.94, bandY);
-      ctx.lineTo(hx - rx * 0.78, topY + 2);
-      ctx.quadraticCurveTo(hx, topY - 8, hx + rx * 0.78, topY + 2);
-      ctx.lineTo(hx + rx * 0.94, bandY);
+      ctx.moveTo(hx - rx * 0.96, bandY);
+      ctx.lineTo(hx - rx * 0.8, topY + 2);
+      ctx.quadraticCurveTo(hx, topY - 8, hx + rx * 0.8, topY + 2);
+      ctx.lineTo(hx + rx * 0.96, bandY);
       ctx.closePath();
     };
     celFillAndStroke(ctx, buildCrown, hatColor, topY - 6, bandY + 2, SW);
@@ -1482,80 +2650,207 @@ function drawHat(
       ctx.beginPath();
       ctx.ellipse(hx, bandY + 3, rx * 1.38, 12, 0, 0, Math.PI * 2);
     };
-    celFillAndStroke(ctx, buildBrim, brimColor, bandY - 9, bandY + 15, SW);
+    celFillAndStroke(ctx, buildBrim, shade(hatColor, -0.16), bandY - 9, bandY + 15, SW);
     ctx.restore();
     return;
   }
 
-  if (hat === "fedora") {
-    const buildCrown = () => {
+  if (hat === "beret") {
+    const hatColor = "#8e3b45";
+    const build = () => {
       ctx.beginPath();
-      ctx.moveTo(hx - rx * 0.88, bandY);
-      ctx.lineTo(hx - rx * 0.72, topY - 6);
-      ctx.quadraticCurveTo(hx, topY + 2, hx + rx * 0.72, topY - 6);
-      ctx.lineTo(hx + rx * 0.88, bandY);
+      ctx.moveTo(hx - rx * 1.02, bandY + 1);
+      ctx.bezierCurveTo(hx - rx * 1.45, topY - 2, hx - rx * 0.4, topY - 20, hx + rx * 0.55, topY - 14);
+      ctx.bezierCurveTo(hx + rx * 1.45, topY - 8, hx + rx * 1.28, bandY - 2, hx + rx * 1.0, bandY + 2);
+      ctx.quadraticCurveTo(hx, bandY + 7, hx - rx * 1.02, bandY + 1);
       ctx.closePath();
     };
-    celFillAndStroke(ctx, buildCrown, hatColor, topY - 8, bandY + 2, SW);
-    // Ribbon band
-    ctx.fillStyle = "#1f1d24";
-    ctx.fillRect(hx - rx * 0.86, bandY - 8, rx * 1.72, 8);
-    // Wide brim
-    const buildBrim = () => {
-      ctx.beginPath();
-      ctx.ellipse(hx, bandY + 2, rx * 1.52, 11, 0, 0, Math.PI * 2);
-    };
-    celFillAndStroke(ctx, buildBrim, brimColor, bandY - 9, bandY + 13, SW);
+    celFillAndStroke(ctx, build, hatColor, topY - 18, bandY + 6, SW);
+    ctx.beginPath();
+    ctx.roundRect(hx - 2.2, topY - 20, 4.4, 7, 2);
+    ctx.fillStyle = shade(hatColor, -0.1);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
     ctx.restore();
     return;
   }
 
-  // Snapback / Classic Cap / Backwards Snapback!
+  if (hat === "fedora" || hat === "cowboy") {
+    const hatColor = hat === "cowboy" ? "#a8743a" : "#5a3d2b";
+    const buildCrown = () => {
+      ctx.beginPath();
+      ctx.moveTo(hx - rx * 0.86, bandY);
+      ctx.lineTo(hx - rx * 0.7, topY - 8);
+      if (hat === "cowboy") {
+        ctx.quadraticCurveTo(hx - rx * 0.3, topY - 2, hx, topY - 12);
+        ctx.quadraticCurveTo(hx + rx * 0.3, topY - 2, hx + rx * 0.7, topY - 8);
+      } else {
+        ctx.quadraticCurveTo(hx, topY + 2, hx + rx * 0.7, topY - 8);
+      }
+      ctx.lineTo(hx + rx * 0.86, bandY);
+      ctx.closePath();
+    };
+    celFillAndStroke(ctx, buildCrown, hatColor, topY - 12, bandY + 2, SW);
+    ctx.fillStyle = hat === "cowboy" ? "#4a2e1f" : "#1f1d24";
+    ctx.fillRect(hx - rx * 0.84, bandY - 8, rx * 1.68, 8);
+    const buildBrim = () => {
+      ctx.beginPath();
+      if (hat === "cowboy") {
+        ctx.moveTo(hx - rx * 1.62, bandY - 4);
+        ctx.quadraticCurveTo(hx - rx * 1.2, bandY + 12, hx, bandY + 8);
+        ctx.quadraticCurveTo(hx + rx * 1.2, bandY + 12, hx + rx * 1.62, bandY - 4);
+        ctx.quadraticCurveTo(hx, bandY - 2, hx - rx * 1.62, bandY - 4);
+      } else {
+        ctx.ellipse(hx, bandY + 2, rx * 1.5, 10.5, 0, 0, Math.PI * 2);
+      }
+    };
+    celFillAndStroke(ctx, buildBrim, shade(hatColor, -0.14), bandY - 6, bandY + 13, SW);
+    ctx.restore();
+    return;
+  }
+
+  if (hat === "top-hat") {
+    const hatColor = "#23232a";
+    const buildCrown = () => {
+      ctx.beginPath();
+      ctx.moveTo(hx - rx * 0.78, bandY);
+      ctx.lineTo(hx - rx * 0.72, topY - 26);
+      ctx.quadraticCurveTo(hx, topY - 32, hx + rx * 0.72, topY - 26);
+      ctx.lineTo(hx + rx * 0.78, bandY);
+      ctx.closePath();
+    };
+    celFillAndStroke(ctx, buildCrown, hatColor, topY - 30, bandY, SW);
+    ctx.fillStyle = "#8e3b45";
+    ctx.fillRect(hx - rx * 0.78, bandY - 9, rx * 1.56, 7);
+    const buildBrim = () => {
+      ctx.beginPath();
+      ctx.ellipse(hx, bandY + 2, rx * 1.32, 8.5, 0, 0, Math.PI * 2);
+    };
+    celFillAndStroke(ctx, buildBrim, shade(hatColor, -0.1), bandY - 6, bandY + 10, SW);
+    ctx.restore();
+    return;
+  }
+
+  if (hat === "cadet") {
+    const hatColor = "#2c3340";
+    const buildCrown = () => {
+      ctx.beginPath();
+      ctx.moveTo(hx - rx * 0.98, bandY + 1);
+      ctx.lineTo(hx - rx * 1.08, topY - 4);
+      ctx.quadraticCurveTo(hx, topY - 12, hx + rx * 1.08, topY - 4);
+      ctx.lineTo(hx + rx * 0.98, bandY + 1);
+      ctx.closePath();
+    };
+    celFillAndStroke(ctx, buildCrown, hatColor, topY - 10, bandY + 2, SW);
+    ctx.fillStyle = "#1a1d24";
+    ctx.fillRect(hx - rx * 1.0, bandY - 6, rx * 2.0, 7);
+    if (!isBack) {
+      const buildBrim = () => {
+        ctx.beginPath();
+        if (isSide) ctx.roundRect(hx + rx * 0.55, bandY - 2, rx * 0.8, 8, [2, 6, 6, 2]);
+        else ctx.ellipse(hx + (is3Q ? rx * 0.15 : 0), bandY + 3, rx * 0.95, 7, 0, 0, Math.PI);
+      };
+      celFillAndStroke(ctx, buildBrim, "#15171d", bandY - 2, bandY + 10, SW * 0.8);
+      ctx.beginPath();
+      ctx.arc(hx + (isSide ? rx * 0.2 : 0), bandY - 2.5, 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = "#d8b25a";
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Baseball cap / snapback / backwards snapback
+  const hatColor = shade(o.topColor, -0.15);
+  const brimColor = shade(hatColor, -0.2);
   const isBackwards = hat === "backwards-snapback";
 
-  // Rear-projecting brim BEHIND crown when viewed from front/3/4 (for backwards snapback)
   if (isBackwards && (view === "threeQuarter" || isSide)) {
     const buildRearBrim = () => {
       ctx.beginPath();
-      if (isSide) {
-        ctx.roundRect(hx - rx * 1.62, bandY - 6, rx * 0.85, 11, [8, 3, 3, 8]);
-      } else {
-        ctx.roundRect(hx - rx * 1.44, bandY - 5, rx * 0.65, 10, [7, 2, 2, 7]);
-      }
+      if (isSide) ctx.roundRect(hx - rx * 1.7, bandY - 5, rx * 0.9, 11, [8, 3, 3, 8]);
+      else ctx.roundRect(hx - rx * 1.5, bandY - 4, rx * 0.7, 10, [7, 2, 2, 7]);
     };
     celFillAndStroke(ctx, buildRearBrim, brimColor, bandY - 6, bandY + 6, SW * 0.92);
   }
+  if (isBackwards && view === "backThreeQuarter") {
+    // brim projects forward? backwards brim is at the back of the head, which in back views faces camera? 
+  }
 
-  // Main cap dome
   const buildCap = () => {
     ctx.beginPath();
-    ctx.moveTo(hx - rx * 1.03, bandY + 2);
-    ctx.bezierCurveTo(hx - rx * 1.04, topY - 8, hx + rx * 1.04, topY - 8, hx + rx * 1.03, bandY + 2);
+    ctx.moveTo(hx - rx * 1.06, bandY + 2);
+    ctx.bezierCurveTo(hx - rx * 1.08, topY - 10, hx + rx * 1.08, topY - 10, hx + rx * 1.06, bandY + 2);
     ctx.closePath();
   };
-  celFillAndStroke(ctx, buildCap, hatColor, topY - 6, bandY + 3, SW);
+  celFillAndStroke(ctx, buildCap, hatColor, topY - 8, bandY + 3, SW);
 
-  // Brim in front (normal cap in front/3/4/side, OR backwards snapback in back/back-3/4!)
+  ctx.save();
+  buildCap();
+  ctx.clip();
+  panelSeams(ctx, hx, topY - 6, bandY + 2, rx, hatColor);
+  ctx.restore();
+
+  // button on crown
+  ctx.beginPath();
+  ctx.ellipse(hx, topY - 6, 3.2, 2.2, 0, 0, Math.PI * 2);
+  ctx.fillStyle = shade(hatColor, -0.2);
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
   const brimInFront = (!isBackwards && !isBack) || (isBackwards && isBack);
   if (brimInFront) {
     const buildBrim = () => {
       ctx.beginPath();
       if (isSide) {
-        ctx.roundRect(hx + rx * 0.68, bandY - 5, rx * 0.88, 11, [3, 8, 8, 3]);
+        ctx.moveTo(hx + rx * 0.55, bandY - 3);
+        ctx.quadraticCurveTo(hx + rx * 1.55, bandY - 4, hx + rx * 1.62, bandY + 5);
+        ctx.quadraticCurveTo(hx + rx * 1.1, bandY + 10, hx + rx * 0.5, bandY + 5);
+        ctx.closePath();
       } else {
-        const shift = view === "threeQuarter" ? rx * 0.22 : view === "backThreeQuarter" ? -rx * 0.22 : 0;
-        ctx.ellipse(hx + shift, bandY + 3, rx * 1.12, 10.5, 0, 0, Math.PI * 2);
+        const shift = view === "threeQuarter" ? rx * 0.18 : view === "backThreeQuarter" ? -rx * 0.18 : 0;
+        ctx.moveTo(hx - rx * 1.02 + shift, bandY - 1);
+        ctx.quadraticCurveTo(hx + shift, bandY + 16, hx + rx * 1.02 + shift, bandY - 1);
+        ctx.quadraticCurveTo(hx + shift, bandY + 5, hx - rx * 1.02 + shift, bandY - 1);
+        ctx.closePath();
       }
     };
-    celFillAndStroke(ctx, buildBrim, brimColor, bandY - 8, bandY + 14, SW * 0.94);
-  } else if (isBackwards && view === "front") {
-    // Classic snapback plastic strap keyhole at front of forehead when worn backwards!
-    ctx.fillStyle = shade(hatColor, -0.35);
+    celFillAndStroke(ctx, buildBrim, brimColor, bandY - 4, bandY + 15, SW * 0.9);
+  } else if (!isBackwards && isBack) {
+    // rear strap / cutout
     ctx.beginPath();
-    ctx.arc(hx, bandY - 3, 9, Math.PI, Math.PI * 2);
+    ctx.roundRect(hx - 9, bandY - 8, 18, 9, [4, 4, 2, 2]);
+    ctx.fillStyle = shade(hatColor, -0.28);
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = "#d8b25a";
+    ctx.fillRect(hx - 4, bandY - 5, 8, 2.2);
+  } else if (isBackwards && view === "front") {
+    // strap opening faces forward when worn backwards
+    ctx.beginPath();
+    ctx.roundRect(hx - 9, bandY - 9, 18, 10, [5, 5, 2, 2]);
+    ctx.fillStyle = shade(hatColor, -0.3);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  } else if (isBackwards && isSide) {
+    // opening is at the front of the head? side view faces right, front is +x, opening of backwards cap is at front
+    ctx.beginPath();
+    ctx.ellipse(hx + rx * 0.72, bandY - 3, 5, 4.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = shade(hatColor, -0.28);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
   }
 
@@ -1623,7 +2918,8 @@ export function drawIllustratedAura(
     avatar.bodySize === "broad" ? 1.12 :
     avatar.bodySize === "curvy" ? 1.04 : 1.0;
 
-  const coveringHat = Boolean(sanitizeWearableHat(avatar.hat) && sanitizeWearableHat(avatar.hat) !== "none");
+  const wornHat = sanitizeWearableHat(avatar.hat);
+  const coveringHat = Boolean(wornHat && wornHat !== "none" && wornHat !== "headband");
   const { rx, ry, jawWidth, chinDrop } = getHeadRadii(avatar.headShape, isFemale);
 
   // Dynamic bounce / hop / sit offsets
@@ -1673,8 +2969,24 @@ export function drawIllustratedAura(
   // LAYER 5: Expressive chibi face (10 presets + eye color + facial hair)
   drawIllustratedFace(ctx, avatar, view, hx, hy, rx, ry);
 
+  // LAYER 5a: High collars (turtleneck, ribbed crewneck) sit in front of the chin/neck so they read clearly
+  drawFrontCollarOverlay(ctx, avatar, view, pose, wScale);
+
+  // LAYER 5b: Suspender straps, cozy scarf & crossbody sling bag layered over the outfit
+  drawOverallStraps(ctx, avatar, view, pose, wScale);
+  drawWearableAccessories(ctx, avatar, view, pose, wScale);
+
   // LAYER 6: Crown hair, bangs, side locks & buns (cohesive single outer outline!)
   drawIllustratedHairFront(ctx, hairSpec);
+
+  // LAYER 6b: Hood resting down the back / bunched behind the neck stays visible over back hair
+  {
+    const topStyle = resolveAvatarOutfit(avatar).topStyle;
+    if ((topStyle === "hoodie" || topStyle === "zip-hoodie") && (view === "back" || view === "backThreeQuarter" || view === "side")) {
+      const seated = pose.action === "sit";
+      drawHood(ctx, resolveAvatarOutfit(avatar).topColor, view, wScale, seated ? -69 : -75, true);
+    }
+  }
 
   // LAYER 7: Glasses, Hats & Studio PC Headphones
   drawGlasses(ctx, avatar, view, hx, hy, rx, ry);

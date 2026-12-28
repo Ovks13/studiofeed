@@ -625,7 +625,16 @@ export type TopStyle =
   | 'tech'
   | 'tank'
   | 'buttondown'
-  | 'overshirt';
+  | 'overshirt'
+  // Cozy chibi streetwear additions
+  | 'zip-hoodie'
+  | 'puffer'
+  | 'turtleneck'
+  | 'vest'
+  | 'rugby'
+  | 'windbreaker'
+  | 'jersey'
+  | 'graphic-tee';
 
 export type BottomStyle =
   | 'jeans'
@@ -635,7 +644,8 @@ export type BottomStyle =
   | 'skirt'
   | 'shorts'
   | 'wideleg'
-  | 'baggy';
+  | 'baggy'
+  | 'overall-skirt';
 
 export type ShoeStyle =
   | 'sneakers'
@@ -664,7 +674,9 @@ export type JewelryId =
   | 'gold-studs'
   | 'chain-watch'
   | 'watch'
-  | 'layered-chain';
+  | 'layered-chain'
+  | 'crossbody-bag'
+  | 'cozy-scarf';
 
 export type GlassesId =
   | 'none'
@@ -683,7 +695,12 @@ export type HatId =
   /** Legacy wearable value: studio headphones are no longer wearable (auto-stripped on load). */
   | 'headphones'
   | 'backwards-snapback'
-  | 'cap';
+  | 'cap'
+  | 'beret'
+  | 'cowboy'
+  | 'cadet'
+  | 'top-hat'
+  | 'headband';
 
 export interface ClothingPieceOption<T extends string = string> {
   id: T;
@@ -928,6 +945,8 @@ export const JEWELRY_CATALOG: AccessoryCatalogOption<JewelryId>[] = [
   { id: 'watch', label: 'Wrist Watch', priceLikes: 0, styleTag: 'Starter', previewColor: '#cbd5e1' },
   { id: 'silver-chain', label: 'Silver Chain', priceLikes: 25, styleTag: 'Streetwear', previewColor: '#e2e8f0' },
   { id: 'hoop-earrings', label: 'Hoop Earrings', priceLikes: 35, styleTag: 'Classic', previewColor: '#fbbf24' },
+  { id: 'crossbody-bag', label: 'Crossbody Sling Bag', priceLikes: 45, styleTag: 'Streetwear', previewColor: '#8a5a3b' },
+  { id: 'cozy-scarf', label: 'Cozy Scarf', priceLikes: 40, styleTag: 'Cozy', previewColor: '#c9705a' },
   { id: 'gold-chain', label: 'Gold Chain', priceLikes: 55, styleTag: 'Studio Bling', previewColor: '#f59e0b' },
   { id: 'pearl-necklace', label: 'Pearl Necklace', priceLikes: 70, styleTag: 'Runway', previewColor: '#fef3c7' },
   { id: 'chain-watch', label: 'Chain & Watch', priceLikes: 90, styleTag: 'VIP Set', previewColor: '#eab308' },
@@ -936,7 +955,7 @@ export const JEWELRY_CATALOG: AccessoryCatalogOption<JewelryId>[] = [
 
 export const GLASSES_CATALOG: AccessoryCatalogOption<GlassesId>[] = [
   { id: 'none', label: 'None', priceLikes: 0, styleTag: 'Minimal', previewColor: '#94a3b8' },
-  { id: 'round-wire', label: 'Round Frames', priceLikes: 0, styleTag: 'Starter', previewColor: '#d4a373' },
+  { id: 'round-wire', label: 'Round Wire Glasses', priceLikes: 0, styleTag: 'Starter', previewColor: '#3b2a22' },
   { id: 'rimless', label: 'Clear Street Frames', priceLikes: 20, styleTag: 'Minimalist', previewColor: '#bae6fd' },
   { id: 'wayfarers', label: 'Wayfarers (Shades)', priceLikes: 35, styleTag: 'Classic Shades', previewColor: '#1e293b' },
   { id: 'cat-eye', label: 'Cat-Eye', priceLikes: 45, styleTag: 'Editorial', previewColor: '#9f1239' },
@@ -945,12 +964,17 @@ export const GLASSES_CATALOG: AccessoryCatalogOption<GlassesId>[] = [
 
 export const HAT_CATALOG: AccessoryCatalogOption<HatId>[] = [
   { id: 'none', label: 'None', priceLikes: 0, styleTag: 'Minimal', previewColor: '#94a3b8' },
-  { id: 'cap', label: 'Classic Cap', priceLikes: 0, styleTag: 'Starter', previewColor: '#334155' },
-  { id: 'beanie', label: 'Knit Beanie', priceLikes: 0, styleTag: 'Starter', previewColor: '#7c2d3e' },
+  { id: 'cap', label: 'Baseball Cap', priceLikes: 0, styleTag: 'Starter', previewColor: '#334155' },
+  { id: 'beanie', label: 'Ribbed Beanie', priceLikes: 0, styleTag: 'Starter', previewColor: '#7c2d3e' },
   { id: 'snapback', label: 'Snapback', priceLikes: 25, styleTag: 'Streetwear', previewColor: '#1e3a5f' },
   { id: 'backwards-snapback', label: 'Backwards Snapback', priceLikes: 30, styleTag: 'Studio Vibe', previewColor: '#3730a3' },
   { id: 'bucket-hat', label: 'Bucket Hat', priceLikes: 40, styleTag: 'Festival', previewColor: '#3f6212' },
-  { id: 'fedora', label: 'Wide-Brim / Cowboy Hat', priceLikes: 75, styleTag: 'Stage Icon', previewColor: '#78350f' }
+  { id: 'beret', label: 'Beret', priceLikes: 45, styleTag: 'Artsy', previewColor: '#7f1d1d' },
+  { id: 'headband', label: 'Headband', priceLikes: 30, styleTag: 'Sporty', previewColor: '#f8fafc' },
+  { id: 'cadet', label: 'Cadet / Captain Cap', priceLikes: 55, styleTag: 'Captain', previewColor: '#1f2937' },
+  { id: 'fedora', label: 'Fedora', priceLikes: 75, styleTag: 'Stage Icon', previewColor: '#78350f' },
+  { id: 'cowboy', label: 'Cowboy Hat', priceLikes: 80, styleTag: 'Western', previewColor: '#a16207' },
+  { id: 'top-hat', label: 'Top Hat', priceLikes: 95, styleTag: 'Showman', previewColor: '#18181b' }
 ];
 
 /** Studio headphones are only rendered while an Aura is at the Studio PC (never wearable). */
@@ -962,13 +986,21 @@ export function sanitizeWearableHat(hat: string | undefined): HatId | undefined 
 
 export const TOP_CATALOG: ClothingPieceOption<TopStyle>[] = [
   { id: 'tee', name: 'Classic Crew Tee', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'tank', name: 'Sleeveless Tank', gender: 'unisex', defaultColor: '#f1f5f9', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'hoodie', name: 'Street Hoodie', gender: 'unisex', defaultColor: '#334e68', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'hoodie', name: 'Oversized Hoodie', gender: 'unisex', defaultColor: '#334e68', priceLikes: 0, styleTag: 'Starter' },
   { id: 'cropped', name: 'Cropped Top', gender: 'unisex', defaultColor: '#9e475c', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'overshirt', name: 'Open Layered Shirt', gender: 'unisex', defaultColor: '#7c2d3e', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'buttondown', name: 'Collared Button-Down', gender: 'unisex', defaultColor: '#3482b8', priceLikes: 20, styleTag: 'Smart Casual' },
-  { id: 'sweater', name: 'Knit Sweater / Henley', gender: 'unisex', defaultColor: '#7c2d3e', priceLikes: 30, styleTag: 'Cozy Studio' },
+  { id: 'sweater', name: 'Ribbed Crewneck Sweater', gender: 'unisex', defaultColor: '#7c2d3e', priceLikes: 30, styleTag: 'Cozy Studio' },
   { id: 'bomber', name: 'Zip Street Jacket', gender: 'unisex', defaultColor: '#23262d', priceLikes: 35, styleTag: 'Streetwear' },
+  { id: 'buttondown', name: 'Collared Button-Down', gender: 'unisex', defaultColor: '#3482b8', priceLikes: 20, styleTag: 'Smart Casual' },
+  { id: 'rugby', name: 'Striped Rugby Shirt', gender: 'unisex', defaultColor: '#2f5d50', priceLikes: 35, styleTag: 'Preppy Street' },
+  { id: 'turtleneck', name: 'Cozy Turtleneck', gender: 'unisex', defaultColor: '#c8b6a0', priceLikes: 35, styleTag: 'Cozy Knit' },
+  { id: 'zip-hoodie', name: 'Open Zip Hoodie', gender: 'unisex', defaultColor: '#6b7280', priceLikes: 45, styleTag: 'Layered Cozy' },
+  { id: 'puffer', name: 'Puffer Jacket', gender: 'unisex', defaultColor: '#f2c14e', priceLikes: 60, styleTag: 'Puffy Layer' },
+  { id: 'graphic-tee', name: 'Graphic Tee', gender: 'unisex', defaultColor: '#f4f1ea', priceLikes: 25, styleTag: 'Streetwear' },
+  { id: 'jersey', name: 'Sport Jersey', gender: 'unisex', defaultColor: '#b8404f', priceLikes: 40, styleTag: 'Sporty' },
+  { id: 'vest', name: 'Argyle Preppy Vest', gender: 'unisex', defaultColor: '#3f4a6b', priceLikes: 50, styleTag: 'Preppy' },
+  { id: 'windbreaker', name: 'Windbreaker', gender: 'unisex', defaultColor: '#3b6ea5', priceLikes: 55, styleTag: 'Streetwear' },
+  { id: 'tank', name: 'Sleeveless Tank', gender: 'unisex', defaultColor: '#f1f5f9', priceLikes: 15, styleTag: 'Summer' },
+  { id: 'overshirt', name: 'Denim Jacket over Tee', gender: 'unisex', defaultColor: '#4f6d8f', priceLikes: 45, styleTag: 'Layered' },
   { id: 'linen', name: 'Open Resort Shirt', gender: 'unisex', defaultColor: '#3b7a8c', priceLikes: 40, styleTag: 'Riviera' },
   { id: 'moto', name: 'Moto Jacket', gender: 'unisex', defaultColor: '#24252a', priceLikes: 65, styleTag: 'Stage Edge' },
   { id: 'blazer', name: 'Tailored Blazer', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 85, styleTag: 'VIP Lounge' },
@@ -977,12 +1009,13 @@ export const TOP_CATALOG: ClothingPieceOption<TopStyle>[] = [
 
 export const BOTTOM_CATALOG: ClothingPieceOption<BottomStyle>[] = [
   { id: 'baggy', name: 'Baggy Relaxed Jeans', gender: 'unisex', defaultColor: '#3b5578', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'joggers', name: 'Relaxed Joggers', gender: 'unisex', defaultColor: '#252c38', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'jeans', name: 'Straight Jeans', gender: 'unisex', defaultColor: '#2b3e58', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'skirt', name: 'Pleated Street Skirt', gender: 'unisex', defaultColor: '#5e3120', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'shorts', name: 'Knee-Length Shorts', gender: 'unisex', defaultColor: '#39557a', priceLikes: 15, styleTag: 'Summer' },
-  { id: 'cargo', name: 'Cargo Pants', gender: 'unisex', defaultColor: '#48523d', priceLikes: 30, styleTag: 'Utility' },
-  { id: 'trousers', name: 'Slim Cuffed Chinos', gender: 'unisex', defaultColor: '#243552', priceLikes: 45, styleTag: 'Tailored' },
+  { id: 'joggers', name: 'Track Striped Joggers', gender: 'unisex', defaultColor: '#252c38', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'jeans', name: 'Cuffed Jeans', gender: 'unisex', defaultColor: '#2b3e58', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'skirt', name: 'Pleated Skirt', gender: 'unisex', defaultColor: '#5e3120', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'shorts', name: 'High-Waisted Shorts', gender: 'unisex', defaultColor: '#39557a', priceLikes: 15, styleTag: 'Summer' },
+  { id: 'cargo', name: 'Baggy Belted Cargo Pants', gender: 'unisex', defaultColor: '#48523d', priceLikes: 30, styleTag: 'Utility' },
+  { id: 'trousers', name: 'Tailored Pants', gender: 'unisex', defaultColor: '#243552', priceLikes: 45, styleTag: 'Tailored' },
+  { id: 'overall-skirt', name: 'Suspender Overall Skirt', gender: 'unisex', defaultColor: '#6b7f99', priceLikes: 40, styleTag: 'Cozy' },
   { id: 'wideleg', name: 'Wide-Leg Pants', gender: 'unisex', defaultColor: '#343a46', priceLikes: 60, styleTag: 'Runway' }
 ];
 
@@ -997,20 +1030,112 @@ export const SHOE_CATALOG: ClothingPieceOption<ShoeStyle>[] = [
   { id: 'platform', name: 'Platform Boots', gender: 'unisex', defaultColor: '#181a20', priceLikes: 80, styleTag: 'Headliner' }
 ];
 
-export type WardrobeCategory = 'top' | 'bottom' | 'shoe' | 'hat' | 'glasses' | 'jewelry';
+export type WardrobeCategory = 'top' | 'bottom' | 'shoe' | 'hat' | 'glasses' | 'jewelry' | 'hair' | 'face';
 
 export function clothingItemKey(category: WardrobeCategory, id: string): string {
   return category + ':' + id;
 }
 
-export const STARTER_OWNED_CLOTHING_ITEMS: string[] = [
-  ...TOP_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('top', i.id)),
-  ...BOTTOM_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('bottom', i.id)),
-  ...SHOE_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('shoe', i.id)),
-  ...HAT_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('hat', i.id)),
-  ...GLASSES_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('glasses', i.id)),
-  ...JEWELRY_CATALOG.filter((i) => i.priceLikes === 0).map((i) => clothingItemKey('jewelry', i.id))
-];
+/**
+ * Starter (free) wardrobe: 5 options per category for each gender.
+ * Everything else is unlocked with spendable Likes in Phone -> Clothes.
+ * Accessories stay tight: "None" plus a few starter basics.
+ */
+export const STARTER_TOPS: Record<ClothingGender, TopStyle[]> = {
+  male: ['tee', 'hoodie', 'bomber', 'buttondown', 'rugby'],
+  female: ['tee', 'hoodie', 'cropped', 'sweater', 'turtleneck']
+};
+export const STARTER_BOTTOMS: Record<ClothingGender, BottomStyle[]> = {
+  male: ['jeans', 'joggers', 'cargo', 'baggy', 'trousers'],
+  female: ['skirt', 'shorts', 'jeans', 'joggers', 'overall-skirt']
+};
+export const STARTER_SHOES: Record<ClothingGender, ShoeStyle[]> = {
+  male: ['sneakers', 'hightops', 'skate', 'chelsea', 'runners'],
+  female: ['runners', 'slides', 'sneakers', 'loafers', 'platform']
+};
+export const STARTER_HATS: HatId[] = ['cap', 'beanie'];
+export const STARTER_GLASSES: GlassesId[] = ['round-wire'];
+export const STARTER_JEWELRY: JewelryId[] = ['gold-studs', 'watch'];
+
+/** Men's starter cuts: first 5 of the 9-cut sheet. The other 4 are purchasable. */
+export const MENS_STARTER_HAIR: HairStyle[] = ['french-crop', 'slick-undercut', 'wavy-curtains', 'medium-flow', 'textured-crop'];
+/** Women's starter cuts: first 5 of the 9-cut sheet. The other 4 are purchasable. */
+export const WOMENS_STARTER_HAIR: HairStyle[] = ['top-bun', 'space-buns', 'twin-braids', 'high-ponytail', 'blunt-bob'];
+
+export const MENS_STARTER_FACES: FaceStyle[] = ['friendly', 'happy', 'smirk', 'surprised', 'sleepy'];
+export const WOMENS_STARTER_FACES: FaceStyle[] = ['cheerful', 'wink', 'cat-smile', 'heart-eyes', 'tongue-out'];
+
+export const HAIR_UNLOCK_PRICES: Partial<Record<HairStyle, number>> = {
+  'side-swept': 40,
+  'slicked-wave': 45,
+  'messy-fringe': 50,
+  'layered-mop': 55,
+  'shoulder-waves': 40,
+  'flipped-lob': 45,
+  'wavy-layers': 50,
+  'rounded-bob': 55
+};
+
+export const FACE_UNLOCK_PRICES: Partial<Record<FaceStyle, number>> = {
+  pout: 20,
+  starry: 25,
+  crying: 25,
+  angry: 25,
+  shocked: 25,
+  confused: 30,
+  dizzy: 30,
+  fierce: 30,
+  friendly: 20,
+  happy: 20,
+  smirk: 20,
+  surprised: 20,
+  sleepy: 20,
+  cheerful: 20,
+  wink: 20,
+  'cat-smile': 20,
+  'heart-eyes': 25,
+  'tongue-out': 20
+};
+
+function genderOf(avatar: Pick<AvatarConfig, 'gender'> | ClothingGender | undefined): ClothingGender {
+  const g = typeof avatar === 'string' ? avatar : avatar?.gender;
+  return g === 'female' ? 'female' : 'male';
+}
+
+export function starterHairForGender(gender: ClothingGender | undefined): HairStyle[] {
+  return gender === 'female' ? WOMENS_STARTER_HAIR : MENS_STARTER_HAIR;
+}
+
+export function starterFacesForGender(gender: ClothingGender | undefined): FaceStyle[] {
+  return gender === 'female' ? WOMENS_STARTER_FACES : MENS_STARTER_FACES;
+}
+
+/** Likes price for a hair cut when it is not a starter for this gender (0 = starter). */
+export function hairUnlockPrice(id: HairStyle, gender: ClothingGender | undefined): number {
+  if (starterHairForGender(gender).includes(id)) return 0;
+  return HAIR_UNLOCK_PRICES[id] ?? 45;
+}
+
+export function faceUnlockPrice(id: FaceStyle, gender: ClothingGender | undefined): number {
+  if (starterFacesForGender(gender).includes(id)) return 0;
+  return FACE_UNLOCK_PRICES[id] ?? 25;
+}
+
+export function starterItemKeysForGender(gender: ClothingGender | undefined): string[] {
+  const g = genderOf(gender);
+  return [
+    ...STARTER_TOPS[g].map((id) => clothingItemKey('top', id)),
+    ...STARTER_BOTTOMS[g].map((id) => clothingItemKey('bottom', id)),
+    ...STARTER_SHOES[g].map((id) => clothingItemKey('shoe', id)),
+    ...STARTER_HATS.map((id) => clothingItemKey('hat', id)),
+    ...STARTER_GLASSES.map((id) => clothingItemKey('glasses', id)),
+    ...STARTER_JEWELRY.map((id) => clothingItemKey('jewelry', id)),
+    ...starterHairForGender(g).map((id) => clothingItemKey('hair', id)),
+    ...starterFacesForGender(g).map((id) => clothingItemKey('face', id))
+  ];
+}
+
+export const STARTER_OWNED_CLOTHING_ITEMS: string[] = starterItemKeysForGender('male');
 
 export function getEquippedClothingItemKeys(avatar: AvatarConfig): string[] {
   const keys: string[] = [];
@@ -1022,23 +1147,30 @@ export function getEquippedClothingItemKeys(avatar: AvatarConfig): string[] {
   if (safeHat && safeHat !== 'none') keys.push(clothingItemKey('hat', safeHat));
   if (avatar.glasses && avatar.glasses !== 'none') keys.push(clothingItemKey('glasses', avatar.glasses));
   if (avatar.jewelry && avatar.jewelry !== 'none') keys.push(clothingItemKey('jewelry', avatar.jewelry));
+  if (avatar.hairStyle) keys.push(clothingItemKey('hair', avatar.hairStyle));
+  if (avatar.faceStyle) keys.push(clothingItemKey('face', avatar.faceStyle));
   return keys;
 }
+
+/** Free outfit presets granted to every new account (their pieces stay wearable for backward compatibility). */
+const FREE_STARTER_PRESET_IDS = new Set(['m-street-hoodie', 'm-bomber-gold', 'f-cropped-neon', 'f-sunset-dress']);
 
 export function ensureOwnedClothingItems(
   owned: string[] | undefined,
   avatar: AvatarConfig,
   ownedPresets?: string[]
 ): string[] {
-  const set = new Set<string>(STARTER_OWNED_CLOTHING_ITEMS);
+  const set = new Set<string>(starterItemKeysForGender(avatar?.gender));
   if (Array.isArray(owned)) {
     for (const k of owned) {
       if (typeof k === 'string' && k.includes(':')) set.add(k);
     }
   }
+  // Saved players keep whatever they are already wearing.
   for (const k of getEquippedClothingItemKeys(avatar)) set.add(k);
   if (Array.isArray(ownedPresets)) {
     for (const pid of ownedPresets) {
+      if (FREE_STARTER_PRESET_IDS.has(pid)) continue;
       const preset = CLOTHING_CATALOG.find((c) => c.id === pid);
       if (preset) {
         if (preset.topStyle) set.add(clothingItemKey('top', preset.topStyle));

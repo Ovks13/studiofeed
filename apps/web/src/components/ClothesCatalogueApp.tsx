@@ -7,7 +7,15 @@ import {
   SHOE_CATALOG,
   TOP_CATALOG,
   WardrobeCategory,
-  clothingItemKey
+  clothingItemKey,
+  MENS_HAIR_STYLES,
+  WOMENS_HAIR_STYLES,
+  FACE_STYLES,
+  ClothingGender,
+  hairUnlockPrice,
+  faceUnlockPrice,
+  starterHairForGender,
+  starterFacesForGender
 } from "@studiofeed/shared";
 import { Check, Heart, ShoppingBag, Sparkles } from "lucide-react";
 
@@ -19,7 +27,9 @@ const TABS: { id: CatalogueTab; label: string; subtitle: string }[] = [
   { id: "shoe", label: "Shoes", subtitle: "Sneakers, High-Tops, Loafers & Boots" },
   { id: "hat", label: "Hats", subtitle: "Caps, Beanies, Snapbacks & Brims" },
   { id: "glasses", label: "Glasses", subtitle: "Shades & Street Frames" },
-  { id: "jewelry", label: "Jewelry", subtitle: "Chains, Watches, Studs & Hoops" }
+  { id: "jewelry", label: "Bags & Jewelry", subtitle: "Crossbody Bags, Scarves, Chains, Studs & Hoops" },
+  { id: "hair", label: "Hair", subtitle: "Extra chibi cuts beyond your 5 starters" },
+  { id: "face", label: "Faces", subtitle: "Extra expressions beyond your 5 starters" }
 ];
 
 interface ShopItem {
@@ -127,6 +137,7 @@ function ItemSwatchIcon({ category, color }: { category: WardrobeCategory; color
 export interface ClothesCatalogueAppProps {
   likes: number;
   ownedItems: string[];
+  gender?: ClothingGender;
   inOwnPrivateRoom: boolean;
   onBuyItem: (category: WardrobeCategory, id: string, name: string, priceLikes: number) => void;
   onOpenCloset?: () => void;
@@ -135,6 +146,7 @@ export interface ClothesCatalogueAppProps {
 export function ClothesCatalogueApp({
   likes,
   ownedItems,
+  gender = "male",
   inOwnPrivateRoom,
   onBuyItem,
   onOpenCloset
@@ -143,7 +155,7 @@ export function ClothesCatalogueApp({
 
   const ownedSet = useMemo(() => new Set(ownedItems), [ownedItems]);
 
-  const itemsByTab = useMemo<Record<CatalogueTab, ShopItem[]>>(() => {
+  const itemsByTab = useMemo<Partial<Record<CatalogueTab, ShopItem[]>> & Record<string, ShopItem[]>>(() => {
     return {
       top: TOP_CATALOG.map((t) => ({
         category: "top",
@@ -198,9 +210,27 @@ export function ClothesCatalogueApp({
         styleTag: j.styleTag,
         priceLikes: j.priceLikes,
         swatchColor: j.previewColor
+      })),
+      hair: (gender === "female" ? WOMENS_HAIR_STYLES : MENS_HAIR_STYLES).map((h) => ({
+        category: "hair" as const,
+        id: h.id,
+        key: clothingItemKey("hair", h.id),
+        name: h.label,
+        styleTag: starterHairForGender(gender).includes(h.id) ? "Starter" : gender === "female" ? "Women's Cut" : "Men's Cut",
+        priceLikes: hairUnlockPrice(h.id, gender),
+        swatchColor: "#5b3a29"
+      })),
+      face: FACE_STYLES.map((f) => ({
+        category: "face" as const,
+        id: f.id,
+        key: clothingItemKey("face", f.id),
+        name: f.label,
+        styleTag: starterFacesForGender(gender).includes(f.id) ? "Starter" : "Expression",
+        priceLikes: faceUnlockPrice(f.id, gender),
+        swatchColor: "#f2c9a8"
       }))
     };
-  }, []);
+  }, [gender]);
 
   const allItems = useMemo(() => Object.values(itemsByTab).flat(), [itemsByTab]);
   const totalOwned = useMemo(
@@ -209,7 +239,7 @@ export function ClothesCatalogueApp({
   );
 
   const currentTabMeta = TABS.find((t) => t.id === activeTab) ?? TABS[0];
-  const visibleItems = [...itemsByTab[activeTab]].sort((a, b) => {
+  const visibleItems = [...(itemsByTab[activeTab] ?? [])].sort((a, b) => {
     const aOwned = ownedSet.has(a.key) ? 1 : 0;
     const bOwned = ownedSet.has(b.key) ? 1 : 0;
     if (aOwned !== bOwned) return aOwned - bOwned;
