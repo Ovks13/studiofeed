@@ -473,6 +473,17 @@ function StudioFeedWorld({
   interface StageEntry { id: string; name: string; isNpc: boolean; endsAt?: number; trackTitle?: string }
   const stagePerformerRef = useRef<StageEntry | null>(null);
   const stageQueueRef = useRef<StageEntry[]>([]);
+  // Player stage lock: "entering" (scripted right-side entry), "performing" (at the DJ booth),
+  // "exiting" (scripted left-side exit). While not "none" ALL manual movement is disabled.
+  type PlayerStagePhase = "none" | "entering" | "performing" | "exiting";
+  const playerStagePhaseRef = useRef<PlayerStagePhase>("none");
+  const [playerStagePhase, setPlayerStagePhaseState] = useState<PlayerStagePhase>("none");
+  const setPlayerStagePhase = (phase: PlayerStagePhase) => {
+    if (playerStagePhaseRef.current === phase) return;
+    playerStagePhaseRef.current = phase;
+    setPlayerStagePhaseState(phase);
+  };
+  const stageLockToastAtRef = useRef(0);
   const [stageHud, setStageHud] = useState<{
     performerId: string | null;
     performerName: string | null;
@@ -711,7 +722,12 @@ function StudioFeedWorld({
         seats: listSeats(),
         camera: camera.current,
         stagePerformer: stagePerformerRef.current,
-        stageQueue: stageQueueRef.current
+        stageQueue: stageQueueRef.current,
+        stagePhase: playerStagePhaseRef.current,
+        stageLocked: locationRef.current.kind === "venue" && playerStagePhaseRef.current !== "none",
+        path: player.current.path.map((pt) => ({ x: pt.x, y: pt.y })),
+        npcs: npcs.current.map((n) => ({ id: n.id, x: n.x, y: n.y, targetX: n.targetX, targetY: n.targetY })),
+        stageRestricted: [...stageRestrictedTiles()]
       }),
       travelVenue: (venueId: VenueId) => travel({ kind: "venue", venueId }, false),
       travelRoom: (roomId: string) => travel({ kind: "private", roomId }, false),
@@ -784,6 +800,7 @@ function StudioFeedWorld({
       player.current.pendingDesk = false;
       pendingSeatRef.current = null;
       pendingDoorRef.current = false;
+      setPlayerStagePhase("none");
       playerActionRef.current = "idle";
       setPlayerAction("idle");
       camera.current = { x: sx, y: sy };
@@ -893,15 +910,40 @@ function StudioFeedWorld({
   }, []);
 
   // ------------- collision helpers
-  const isWalkable = (x: number, y: number) => layoutRef.current.walkableTiles.has(tileKey(Math.round(x), Math.round(y)));
+  /** True while the player is the stage performer or walking the scripted stage entry / exit. */
+  const isPlayerStageLocked = () => locationRef.current.kind === "venue" && playerStagePhaseRef.current !== "none";
+
+  /**
+   * Stage tiles the player may never walk onto manually: the whole stage deck (incl. the back-right
+   * entry stairs) plus the back-left exit stairs. Performers only cross these on the scripted
+   * right-entry / left-exit routes.
+   */
+  const stageRestrictedTiles = (): Set<string> => {
+    const out = new Set<string>();
+    const layout = layoutRef.current;
+    if (locationRef.current.kind !== "venue" || !layout.stageSpot) return out;
+    for (const t of layout.tiles) if (t.kind === "stage") out.add(tileKey(t.x, t.y));
+    if (layout.stageExitSpot) out.add(tileKey(layout.stageExitSpot.x, layout.stageExitSpot.y));
+    return out;
+  };
+
+  /** Walkable tiles for manual player movement (stage deck + stage stairs removed). */
+  const manualWalkableTiles = (): Set<string> => {
+    const walk = new Set(layoutRef.current.walkableTiles);
+    for (const k of stageRestrictedTiles()) walk.delete(k);
+    return walk;
+  };
+
+  const isWalkable = (x: number, y: number) => manualWalkableTiles().has(tileKey(Math.round(x), Math.round(y)));
 
   const nearestWalkable = (gx: number, gy: number): { x: number; y: number } | null => {
     const rx = Math.round(gx);
     const ry = Math.round(gy);
-    if (isWalkable(rx, ry)) return { x: rx, y: ry };
+    const walk = manualWalkableTiles();
+    if (walk.has(tileKey(rx, ry))) return { x: rx, y: ry };
     let best: { x: number; y: number } | null = null;
     let bestD = Infinity;
-    for (const k of layoutRef.current.walkableTiles) {
+    for (const k of walk) {
       const [x, y] = k.split(",").map(Number);
       const d = Math.hypot(x - gx, y - gy);
       if (d < bestD) {
@@ -915,8 +957,9 @@ function StudioFeedWorld({
   const walkTo = (gx: number, gy: number, pendingDesk = false) => {
     const goal = nearestWalkable(gx, gy);
     if (!goal) return false;
+    if (isPlayerStageLocked()) return false;
     const start = { x: player.current.x, y: player.current.y };
-    const path = findPath8(start, goal, layoutRef.current.walkableTiles);
+    const path = findPath8(start, goal, manualWalkableTiles());
     if (path.length === 0 && (Math.round(start.x) !== goal.x || Math.round(start.y) !== goal.y)) return false;
     player.current.path = path;
     player.current.pendingDesk = pendingDesk;
@@ -1117,6 +1160,10 @@ function StudioFeedWorld({
       }
       seat = sibling;
     }
+    if (isPlayerStageLocked()) {
+      notifyStageLocked();
+      return;
+    }
     const p = player.current;
     pendingDoorRef.current = false;
     if (Math.hypot(p.x - seat.x, p.y - seat.y) < 0.15) {
@@ -1127,7 +1174,7 @@ function StudioFeedWorld({
       return;
     }
     if (playerActionRef.current === "sit") setAction("idle");
-    const walk = new Set(layoutRef.current.walkableTiles);
+    const walk = manualWalkableTiles();
     walk.add(tileKey(seat.x, seat.y));
     // starting from another seat: allow leaving it
     walk.add(tileKey(Math.round(p.x), Math.round(p.y)));
@@ -1153,6 +1200,10 @@ function StudioFeedWorld({
   };
 
   const goToDoor = () => {
+    if (isPlayerStageLocked()) {
+      notifyStageLocked();
+      return;
+    }
     const p = player.current;
     const door = layoutRef.current.doorTile ?? { x: 0, y: 3 };
     standUp();
@@ -1162,14 +1213,15 @@ function StudioFeedWorld({
       openExitPicker();
       return;
     }
-    let goal: { x: number; y: number } | null = layoutRef.current.walkableTiles.has(tileKey(door.x, door.y)) ? door : null;
+    const doorWalk = manualWalkableTiles();
+    let goal: { x: number; y: number } | null = doorWalk.has(tileKey(door.x, door.y)) ? door : null;
     if (!goal) {
       goal = [[door.x + 1, door.y], [door.x, door.y + 1], [door.x + 1, door.y + 1]]
-        .filter(([x, y]) => layoutRef.current.walkableTiles.has(tileKey(x, y)))
+        .filter(([x, y]) => doorWalk.has(tileKey(x, y)))
         .map(([x, y]) => ({ x, y }))[0] ?? null;
     }
     if (!goal) return;
-    const walk = new Set(layoutRef.current.walkableTiles);
+    const walk = doorWalk;
     walk.add(tileKey(Math.round(p.x), Math.round(p.y)));
     const path = findPath8({ x: p.x, y: p.y }, goal, walk);
     if (path.length === 0 && (Math.round(p.x) !== goal.x || Math.round(p.y) !== goal.y)) {
@@ -1340,9 +1392,34 @@ function StudioFeedWorld({
   };
 
   // ------------- single-performer stage & auto-advancing queue helpers
+  type GridPt = { x: number; y: number };
+
+  const notifyStageLocked = () => {
+    const now = performance.now();
+    if (now - stageLockToastAtRef.current < 2500) return;
+    stageLockToastAtRef.current = now;
+    showToast("Movement is locked on stage — use “Leave Stage” to exit by the left stairs.");
+  };
+
+  /** Append waypoints, skipping duplicates / the tile the path already ends on. */
+  const appendWaypoints = (path: GridPt[], pts: GridPt[], from: GridPt) => {
+    for (const pt of pts) {
+      const last = path.length > 0 ? path[path.length - 1] : from;
+      if (Math.round(last.x) === pt.x && Math.round(last.y) === pt.y) continue;
+      path.push({ x: pt.x, y: pt.y });
+    }
+  };
+
+  /** Back-right stage entry stairs tile (just left of the right-side queue line). */
+  const stageRightStairs = (): GridPt => {
+    const q = layoutRef.current.queueSpots?.[0];
+    return q ? { x: q.x - 1, y: q.y } : { x: 31, y: 1 };
+  };
+
+  /** Walk the player to a floor spot (e.g. a queue spot) without ever crossing the stage. */
   const walkPlayerToSpot = (gx: number, gy: number, facing: Direction8) => {
     const p = player.current;
-    const walk = new Set(layoutRef.current.walkableTiles);
+    const walk = manualWalkableTiles();
     walk.add(tileKey(gx, gy));
     walk.add(tileKey(Math.round(p.x), Math.round(p.y)));
     const path = findPath8({ x: p.x, y: p.y }, { x: gx, y: gy }, walk);
@@ -1351,8 +1428,6 @@ function StudioFeedWorld({
     pendingSeatRef.current = null;
     pendingDoorRef.current = false;
     if (path.length === 0) {
-      p.x = gx;
-      p.y = gy;
       p.facing = facing;
     }
     target.current = { x: gx, y: gy, t: performance.now() / 1000 };
@@ -1377,36 +1452,107 @@ function StudioFeedWorld({
     });
   };
 
-  /** Walk the player off the stage through the back-left corner exit stairs, then to an optional destination. */
-  const routePlayerOffStageViaExit = (dest?: { x: number; y: number }) => {
+  /**
+   * Scripted stage ENTRY, strictly from the right:
+   * floor -> right-side queue line (#1 spot) -> up the back-right entry stairs -> across the
+   * backstage corridor to the centre DJ booth (facing the crowd).
+   */
+  const beginPlayerStageEntry = () => {
     const layout = layoutRef.current;
-    const exit = layout.stageExitSpot;
+    const spot = layout.stageSpot;
     const p = player.current;
-    if (!exit || locationRef.current.kind !== "venue") return;
-    const floor = layout.stageExitFloorSpot ?? { x: exit.x, y: exit.y + 1 };
-    const walk = new Set(layout.walkableTiles);
-    walk.add(tileKey(Math.round(p.x), Math.round(p.y)));
-    const path = findPath8({ x: p.x, y: p.y }, { x: exit.x, y: exit.y }, walk);
-    const after = findPath8({ x: exit.x, y: exit.y }, { x: floor.x, y: floor.y }, walk);
-    let full = [...path, ...after];
-    let end = floor;
-    if (dest && (Math.round(dest.x) !== floor.x || Math.round(dest.y) !== floor.y)) {
-      const rest = findPath8({ x: floor.x, y: floor.y }, { x: dest.x, y: dest.y }, walk);
-      if (rest.length > 0) {
-        full = [...full, ...rest];
-        end = dest;
-      }
+    if (!spot) return;
+    const stairs = stageRightStairs();
+    const approach = layout.queueSpots?.[0] ?? { x: stairs.x + 1, y: stairs.y };
+    const restricted = stageRestrictedTiles();
+    const here = tileKey(Math.round(p.x), Math.round(p.y));
+    const path: GridPt[] = [];
+    if (restricted.has(here)) {
+      // Already on the stage deck / stairs (should not happen): walk straight to the booth.
+      appendWaypoints(path, [{ x: spot.x, y: spot.y }], p);
+    } else {
+      const floor = manualWalkableTiles();
+      floor.add(here);
+      const toQueue = findPath8({ x: p.x, y: p.y }, { x: approach.x, y: approach.y }, floor);
+      appendWaypoints(path, toQueue, p);
+      const corridor: GridPt[] = [{ x: stairs.x, y: stairs.y }];
+      const step = spot.x >= stairs.x ? 1 : -1;
+      for (let x = stairs.x + step; step > 0 ? x <= spot.x : x >= spot.x; x += step) corridor.push({ x, y: stairs.y });
+      if (spot.y !== stairs.y) corridor.push({ x: spot.x, y: spot.y });
+      appendWaypoints(path, corridor, p);
     }
     p.pendingDesk = false;
     pendingSeatRef.current = null;
-    if (full.length === 0) return;
-    p.path = full;
-    target.current = { x: end.x, y: end.y, t: performance.now() / 1000 };
+    pendingDoorRef.current = false;
+    p.path = path;
+    setPlayerStagePhase("entering");
+    if (path.length === 0) {
+      p.facing = spot.facing;
+      setPlayerStagePhase("performing");
+    }
+    target.current = null;
   };
 
-  /** Send an NPC performer off the stage via the back-left exit stairs, then home. */
+  /**
+   * Scripted stage EXIT, strictly to the left:
+   * current stage position -> backstage corridor -> back-left exit stairs -> down onto the venue
+   * floor left of the stage. Manual movement stays locked until the exit is complete.
+   */
+  const beginPlayerStageExit = () => {
+    const layout = layoutRef.current;
+    const exit = layout.stageExitSpot;
+    const p = player.current;
+    if (!exit || locationRef.current.kind !== "venue") {
+      setPlayerStagePhase("none");
+      return;
+    }
+    const floor = layout.stageExitFloorSpot ?? { x: exit.x, y: exit.y + 1 };
+    const here = tileKey(Math.round(p.x), Math.round(p.y));
+    if (!stageRestrictedTiles().has(here)) {
+      // Never made it onto the stage (still walking to the right-side stairs): nothing to exit.
+      p.path = [];
+      setPlayerStagePhase("none");
+      return;
+    }
+    const path: GridPt[] = [];
+    const rx = Math.round(p.x);
+    const corridor: GridPt[] = [];
+    const step = exit.x >= rx ? 1 : -1;
+    for (let x = rx; step > 0 ? x <= exit.x : x >= exit.x; x += step) corridor.push({ x, y: exit.y });
+    appendWaypoints(path, corridor, p);
+    appendWaypoints(path, [{ x: floor.x, y: floor.y }], p);
+    p.pendingDesk = false;
+    pendingSeatRef.current = null;
+    pendingDoorRef.current = false;
+    p.path = path;
+    setPlayerStagePhase("exiting");
+    target.current = null;
+  };
+
+  /** Send an NPC performer onto the stage strictly from the right: queue -> back-right stairs -> DJ booth. */
+  const routeNpcOntoStageFromRight = (npc: (typeof npcs.current)[number]) => {
+    const layout = layoutRef.current;
+    const spot = layout.stageSpot;
+    if (!spot) return;
+    const stairs = stageRightStairs();
+    const approach = layout.queueSpots?.[0] ?? { x: stairs.x + 1, y: stairs.y };
+    const wps: GridPt[] = [];
+    const onStage = stageRestrictedTiles().has(tileKey(Math.round(npc.x), Math.round(npc.y)));
+    if (!onStage && Math.hypot(npc.x - stairs.x, npc.y - stairs.y) > 0.1) {
+      wps.push({ x: approach.x, y: approach.y });
+    }
+    if (!onStage) wps.push({ x: stairs.x, y: stairs.y });
+    wps.push({ x: spot.x, y: spot.y });
+    npc.waypoints = wps;
+    npc.targetX = wps[0].x;
+    npc.targetY = wps[0].y;
+    npc.facing = spot.facing;
+  };
+
+  /** Send an NPC performer off the stage strictly via the back-left exit stairs, then home. */
   const routeNpcOffStageViaExit = (npc: (typeof npcs.current)[number]) => {
-    const exit = layoutRef.current.stageExitSpot;
+    const layout = layoutRef.current;
+    const exit = layout.stageExitSpot;
     npc.facing = "SW";
     if (!exit) {
       npc.waypoints = undefined;
@@ -1414,12 +1560,13 @@ function StudioFeedWorld({
       npc.targetY = npc.homeY;
       return;
     }
-    npc.waypoints = [{ x: exit.x, y: exit.y }, { x: npc.homeX, y: npc.homeY }];
+    const floor = layout.stageExitFloorSpot ?? { x: exit.x, y: exit.y + 1 };
+    npc.waypoints = [{ x: exit.x, y: exit.y }, { x: floor.x, y: floor.y }, { x: npc.homeX, y: npc.homeY }];
     npc.targetX = exit.x;
     npc.targetY = exit.y;
   };
 
-  const advanceStageQueue = (playerExitViaStairs = false) => {
+  const advanceStageQueue = (_playerExitViaStairs = false) => {
     const layout = layoutRef.current;
     const prev = stagePerformerRef.current;
     if (prev && prev.isNpc) {
@@ -1433,7 +1580,7 @@ function StudioFeedWorld({
     if (next && layout.stageSpot) {
       if (next.id === "player") {
         stagePerformerRef.current = { id: "player", name: next.name, isNpc: false };
-        walkPlayerToSpot(layout.stageSpot.x, layout.stageSpot.y, layout.stageSpot.facing);
+        beginPlayerStageEntry();
         showToast("Your turn on stage! Pick a track from your Phone Music Catalog.");
         setPhoneApp("music");
         setModal("phone");
@@ -1446,22 +1593,25 @@ function StudioFeedWorld({
           trackTitle: next.name + " Live Set"
         };
         const npc = npcs.current.find((n) => n.id === next.id);
-        if (npc) {
-          npc.waypoints = undefined;
-          npc.targetX = layout.stageSpot.x;
-          npc.targetY = layout.stageSpot.y;
-          npc.facing = layout.stageSpot.facing;
-        }
+        if (npc) routeNpcOntoStageFromRight(npc);
       }
     }
     positionQueueMembers();
     syncStageHud();
-    // Performer finished / was voted out: walk the player off via the back-left exit stairs.
-    if (playerExitViaStairs && prevWasPlayer) routePlayerOffStageViaExit();
+    // Performer finished / was voted out / left: walk the player off strictly via the back-left exit stairs.
+    if (prevWasPlayer) beginPlayerStageExit();
   };
 
   const joinStageQueue = () => {
     if (locationRef.current.kind !== "venue") return;
+    if (isPlayerStageLocked()) {
+      if (playerStagePhaseRef.current === "exiting") notifyStageLocked();
+      else {
+        setPhoneApp("music");
+        setModal("phone");
+      }
+      return;
+    }
     const layout = layoutRef.current;
     if (!layout.stageSpot || !layout.queueSpots) return;
     standUp();
@@ -1477,12 +1627,12 @@ function StudioFeedWorld({
       showToast("You're #" + (existingIdx + 1) + " in the stage queue.");
       return;
     }
-    // If stage & queue are empty, step straight onto the stage!
+    // If stage & queue are empty, take the stage — entering strictly from the right-side stairs.
     if (!stagePerformerRef.current && stageQueueRef.current.length === 0) {
       stagePerformerRef.current = { id: "player", name: me, isNpc: false };
-      walkPlayerToSpot(layout.stageSpot.x, layout.stageSpot.y, layout.stageSpot.facing);
+      beginPlayerStageEntry();
       syncStageHud();
-      showToast("Your turn on stage! Pick a track to play.");
+      showToast("Your turn on stage! Entering from the right-side stairs. Pick a track to play.");
       setPhoneApp("music");
       setModal("phone");
       return;
@@ -1501,11 +1651,19 @@ function StudioFeedWorld({
 
   const leaveStageOrQueue = (silent = false) => {
     if (locationRef.current.kind !== "venue") return;
+    if (playerStagePhaseRef.current === "exiting") return;
     if (stagePerformerRef.current?.id === "player") {
       if (liveRef.current) stopLive("left");
-      // Explicit "step off" leaves via the back-left exit stairs; clicking elsewhere (silent) walks straight to the tapped tile.
-      advanceStageQueue(!silent);
-      if (!silent) showToast("Stepped off stage — queue advanced.");
+      const p = player.current;
+      const onStageDeck = stageRestrictedTiles().has(tileKey(Math.round(p.x), Math.round(p.y)));
+      // Still walking to the right-side stairs from the venue floor: cancel the entry in place.
+      const cancelBeforeStage = playerStagePhaseRef.current === "entering" && !onStageDeck;
+      advanceStageQueue(true);
+      if (cancelBeforeStage) {
+        p.path = [];
+        setPlayerStagePhase("none");
+      }
+      if (!silent) showToast(cancelBeforeStage ? "Left the stage — queue advanced." : "Leaving stage by the left exit stairs — queue advanced.");
       return;
     }
     const idx = stageQueueRef.current.findIndex((e) => e.id === "player");
@@ -1618,6 +1776,10 @@ function StudioFeedWorld({
     if (doorHit) {
       if (selectedRef.current) setSelectedFurn(null);
       if (selectedVenuePropRef.current) setSelectedVenuePropId(null);
+      if (isPlayerStageLocked()) {
+        notifyStageLocked();
+        return;
+      }
       leaveStageOrQueue(true);
       goToDoor();
       return;
@@ -1725,6 +1887,10 @@ function StudioFeedWorld({
       const onQueueArea = (layoutRef.current.queueSpots ?? []).some((qs) => Math.hypot(g.x - qs.x, g.y - qs.y) <= 0.72);
       if (onStageArea || onQueueArea) {
         setSelectedVenuePropId(null);
+        if (isPlayerStageLocked()) {
+          notifyStageLocked();
+          return;
+        }
         joinStageQueue();
         return;
       }
@@ -1732,6 +1898,10 @@ function StudioFeedWorld({
       // Tap a venue lounge seat / couch / chair / lounger to walk over & sit
       const seat = hitSeatAt(wpt.x, wpt.y);
       if (seat) {
+        if (isPlayerStageLocked()) {
+          notifyStageLocked();
+          return;
+        }
         leaveStageOrQueue(true);
         goSit(seat);
         if (isFounder) {
@@ -1759,7 +1929,12 @@ function StudioFeedWorld({
       if (selectedVenuePropRef.current) setSelectedVenuePropId(null);
     }
 
-    // Click off the chair / stage / queue: immediately leave stage or queue and walk to tapped tile
+    // On stage (entering / performing / exiting): manual tap-to-move is disabled.
+    if (isPlayerStageLocked()) {
+      notifyStageLocked();
+      return;
+    }
+    // Click off the chair / stage / queue: leave the queue (if queued) and walk to tapped tile
     leaveStageOrQueue(true);
     const wasSitting = playerActionRef.current === "sit";
     standUp();
@@ -1794,6 +1969,10 @@ function StudioFeedWorld({
     joy.current.y = Math.hypot(nx, ny) < 0.12 ? 0 : ny;
   };
   const onJoyDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (isPlayerStageLocked()) {
+      notifyStageLocked();
+      return;
+    }
     joy.current.active = true;
     joy.current.id = e.pointerId;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -2027,7 +2206,10 @@ function StudioFeedWorld({
             sx += joy.current.x;
             sy += joy.current.y;
           }
-          const manual = sx !== 0 || sy !== 0;
+          // Stage lock: while entering / performing / exiting, ignore keyboard + joystick movement
+          // entirely so the scripted right-entry / left-exit route keeps running.
+          const stageLocked = locationRef.current.kind === "venue" && playerStagePhaseRef.current !== "none";
+          const manual = !stageLocked && (sx !== 0 || sy !== 0);
           if (manual) {
             leaveStageOrQueue(true);
             pendingSeatRef.current = null;
@@ -2077,10 +2259,16 @@ function StudioFeedWorld({
             const stepLen = speed * dt;
             const nx = p.x + vx * stepLen;
             const ny = p.y + vy * stepLen;
+            const restrictedStage = stageRestrictedTiles();
+            const scriptedStageWalk =
+              locationRef.current.kind === "venue" &&
+              (playerStagePhaseRef.current === "entering" || playerStagePhaseRef.current === "exiting");
             const canStand = (x: number, y: number) => {
               // allow smooth movement: the tile under the point must be walkable, or close to current tile
               const rx = Math.round(x);
               const ry = Math.round(y);
+              // Stage deck + stage stairs: only the scripted right-entry / left-exit routes may cross.
+              if (restrictedStage.has(tileKey(rx, ry))) return scriptedStageWalk;
               if (layoutRef.current.walkableTiles.has(tileKey(rx, ry))) return true;
               // seats can be walked onto when going to sit, and left when standing up
               const ps = pendingSeatRef.current;
@@ -2106,6 +2294,18 @@ function StudioFeedWorld({
             p.walkPhase += dt * 11;
           } else {
             p.walkPhase += dt * 2;
+          }
+
+          // Stage lock phase transitions: entry finished at the DJ booth / left exit finished on the floor.
+          if (locationRef.current.kind === "venue" && p.path.length === 0 && !p.moving) {
+            const phase = playerStagePhaseRef.current;
+            const ss = layoutRef.current.stageSpot;
+            if (phase === "entering" && ss && Math.hypot(p.x - ss.x, p.y - ss.y) < 0.2) {
+              p.facing = ss.facing;
+              setPlayerStagePhase("performing");
+            } else if (phase === "exiting" && !stageRestrictedTiles().has(tileKey(Math.round(p.x), Math.round(p.y)))) {
+              setPlayerStagePhase("none");
+            }
           }
 
           // NPCs: smooth movement between home / queue / stage + auto-advancing NPC stage sets
@@ -2240,7 +2440,10 @@ function StudioFeedWorld({
             currentStep: -1,
             showProximityCircle: s.settings.showProximity,
             proximityRadius: PROXIMITY_MAX_UNITS,
-            targetMarker: target.current && t - target.current.t < 1.2 ? target.current : null,
+            targetMarker:
+              target.current && t - target.current.t < 1.2 && !(locationRef.current.kind === "venue" && playerStagePhaseRef.current !== "none")
+                ? target.current
+                : null,
             placementGhost: ghostOpt,
             movingFurnitureId: movingRef.current,
             selectedFurnitureId: selectedRef.current,
@@ -2984,9 +3187,22 @@ function StudioFeedWorld({
                 <span style={{ color: "#38bdf8", fontWeight: 700 }}>· You: #{stageHud.playerQueuePos + 1}</span>
               )}
             </span>
-            {stageHud.performerId === "player" || stageHud.playerQueuePos >= 0 ? (
+            {playerStagePhase === "exiting" ? (
+              <span className="glass-pill stage-lock-pill" data-testid="stage-lock-indicator" data-stage-phase="exiting" style={{ fontSize: "12px" }}>
+                🔒 Exiting stage by the left stairs…
+              </span>
+            ) : stageHud.performerId === "player" || playerStagePhase !== "none" ? (
+              <>
+                <span className="glass-pill stage-lock-pill" data-testid="stage-lock-indicator" data-stage-phase={playerStagePhase} style={{ fontSize: "12px" }}>
+                  🔒 Movement locked on stage
+                </span>
+                <button className="glass-pill" style={{ fontSize: "12px" }} onClick={() => leaveStageOrQueue(false)}>
+                  Leave Stage
+                </button>
+              </>
+            ) : stageHud.playerQueuePos >= 0 ? (
               <button className="glass-pill" style={{ fontSize: "12px" }} onClick={() => leaveStageOrQueue(false)}>
-                Leave {stageHud.performerId === "player" ? "Stage" : "Queue"}
+                Leave Queue
               </button>
             ) : (
               <button className="glass-pill" style={{ fontSize: "12px", borderColor: locationAccent + "88" }} onClick={joinStageQueue}>
@@ -3287,13 +3503,16 @@ function StudioFeedWorld({
       {controlMode === "joystick" && (
         <div
           ref={joyRefEl}
-          className="joystick-zone"
+          className={"joystick-zone" + (location.kind === "venue" && playerStagePhase !== "none" ? " stage-locked" : "")}
+          data-stage-locked={location.kind === "venue" && playerStagePhase !== "none" ? "true" : "false"}
+          aria-disabled={location.kind === "venue" && playerStagePhase !== "none"}
           onPointerDown={onJoyDown}
           onPointerMove={onJoyMove}
           onPointerUp={onJoyUp}
           onPointerCancel={onJoyUp}
         >
           <div className="joystick-knob" style={{ transform: "translate(" + joyKnob.x + "px," + joyKnob.y + "px)" }} />
+          {location.kind === "venue" && playerStagePhase !== "none" && <span className="joystick-lock-label">🔒</span>}
         </div>
       )}
 

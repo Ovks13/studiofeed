@@ -1167,3 +1167,24 @@ button {
   line-height: 1.15;
   white-space: nowrap;
 }
+
+
+/* Stage movement lock (performers enter right, exit left; no manual movement on stage) */
+.stage-lock-pill {
+  border-color: rgba(251, 191, 36, 0.7) !important;
+  color: #fde68a;
+  font-weight: 700;
+}
+.joystick-zone.stage-locked {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+  border-style: dashed;
+  border-color: rgba(251, 191, 36, 0.7);
+  pointer-events: none;
+  cursor: not-allowed;
+}
+.joystick-lock-label {
+  position: absolute;
+  font-size: 26px;
+  pointer-events: none;
+}

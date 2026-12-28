@@ -353,10 +353,12 @@ export function buildVenueLayout(
   for (const qs of queueSpots) blocked.delete(tileKey(qs.x, qs.y));
   blocked.delete(tileKey(31, 1));
 
-  // Back-left corner stage EXIT: backstage corridor along y = 1 from the performer spot to (18, 1) exit stairs
+  // Backstage corridor along y = 1: back-left EXIT stairs (18, 1) <-> performer spot (24, 1) <-> back-right ENTRY stairs (31, 1).
+  // Performers enter strictly from the right (queue -> (31, 1) -> DJ booth) and leave strictly to the left (DJ booth -> (18, 1)).
+  // These stage tiles stay walkable for the scripted stage routes only; manual player movement treats them as off-limits.
   const stageExitSpot = { x: 18, y: 1, facing: "W" as Direction8 };
   const stageExitFloorSpot = { x: 18, y: 2, facing: "S" as Direction8 };
-  for (let x = STAGE_X0; x <= 24; x++) blocked.delete(tileKey(x, 1));
+  for (let x = stageExitSpot.x; x <= STAGE_X1 + 1; x++) blocked.delete(tileKey(x, 1));
 
   // Helper to add a prop safely (skipping water/ocean/stage tiles)
   const tileMap = new Map<string, TileKind>();
@@ -656,8 +658,9 @@ export function buildVenueLayout(
   // vertical screen edges. Snap every diagonal facing to the nearest grid-aligned facing.
   snapVenueFurnitureToIsometricFacings(props);
 
-  // Keep the back-left exit stairs + exit floor tile walkable even if a venue prop landed there
-  blocked.delete(tileKey(stageExitSpot.x, stageExitSpot.y));
+  // Keep the backstage corridor (left exit stairs <-> DJ booth <-> right entry stairs) + exit floor tile walkable
+  // even if a venue prop landed there
+  for (let x = stageExitSpot.x; x <= STAGE_X1 + 1; x++) blocked.delete(tileKey(x, 1));
   blocked.delete(tileKey(stageExitFloorSpot.x, stageExitFloorSpot.y));
 
   const walkableTiles = new Set<string>();
