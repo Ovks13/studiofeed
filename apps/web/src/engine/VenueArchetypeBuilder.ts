@@ -485,21 +485,23 @@ function skyTexture(city: "tokyo" | "nyc" | "cdmx") {
   const ctx = c.getContext("2d")!;
   const grd = ctx.createLinearGradient(0, 0, 0, 512);
   if (city === "tokyo") {
-    grd.addColorStop(0, "#07061a");
-    grd.addColorStop(0.45, "#1d1146");
-    grd.addColorStop(0.8, "#3b1d63");
-    grd.addColorStop(1, "#5b2a78");
+    grd.addColorStop(0, "#06051a");
+    grd.addColorStop(0.32, "#190f45");
+    grd.addColorStop(0.62, "#421a6d");
+    grd.addColorStop(0.85, "#832569");
+    grd.addColorStop(1, "#2a3570");
   } else if (city === "nyc") {
-    grd.addColorStop(0, "#0a0a22");
-    grd.addColorStop(0.45, "#1d1a44");
-    grd.addColorStop(0.8, "#3d2a55");
-    grd.addColorStop(1, "#6b4460");
+    grd.addColorStop(0, "#070a1f");
+    grd.addColorStop(0.32, "#1a1b4b");
+    grd.addColorStop(0.62, "#3d2668");
+    grd.addColorStop(0.85, "#8e4362");
+    grd.addColorStop(1, "#d47d5a");
   } else {
-    grd.addColorStop(0, "#1c1a4e");
-    grd.addColorStop(0.4, "#5b2f6e");
-    grd.addColorStop(0.7, "#c2556a");
-    grd.addColorStop(0.9, "#f08a55");
-    grd.addColorStop(1, "#f8c36a");
+    grd.addColorStop(0, "#171645");
+    grd.addColorStop(0.32, "#4f2766");
+    grd.addColorStop(0.60, "#b84c65");
+    grd.addColorStop(0.82, "#ec8452");
+    grd.addColorStop(1, "#f7c56b");
   }
   ctx.fillStyle = grd;
   ctx.fillRect(0, 0, 64, 512);
@@ -534,11 +536,19 @@ function cityTower(g: THREE.Group, o: CityTowerOpts) {
   const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), inkLineMat);
   e.position.copy(mesh.position);
   g.add(e);
-  // roof slab lip
+  // roof slab lip + modern glowing LED cornice accent strip
   inkBox(g, o.w + 0.25, 0.22, o.d + 0.25, basic(o.side), o.x, o.top + 0.1, o.z);
-  // window grids on requested faces
+  const ledPalette = ["#22d3ee", "#f43f5e", "#a855f7", "#fbbf24", "#34d399"];
+  const ledCol = ledPalette[Math.abs(o.seed) % ledPalette.length];
+  if (o.w < 20) {
+    const ledMat = GLOW(ledCol, 1.75);
+    if (o.faces.includes("+z")) box(g, o.w + 0.16, 0.14, 0.12, ledMat, o.x, o.top + 0.24, o.z + o.d / 2 + 0.08);
+    if (o.faces.includes("+x")) box(g, 0.12, 0.14, o.d + 0.16, ledMat, o.x + o.w / 2 + 0.08, o.top + 0.24, o.z);
+  }
+  // window grids on requested faces (3-tone modern warm/cool light variety)
   const litA = basic(o.winA);
   const litB = basic(o.winB);
+  const litC = basic(o.seed % 2 === 0 ? "#67e8f9" : "#fda4af");
   const dark = basic("#1a1426");
   for (const f of o.faces) {
     const alongX = f === "+z" || f === "-z";
@@ -548,8 +558,8 @@ function cityTower(g: THREE.Group, o: CityTowerOpts) {
     for (let y = o.top - 1.0; y > o.bottom + 0.6; y -= 1.25, row++) {
       for (let c = 0; c < cols; c++) {
         const off = -((cols - 1) * (span - 0.7)) / (2 * Math.max(1, cols - 1)) + c * ((span - 0.7) / Math.max(1, cols - 1));
-        const k = (row * 7 + c * 3 + o.seed * 5) % 6;
-        const m = k === 0 || k === 3 ? dark : k === 5 ? litB : litA;
+        const k = (row * 7 + c * 3 + o.seed * 5) % 8;
+        const m = k === 0 || k === 3 ? dark : k === 6 ? litC : k === 5 || k === 2 ? litB : litA;
         if (alongX) {
           const zz = f === "+z" ? o.z + o.d / 2 + 0.03 : o.z - o.d / 2 - 0.03;
           box(g, 0.5, 0.62, 0.04, m, o.x + off, y, zz);
@@ -1150,9 +1160,9 @@ function enrichRooftopCityscape(root: THREE.Group, city: CityId) {
   const backTops = city === "nyc" ? [9, 4, 14, 6, 11, 3, 16, 7, 12, 5, 13, 8]
     : city === "tokyo" ? [8, 3, 12, 5, 10, 2, 14, 6, 11, 4, 9, 7]
       : [5, 2, 8, 3, 6, 1.5, 9, 4, 7, 2.5, 6, 3.5];
-  backTops.forEach((top, i) => back.push({ x: -8 + i * 6.2, z: -8.2 - (i % 2) * 1.6, w: 4.6 + (i % 3) * 0.5, d: 4.6, top }));
+  backTops.forEach((top, i) => back.push({ x: -16 + i * 6.4, z: -22.2 - (i % 2) * 1.4, w: 4.6 + (i % 3) * 0.5, d: 4.6, top }));
   const left: T[] = [];
-  for (let i = 0; i < 9; i++) left.push({ x: -8.4 - (i % 2) * 1.5, z: -6 + i * 7.2, w: 4.6, d: 5.2, top: (city === "cdmx" ? 3 : 5) + ((i * 7) % 9) });
+  for (let i = 0; i < 9; i++) left.push({ x: -20.5 - (i % 2) * 1.5, z: -12 + i * 7.4, w: 4.6, d: 5.2, top: (city === "cdmx" ? 3 : 5) + ((i * 7) % 9) });
 
   const decorate = (t: T, face: Face, i: number, signIdx: number, opts: { billboard?: boolean; blade?: boolean; fire?: boolean }) => {
     const horiz = face === "+z" || face === "-z";
@@ -1161,7 +1171,7 @@ function enrichRooftopCityscape(root: THREE.Group, city: CityId) {
     const [ox, oz] = faceOffset(face, 0, wallD / 2);
     const fx = t.x + ox, fz = t.z + oz;
     const along = (a: number): [number, number] => { const [ax, az] = faceOffset(face, a, 0); return [fx + ax, fz + az]; };
-    const bottom = -19.5;
+    const bottom = -11.5;
     const rows: number[] = [];
     for (let y = t.top - 1.0; y > bottom + 0.6; y -= 1.25) rows.push(y);
 
@@ -1373,27 +1383,27 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
   skyLeft.position.set(-40, 17, 25);
   root.add(skyLeft);
 
-  // Deep night city ground far below, with glowing street grid lines
-  const groundCol = city === "cdmx" ? "#2a1a2e" : "#0b0a1c";
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), basic(groundCol));
+  // Real ground-level city floor far below the rooftop skyscraper (y = -11.5)
+  const groundCol = city === "cdmx" ? "#2c1d33" : "#121329";
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), basic(groundCol));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set(25, -19.6, 25);
+  ground.position.set(25, -11.6, 25);
   root.add(ground);
   const streetA = basic(city === "tokyo" ? "#7c3aed" : city === "nyc" ? "#d97706" : "#f59e0b");
   const streetB = basic(city === "tokyo" ? "#0891b2" : city === "nyc" ? "#f59e0b" : "#fb7185");
-  for (let i = -30; i <= 84; i += 9) {
-    box(root, 240, 0.05, 0.35, i % 18 === 0 ? streetA : streetB, 25, -19.5, i);
-    box(root, 0.35, 0.05, 240, i % 18 === 0 ? streetB : streetA, i, -19.5, 25);
+  for (let i = -36; i <= 86; i += 10) {
+    box(root, 260, 0.04, 0.25, i % 20 === 0 ? streetA : streetB, 25, -11.54, i);
+    box(root, 0.25, 0.04, 260, i % 20 === 0 ? streetB : streetA, i, -11.54, 25);
   }
 
-  // ── The skyscraper the venue sits on: facade plunging straight down on all outer edges ──
+  // ── The skyscraper the venue sits on: facade plunging straight down to street level (y = -11.5) ──
   const facade = city === "tokyo"
     ? { wall: "#2b3358", side: "#1d2340", winA: "#fde68a", winB: "#67e8f9", accent: "#22d3ee", accent2: "#f43f5e" }
     : city === "nyc"
       ? { wall: "#8e4f3a", side: "#6b3a2b", winA: "#fde68a", winB: "#fbbf24", accent: "#fbbf24", accent2: "#a855f7" }
       : { wall: "#b5623f", side: "#8a472c", winA: "#fde68a", winB: "#fdba74", accent: "#f59e0b", accent2: "#14b8a6" };
   const TOP = -0.35;
-  const BOT = -19.5;
+  const BOT = -11.5;
   cityTower(root, {
     x: 24.5, z: 24.5, w: 51.4, d: 51.4, top: TOP, bottom: BOT,
     wall: facade.wall, side: facade.side, winA: facade.winA, winB: facade.winB, seed: 2,
@@ -1429,7 +1439,7 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
       ? { walls: ["#9a5640", "#7d4636", "#56627a", "#a3654a", "#4b5568"], side: "#3a2a2a", winA: "#fde68a", winB: "#fcd34d" }
       : { walls: ["#c46a45", "#d08a5a", "#4f8aa8", "#b5566a", "#c9a06a"], side: "#6e3b2a", winA: "#fef3c7", winB: "#fde68a" };
 
-  const tower = (x: number, z: number, w: number, d: number, top: number, seed: number, faces: CityTowerOpts["faces"], bottom = -19.5) => {
+  const tower = (x: number, z: number, w: number, d: number, top: number, seed: number, faces: CityTowerOpts["faces"], bottom = -11.5) => {
     cityTower(root, {
       x, z, w, d, top, bottom,
       wall: pal.walls[seed % pal.walls.length],
@@ -1442,8 +1452,8 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
     : city === "tokyo" ? [8, 3, 12, 5, 10, 2, 14, 6, 11, 4, 9, 7]
       : [5, 2, 8, 3, 6, 1.5, 9, 4, 7, 2.5, 6, 3.5];
   backTops.forEach((top, i) => {
-    const x = -8 + i * 6.2;
-    const z = -8.2 - (i % 2) * 1.6;
+    const x = -16 + i * 6.4;
+    const z = -22.2 - (i % 2) * 1.4;
     const w = 4.6 + (i % 3) * 0.5;
     tower(x, z, w, 4.6, top, i, ["+z", "+x"]);
     if (city === "nyc") {
@@ -1460,8 +1470,8 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
         const labels = ["渋谷", "東京", "音楽", "屋上", "夜音", "空"];
         verticalSign(root, labels[i % labels.length], cols[i % cols.length], x + w / 2 - 0.9, top - 3.2, z + 2.36, "+z", 1.1, 3.8);
       }
-      // neon accent strip on tower edge
-      box(root, 0.14, Math.max(2, top + 18), 0.08, basic(i % 2 ? "#f43f5e" : "#22d3ee"), x - w / 2 + 0.2, (top - 19.5) / 2, z + 2.34);
+      // vibrant glowing neon accent strip on tower edge
+      box(root, 0.18, Math.max(2, top + 11.0), 0.10, GLOW(i % 2 ? "#f43f5e" : "#22d3ee", 2.0), x - w / 2 + 0.2, (top - 11.5) / 2, z + 2.36);
     } else {
       if (i % 3 === 1) {
         const dome = new THREE.Mesh(new THREE.SphereGeometry(w * 0.36, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), basic("#b5562f"));
@@ -1477,21 +1487,21 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
     }
   });
 
-  // Far back row (hazy, taller) for layered depth
+  // Far back row (hazy, taller) for layered depth behind the wide street canyon
   for (let i = 0; i < 11; i++) {
-    const x = -12 + i * 7.4;
-    const top = (city === "nyc" ? 14 : city === "tokyo" ? 12 : 8) + ((i * 5) % 7);
-    tower(x, -19 - (i % 2) * 2.5, 5.6, 5, top, i + 3, ["+z"], -19.5);
-    if (city === "nyc" && i % 3 === 0) cyl(root, 0.06, 0.14, 4, basic(INK), x, top + 2.2, -19 - (i % 2) * 2.5, 6);
+    const x = -18 + i * 7.6;
+    const top = (city === "nyc" ? 15 : city === "tokyo" ? 13 : 9) + ((i * 5) % 7);
+    tower(x, -31.5 - (i % 2) * 2.5, 5.6, 5, top, i + 3, ["+z"], -11.5);
+    if (city === "nyc" && i % 3 === 0) cyl(root, 0.06, 0.14, 4, basic(INK), x, top + 2.2, -31.5 - (i % 2) * 2.5, 6);
   }
 
-  // Left (-x) flank across the street
+  // Left (-x) flank across the wide ground-level cross-avenue
   for (let i = 0; i < 9; i++) {
-    const z = -6 + i * 7.2;
+    const z = -12 + i * 7.4;
     const top = (city === "cdmx" ? 3 : 5) + ((i * 7) % 9);
-    tower(-8.4 - (i % 2) * 1.5, z, 4.6, 5.2, top, i + 7, ["+x", "+z"]);
-    if (city === "nyc" && i % 2 === 0) waterTower(root, -8.4 - (i % 2) * 1.5, top + 0.2, z);
-    if (city === "tokyo" && i % 3 === 0) verticalSign(root, ["東京", "音楽", "夜音"][i % 3], "#22d3ee", -6.05 - (i % 2) * 1.5, top - 3, z, "+x");
+    tower(-20.5 - (i % 2) * 1.5, z, 4.6, 5.2, top, i + 7, ["+x", "+z"]);
+    if (city === "nyc" && i % 2 === 0) waterTower(root, -20.5 - (i % 2) * 1.5, top + 0.2, z);
+    if (city === "tokyo" && i % 3 === 0) verticalSign(root, ["東京", "音楽", "夜音"][i % 3], "#22d3ee", -18.15 - (i % 2) * 1.5, top - 3, z, "+x");
   }
 
   // Right (+x) side: lower neighboring rooftops beyond our facade, set further out so the
@@ -1506,7 +1516,7 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
 
   // Tokyo helipad on a neighboring back rooftop
   if (city === "tokyo") {
-    const hx = 17.6, hz = -9.8, hy = 5.25;
+    const hx = 16.0, hz = -23.6, hy = 5.25;
     const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.08, 24), basic("#1f2937"));
     pad.position.set(hx, hy, hz);
     root.add(pad);
@@ -3143,9 +3153,9 @@ function buildUnderground(g: THREE.Group, city: "berlin" | "london") {
   wallTex.repeat.set(18, 2);
   const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.45 });
   const trim = M(berlin ? "#3f3f46" : "#7f1d1d", { roughness: 0.5 });
-  // back (-z) tiled wall overlay
-  const backOverlay = new THREE.Mesh(new THREE.PlaneGeometry(50.2, 3.7), wallMat);
-  backOverlay.position.set(24.5, 1.85, -0.63);
+  // Recessed rear tunnel retaining wall (z = -3.6) behind the sunken platform-level subway tracks
+  const backOverlay = new THREE.Mesh(new THREE.PlaneGeometry(50.2, 3.85), wallMat);
+  backOverlay.position.set(24.5, 1.9, -3.58);
   g.add(backOverlay);
   const leftTex = wallTex.clone();
   leftTex.repeat.set(18, 2);
@@ -3155,7 +3165,7 @@ function buildUnderground(g: THREE.Group, city: "berlin" | "london") {
   g.add(leftOverlay);
   // horizontal coloured station band (Berlin yellow line / London deep-red band)
   const bandMat = M(berlin ? "#eab308" : "#b91c1c", { roughness: 0.4 });
-  box(g, 50.2, 0.28, 0.04, bandMat, 24.5, 2.9, -0.6);
+  box(g, 50.2, 0.28, 0.04, bandMat, 24.5, 2.9, -3.54);
   box(g, 0.04, 0.28, 50.2, bandMat, -0.6, 2.9, 24.5);
   // lower front & right subterranean cutaway walls (low, so the platform stays visible)
   box(g, 51.4, 1.0, 0.5, wallMat, 24.5, -0.2, 49.8);
@@ -3163,10 +3173,23 @@ function buildUnderground(g: THREE.Group, city: "berlin" | "london") {
   box(g, 51.4, 0.1, 0.56, trim, 24.5, 0.34, 49.8);
   box(g, 0.56, 0.1, 51.4, trim, 49.8, 0.34, 24.5);
 
+  // Sunken platform-level Tube / U-Bahn track pit directly behind the back arches (z = -0.6 to -3.6)
+  const trackPit = M("#0b0d14", { roughness: 0.95 });
+  box(g, 50.6, 0.7, 3.1, trackPit, 24.5, -0.78, -2.1);
+  const backRail = M("#cbd5e1", { metalness: 0.85, roughness: 0.25 });
+  box(g, 50.4, 0.1, 0.1, backRail, 24.5, -0.38, -1.55);
+  box(g, 50.4, 0.1, 0.1, backRail, 24.5, -0.38, -2.65);
+  const backSleeper = M("#4a3728", { roughness: 0.9 });
+  for (let x = 0.5; x <= 49; x += 0.95) {
+    box(g, 0.24, 0.08, 1.8, backSleeper, x, -0.44, -2.1);
+  }
+  // Yellow platform-edge tactile warning strip along back platform edge
+  box(g, 50.0, 0.04, 0.32, M("#facc15", { roughness: 0.55 }), 24.5, 0.02, -0.32);
+
   // graffiti murals on the tiled walls
   const gm1 = graffitiTexture(berlin ? "#3a3a40" : "#2a1a1a", berlin ? ["#22d3ee", "#f59e0b", "#ef4444", "#a3e635"] : ["#f97316", "#38bdf8", "#facc15", "#e879f9"], berlin ? 7 : 19, berlin ? "UNTERGRUND" : "SOHO SOUND");
   const m1 = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 2.2), new THREE.MeshBasicMaterial({ map: gm1 }));
-  m1.position.set(41.5, 1.6, -0.6);
+  m1.position.set(41.5, 1.6, -3.52);
   g.add(m1);
   const gm2 = graffitiTexture(berlin ? "#2f3138" : "#241616", berlin ? ["#f43f5e", "#38bdf8", "#fde047", "#c084fc"] : ["#22c55e", "#fb7185", "#fbbf24", "#60a5fa"], berlin ? 31 : 43, berlin ? "BERLIN BASS" : "EAST END");
   const m2 = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 2.2), new THREE.MeshBasicMaterial({ map: gm2 }));
@@ -3174,30 +3197,47 @@ function buildUnderground(g: THREE.Group, city: "berlin" | "london") {
   m2.position.set(-0.6, 1.6, 33);
   g.add(m2);
 
+  // Solid brick / concrete upper surface street deck slab supported cleanly by the arches & columns (y = 3.8..4.12)
+  const deckSlabMat = M(berlin ? "#4b5563" : "#7c3226", { roughness: 0.82 });
+  box(g, 51.2, 0.34, 6.6, deckSlabMat, 24.5, 3.95, -3.75, true);
+  box(g, 51.2, 0.14, 0.24, M(berlin ? "#22d3ee" : "#fbbf24", { roughness: 0.3 }), 24.5, 3.82, -0.42);
+
   if (!berlin) {
-    // London: vaulted Victorian brick railway arches springing from the back wall
+    // London: vaulted Victorian brick railway arches cleanly supporting the upper street deck (zero clipping!)
     const brick = M("#8b3a2c", { roughness: 0.88 });
-    for (let i = 0; i < 6; i++) {
-      const x = 3 + i * 8.2;
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.32, 8, 24, Math.PI), brick);
-      arch.position.set(x + 3.6, 2.6, -0.45);
-      g.add(arch);
-      if (i < 6) box(g, 0.7, 2.6, 0.7, brick, x, 1.3, -0.4, true);
+    const coveGlow = GLOW("#fbbf24", 1.75);
+    const archSpan = 6.2;
+    for (let i = 0; i < 8; i++) {
+      const px = 1.2 + i * archSpan;
+      box(g, 0.85, 3.8, 0.85, brick, px, 1.9, -0.58, true);
+      if (i < 7) {
+        const cx = px + archSpan / 2;
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(2.65, 0.28, 8, 22, Math.PI), brick);
+        arch.position.set(cx, 1.2, -0.55);
+        g.add(arch);
+        // Warm architectural cove uplight nestled cleanly inside each arch
+        box(g, 3.2, 0.1, 0.14, coveGlow, cx, 3.68, -0.78);
+      }
     }
-    box(g, 0.7, 2.6, 0.7, brick, 49.4, 1.3, -0.4, true);
+    box(g, 0.85, 3.8, 0.85, brick, 49.4, 1.9, -0.58, true);
   } else {
-    // Berlin: raw brutalist concrete bunker columns along the back
-    const conc = M("#6b7280", { roughness: 0.95 });
-    for (const x of [4, 11, 38, 45]) {
-      box(g, 0.9, 4.2, 0.9, conc, x, 2.1, 0.2, true);
-      box(g, 1.2, 0.3, 1.2, M("#4b5563"), x, 4.25, 0.2);
-    }
+    // Berlin: brutalist concrete bunker columns supporting the upper surface deck + electric techno neon strips
+    const conc = M("#6b7280", { roughness: 0.92 });
+    const neonA = GLOW("#22d3ee", 2.0);
+    const neonB = GLOW("#a855f7", 1.95);
+    const colXs = [2, 9.5, 17, 32, 39.5, 47];
+    colXs.forEach((x, idx) => {
+      box(g, 0.95, 3.8, 0.95, conc, x, 1.9, -0.55, true);
+      box(g, 1.25, 0.28, 1.25, M("#374151"), x, 3.72, -0.55);
+      // Sleek vertical neon LED strip on each bunker column
+      box(g, 0.12, 3.1, 0.08, idx % 2 === 0 ? neonA : neonB, x, 1.9, -0.04);
+    });
   }
 
   // Industrial pipes running along the upper walls
   const pipeMats = berlin ? [M("#52525b", { metalness: 0.7, roughness: 0.35 }), M("#78716c", { metalness: 0.6 })] : [M("#374151", { metalness: 0.7, roughness: 0.35 }), M("#7f1d1d", { metalness: 0.4 })];
   pipeMats.forEach((pm, i) => {
-    const p1 = cyl(g, 0.12, 0.12, 50.2, pm, 24.5, 3.45 - i * 0.3, -0.42, 10);
+    const p1 = cyl(g, 0.12, 0.12, 50.2, pm, 24.5, 3.45 - i * 0.3, -3.42, 10);
     p1.rotation.z = Math.PI / 2;
     const p2 = cyl(g, 0.12, 0.12, 50.2, pm, -0.42, 3.45 - i * 0.3, 24.5, 10);
     p2.rotation.x = Math.PI / 2;

@@ -32,6 +32,189 @@ import {
 import { VENUE_CULTURE, buildVenueCultureLandmarks, makeVenueFloorTexture } from "./VenueCultureBuilder";
 import { buildVenueArchetype } from "./VenueArchetypeBuilder";
 import { buildVenueWorldDecor } from "./VenueWorldDecorBuilder";
+import type { VenueId } from "@studiofeed/shared";
+
+const skyGradientCache = new Map<string, THREE.CanvasTexture>();
+
+function getVenueSkyGradientTexture(venueId: VenueId | null): THREE.CanvasTexture {
+  const key = venueId ?? "__private_room__";
+  const cached = skyGradientCache.get(key);
+  if (cached) return cached;
+
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext("2d")!;
+
+  const palettes: Record<string, { stops: [number, string][]; stars?: number; aurora?: boolean; glow?: { x: number; y: number; r: number; col: string }[] }> = {
+    "tokyo-shibuya-sky": {
+      stops: [[0, "#06051a"], [0.32, "#190f45"], [0.64, "#421a6d"], [0.86, "#832569"], [1, "#1c2b59"]],
+      stars: 120,
+      glow: [
+        { x: 140, y: 390, r: 210, col: "rgba(34,211,238,0.22)" },
+        { x: 380, y: 370, r: 220, col: "rgba(244,63,94,0.24)" }
+      ]
+    },
+    "nyc-boroughs": {
+      stops: [[0, "#070a1f"], [0.32, "#1a1b4b"], [0.62, "#3d2668"], [0.84, "#8a3f5e"], [1, "#c87158"]],
+      stars: 110,
+      glow: [
+        { x: 256, y: 410, r: 240, col: "rgba(251,191,36,0.20)" },
+        { x: 120, y: 360, r: 190, col: "rgba(168,85,247,0.22)" }
+      ]
+    },
+    "seoul-hongdae-night": {
+      stops: [[0, "#08051a"], [0.32, "#22104d"], [0.65, "#5b1c75"], [0.88, "#942b72"], [1, "#3b1d66"]],
+      stars: 110,
+      glow: [
+        { x: 160, y: 380, r: 210, col: "rgba(232,121,249,0.24)" },
+        { x: 370, y: 390, r: 200, col: "rgba(56,189,248,0.22)" }
+      ]
+    },
+    "bangkok-nightlife": {
+      stops: [[0, "#09081c"], [0.34, "#29124a"], [0.66, "#752658"], [0.88, "#bd5c3e"], [1, "#e89b48"]],
+      stars: 95,
+      glow: [
+        { x: 260, y: 400, r: 240, col: "rgba(251,191,36,0.22)" },
+        { x: 390, y: 350, r: 180, col: "rgba(236,72,153,0.22)" }
+      ]
+    },
+    "las-vegas-strip": {
+      stops: [[0, "#08061a"], [0.32, "#291052"], [0.64, "#751b62"], [0.86, "#bf4d42"], [1, "#e88b48"]],
+      stars: 100,
+      glow: [
+        { x: 200, y: 385, r: 220, col: "rgba(250,204,21,0.22)" },
+        { x: 360, y: 365, r: 210, col: "rgba(236,72,153,0.25)" }
+      ]
+    },
+    "mexico-city-roma-plaza": {
+      stops: [[0, "#171645"], [0.32, "#4f2766"], [0.60, "#b84c65"], [0.82, "#ec8452"], [1, "#f7c56b"]],
+      stars: 45,
+      glow: [{ x: 256, y: 420, r: 240, col: "rgba(251,191,36,0.22)" }]
+    },
+    "ibiza-superclub": {
+      stops: [[0, "#3b4785"], [0.28, "#8c5c9c"], [0.56, "#f07878"], [0.78, "#f8ae6b"], [1, "#22b8cf"]],
+      glow: [{ x: 256, y: 370, r: 220, col: "rgba(253,224,71,0.24)" }]
+    },
+    "miami-wynwood": {
+      stops: [[0, "#241545"], [0.32, "#7d367c"], [0.60, "#e8648f"], [0.82, "#f79c77"], [1, "#38bdf8"]],
+      glow: [
+        { x: 160, y: 360, r: 210, col: "rgba(244,114,182,0.26)" },
+        { x: 380, y: 410, r: 200, col: "rgba(34,211,238,0.24)" }
+      ]
+    },
+    "rio-carnival": {
+      stops: [[0, "#123461"], [0.34, "#4b5a96"], [0.64, "#e68553"], [0.85, "#fad289"], [1, "#2dd4bf"]],
+      glow: [{ x: 256, y: 380, r: 220, col: "rgba(251,191,36,0.24)" }]
+    },
+    "sydney-harbour-deck": {
+      stops: [[0, "#0c3561"], [0.36, "#2c6ea1"], [0.68, "#f0a65c"], [0.88, "#fde68a"], [1, "#38bdf8"]],
+      glow: [{ x: 256, y: 380, r: 230, col: "rgba(253,230,138,0.22)" }]
+    },
+    "iceland-aurora-lagoon": {
+      stops: [[0, "#040917"], [0.35, "#0a1c38"], [0.70, "#122b4d"], [1, "#1a2342"]],
+      stars: 135,
+      aurora: true,
+      glow: [
+        { x: 180, y: 200, r: 200, col: "rgba(52,211,153,0.24)" },
+        { x: 360, y: 230, r: 190, col: "rgba(168,85,247,0.22)" }
+      ]
+    },
+    "london-soho-arches": {
+      stops: [[0, "#0c0812"], [0.42, "#241319"], [0.76, "#421b20"], [1, "#1c1216"]],
+      glow: [
+        { x: 256, y: 360, r: 240, col: "rgba(245,158,11,0.18)" },
+        { x: 150, y: 330, r: 180, col: "rgba(239,68,68,0.16)" }
+      ]
+    },
+    "berlin-underground": {
+      stops: [[0, "#070b14"], [0.42, "#121c33"], [0.76, "#1b2e4d"], [1, "#0d1321"]],
+      glow: [
+        { x: 190, y: 350, r: 220, col: "rgba(34,211,238,0.18)" },
+        { x: 360, y: 340, r: 190, col: "rgba(168,85,247,0.16)" }
+      ]
+    },
+    "__private_room__": {
+      stops: [[0, "#0b1024"], [0.5, "#192042"], [1, "#2a2754"]],
+      stars: 50
+    }
+  };
+
+  const spec = palettes[key] ?? palettes["__private_room__"];
+  const grd = ctx.createLinearGradient(0, 0, 0, 512);
+  for (const [stop, col] of spec.stops) grd.addColorStop(stop, col);
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, 512, 512);
+
+  if (spec.glow) {
+    for (const g of spec.glow) {
+      const rg = ctx.createRadialGradient(g.x, g.y, 10, g.x, g.y, g.r);
+      rg.addColorStop(0, g.col);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, 512, 512);
+    }
+  }
+
+  if (spec.aurora) {
+    const drawRibbon = (yBase: number, amp: number, colA: string, colB: string) => {
+      const rg = ctx.createLinearGradient(0, yBase - 60, 512, yBase + 60);
+      rg.addColorStop(0, "rgba(0,0,0,0)");
+      rg.addColorStop(0.25, colA);
+      rg.addColorStop(0.65, colB);
+      rg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = 42;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let x = 0; x <= 512; x += 24) {
+        const y = yBase + Math.sin((x / 512) * Math.PI * 2.2) * amp;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.filter = "blur(14px)";
+    drawRibbon(145, 34, "rgba(52,211,153,0.42)", "rgba(34,211,238,0.34)");
+    drawRibbon(205, -28, "rgba(168,85,247,0.32)", "rgba(52,211,153,0.36)");
+    ctx.restore();
+  }
+
+  if (spec.stars) {
+    for (let i = 0; i < spec.stars; i++) {
+      const sx = (i * 97 + 19) % 512;
+      const sy = (i * 53 + 11) % 310;
+      const r = i % 7 === 0 ? 2.1 : i % 3 === 0 ? 1.4 : 0.9;
+      ctx.fillStyle = i % 5 === 0 ? "rgba(253,230,138,0.88)" : i % 6 === 0 ? "rgba(103,232,249,0.82)" : "rgba(248,250,252,0.78)";
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  skyGradientCache.set(key, tex);
+  return tex;
+}
+
+const VENUE_RIM_COLORS: Partial<Record<VenueId, number>> = {
+  "tokyo-shibuya-sky": 0x67e8f9,
+  "nyc-boroughs": 0xfde68a,
+  "seoul-hongdae-night": 0xe879f9,
+  "bangkok-nightlife": 0xfbbf24,
+  "las-vegas-strip": 0xf472b6,
+  "mexico-city-roma-plaza": 0xfdba74,
+  "ibiza-superclub": 0xfde68a,
+  "miami-wynwood": 0xf9a8d4,
+  "rio-carnival": 0xfef08a,
+  "sydney-harbour-deck": 0xbae6fd,
+  "iceland-aurora-lagoon": 0x6ee7b7,
+  "london-soho-arches": 0xfcd34d,
+  "berlin-underground": 0x38bdf8,
+};
+
 import { stylizeGroupToIllustratedCel } from "./IllustratedCelStyle";
 
 const FURN_BY_ID = new Map<string, FurnitureItem>(FURNITURE_CATALOG.map((f) => [f.id, f]));
@@ -734,20 +917,23 @@ export class ThreeSceneRenderer {
     const style: RoomStyle = opts.roomStyle ?? DEFAULT_ROOM_STYLE;
 
     const culture = isVenue && venue ? VENUE_CULTURE[venue.id] : null;
-    const bgHex = culture ? culture.bgHex : "#0c1021";
-    this.scene.background = new THREE.Color(bgHex);
-    if (culture) {
+    this.scene.background = getVenueSkyGradientTexture(isVenue && venue ? venue.id : null);
+    if (culture && venue) {
       this.hemiLight.color.setHex(culture.hemiSky);
       this.hemiLight.groundColor.setHex(culture.hemiGround);
-      this.hemiLight.intensity = Math.min(2.0, culture.hemiIntensity * 1.08);
+      this.hemiLight.intensity = Math.min(2.05, culture.hemiIntensity * 1.12);
       this.accentLight1.color.set(culture.stageAccent);
       this.accentLight2.color.set(culture.secondaryAccent);
+      this.auraRimLight.color.setHex(VENUE_RIM_COLORS[venue.id] ?? 0x7dd3fc);
+      this.auraRimLight.intensity = 0.96;
     } else {
       this.hemiLight.color.setHex(0xf8fafc);
       this.hemiLight.groundColor.setHex(0x3b3360);
       this.hemiLight.intensity = 1.38;
       this.accentLight1.color.set(accent);
       this.accentLight2.color.set("#f59e0b");
+      this.auraRimLight.color.setHex(0x7dd3fc);
+      this.auraRimLight.intensity = 0.85;
     }
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -1003,15 +1189,17 @@ export class ThreeSceneRenderer {
       const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.78, metalness: 0.04 });
       const trimMat = new THREE.MeshStandardMaterial({ color: "#0f172a", roughness: 0.5, metalness: 0.2 });
 
+      const isSubwayStation = isVenue && (venue?.id === "london-soho-arches" || venue?.id === "berlin-underground");
+      const backZ = isSubwayStation ? -3.75 : minY - 0.5 - wallT / 2;
       const backW = maxX - minX + 1 + wallT;
       const backWall = new THREE.Mesh(new THREE.BoxGeometry(backW, wallH, wallT), wallMat);
-      backWall.position.set(cx - wallT / 2, wallH / 2, minY - 0.5 - wallT / 2);
+      backWall.position.set(cx - wallT / 2, wallH / 2, backZ);
       backWall.receiveShadow = true;
       backWall.userData.isRoomWall = true;
       this.roomGroup.add(backWall);
 
       const backCap = new THREE.Mesh(new THREE.BoxGeometry(backW + 0.04, 0.09, wallT + 0.05), trimMat);
-      backCap.position.set(cx - wallT / 2, wallH + 0.04, minY - 0.5 - wallT / 2);
+      backCap.position.set(cx - wallT / 2, wallH + 0.04, backZ);
       backCap.userData.isRoomWall = true;
       this.roomGroup.add(backCap);
 

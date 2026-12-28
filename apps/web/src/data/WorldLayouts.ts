@@ -171,7 +171,8 @@ export function buildVenueLayout(
     venueId === "tokyo-shibuya-sky" ||
     venueId === "nyc-boroughs" ||
     venueId === "bangkok-nightlife" ||
-    venueId === "iceland-aurora-lagoon";
+    venueId === "iceland-aurora-lagoon" ||
+    venueId === "seoul-hongdae-night";
 
   // 50x50 expansive public venue grid
   const W = 50;

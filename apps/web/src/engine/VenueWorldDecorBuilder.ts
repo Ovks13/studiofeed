@@ -293,9 +293,13 @@ function makeCozySignTexture(opts: CozySignOpts, aspect = 2.8): THREE.CanvasText
   if (isNeon) {
     ctx.save();
     ctx.shadowColor = opts.glow ?? border;
-    ctx.shadowBlur = 24;
+    ctx.shadowBlur = 32;
     ctx.strokeStyle = border;
-    ctx.lineWidth = 12;
+    ctx.lineWidth = 14;
+    ctx.stroke();
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3.5;
     ctx.stroke();
     ctx.restore();
   } else {
@@ -399,6 +403,15 @@ function addMountedSign(
   );
   plane.position.set(0, 0, 0.03);
   sg.add(plane);
+  if (opts.style === "neon") {
+    const haloCol = opts.glow ?? opts.border ?? "#22d3ee";
+    const halo = new THREE.Mesh(
+      new THREE.PlaneGeometry(w * 1.18, h * 1.42),
+      new THREE.MeshBasicMaterial({ color: haloCol, transparent: true, opacity: 0.24, depthWrite: false })
+    );
+    halo.position.set(0, 0, -0.03);
+    sg.add(halo);
+  }
   sg.position.set(x, y, z);
   if (facing === "+x") sg.rotation.y = Math.PI / 2;
   g.add(sg);
@@ -431,9 +444,166 @@ function addBladeSign(
   // Brackets
   cBox(bgGroup, 0.35, 0.08, 0.08, INK_MAT(), -w / 2 - 0.16, h * 0.32, 0, false);
   cBox(bgGroup, 0.35, 0.08, 0.08, INK_MAT(), -w / 2 - 0.16, -h * 0.32, 0, false);
+  if (isNeon) {
+    const halo = new THREE.Mesh(
+      new THREE.PlaneGeometry(w * 1.65, h * 1.18),
+      new THREE.MeshBasicMaterial({ color: border, transparent: true, opacity: 0.24, depthWrite: false })
+    );
+    halo.position.set(0, 0, -0.02);
+    bgGroup.add(halo);
+  }
   bgGroup.position.set(x, y, z);
   if (facing === "+x") bgGroup.rotation.y = Math.PI / 2;
   g.add(bgGroup);
+}
+
+/** Vibrant glowing neon light tube with soft translucent outer glow halo. */
+function addNeonTube(
+  g: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  len: number,
+  color: string,
+  axis: "x" | "y" | "z" = "x",
+  radius = 0.08
+) {
+  const coreGeo = new THREE.CylinderGeometry(radius, radius, len, 8);
+  const core = new THREE.Mesh(coreGeo, GLOW(color, 2.25));
+  const haloGeo = new THREE.CylinderGeometry(radius * 3.1, radius * 3.1, len + 0.15, 8);
+  const halo = new THREE.Mesh(
+    haloGeo,
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.24, depthWrite: false })
+  );
+  const grp = new THREE.Group();
+  grp.add(core, halo);
+  if (axis === "x") grp.rotation.z = Math.PI / 2;
+  else if (axis === "z") grp.rotation.x = Math.PI / 2;
+  grp.position.set(x, y, z);
+  g.add(grp);
+}
+
+/** Soft translucent neon bounce-light pool on rooftop ledges, walls, or sidewalks. */
+function addNeonBouncePool(
+  g: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  color: string,
+  opacity = 0.2
+) {
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, d),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, y, z);
+  g.add(mesh);
+}
+
+/** Glowing chibi neon icon sign (music note, vinyl, ramen, coffee, star, cocktail) with neon halo. */
+function addNeonIconSign(
+  g: THREE.Object3D,
+  icon: "vinyl" | "ramen" | "coffee" | "star" | "music" | "cocktail",
+  color: string,
+  x: number,
+  y: number,
+  z: number,
+  size = 1.65,
+  facing: "+z" | "+x" = "+z"
+) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  ctx.clearRect(0, 0, 256, 256);
+
+  // Dark pill backing with glowing neon border
+  ctx.beginPath();
+  ctx.roundRect(14, 14, 228, 228, 44);
+  ctx.fillStyle = "#120a24";
+  ctx.fill();
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 26;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 24;
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 11;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  if (icon === "music") {
+    // Double eighth note
+    ctx.beginPath();
+    ctx.moveTo(96, 168); ctx.lineTo(96, 76); ctx.lineTo(176, 62); ctx.lineTo(176, 152);
+    ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(80, 172, 22, 16, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(160, 156, 22, 16, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(96, 168); ctx.lineTo(96, 76); ctx.lineTo(176, 62); ctx.lineTo(176, 152); ctx.stroke();
+  } else if (icon === "cocktail") {
+    ctx.beginPath();
+    ctx.moveTo(74, 72); ctx.lineTo(182, 72); ctx.lineTo(128, 134); ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(128, 134); ctx.lineTo(128, 186);
+    ctx.moveTo(96, 186); ctx.lineTo(160, 186);
+    ctx.stroke();
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(74, 72); ctx.lineTo(182, 72); ctx.lineTo(128, 134); ctx.closePath(); ctx.stroke();
+  } else {
+    drawSignIcon(ctx, icon, 128, 128, 72, color);
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sg = new THREE.Group();
+  cBox(sg, size + 0.12, size + 0.12, 0.12, INK_MAT(), 0, 0, -0.05, false);
+  const halo = new THREE.Mesh(
+    new THREE.PlaneGeometry(size * 1.48, size * 1.48),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.25, depthWrite: false })
+  );
+  halo.position.set(0, 0, -0.02);
+  sg.add(halo);
+  const front = new THREE.Mesh(
+    new THREE.PlaneGeometry(size, size),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true })
+  );
+  front.position.set(0, 0, 0.03);
+  sg.add(front);
+  sg.position.set(x, y, z);
+  if (facing === "+x") sg.rotation.y = Math.PI / 2;
+  g.add(sg);
+}
+
+/** Place a landmark at (x, y, z) with optional uniform scale so ground-level landmarks rise grandly. */
+function placeScaled(
+  g: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  scale: number,
+  fn: (parent: THREE.Object3D, lx: number, ly: number, lz: number) => void
+) {
+  const wrap = new THREE.Group();
+  fn(wrap, 0, 0, 0);
+  wrap.scale.setScalar(scale);
+  wrap.position.set(x, y, z);
+  g.add(wrap);
 }
 
 /** Adorable chibi cozy storefront building (inspired by bakery/books/café/chibi mart refs). */
@@ -778,7 +948,9 @@ function buildViaduct(
   y: number,
   z: number,
   pillarColor = "#cbd5e1",
-  brickArches = false
+  brickArches = false,
+  groundY = 0,
+  neonFascia?: string
 ) {
   const len = x1 - x0;
   const cx = (x0 + x1) / 2;
@@ -786,16 +958,22 @@ function buildViaduct(
   cBox(g, len, 0.55, 2.5, pillarColor, cx, y - 0.28, z, true);
   cBox(g, len, 0.36, 0.18, "#e2e8f0", cx, y + 0.18, z + 1.18, true);
   cBox(g, len, 0.36, 0.18, "#e2e8f0", cx, y + 0.18, z - 1.18, true);
+  if (neonFascia) {
+    addNeonTube(g, cx, y - 0.28, z + 1.32, len - 1, neonFascia, "x", 0.07);
+  }
   // Rails
   cBox(g, len, 0.08, 0.1, "#475569", cx, y + 0.04, z - 0.55, false);
   cBox(g, len, 0.08, 0.1, "#475569", cx, y + 0.04, z + 0.55, false);
   for (let x = x0 + 0.5; x < x1; x += 0.9) {
     cBox(g, 0.18, 0.05, 1.6, "#785a3c", x, y + 0.01, z, false);
   }
-  // Support pillars
-  if (y > 0.6) {
+  // Ground-reaching support pillars with sturdy base footings
+  const spanH = y - 0.45 - groundY;
+  if (spanH > 0.4) {
     for (let x = x0 + 2.5; x <= x1 - 2; x += 6.5) {
-      cBox(g, brickArches ? 1.4 : 0.9, y - 0.4, 1.8, pillarColor, x, (y - 0.4) / 2, z, true);
+      const pw = brickArches ? 1.4 : 1.0;
+      cBox(g, pw, spanH, 1.8, pillarColor, x, groundY + spanH / 2, z, true);
+      cBox(g, pw + 0.45, 0.35, 2.2, "#94a3b8", x, groundY + 0.18, z, true);
     }
   }
 }
@@ -1317,67 +1495,84 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
 
   switch (venueId) {
     case "nyc-boroughs": {
-      // Iconic Statue of Liberty (back-left of stage) & Art-Deco Empire Spire (back-right of stage)
-      buildStatueOfLiberty(g, 18.2, 0.2, -5.2);
-      buildArtDecoSpire(g, 37.8, 0.0, -5.6);
+      // Real ground level far below the Manhattan rooftop skyscraper (y = -11.45)
+      const GY = -11.45;
+      // Iconic Statue of Liberty & Art-Deco Empire Spire grounded at city level, rising majestically into the skyline!
+      placeScaled(g, 6.5, GY, -21.8, 1.5, buildStatueOfLiberty);
+      placeScaled(g, 33.5, GY, -22.2, 1.45, buildArtDecoSpire);
 
-      // Elevated Midtown avenue viaduct right behind the stage with cruising yellow NYC taxis & city bus!
-      buildStreetStrip(g, 6, 46, 1.55, -3.2, 3.0, false);
-      buildChibiCar(g, "nyc-taxi", "#facc15", 22, 1.62, -2.7, 0, { axis: "x", min: 8, max: 44, speed: 2.5, phase: 0.36 });
-      buildChibiCar(g, "nyc-taxi", "#facc15", 34, 1.62, -2.7, 0, { axis: "x", min: 8, max: 44, speed: 2.5, phase: 0.72 });
-      buildChibiBus(g, "city", "#3b82f6", "#f8fafc", 29, 1.62, -3.8, Math.PI, { axis: "x", min: 8, max: 44, speed: -2.0, phase: 0.42 });
-      buildChibiCar(g, "hatchback", "#fb7185", 16, 1.62, -3.8, Math.PI, { axis: "x", min: 8, max: 44, speed: -2.2, phase: 0.82 });
+      // Real ground-level Midtown avenue in the wide street canyon below the rooftop!
+      buildStreetStrip(g, -26, 58, GY, -16.8, 4.8, false);
+      buildChibiCar(g, "nyc-taxi", "#facc15", 8, GY + 0.08, -15.7, 0, { axis: "x", min: -16, max: 46, speed: 2.4, phase: 0.32 });
+      buildChibiCar(g, "nyc-taxi", "#facc15", 18, GY + 0.08, -15.7, 0, { axis: "x", min: -16, max: 46, speed: 2.4, phase: 0.56 });
+      buildChibiCar(g, "nyc-taxi", "#facc15", 28, GY + 0.08, -15.7, 0, { axis: "x", min: -16, max: 46, speed: 2.4, phase: 0.78 });
+      buildChibiBus(g, "city", "#3b82f6", "#f8fafc", 14, GY + 0.08, -17.9, Math.PI, { axis: "x", min: -16, max: 46, speed: -2.0, phase: 0.52 });
+      buildChibiCar(g, "hatchback", "#fb7185", 4, GY + 0.08, -17.9, Math.PI, { axis: "x", min: -16, max: 46, speed: -2.2, phase: 0.84 });
 
-      // Cozy Midtown storefronts & projecting blade signs flanking the deck edge
-      buildCozyShopfront(g, 13.5, 0.2, -5.8, { title: "MIDTOWN BAKERY", wall: "#fde4cf", roof: "#b45309", awningA: "#f97316", icon: "bread" });
-      buildCozyShopfront(g, 31.8, 0.2, -5.8, { title: "BLEECKER VINYL", wall: "#dbeafe", roof: "#1e3a8a", awningA: "#3b82f6", icon: "vinyl" });
-      addBladeSign(g, "CAFÉ", 17.8, 3.2, -1.1, "+z", "#fff7e6", "#3a2318", INK, false);
-      addBladeSign(g, "BOOKS", 31.6, 3.2, -1.1, "+z", "#fef3c7", "#3a2318", INK, false);
-      addBladeSign(g, "JAZZ", -0.8, 3.2, 13.5, "+x", "#1e1b4b", "#fde047", "#a855f7", true);
+      // Ground-level Midtown storefronts lining the sidewalk below
+      buildCozyShopfront(g, 13.5, GY, -19.8, { title: "MIDTOWN BAKERY", wall: "#fde4cf", roof: "#b45309", awningA: "#f97316", icon: "bread" });
+      buildCozyShopfront(g, 24.5, GY, -19.8, { title: "BLEECKER VINYL", wall: "#dbeafe", roof: "#1e3a8a", awningA: "#3b82f6", signStyle: "neon", icon: "vinyl" });
+
+      // Vibrant NYC night neon tubes, marquees, blade signs & bounce pools along the rooftop perimeter!
+      addNeonTube(g, 10.5, 0.92, -0.78, 14.0, "#a855f7", "x", 0.085);
+      addNeonTube(g, 39.5, 0.92, -0.78, 14.0, "#22d3ee", "x", 0.085);
+      addNeonTube(g, -0.78, 0.92, 16.0, 22.0, "#fbbf24", "z", 0.085);
+      addNeonBouncePool(g, 10.5, 0.03, 0.45, 13.5, 2.1, "#a855f7", 0.22);
+      addNeonBouncePool(g, 39.5, 0.03, 0.45, 13.5, 2.1, "#22d3ee", 0.22);
+
+      addMountedSign(g, { title: "HUDSON JAZZ", sub: "MIDTOWN NIGHTS", border: "#a855f7", glow: "#a855f7", icon: "vinyl", style: "neon" }, 11.2, 2.85, -0.68, 4.2, 1.15, "+z");
+      addMountedSign(g, { title: "NIGHT DINER", sub: "24H ESPRESSO", border: "#fbbf24", glow: "#fbbf24", icon: "coffee", style: "neon" }, 34.4, 2.85, -0.68, 4.2, 1.15, "+z");
+      addNeonIconSign(g, "music", "#22d3ee", 7.8, 2.45, -0.68, 1.55, "+z");
+      addNeonIconSign(g, "cocktail", "#f43f5e", 41.2, 2.45, -0.68, 1.55, "+z");
+      addBladeSign(g, "JAZZ", 17.8, 3.05, -0.9, "+z", "#140c24", "#fde047", "#a855f7", true);
+      addBladeSign(g, "VINYL", 31.8, 3.05, -0.9, "+z", "#140c24", "#67e8f9", "#22d3ee", true);
+      addBladeSign(g, "LIVE", -0.8, 3.05, 13.5, "+x", "#140c24", "#fb7185", "#f43f5e", true);
       break;
     }
 
     case "london-soho-arches": {
-      // Iconic Big Ben & Tower Bridge rising proudly above the 3.8-tall underground station back wall!
-      buildBigBen(g, 17.2, 0.4, -3.4);
-      buildTowerBridge(g, 34.8, 0.4, -3.8);
-
-      // Soho street promenade right above the back wall (y = 3.88) with iconic red double-decker bus & black cab!
-      buildStreetStrip(g, 4, 46, 3.88, -1.7, 2.8, false);
-      buildChibiBus(g, "double-decker", "#dc2626", "#fef3c7", 23.5, 3.92, -1.45, 0, { axis: "x", min: 8, max: 42, speed: 2.0, phase: 0.42 });
-      buildChibiCar(g, "london-cab", "#1f2937", 31.5, 3.92, -2.35, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.32 });
-      buildChibiCar(g, "hatchback", "#38bdf8", 16.0, 3.92, -2.35, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.78 });
-
-      // Chibi London Tube / Overground train gliding on brick viaduct behind street!
-      buildViaduct(g, 4, 46, 5.4, -4.4, "#a8553a", true);
+      // 1. Sunken platform-level London Tube train gliding cleanly on tracks right behind the vaulted brick arches!
       buildChibiTrain(g, {
         cars: [
           { body: "#f8fafc", stripe: "#dc2626" },
           { body: "#f8fafc", stripe: "#1d4ed8" },
           { body: "#f8fafc", stripe: "#dc2626" }
         ],
-        x: 26,
-        y: 5.44,
-        z: -4.4,
-        cruise: { axis: "x", min: 10, max: 39, speed: 2.8, phase: 0.45 }
+        x: 15.5,
+        y: -0.34,
+        z: -2.1,
+        cruise: { axis: "x", min: 8, max: 40, speed: 2.8, phase: 0.28 }
       });
 
-      // Cozy Soho storefronts above the wall + warm interior station signage on back & left walls!
-      buildCozyShopfront(g, 22.8, 3.88, -4.8, { title: "SOHO BAKERY", wall: "#fde4cf", roof: "#9a3412", awningA: "#dc2626", icon: "bread" });
-      buildCozyShopfront(g, 28.4, 3.88, -4.8, { title: "TEA & BOOKS", wall: "#d1fae5", roof: "#065f46", awningA: "#10b981", icon: "book" });
-      addMountedSign(g, { title: "SOHO VINYL", sub: "RECORDS & BEATS", icon: "vinyl", style: "cozy" }, 15.2, 2.55, -0.32, 3.6, 1.05, "+z");
-      addMountedSign(g, { title: "COZY CAFÉ", sub: "FRESH ESPRESSO", icon: "coffee", style: "cozy" }, 34.0, 2.55, -0.32, 3.6, 1.05, "+z");
-      addMountedSign(g, { title: "ARCADE LIVE", sub: "SOHO ARCHES", border: "#38bdf8", glow: "#38bdf8", style: "neon" }, -0.32, 2.55, 11.5, 3.6, 1.05, "+x");
-      addBladeSign(g, "PUB", 18.0, 2.3, -0.15, "+z", "#fff7e6", "#3a2318", INK, false);
+      // 2. Upper surface Soho street resting solidly on the brick-arch-supported deck slab (y = 4.14, ZERO arch clipping!)
+      const SY = 4.14;
+      buildStreetStrip(g, 2, 48, SY, -2.55, 3.0, false);
+      buildChibiBus(g, "double-decker", "#dc2626", "#fef3c7", 23.5, SY + 0.05, -2.15, 0, { axis: "x", min: 8, max: 42, speed: 2.0, phase: 0.42 });
+      buildChibiCar(g, "london-cab", "#1f2937", 32.0, SY + 0.05, -3.15, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.34 });
+      buildChibiCar(g, "hatchback", "#38bdf8", 14.5, SY + 0.05, -3.15, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.78 });
+
+      // Surface-level iconic London landmarks & Soho storefronts firmly planted on the upper street deck!
+      buildBigBen(g, 15.2, SY, -5.8);
+      buildTowerBridge(g, 36.2, SY, -6.0);
+      buildCozyShopfront(g, 22.8, SY, -5.8, { title: "SOHO BAKERY", wall: "#fde4cf", roof: "#9a3412", awningA: "#dc2626", icon: "bread" });
+      buildCozyShopfront(g, 28.6, SY, -5.8, { title: "TEA & BOOKS", wall: "#d1fae5", roof: "#065f46", awningA: "#10b981", icon: "book" });
+
+      // Vibrant London station neon lights & cozy/neon signage!
+      addNeonTube(g, 10.5, 3.82, -0.4, 15.0, "#f43f5e", "x", 0.07);
+      addNeonTube(g, 39.5, 3.82, -0.4, 15.0, "#fbbf24", "x", 0.07);
+      addNeonTube(g, -0.4, 3.65, 16.0, 22.0, "#38bdf8", "z", 0.07);
+      addMountedSign(g, { title: "SOHO VINYL", sub: "RECORDS & BEATS", border: "#f43f5e", glow: "#f43f5e", icon: "vinyl", style: "neon" }, 13.6, 3.22, -0.18, 3.6, 0.86, "+z");
+      addMountedSign(g, { title: "COZY CAFÉ", sub: "FRESH ESPRESSO", icon: "coffee", style: "cozy" }, 36.2, 3.22, -0.18, 3.4, 0.84, "+z");
+      addMountedSign(g, { title: "ARCADE LIVE", sub: "SOHO ARCHES", border: "#38bdf8", glow: "#38bdf8", icon: "star", style: "neon" }, -0.32, 2.55, 11.5, 3.8, 1.08, "+x");
+      addNeonIconSign(g, "music", "#fbbf24", 8.8, 2.65, -0.18, 1.45, "+z");
+      addBladeSign(g, "SOHO", 18.0, 2.4, -0.12, "+z", "#140c24", "#fde047", "#ef4444", true);
       break;
     }
 
     case "sydney-harbour-deck": {
-      // Iconic Chibi Sydney Opera House (back-left of stage) & Harbour Bridge (back-right of stage)!
       buildSydneyOperaHouse(g, 16.2, 0.0, -4.4);
       buildSydneyHarbourBridge(g, 35.6, 0.0, -4.8);
 
-      // Waterfront promenade street with adorable blue-and-yellow CITY TRAM & parked pastel hatchbacks!
       buildStreetStrip(g, 4, 46, 0.0, -1.9, 2.8, true);
       buildChibiTrain(g, {
         cars: [
@@ -1393,7 +1588,6 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildChibiCar(g, "hatchback", "#fde047", 12.0, 0.05, -2.3, 0);
       buildChibiCar(g, "van", "#38bdf8", 38.5, 0.05, -2.3, Math.PI);
 
-      // Cozy waterfront shops along the promenade!
       buildCozyShopfront(g, 23.0, 0.0, -5.2, { title: "HARBOUR CAFÉ", wall: "#fff1e6", roof: "#0284c7", awningA: "#38bdf8", icon: "coffee" });
       buildCozyShopfront(g, 28.4, 0.0, -5.2, { title: "GELATO", wall: "#fce7f3", roof: "#db2777", awningA: "#f472b6", icon: "star" });
       addMountedSign(g, { title: "HARBOUR MARKET", sub: "BAKERY • FLOWERS • VINYL", icon: "flower", style: "cozy" }, 15.2, 1.55, -0.75, 4.0, 1.05, "+z");
@@ -1402,12 +1596,21 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
     }
 
     case "tokyo-shibuya-sky": {
-      // Iconic Chibi Pagoda + Torii (back-left) & Tokyo Tower (back-right) rising behind the commuter viaduct!
-      buildTokyoPagoda(g, 17.5, 0.5, -5.8);
-      buildTokyoTower(g, 36.2, 0.4, -6.2);
+      // Real ground level far below the Shibuya rooftop skyscraper (y = -11.45)
+      const GY = -11.45;
+      // Iconic Chibi Pagoda + Torii & Tokyo Tower grounded at street level, rising into the neon skyline!
+      placeScaled(g, 7.5, GY, -22.0, 1.48, buildTokyoPagoda);
+      placeScaled(g, 33.0, GY, -22.4, 1.48, buildTokyoTower);
 
-      // Elevated Chibi Shibuya Commuter Train on sleek concrete viaduct (blue & sakura-pink cars!)
-      buildViaduct(g, 3, 47, 1.85, -3.5, "#dbeafe", false);
+      // Ground-level Shibuya city street below the skytrain viaduct
+      buildStreetStrip(g, -26, 58, GY, -18.0, 4.6, false);
+      buildChibiBus(g, "city", "#22c55e", "#f8fafc", 14, GY + 0.08, -17.0, 0, { axis: "x", min: -16, max: 46, speed: 2.0, phase: 0.48 });
+      buildChibiCar(g, "hatchback", "#f472b6", 24, GY + 0.08, -18.9, Math.PI, { axis: "x", min: -16, max: 46, speed: -2.3, phase: 0.62 });
+      buildChibiCar(g, "van", "#38bdf8", 8, GY + 0.08, -18.9, Math.PI, { axis: "x", min: -16, max: 46, speed: -2.1, phase: 0.30 });
+
+      // Realistic ground-supported elevated Shibuya Skytrain viaduct at mid-street height (y = -7.3) with full pillars down to GY!
+      const VY = -7.3;
+      buildViaduct(g, -26, 58, VY, -14.8, "#cbd5e1", false, GY, "#22d3ee");
       buildChibiTrain(g, {
         cars: [
           { body: "#60a5fa", stripe: "#ffffff" },
@@ -1415,18 +1618,30 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
           { body: "#60a5fa", stripe: "#ffffff" }
         ],
         pantograph: true,
-        x: 26,
-        y: 1.9,
-        z: -3.5,
-        cruise: { axis: "x", min: 10, max: 39, speed: 3.1, phase: 0.48 }
+        x: 16,
+        y: VY + 0.06,
+        z: -14.8,
+        cruise: { axis: "x", min: -16, max: 46, speed: 3.1, phase: 0.56 }
       });
 
-      // Cozy & Neon Shibuya storefront kiosks + vertical projecting blade signs!
-      buildCozyShopfront(g, 23.6, 0.4, -6.0, { title: "RAMEN", sub: "SHIBUYA NOODLES", wall: "#fef3c7", roof: "#b91c1c", awningA: "#ef4444", icon: "ramen" });
-      buildCozyShopfront(g, 29.5, 0.4, -6.0, { title: "MOCHI CAFÉ", wall: "#fce7f3", roof: "#be185d", awningA: "#f472b6", icon: "coffee" });
-      addBladeSign(g, "RAMEN", 17.6, 3.3, -1.0, "+z", "#140c24", "#fde047", "#f43f5e", true);
-      addBladeSign(g, "VINYL", 31.8, 3.3, -1.0, "+z", "#140c24", "#67e8f9", "#22d3ee", true);
-      addBladeSign(g, "ARCADE", -0.8, 3.3, 12.0, "+x", "#140c24", "#f472b6", "#e879f9", true);
+      // Street-level Shibuya shops along the ground-level sidewalk
+      buildCozyShopfront(g, 15.5, GY, -20.5, { title: "RAMEN", sub: "SHIBUYA NOODLES", wall: "#fef3c7", roof: "#b91c1c", awningA: "#ef4444", signStyle: "neon", icon: "ramen" });
+      buildCozyShopfront(g, 23.5, GY, -20.5, { title: "MOCHI CAFÉ", wall: "#fce7f3", roof: "#be185d", awningA: "#f472b6", signStyle: "neon", icon: "coffee" });
+
+      // Vibrant electric Shibuya night neon tubes, Japanese/English neon signs & bounce pools on the rooftop!
+      addNeonTube(g, 10.5, 0.92, -0.78, 14.5, "#f43f5e", "x", 0.085);
+      addNeonTube(g, 39.5, 0.92, -0.78, 14.5, "#22d3ee", "x", 0.085);
+      addNeonTube(g, -0.78, 0.92, 16.0, 24.0, "#a855f7", "z", 0.085);
+      addNeonBouncePool(g, 10.5, 0.03, 0.45, 14.0, 2.2, "#f43f5e", 0.22);
+      addNeonBouncePool(g, 39.5, 0.03, 0.45, 14.0, 2.2, "#22d3ee", 0.22);
+
+      addMountedSign(g, { title: "渋谷ナイト", sub: "SHIBUYA RAMEN", border: "#f43f5e", glow: "#f43f5e", icon: "ramen", style: "neon" }, 11.4, 2.85, -0.68, 4.1, 1.15, "+z");
+      addMountedSign(g, { title: "東京レコード", sub: "TOKYO VINYL", border: "#22d3ee", glow: "#22d3ee", icon: "vinyl", style: "neon" }, 34.8, 2.85, -0.68, 4.1, 1.15, "+z");
+      addNeonIconSign(g, "ramen", "#fbbf24", 9.0, 2.35, -0.82, 1.55, "+z");
+      addNeonIconSign(g, "music", "#f472b6", 40.6, 2.35, -0.82, 1.55, "+z");
+      addBladeSign(g, "渋谷音", 17.6, 3.25, -0.92, "+z", "#140c24", "#fde047", "#f43f5e", true);
+      addBladeSign(g, "VINYL", 31.8, 3.25, -0.92, "+z", "#140c24", "#67e8f9", "#22d3ee", true);
+      addBladeSign(g, "ARCADE", -0.8, 3.25, 12.0, "+x", "#140c24", "#f472b6", "#e879f9", true);
       break;
     }
 
@@ -1456,47 +1671,68 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
     }
 
     case "seoul-hongdae-night": {
-      buildGyeongbokgungGate(g, 16.8, 0.4, -3.6);
-      buildNSeoulTower(g, 35.2, 0.4, -4.4);
+      // Ground-level open-air Seoul Hongdae night-market boulevard (y = 0.0!)
+      buildGyeongbokgungGate(g, 15.8, 0.0, -5.4);
+      buildNSeoulTower(g, 36.2, 0.0, -5.8);
 
-      buildStreetStrip(g, 4, 46, 3.88, -1.7, 2.6, true);
+      buildStreetStrip(g, 3, 47, 0.0, -2.1, 3.0, true);
       buildChibiTrain(g, {
         cars: [{ body: "#c084fc", stripe: "#22d3ee" }, { body: "#e879f9", stripe: "#ffffff" }],
         pantograph: true,
         x: 25,
-        y: 3.92,
-        z: -1.7,
-        cruise: { axis: "x", min: 10, max: 39, speed: 2.7, phase: 0.45 }
+        y: 0.05,
+        z: -2.1,
+        cruise: { axis: "x", min: 9, max: 40, speed: 2.7, phase: 0.44 }
       });
-      buildChibiCar(g, "hatchback", "#67e8f9", 13.0, 3.92, -2.0, 0);
+      buildChibiCar(g, "hatchback", "#67e8f9", 13.0, 0.05, -2.7, 0, { axis: "x", min: 7, max: 43, speed: 2.2, phase: 0.25 });
+      buildChibiBus(g, "city", "#2563eb", "#f8fafc", 35.0, 0.05, -2.7, Math.PI, { axis: "x", min: 7, max: 43, speed: -1.9, phase: 0.68 });
 
-      addMountedSign(g, { title: "K-CAFÉ", sub: "HONGDAE COFFEE", icon: "coffee", style: "cozy" }, 14.8, 2.55, -0.32, 3.5, 1.05, "+z");
-      addMountedSign(g, { title: "NOODLES", sub: "NIGHT MARKET", border: "#e879f9", glow: "#e879f9", icon: "ramen", style: "neon" }, 34.4, 2.55, -0.32, 3.6, 1.05, "+z");
-      addMountedSign(g, { title: "VINYL & ARCADE", sub: "SEOUL SOUND", border: "#22d3ee", glow: "#22d3ee", icon: "vinyl", style: "neon" }, -0.32, 2.55, 11.5, 3.8, 1.05, "+x");
-      addBladeSign(g, "BAKERY", 18.0, 2.3, -0.15, "+z", "#fff7e6", "#3a2318", INK, false);
+      // Ground-level Hongdae neon storefronts
+      buildCozyShopfront(g, 22.8, 0.0, -5.4, { title: "홍대 라면", sub: "NIGHT NOODLES", wall: "#2e1065", roof: "#e879f9", awningA: "#22d3ee", signStyle: "neon", icon: "ramen" });
+      buildCozyShopfront(g, 28.6, 0.0, -5.4, { title: "SEOUL VINYL", sub: "K-BEATS & CAFÉ", wall: "#1e1b4b", roof: "#38bdf8", awningA: "#f43f5e", signStyle: "neon", icon: "vinyl" });
+
+      // Vibrant Hongdae night neon tubes, Korean/English signage & bounce pools!
+      addNeonTube(g, 10.5, 0.85, -0.7, 14.0, "#e879f9", "x", 0.08);
+      addNeonTube(g, 39.5, 0.85, -0.7, 14.0, "#22d3ee", "x", 0.08);
+      addNeonTube(g, -0.7, 0.85, 16.0, 22.0, "#f43f5e", "z", 0.08);
+      addNeonBouncePool(g, 10.5, 0.03, 0.35, 13.5, 1.9, "#e879f9", 0.2);
+      addNeonBouncePool(g, 39.5, 0.03, 0.35, 13.5, 1.9, "#22d3ee", 0.2);
+
+      addMountedSign(g, { title: "홍대 사운드", sub: "HONGDAE K-CAFÉ", border: "#e879f9", glow: "#e879f9", icon: "coffee", style: "neon" }, 13.8, 2.25, -0.75, 4.0, 1.15, "+z");
+      addMountedSign(g, { title: "NOODLES", sub: "SEOUL NIGHT MARKET", border: "#22d3ee", glow: "#22d3ee", icon: "ramen", style: "neon" }, 35.6, 2.25, -0.75, 4.0, 1.15, "+z");
+      addMountedSign(g, { title: "VINYL & ARCADE", sub: "SEOUL SOUND", border: "#f472b6", glow: "#f472b6", icon: "vinyl", style: "neon" }, -0.75, 2.25, 12.0, 4.0, 1.15, "+x");
+      addNeonIconSign(g, "music", "#22d3ee", 9.0, 2.25, -0.75, 1.55, "+z");
+      addNeonIconSign(g, "ramen", "#fbbf24", 40.4, 2.25, -0.75, 1.55, "+z");
+      addBladeSign(g, "홍대음", 17.8, 3.1, -0.82, "+z", "#140c24", "#fde047", "#e879f9", true);
+      addBladeSign(g, "야시장", 31.8, 3.1, -0.82, "+z", "#140c24", "#67e8f9", "#22d3ee", true);
       break;
     }
 
     case "mexico-city-roma-plaza": {
-      buildAztecPyramid(g, 17.5, 0.2, -5.6);
-      buildAngelOfIndependence(g, 36.2, 0.2, -5.6);
+      // Real ground level far below the CDMX Roma rooftop (y = -11.45)
+      const GY = -11.45;
+      placeScaled(g, 8.5, GY, -22.0, 1.42, buildAztecPyramid);
+      placeScaled(g, 33.5, GY, -22.0, 1.42, buildAngelOfIndependence);
 
-      buildStreetStrip(g, 4, 46, 1.4, -3.2, 2.8, true);
+      buildStreetStrip(g, -26, 58, GY, -16.8, 4.8, true);
       buildChibiTrain(g, {
         cars: [{ body: "#38bdf8", stripe: "#f59e0b" }, { body: "#fb923c", stripe: "#fff7e6" }],
         pantograph: true,
-        x: 26,
-        y: 1.45,
-        z: -3.2,
-        cruise: { axis: "x", min: 10, max: 39, speed: 2.3, phase: 0.45 }
+        x: 16,
+        y: GY + 0.08,
+        z: -16.4,
+        cruise: { axis: "x", min: -18, max: 48, speed: 2.4, phase: 0.45 }
       });
-      buildChibiCar(g, "beetle", "#f43f5e", 14, 1.45, -3.6, 0);
-      buildChibiCar(g, "beetle", "#22c55e", 38, 1.45, -3.6, Math.PI);
+      buildChibiCar(g, "beetle", "#f43f5e", 6, GY + 0.08, -18.0, 0, { axis: "x", min: -20, max: 52, speed: 2.2, phase: 0.25 });
+      buildChibiCar(g, "beetle", "#22c55e", 28, GY + 0.08, -18.0, Math.PI, { axis: "x", min: -20, max: 52, speed: -2.1, phase: 0.72 });
 
-      buildCozyShopfront(g, 23.2, 0.2, -5.8, { title: "TAQUERÍA", wall: "#fed7aa", roof: "#9a3412", awningA: "#f59e0b", icon: "taco" });
-      buildCozyShopfront(g, 29.0, 0.2, -5.8, { title: "PANADERÍA", wall: "#fecdd3", roof: "#be123c", awningA: "#14b8a6", icon: "bread" });
-      addBladeSign(g, "CAFÉ", 17.8, 3.2, -1.0, "+z", "#fff7e6", "#3a2318", INK, false);
-      addBladeSign(g, "TACOS", 31.8, 3.2, -1.0, "+z", "#fef3c7", "#9a3412", INK, false);
+      buildCozyShopfront(g, 16.5, GY, -19.8, { title: "TAQUERÍA", wall: "#fed7aa", roof: "#9a3412", awningA: "#f59e0b", icon: "taco" });
+      buildCozyShopfront(g, 24.5, GY, -19.8, { title: "PANADERÍA", wall: "#fecdd3", roof: "#be123c", awningA: "#14b8a6", icon: "bread" });
+
+      addNeonTube(g, 10.5, 0.9, -0.78, 14.0, "#f59e0b", "x", 0.07);
+      addNeonTube(g, 39.5, 0.9, -0.78, 14.0, "#14b8a6", "x", 0.07);
+      addBladeSign(g, "CAFÉ", 17.8, 3.05, -0.9, "+z", "#fff7e6", "#3a2318", INK, false);
+      addBladeSign(g, "TACOS", 31.8, 3.05, -0.9, "+z", "#140c24", "#fde047", "#f59e0b", true);
       break;
     }
 
@@ -1504,7 +1740,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildGoldenTempleSpire(g, 16.5, 0.0, -5.4);
       buildGoldenTempleSpire(g, 35.5, 0.0, -5.4);
 
-      buildViaduct(g, 3, 47, 2.55, -3.4, "#e2e8f0", false);
+      buildViaduct(g, 3, 47, 2.55, -3.4, "#e2e8f0", false, 0, "#ec4899");
       buildChibiTrain(g, {
         cars: [
           { body: "#f8fafc", stripe: "#0284c7" },
@@ -1522,33 +1758,50 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildChibiCar(g, "tuktuk", "#ec4899", 33, 0.04, -1.7, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.55 });
 
       buildCozyShopfront(g, 22.8, 0.0, -5.6, { title: "NOODLES", sub: "NIGHT MARKET", wall: "#311b47", roof: "#f59e0b", awningA: "#ec4899", signStyle: "neon", icon: "ramen" });
-      buildCozyShopfront(g, 28.4, 0.0, -5.6, { title: "MANGO BAR", wall: "#fef3c7", roof: "#d97706", awningA: "#f59e0b", icon: "coffee" });
+      buildCozyShopfront(g, 28.4, 0.0, -5.6, { title: "MANGO BAR", wall: "#fef3c7", roof: "#d97706", awningA: "#f59e0b", signStyle: "neon", icon: "coffee" });
+
+      addNeonTube(g, 10.5, 0.85, -0.7, 13.5, "#fbbf24", "x", 0.075);
+      addNeonTube(g, 39.5, 0.85, -0.7, 13.5, "#ec4899", "x", 0.075);
+      addNeonBouncePool(g, 10.5, 0.03, 0.35, 13.0, 1.8, "#fbbf24", 0.18);
+      addNeonBouncePool(g, 39.5, 0.03, 0.35, 13.0, 1.8, "#ec4899", 0.18);
+      addNeonIconSign(g, "ramen", "#fbbf24", 13.0, 2.25, -0.82, 1.5, "+z");
+      addNeonIconSign(g, "cocktail", "#22d3ee", 36.6, 2.25, -0.82, 1.5, "+z");
       addBladeSign(g, "MARKET", 17.8, 3.0, -0.9, "+z", "#140c24", "#fde047", "#f59e0b", true);
       addBladeSign(g, "NOODLES", 31.8, 3.0, -0.9, "+z", "#140c24", "#f472b6", "#ec4899", true);
       break;
     }
 
     case "berlin-underground": {
-      buildBrandenburgGate(g, 16.5, 0.4, -3.6);
-      buildFernsehturm(g, 35.2, 0.4, -4.4);
-
-      buildViaduct(g, 3, 47, 4.05, -1.8, "#94a3b8", false);
+      // 1. Sunken platform-level yellow Berlin U-Bahn train gliding behind the concrete bunker columns!
       buildChibiTrain(g, {
         cars: [
           { body: "#facc15", stripe: "#1f2937" },
           { body: "#facc15", stripe: "#1f2937" },
           { body: "#facc15", stripe: "#1f2937" }
         ],
-        x: 25,
-        y: 4.1,
-        z: -1.8,
-        cruise: { axis: "x", min: 10, max: 39, speed: 3.1, phase: 0.45 }
+        x: 16.0,
+        y: -0.34,
+        z: -2.1,
+        cruise: { axis: "x", min: 8, max: 40, speed: 3.1, phase: 0.42 }
       });
 
-      addMountedSign(g, { title: "BÄCKEREI", sub: "FRESH BREZEL & KAFFEE", icon: "bread", style: "cozy" }, 15.0, 2.55, -0.32, 3.6, 1.05, "+z");
-      addMountedSign(g, { title: "VINYL CLUB", sub: "BERLIN SOUNDS", border: "#38bdf8", glow: "#38bdf8", icon: "vinyl", style: "neon" }, 34.2, 2.55, -0.32, 3.6, 1.05, "+z");
-      addMountedSign(g, { title: "KAFFEE BAR", sub: "U-BAHN PASSAGE", icon: "coffee", style: "cozy" }, -0.32, 2.55, 11.5, 3.6, 1.05, "+x");
-      addBladeSign(g, "CLUB", 18.0, 2.3, -0.15, "+z", "#140c24", "#38bdf8", "#ef4444", true);
+      // 2. Upper surface Berlin avenue resting cleanly on the concrete-supported upper deck (y = 4.14)!
+      const SY = 4.14;
+      buildStreetStrip(g, 2, 48, SY, -2.55, 3.0, false);
+      buildChibiBus(g, "city", "#eab308", "#1f2937", 24.0, SY + 0.05, -2.15, 0, { axis: "x", min: 8, max: 42, speed: 2.1, phase: 0.35 });
+      buildChibiCar(g, "hatchback", "#38bdf8", 34.0, SY + 0.05, -3.15, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.3, phase: 0.65 });
+      buildBrandenburgGate(g, 15.5, SY, -5.8);
+      buildFernsehturm(g, 35.8, SY, -6.0);
+
+      // Vibrant Berlin techno neon lights & station signage
+      addNeonTube(g, 10.5, 3.82, -0.4, 15.0, "#22d3ee", "x", 0.075);
+      addNeonTube(g, 39.5, 3.82, -0.4, 15.0, "#a855f7", "x", 0.075);
+      addNeonTube(g, -0.4, 3.65, 16.0, 22.0, "#f43f5e", "z", 0.075);
+      addMountedSign(g, { title: "BÄCKEREI", sub: "FRESH BREZEL & KAFFEE", icon: "bread", style: "cozy" }, 14.2, 2.7, -0.18, 3.6, 1.05, "+z");
+      addMountedSign(g, { title: "VINYL CLUB", sub: "BERLIN SOUNDS", border: "#22d3ee", glow: "#22d3ee", icon: "vinyl", style: "neon" }, 35.2, 2.7, -0.18, 3.8, 1.08, "+z");
+      addMountedSign(g, { title: "SYNTH LAB", sub: "U-BAHN PASSAGE", border: "#a855f7", glow: "#a855f7", icon: "star", style: "neon" }, -0.32, 2.55, 11.5, 3.8, 1.08, "+x");
+      addNeonIconSign(g, "vinyl", "#22d3ee", 9.0, 2.65, -0.18, 1.45, "+z");
+      addBladeSign(g, "CLUB", 18.0, 2.4, -0.12, "+z", "#140c24", "#38bdf8", "#f43f5e", true);
       break;
     }
 
@@ -1556,7 +1809,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildVegasWelcomeMarquee(g, 16.5, 0.0, -4.0);
       buildArtDecoSpire(g, 35.8, 0.0, -5.2);
 
-      buildViaduct(g, 3, 47, 2.9, -3.2, "#e2e8f0", false);
+      buildViaduct(g, 3, 47, 2.9, -3.2, "#e2e8f0", false, 0, "#facc15");
       buildChibiTrain(g, {
         cars: [
           { body: "#f8fafc", stripe: "#ec4899" },
@@ -1574,6 +1827,12 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildChibiBus(g, "city", "#a855f7", "#fde047", 33, 0.04, -1.6, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.0, phase: 0.55 });
 
       buildCozyShopfront(g, 25.5, 0.0, -5.6, { title: "ARCADE", sub: "STRIP LOUNGE", wall: "#2e1065", roof: "#ec4899", awningA: "#22d3ee", signStyle: "neon", icon: "star" });
+      addNeonTube(g, 10.5, 0.85, -0.7, 14.0, "#facc15", "x", 0.08);
+      addNeonTube(g, 39.5, 0.85, -0.7, 14.0, "#ec4899", "x", 0.08);
+      addNeonBouncePool(g, 10.5, 0.03, 0.35, 13.5, 1.8, "#facc15", 0.2);
+      addNeonBouncePool(g, 39.5, 0.03, 0.35, 13.5, 1.8, "#ec4899", 0.2);
+      addNeonIconSign(g, "star", "#facc15", 13.2, 2.25, -0.82, 1.55, "+z");
+      addNeonIconSign(g, "cocktail", "#ec4899", 36.4, 2.25, -0.82, 1.55, "+z");
       addBladeSign(g, "DINER", 17.8, 3.1, -0.9, "+z", "#140c24", "#fde047", "#ec4899", true);
       addBladeSign(g, "SHOWS", 31.8, 3.1, -0.9, "+z", "#140c24", "#67e8f9", "#facc15", true);
       break;
@@ -1583,6 +1842,8 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildIbizaDaltVila(g, 15.8, 0.0, -5.8);
       buildCozyShopfront(g, 22.8, 0.0, -4.6, { title: "PLAYA CAFÉ", wall: "#fffaf0", roof: "#0ea5e9", awningA: "#38bdf8", icon: "coffee" });
       buildCozyShopfront(g, 28.4, 0.0, -4.6, { title: "GELATO", wall: "#fff7ed", roof: "#f59e0b", awningA: "#fb923c", icon: "star" });
+      // Ground-level coastal boardwalk road supporting the beach shuttle & van
+      buildStreetStrip(g, 5, 45, 0.0, -1.8, 2.5, false);
       buildChibiCar(g, "van", "#38bdf8", 19.0, 0.04, -1.8, 0, { axis: "x", min: 8, max: 42, speed: 1.9, phase: 0.35 });
       buildChibiBus(g, "shuttle", "#ffffff", "#0ea5e9", 34.0, 0.04, -1.8, Math.PI, { axis: "x", min: 8, max: 42, speed: -1.7, phase: 0.55 });
       addMountedSign(g, { title: "SURF & VINYL", sub: "IBIZA BOARDWALK", icon: "vinyl", style: "cozy" }, 15.2, 1.5, -0.75, 3.6, 1.0, "+z");
@@ -1592,9 +1853,13 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
     case "miami-wynwood": {
       buildMiamiArtDecoHotel(g, 16.0, 0.0, -4.8, "#fbcfe8", "#22d3ee", "CORAL HOTEL");
       buildMiamiArtDecoHotel(g, 35.4, 0.0, -4.8, "#a5f3fc", "#f472b6", "PALM DECO");
-      buildCozyShopfront(g, 25.5, 0.0, -4.8, { title: "OCEAN CAFÉ", wall: "#fef3c7", roof: "#f472b6", awningA: "#22d3ee", icon: "coffee" });
+      buildCozyShopfront(g, 25.5, 0.0, -4.8, { title: "OCEAN CAFÉ", wall: "#fef3c7", roof: "#f472b6", awningA: "#22d3ee", signStyle: "neon", icon: "coffee" });
+      // Ground-level Ocean Drive coastal boulevard supporting the convertible & pastel van
+      buildStreetStrip(g, 5, 45, 0.0, -1.8, 2.5, false);
       buildChibiCar(g, "convertible", "#f472b6", 19.5, 0.04, -1.8, 0, { axis: "x", min: 8, max: 42, speed: 2.3, phase: 0.35 });
       buildChibiCar(g, "van", "#67e8f9", 32.5, 0.04, -1.8, Math.PI, { axis: "x", min: 8, max: 42, speed: -1.9, phase: 0.55 });
+      addNeonTube(g, 10.5, 0.85, -0.72, 12.0, "#f472b6", "x", 0.07);
+      addNeonTube(g, 39.5, 0.85, -0.72, 12.0, "#22d3ee", "x", 0.07);
       addMountedSign(g, { title: "GELATO & VINYL", sub: "OCEAN DRIVE", border: "#f472b6", glow: "#f472b6", icon: "vinyl", style: "neon" }, 15.2, 1.55, -0.75, 3.8, 1.0, "+z");
       break;
     }
@@ -1606,8 +1871,12 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildStreetStrip(g, 5, 45, 0.0, -1.8, 2.6, false);
       buildChibiBus(g, "city", "#eab308", "#1e3a8a", 22.0, 0.04, -1.8, 0, { axis: "x", min: 8, max: 42, speed: 1.9, phase: 0.4 });
       buildChibiCar(g, "hatchback", "#f43f5e", 33.5, 0.04, -2.1, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.65 });
-      addMountedSign(g, { title: "AURORA CAFÉ", sub: "REYKJAVÍK HARBOR", icon: "coffee", style: "cozy" }, 15.0, 1.55, -0.75, 3.8, 1.0, "+z");
-      addMountedSign(g, { title: "NORDIC BOOKS", sub: "BAKERY • VINYL", icon: "book", style: "cozy" }, 34.2, 1.55, -0.75, 3.8, 1.0, "+z");
+
+      addNeonTube(g, 10.5, 0.85, -0.72, 13.0, "#34d399", "x", 0.07);
+      addNeonTube(g, 39.5, 0.85, -0.72, 13.0, "#a855f7", "x", 0.07);
+      addNeonBouncePool(g, 10.5, 0.03, 0.35, 12.5, 1.6, "#34d399", 0.18);
+      addMountedSign(g, { title: "AURORA LOUNGE", sub: "REYKJAVÍK HARBOR", border: "#34d399", glow: "#34d399", icon: "coffee", style: "neon" }, 14.8, 1.65, -0.75, 4.0, 1.05, "+z");
+      addMountedSign(g, { title: "NORDIC VINYL", sub: "BOOKS • BAKERY", border: "#a855f7", glow: "#a855f7", icon: "vinyl", style: "neon" }, 34.4, 1.65, -0.75, 4.0, 1.05, "+z");
       break;
     }
   }
