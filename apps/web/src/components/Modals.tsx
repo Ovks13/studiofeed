@@ -500,7 +500,6 @@ function ShapePreview({ shape }: { shape: RoomShapeId }) {
   const cells: [number, number][] = [];
   if (shape === "square") for (let x = 0; x < 10; x++) for (let y = 0; y < 10; y++) cells.push([x, y]);
   else if (shape === "medium-rect") for (let x = 0; x < 10; x++) for (let y = 0; y < 15; y++) cells.push([x, y]);
-  else if (shape === "penthouse") for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) cells.push([x, y]);
   else {
     for (let x = 0; x < 15; x++) for (let y = 0; y < 7; y++) cells.push([x, y]);
     for (let x = 0; x < 7; x++) for (let y = 7; y < 15; y++) cells.push([x, y]);

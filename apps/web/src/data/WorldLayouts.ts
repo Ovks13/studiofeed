@@ -1742,13 +1742,6 @@ export function buildPrivateRoomLayout(
         tiles.push({ x, y, kind: "normal" });
       }
     }
-  } else if (shape === "penthouse") {
-    // 12 x 12 Luxury Panoramic Penthouse Suite
-    for (let x = 0; x < 12; x++) {
-      for (let y = 0; y < 12; y++) {
-        tiles.push({ x, y, kind: "normal" });
-      }
-    }
   } else {
     // Large V-Shape: two connected isometric wings forming an unmistakable notched V-shape studio diorama
     const seen = new Set<string>();

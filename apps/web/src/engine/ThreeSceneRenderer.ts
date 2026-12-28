@@ -1378,36 +1378,19 @@ export class ThreeSceneRenderer {
           return wg;
         };
 
-        const isPenthouse = opts.scene.type === "private" && opts.scene.shape === "penthouse";
-        if (isPenthouse) {
-          // Luxury Penthouse Suite: wide panoramic skyline windows on both walls!
-          const winBack = buildWindow(Math.max(4.4, (maxX - minX) * 0.52), 1.68);
-          winBack.position.set(cx + 0.6, 1.56, minY - 0.5 + 0.02);
-          winBack.userData.isRoomWall = true;
-          winBack.userData.isWallDecor = true;
-          this.roomGroup.add(winBack);
+        // Standard Private Room: STRICTLY 1 WINDOW PER WALL
+        const winBack = buildWindow(1.8, 1.15);
+        winBack.position.set(cx + 0.4, 1.65, minY - 0.5 + 0.02);
+        winBack.userData.isRoomWall = true;
+        winBack.userData.isWallDecor = true;
+        this.roomGroup.add(winBack);
 
-          const winLeft = buildWindow(Math.max(4.0, (maxY - minY) * 0.48), 1.68);
-          winLeft.rotation.y = Math.PI / 2;
-          winLeft.position.set(minX - 0.5 + 0.02, 1.56, cz + 1.6);
-          winLeft.userData.isRoomWall = true;
-          winLeft.userData.isWallDecor = true;
-          this.roomGroup.add(winLeft);
-        } else {
-          // Standard Private Room: STRICTLY 1 WINDOW PER WALL
-          const winBack = buildWindow(1.8, 1.15);
-          winBack.position.set(cx + 0.4, 1.65, minY - 0.5 + 0.02);
-          winBack.userData.isRoomWall = true;
-          winBack.userData.isWallDecor = true;
-          this.roomGroup.add(winBack);
-
-          const winLeft = buildWindow(1.7, 1.15);
-          winLeft.rotation.y = Math.PI / 2;
-          winLeft.position.set(minX - 0.5 + 0.02, 1.65, cz + 1.4);
-          winLeft.userData.isRoomWall = true;
-          winLeft.userData.isWallDecor = true;
-          this.roomGroup.add(winLeft);
-        }
+        const winLeft = buildWindow(1.7, 1.15);
+        winLeft.rotation.y = Math.PI / 2;
+        winLeft.position.set(minX - 0.5 + 0.02, 1.65, cz + 1.4);
+        winLeft.userData.isRoomWall = true;
+        winLeft.userData.isWallDecor = true;
+        this.roomGroup.add(winLeft);
 
         const plaques: PlaqueMilestone[] = opts.unlockedPlaques ?? [];
         const plaqueList = plaques.slice(0, 6);

@@ -2550,10 +2550,6 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 0 #141619;
 }
 
-.penthouse-unlock-card {
-  border: 2.5px solid var(--cel-ink) !important;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65), 0 3px 0 var(--cel-ink) !important;
-}
 
 /* Keep Navigation Public View venue rows on one crisp single line with visitor count */
 .sfn-row {

@@ -48,8 +48,6 @@ export interface SaveData {
   backpack: Record<string, number>;
   rooms: PrivateRoom[];
   roomSlots: number;
-  /** True once the player unlocks the 12x12 Panoramic Penthouse Suite (500 Likes). */
-  penthouseUnlocked?: boolean;
   tracks: StudioTrack[];
   settings: { controlMode: ControlMode; showProximity: boolean; muted: boolean; phoneStyle?: PhoneStyle; uiTheme?: UiTheme };
   friends: Friend[];
@@ -277,6 +275,13 @@ export function hydrateSave(parsed: Partial<SaveData> | undefined, ownerEmail: s
     access: { ...{ mode: "open" as const, passcode: "", vipGuestList: [], capacityLimit: 12 }, ...r.access },
     furniture: r.furniture ?? [],
     style: { ...DEFAULT_ROOM_STYLE, ...(r.style ?? {}) },
+    // Removed Penthouse Suite: fall saved penthouse rooms back to the 10 × 10 Square Studio and keep furniture on its floor.
+    ...((r.shape as string) === "penthouse"
+      ? {
+          shape: "square" as const,
+          furniture: (r.furniture ?? []).map((f) => ({ ...f, x: Math.max(0, Math.min(9, f.x)), y: Math.max(0, Math.min(9, f.y)) }))
+        }
+      : {}),
     ownerEmail: r.ownerEmail ?? ownerEmail,
     ownerName: r.ownerName ?? avatar.displayName
   }));

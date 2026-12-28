@@ -402,22 +402,215 @@ function getTintedCanvas(relPath: string, img: HTMLImageElement, hexColor: strin
 
 // ---------- Layer Stack Builder & Compositor ----------
 
+type LimbGroup = "back" | "torso" | "shoes" | "bottoms" | "top" | "hands" | "acc" | "head";
+
 interface DrawStep {
   relPath: string;
   tintHex?: string;
+  group?: LimbGroup;
 }
 
-function pushTintablePiece(steps: DrawStep[], folder: string, base: string, colorHex: string) {
-  steps.push({ relPath: `${folder}/${base}-shade.png`, tintHex: colorHex });
+function pushTintablePiece(steps: DrawStep[], folder: string, base: string, colorHex: string, group?: LimbGroup) {
+  steps.push({ relPath: `${folder}/${base}-shade.png`, tintHex: colorHex, group });
   const accentRel = `${folder}/${base}-accent.png`;
   if (ACCENT_FILES.has(accentRel)) {
-    steps.push({ relPath: accentRel });
+    steps.push({ relPath: accentRel, group });
   }
-  steps.push({ relPath: `${folder}/${base}-ink.png` });
+  steps.push({ relPath: `${folder}/${base}-ink.png`, group });
 }
 
 const PAPERDOLL_DRAW_SIZE = 232;
 const PAPERDOLL_FEET_BASELINE = 476; // from rig.json (out of 512)
+
+// ---------- Walk Cycle: swinging arms + stepping legs (pre-composited per cached frame) ----------
+
+const WALK_SRC = 512;
+const ARM_SPLIT_L = 199;
+const ARM_SPLIT_R = 313;
+const LEG_TOP = 384;
+const HIP_KEEP = 404;
+const SKIRT_BOTTOMS = new Set(["skirt", "overall-skirt"]);
+const WRIST_ACCESSORY = /(bracelet|watch)/;
+
+interface WalkStride {
+  armL: number;
+  armR: number;
+  legL: number;
+  legR: number;
+  legLdx: number;
+  legRdx: number;
+}
+
+/** Source-pixel offsets (512 canvas). Frame 1: image-left leg steps up, image-right arm swings up. */
+const WALK_STRIDES: Record<number, WalkStride> = {
+  1: { armL: 6, armR: -22, legL: -20, legR: 4, legLdx: -5, legRdx: 0 },
+  3: { armL: -22, armR: 6, legL: 4, legR: -20, legLdx: 0, legRdx: 5 }
+};
+
+type Rect = [number, number, number, number];
+const L_ARM_RECT: Rect = [0, 236, ARM_SPLIT_L, 430];
+const R_ARM_RECT: Rect = [ARM_SPLIT_R, 236, WALK_SRC, 430];
+const L_STUB_RECT: Rect = [0, 236, ARM_SPLIT_L + 6, 318];
+const R_STUB_RECT: Rect = [ARM_SPLIT_R - 6, 236, WALK_SRC, 318];
+const L_LEG_RECT: Rect = [0, LEG_TOP, 256, WALK_SRC];
+const R_LEG_RECT: Rect = [256, LEG_TOP, WALK_SRC, WALK_SRC];
+const HIP_RECT: Rect = [0, LEG_TOP, WALK_SRC, HIP_KEEP];
+
+const walkPool: HTMLCanvasElement[] = [];
+function acquireWalkCanvas(): HTMLCanvasElement {
+  const c = walkPool.pop() ?? document.createElement("canvas");
+  if (c.width !== WALK_SRC) {
+    c.width = WALK_SRC;
+    c.height = WALK_SRC;
+  }
+  const cx = c.getContext("2d");
+  if (cx) {
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.globalCompositeOperation = "source-over";
+    cx.clearRect(0, 0, WALK_SRC, WALK_SRC);
+  }
+  return c;
+}
+function releaseWalkCanvas(c: HTMLCanvasElement) {
+  if (walkPool.length < 24) walkPool.push(c);
+}
+
+function rectMask(rects: Rect[]): HTMLCanvasElement {
+  const m = acquireWalkCanvas();
+  const cx = m.getContext("2d");
+  if (cx) {
+    cx.fillStyle = "#000";
+    for (const [x0, y0, x1, y1] of rects) cx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  }
+  return m;
+}
+
+/** Copy of src restricted to mask (keep=true) or with mask removed (keep=false). */
+function maskCanvas(src: HTMLCanvasElement, mask: HTMLCanvasElement, keep: boolean): HTMLCanvasElement {
+  const out = acquireWalkCanvas();
+  const cx = out.getContext("2d");
+  if (cx) {
+    cx.drawImage(src, 0, 0);
+    cx.globalCompositeOperation = keep ? "destination-in" : "destination-out";
+    cx.drawImage(mask, 0, 0);
+    cx.globalCompositeOperation = "source-over";
+  }
+  return out;
+}
+
+function drawWalkCycle(
+  ctx: CanvasRenderingContext2D,
+  entries: { step: DrawStep; entry: ImageEntry }[],
+  stride: WalkStride,
+  skirt: boolean,
+  dx: number,
+  dy: number,
+  drawSize: number
+) {
+  const groups: Partial<Record<LimbGroup, HTMLCanvasElement>> = {};
+  const wrist = acquireWalkCanvas();
+  const wristCtx = wrist.getContext("2d");
+  const groupOf = (g: LimbGroup) => {
+    let c = groups[g];
+    if (!c) {
+      c = acquireWalkCanvas();
+      groups[g] = c;
+    }
+    return c;
+  };
+  for (const { step, entry } of entries) {
+    if (entry.status !== "loaded") continue;
+    const src: CanvasImageSource = step.tintHex ? getTintedCanvas(step.relPath, entry.img, step.tintHex) : entry.img;
+    const g = step.group ?? "head";
+    if (g === "acc" && WRIST_ACCESSORY.test(step.relPath)) {
+      wristCtx?.drawImage(src, 0, 0, WALK_SRC, WALK_SRC);
+      continue;
+    }
+    groupOf(g).getContext("2d")?.drawImage(src, 0, 0, WALK_SRC, WALK_SRC);
+  }
+  const empty = acquireWalkCanvas();
+  const G = (g: LimbGroup) => groups[g] ?? empty;
+
+  const lArm = rectMask([L_ARM_RECT]);
+  const rArm = rectMask([R_ARM_RECT]);
+  const armsAll = rectMask([L_ARM_RECT, R_ARM_RECT]);
+  const stubs = rectMask([L_STUB_RECT, R_STUB_RECT]);
+  const lLeg = rectMask([L_LEG_RECT]);
+  const rLeg = rectMask([R_LEG_RECT]);
+  const legsAll = rectMask([L_LEG_RECT, R_LEG_RECT]);
+  const hip = rectMask([HIP_RECT]);
+
+  // Arm-removal mask = arm rects minus shoulder stubs (stubs stay on the body so lowered arms stay attached)
+  const armRemove = maskCanvas(armsAll, stubs, false);
+  // Leg-removal mask = leg rects minus hip band (hip band stays so lowered legs stay attached)
+  const legRemove = maskCanvas(legsAll, hip, false);
+  const hipLegs = maskCanvas(legsAll, hip, true);
+
+  const temps: HTMLCanvasElement[] = [];
+  const T = (c: HTMLCanvasElement) => {
+    temps.push(c);
+    return c;
+  };
+
+  const composeArm = (m: HTMLCanvasElement) => {
+    const a = acquireWalkCanvas();
+    const ax = a.getContext("2d");
+    if (ax) {
+      ax.drawImage(T(maskCanvas(G("torso"), m, true)), 0, 0);
+      ax.drawImage(T(maskCanvas(G("top"), m, true)), 0, 0);
+      ax.drawImage(T(maskCanvas(G("hands"), m, true)), 0, 0);
+      ax.drawImage(T(maskCanvas(wrist, m, true)), 0, 0);
+    }
+    return a;
+  };
+  const composeLeg = (m: HTMLCanvasElement) => {
+    const a = acquireWalkCanvas();
+    const ax = a.getContext("2d");
+    if (ax) {
+      ax.drawImage(T(maskCanvas(G("torso"), m, true)), 0, 0);
+      ax.drawImage(T(maskCanvas(G("shoes"), m, true)), 0, 0);
+      if (!skirt) ax.drawImage(T(maskCanvas(G("bottoms"), m, true)), 0, 0);
+    }
+    return a;
+  };
+
+  const armL = composeArm(lArm);
+  const armR = composeArm(rArm);
+  const legLc = composeLeg(lLeg);
+  const legRc = composeLeg(rLeg);
+
+  const frame = acquireWalkCanvas();
+  const fx = frame.getContext("2d");
+  if (fx) {
+    fx.drawImage(legLc, stride.legLdx, stride.legL);
+    fx.drawImage(legRc, stride.legRdx, stride.legR);
+    fx.drawImage(G("back"), 0, 0);
+    const torso1 = T(maskCanvas(G("torso"), armRemove, false));
+    fx.drawImage(T(maskCanvas(torso1, legRemove, false)), 0, 0);
+    if (skirt) {
+      fx.drawImage(G("bottoms"), 0, 0);
+    } else {
+      const bottomsStatic = T(maskCanvas(G("bottoms"), legRemove, false));
+      fx.drawImage(bottomsStatic, 0, 0);
+      void hipLegs;
+    }
+    fx.drawImage(T(maskCanvas(G("top"), armRemove, false)), 0, 0);
+    const hands1 = T(maskCanvas(G("hands"), lArm, false));
+    fx.drawImage(T(maskCanvas(hands1, rArm, false)), 0, 0);
+    fx.drawImage(armL, 0, stride.armL);
+    fx.drawImage(armR, 0, stride.armR);
+    fx.drawImage(G("acc"), 0, 0);
+    const wristStatic = T(maskCanvas(T(maskCanvas(wrist, lArm, false)), rArm, false));
+    fx.drawImage(wristStatic, 0, 0);
+    fx.drawImage(G("head"), 0, 0);
+  }
+
+  ctx.drawImage(frame, dx, dy, drawSize, drawSize);
+
+  for (const c of [wrist, empty, lArm, rArm, armsAll, stubs, lLeg, rLeg, legsAll, hip, armRemove, legRemove, hipLegs, armL, armR, legLc, legRc, frame, ...temps, ...Object.values(groups)]) {
+    if (c) releaseWalkCanvas(c);
+  }
+}
 
 /**
  * Draw the layered 512x512 paper-doll Aura centered on (0, 0) at feet baseline.
@@ -467,61 +660,61 @@ export function drawPaperdollAura(
     // FRONT / SIT-FRONT / SIT-3Q:
     // Standing: shoes -> bottoms -> tops (so baggy & cargo pants genuinely drape OVER the tops of the shoes!).
     // Sitting: bottoms -> shoes (forward-facing plush shoe soles sit IN FRONT of the splayed legs!) -> tops.
-    if (backHairId) pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor);
+    if (backHairId) pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor, "back");
     // Background clothing depth layer (rear hood cowl, jacket collar & inner back hem behind torso/head)
     if (LAYERED_BG_TOPS.has(topId)) {
-      pushTintablePiece(steps, "tops", `${topId}-bg-${view}`, topColor);
+      pushTintablePiece(steps, "tops", `${topId}-bg-${view}`, topColor, "back");
     }
-    pushTintablePiece(steps, "body", `torso-${lowerView}`, skin);
+    pushTintablePiece(steps, "body", `torso-${lowerView}`, skin, "torso");
     if (isSitting) {
-      pushTintablePiece(steps, "bottoms", `${bottomId}-${lowerView}`, bottomColor);
-      pushTintablePiece(steps, "shoes", `${shoeId}-${lowerView}`, shoeColor);
+      pushTintablePiece(steps, "bottoms", `${bottomId}-${lowerView}`, bottomColor, "bottoms");
+      pushTintablePiece(steps, "shoes", `${shoeId}-${lowerView}`, shoeColor, "shoes");
     } else {
-      pushTintablePiece(steps, "shoes", `${shoeId}-${lowerView}`, shoeColor);
-      pushTintablePiece(steps, "bottoms", `${bottomId}-${lowerView}`, bottomColor);
+      pushTintablePiece(steps, "shoes", `${shoeId}-${lowerView}`, shoeColor, "shoes");
+      pushTintablePiece(steps, "bottoms", `${bottomId}-${lowerView}`, bottomColor, "bottoms");
     }
-    pushTintablePiece(steps, "tops", `${topId}-${view}`, topColor);
+    pushTintablePiece(steps, "tops", `${topId}-${view}`, topColor, "top");
     // Visible skin-tinted chibi hands peeking crisply out of sleeve cuffs (behind wrist accessories)
-    pushTintablePiece(steps, "body", `hands-${lowerView}`, skin);
+    pushTintablePiece(steps, "body", `hands-${lowerView}`, skin, "hands");
     for (const acc of torsoOverAcc) {
       if (acc === "crossbody-bag") {
-        pushTintablePiece(steps, "accessories", `crossbody-bag-${view}`, "#8a5a3b");
+        pushTintablePiece(steps, "accessories", `crossbody-bag-${view}`, "#8a5a3b", "acc");
       } else {
-        steps.push({ relPath: `accessories/${acc}-${view}-ink.png` });
+        steps.push({ relPath: `accessories/${acc}-${view}-ink.png` , group: "acc" });
       }
     }
-    pushTintablePiece(steps, "body", `head-${view}`, skin);
-    steps.push({ relPath: `faces/${faceId}-${view}.png` });
-    if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
-    if (glassesId) steps.push({ relPath: `glasses/${glassesId}-${view}-ink.png` });
+    pushTintablePiece(steps, "body", `head-${view}`, skin, "head");
+    steps.push({ relPath: `faces/${faceId}-${view}.png` , group: "head" });
+    if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head");
+    if (glassesId) steps.push({ relPath: `glasses/${glassesId}-${view}-ink.png` , group: "head" });
     if (hatId) {
-      pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
+      pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor, "head");
     }
     for (const acc of headOverAcc) {
-      steps.push({ relPath: `accessories/${acc}-${view}-ink.png` });
+      steps.push({ relPath: `accessories/${acc}-${view}-ink.png` , group: "head" });
     }
   } else {
     // BACK:
     // body/torso -> shoes -> bottoms -> tops -> torso-over accessories -> body/head -> hair-back (over head!) -> hats
-    pushTintablePiece(steps, "body", `torso-${view}`, skin);
-    pushTintablePiece(steps, "shoes", `${shoeId}-${view}`, shoeColor);
-    pushTintablePiece(steps, "bottoms", `${bottomId}-${view}`, bottomColor);
-    pushTintablePiece(steps, "tops", `${topId}-${view}`, topColor);
-    pushTintablePiece(steps, "body", `hands-${view}`, skin);
+    pushTintablePiece(steps, "body", `torso-${view}`, skin, "torso");
+    pushTintablePiece(steps, "shoes", `${shoeId}-${view}`, shoeColor, "shoes");
+    pushTintablePiece(steps, "bottoms", `${bottomId}-${view}`, bottomColor, "bottoms");
+    pushTintablePiece(steps, "tops", `${topId}-${view}`, topColor, "top");
+    pushTintablePiece(steps, "body", `hands-${view}`, skin, "hands");
     for (const acc of torsoOverAcc) {
       if (acc === "crossbody-bag") {
-        pushTintablePiece(steps, "accessories", `crossbody-bag-${view}`, "#8a5a3b");
+        pushTintablePiece(steps, "accessories", `crossbody-bag-${view}`, "#8a5a3b", "acc");
       } else {
-        steps.push({ relPath: `accessories/${acc}-${view}-ink.png` });
+        steps.push({ relPath: `accessories/${acc}-${view}-ink.png` , group: "acc" });
       }
     }
-    pushTintablePiece(steps, "body", `head-${view}`, skin);
+    pushTintablePiece(steps, "body", `head-${view}`, skin, "head");
     if (hairId) {
-      pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor);
-      pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
+      pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor, "head");
+      pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head");
     }
     if (hatId) {
-      pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
+      pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor, "head");
     }
   }
 
@@ -573,12 +766,19 @@ export function drawPaperdollAura(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  for (const { step, entry } of entries) {
-    if (entry.status !== "loaded") continue;
-    const src: CanvasImageSource = step.tintHex
-      ? getTintedCanvas(step.relPath, entry.img, step.tintHex)
-      : entry.img;
-    ctx.drawImage(src, dx, dy, drawSize, drawSize);
+  const strideIdx = pose.frame % 4;
+  const walkStride = pose.moving && !isSitting ? WALK_STRIDES[strideIdx] : undefined;
+  if (walkStride) {
+    // Mid-stride frames: swinging arms/hands + stepping legs/shoes (counter-phase)
+    drawWalkCycle(ctx, entries, walkStride, SKIRT_BOTTOMS.has(bottomId), dx, dy, drawSize);
+  } else {
+    for (const { step, entry } of entries) {
+      if (entry.status !== "loaded") continue;
+      const src: CanvasImageSource = step.tintHex
+        ? getTintedCanvas(step.relPath, entry.img, step.tintHex)
+        : entry.img;
+      ctx.drawImage(src, dx, dy, drawSize, drawSize);
+    }
   }
 
   ctx.restore();

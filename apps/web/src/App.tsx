@@ -22,7 +22,6 @@ import {
   DOWNVOTE_CUTOFF,
   Direction8,
   EXTRA_ROOM_SLOT_COST,
-  PENTHOUSE_UNLOCK_COST,
   isTableSurfaceItem,
   isTabletopPropItem,
   FLOOR_PATTERNS,
@@ -2834,41 +2833,6 @@ function StudioFeedWorld({
   const [editingRoom, setEditingRoom] = useState<string | null>(null);
   const [guestPreview, setGuestPreview] = useState<{ roomId: string; passcode: string; asFriend: boolean; name: string } | null>(null);
 
-  const unlockPenthouseSuite = () => {
-    const s = saveRef.current;
-    if (s.penthouseUnlocked) {
-      const existing = s.rooms.find((r) => r.shape === "penthouse");
-      if (existing) {
-        travel({ kind: "private", roomId: existing.id });
-        return;
-      }
-    }
-    if (!isFounder && s.likes < PENTHOUSE_UNLOCK_COST) {
-      showToast(`Need ${PENTHOUSE_UNLOCK_COST} Likes to unlock the Penthouse Suite.`);
-      return;
-    }
-    const phRoom: PrivateRoom = {
-      id: uid("room"),
-      name: "Penthouse Suite",
-      shape: "penthouse",
-      access: { mode: "open", passcode: "", vipGuestList: [], capacityLimit: 24 },
-      furniture: createStarterRoomFurniture(),
-      style: { ...DEFAULT_ROOM_STYLE, wallColor: "#243452", floorColor: "#8b6844", floorPattern: "herringbone" },
-      ownerEmail: account.email,
-      ownerName: s.avatar.displayName,
-      createdAt: Date.now()
-    };
-    setSave((prev) => ({
-      ...prev,
-      likes: isFounder ? prev.likes : prev.likes - PENTHOUSE_UNLOCK_COST,
-      penthouseUnlocked: true,
-      roomSlots: Math.max(prev.roomSlots, prev.rooms.length + 1),
-      rooms: [...prev.rooms, phRoom]
-    }));
-    showToast("Penthouse Suite unlocked! Panoramic 12 × 12 loft ready.");
-    travel({ kind: "private", roomId: phRoom.id });
-  };
-
   const toggleCallFriends = (forceState?: boolean) => {
     const loc = locationRef.current;
     if (loc.kind !== "private" || !canEditRoomRef.current) return;
@@ -3003,10 +2967,6 @@ function StudioFeedWorld({
     const s = saveRef.current;
     if (s.rooms.length >= s.roomSlots) {
       showToast("Room limit reached (" + s.roomSlots + "). Buy an extra slot with Likes.");
-      return;
-    }
-    if (newRoomShape === "penthouse" && !s.penthouseUnlocked && !isFounder) {
-      showToast(`Unlock the Penthouse Suite for ${PENTHOUSE_UNLOCK_COST} Likes first!`);
       return;
     }
     const shape = ROOM_SHAPES.find((r) => r.id === newRoomShape)!;
@@ -4477,25 +4437,6 @@ function StudioFeedWorld({
                 })}
               </div>
 
-              <div className="card-box penthouse-unlock-card" style={{ marginTop: 12 }}>
-                <div className="row-between">
-                  <div>
-                    <div className="card-title">Penthouse Suite · 12 × 12 Panoramic</div>
-                    <div className="muted small">
-                      {save.penthouseUnlocked || isFounder
-                        ? "Unlocked! Panoramic floor-to-ceiling skyline windows & luxury extra floor space."
-                        : `Luxury 12 × 12 skyline loft with panoramic windows & extra floor space.`}
-                    </div>
-                  </div>
-                  <button className="btn-primary" onClick={unlockPenthouseSuite} data-testid="unlock-penthouse-btn">
-                    {save.penthouseUnlocked || isFounder ? (
-                      <>Enter Penthouse</>
-                    ) : (
-                      <>Unlock · <Heart size={13} /> {PENTHOUSE_UNLOCK_COST} Likes</>
-                    )}
-                  </button>
-                </div>
-              </div>
 
               <h4 className="section-title" style={{ marginTop: 14 }}>Visit a Friend's Private Room</h4>
               <div className="list" style={{ marginBottom: 14 }}>
@@ -5246,7 +5187,6 @@ function ShapePreview({ shape }: { shape: RoomShapeId }) {
   const cells: [number, number][] = [];
   if (shape === "square") for (let x = 0; x < 10; x++) for (let y = 0; y < 10; y++) cells.push([x, y]);
   else if (shape === "medium-rect") for (let x = 0; x < 15; x++) for (let y = 0; y < 10; y++) cells.push([x, y]);
-  else if (shape === "penthouse") for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) cells.push([x, y]);
   else {
     for (let x = 0; x < 15; x++) for (let y = 0; y < 7; y++) cells.push([x, y]);
     for (let x = 0; x < 7; x++) for (let y = 7; y < 15; y++) cells.push([x, y]);

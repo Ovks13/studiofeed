@@ -4,7 +4,6 @@ export const TRACK_MAX_SECONDS = 30;
 export const DOWNVOTE_CUTOFF = 10; // More than 10 downvotes (>10) ends track immediately
 export const DEFAULT_ROOM_LIMIT = 2;
 export const EXTRA_ROOM_SLOT_COST = 40;
-export const PENTHOUSE_UNLOCK_COST = 500;
 export const STARTER_LIKES = 100;
 export const FOUNDER_STARTER_LIKES = 1_000_000;
 export const FOUNDER_EARNED_LIKES = 10_000_000;
@@ -324,7 +323,7 @@ export function resolveVenueId(id: string | null | undefined): VenueId {
   return DEFAULT_VENUE_ID;
 }
 
-export type RoomShapeId = 'square' | 'medium-rect' | 'large-v' | 'penthouse';
+export type RoomShapeId = 'square' | 'medium-rect' | 'large-v';
 
 export interface RoomShapeInfo {
   id: RoomShapeId;
@@ -356,13 +355,6 @@ export const ROOM_SHAPES: RoomShapeInfo[] = [
     description: 'Architectural dual-wing V-shaped studio with two connected halls.',
     tileCount: 175
   },
-  {
-    id: 'penthouse',
-    name: 'Penthouse Suite',
-    dimensionsLabel: '12 × 12 Panoramic',
-    description: 'Luxury 12 × 12 skyline loft with panoramic floor-to-ceiling windows and extra floor space (500 Likes unlock).',
-    tileCount: 144
-  }
 ];
 
 export type RoomAccessMode = 'open' | 'friends' | 'passcode' | 'doorbell' | 'vip';
