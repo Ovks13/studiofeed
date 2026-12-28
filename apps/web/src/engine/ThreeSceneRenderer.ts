@@ -1055,40 +1055,77 @@ export class ThreeSceneRenderer {
         const winBack = buildWindow(1.8, 1.15);
         winBack.position.set(cx + 0.4, 1.65, minY - 0.5 + 0.02);
         winBack.userData.isRoomWall = true;
+        winBack.userData.isWallDecor = true;
         this.roomGroup.add(winBack);
 
         const winLeft = buildWindow(1.7, 1.15);
         winLeft.rotation.y = Math.PI / 2;
         winLeft.position.set(minX - 0.5 + 0.02, 1.65, cz + 1.4);
         winLeft.userData.isRoomWall = true;
+        winLeft.userData.isWallDecor = true;
         this.roomGroup.add(winLeft);
 
         const plaques: PlaqueMilestone[] = opts.unlockedPlaques ?? [];
-        plaques.slice(0, 6).forEach((pl, i) => {
-          const pg = new THREE.Group();
-          pg.add(
-            new THREE.Mesh(
-              new THREE.BoxGeometry(0.52, 0.62, 0.05),
-              new THREE.MeshStandardMaterial({ color: pl.frameColor, roughness: 0.35, metalness: 0.45 })
-            )
-          );
-          const disc = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20),
-            new THREE.MeshStandardMaterial({
-              color: pl.primaryColor,
-              emissive: new THREE.Color(pl.primaryColor),
-              emissiveIntensity: 0.35,
-              roughness: 0.2,
-              metalness: 0.85
-            })
-          );
-          disc.rotation.x = Math.PI / 2;
-          disc.position.y = 0.06;
-          pg.add(disc);
-          pg.position.set(minX + 0.9 + i * 0.68, 1.58, minY - 0.5 + 0.03);
-          pg.userData.isRoomWall = true;
-          this.roomGroup.add(pg);
-        });
+        const plaqueList = plaques.slice(0, 6);
+        if (plaqueList.length > 0) {
+          // Keep every plaque on solid wall: never over the back-wall window (or past the corners).
+          // Prefer one neat row inside the widest solid span beside the window; otherwise stack
+          // rows (e.g. two rows of 3) inside that span. Works for 10x10, 10x15 and V-shape bounds.
+          const plaqueW = 0.52;
+          const plaqueH = 0.62;
+          const gap = 0.14;
+          const winC = cx + 0.4;
+          const winHalf = (1.8 + 0.14) / 2 + 0.18;
+          const wallA = minX - 0.5 + 0.3;
+          const wallB = maxX + 0.5 - 0.3;
+          const spans = [
+            { a: wallA, b: Math.min(wallB, winC - winHalf) },
+            { a: Math.max(wallA, winC + winHalf), b: wallB }
+          ].filter((sp) => sp.b - sp.a >= plaqueW);
+          spans.sort((p1, p2) => p2.b - p2.a - (p1.b - p1.a));
+          const span = spans[0] ?? { a: wallA, b: wallB };
+          const spanW = Math.max(plaqueW, span.b - span.a);
+          const fitCols = Math.max(1, Math.floor((spanW + gap) / (plaqueW + gap)));
+          let cols = Math.min(plaqueList.length, fitCols);
+          if (cols < plaqueList.length && fitCols >= 3) cols = 3;
+          if (cols < plaqueList.length && fitCols >= 2) cols = Math.min(fitCols, Math.ceil(plaqueList.length / 2));
+          const rows = Math.ceil(plaqueList.length / cols);
+          const rowGap = 0.16;
+          const totalH = rows * plaqueH + (rows - 1) * rowGap;
+          const topY = Math.min(wallH - 0.18, 1.58 + totalH / 2);
+          plaqueList.forEach((pl, i) => {
+            const pg = new THREE.Group();
+            pg.add(
+              new THREE.Mesh(
+                new THREE.BoxGeometry(plaqueW, plaqueH, 0.05),
+                new THREE.MeshStandardMaterial({ color: pl.frameColor, roughness: 0.35, metalness: 0.45 })
+              )
+            );
+            const disc = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20),
+              new THREE.MeshStandardMaterial({
+                color: pl.primaryColor,
+                emissive: new THREE.Color(pl.primaryColor),
+                emissiveIntensity: 0.35,
+                roughness: 0.2,
+                metalness: 0.85
+              })
+            );
+            disc.rotation.x = Math.PI / 2;
+            disc.position.y = 0.06;
+            pg.add(disc);
+            const col = i % cols;
+            const row = Math.floor(i / cols);
+            const inRow = Math.min(cols, plaqueList.length - row * cols);
+            const rowW = inRow * plaqueW + (inRow - 1) * gap;
+            const x = (span.a + span.b) / 2 - rowW / 2 + plaqueW / 2 + col * (plaqueW + gap);
+            const y = topY - plaqueH / 2 - row * (plaqueH + rowGap);
+            pg.position.set(x, y, minY - 0.5 + 0.045);
+            pg.userData.isRoomWall = true;
+            pg.userData.isWallDecor = true;
+            this.roomGroup.add(pg);
+          });
+        }
       } else {
         // Neon accent horizontal strips along 50x50 indoor walls
         const neonMat = new THREE.MeshStandardMaterial({
@@ -1678,6 +1715,41 @@ export class ThreeSceneRenderer {
       this.roomGroup.traverse((o) => {
         if ((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine) o.renderOrder = -10;
       });
+      // Wall seam / edge ink lines are transparent, so they used to render in the
+      // transparent pass AFTER the opaque door, windows and plaques and showed through
+      // them. Make those wall ink lines opaque (drawn in the opaque pass, before the
+      // door / windows / plaques) and draw the door, windows and plaques after the wall
+      // faces, so they are solid illustrated objects sitting on the wall.
+      const markDecor = (root: THREE.Object3D, decor: boolean) => {
+        root.traverse((o) => {
+          let isDecor = decor;
+          let isWall = false;
+          let cur: THREE.Object3D | null = o;
+          while (cur && cur !== root.parent) {
+            if (cur.userData?.isWallDecor) isDecor = true;
+            if (cur.userData?.isRoomWall || cur.userData?.isDoor) isWall = true;
+            cur = cur.parent;
+          }
+          if (!isWall && root !== this.doorGroup) return;
+          const line = o as THREE.Line;
+          if (!isDecor && (line.isLine || o.userData?.isOutline)) {
+            const src = (o as THREE.Mesh).material;
+            const mats = (Array.isArray(src) ? src : [src]).map((mm) => (mm ? mm.clone() : mm));
+            (o as THREE.Mesh).material = Array.isArray(src) ? (mats as THREE.Material[]) : (mats[0] as THREE.Material);
+            for (const mm of mats) {
+              if (!mm) continue;
+              mm.transparent = false;
+              mm.opacity = 1;
+              mm.depthWrite = false;
+              mm.needsUpdate = true;
+            }
+            o.renderOrder = -12;
+          }
+          if (isDecor) o.renderOrder = 2;
+        });
+      };
+      markDecor(this.roomGroup, false);
+      markDecor(this.doorGroup, true);
       this.roomSig = nextSig;
     }
 

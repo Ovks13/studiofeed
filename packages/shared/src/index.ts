@@ -1436,10 +1436,12 @@ export function getFurnitureCenterOffset(itemId: string, rotation: number): { dx
 
 export function createStarterRoomFurniture(): PlacedFurniture[] {
   return [
-    { instanceId: 'starter-desk-pc', itemId: 'studio-desk-pc', x: 2, y: 1, rotation: 0 },
-    { instanceId: 'starter-chair-1', itemId: 'chair-mid', x: 2, y: 3, rotation: 2 },
-    { instanceId: 'starter-spk-1', itemId: 'speaker-retro', x: 1, y: 1, rotation: 0 },
-    { instanceId: 'starter-spk-2', itemId: 'speaker-retro', x: 4, y: 1, rotation: 0 }
+    // Desk (2x1) centered at x=4.5; chair on its own square directly in front, centered on the desk,
+    // facing the camera (rotation 0) so a seated Aura is fully visible; speakers one clear square away.
+    { instanceId: 'starter-desk-pc', itemId: 'studio-desk-pc', x: 4, y: 1, rotation: 0 },
+    { instanceId: 'starter-chair-1', itemId: 'chair-mid', x: 4, y: 3, rotation: 0 },
+    { instanceId: 'starter-spk-1', itemId: 'speaker-retro', x: 2, y: 1, rotation: 0 },
+    { instanceId: 'starter-spk-2', itemId: 'speaker-retro', x: 7, y: 1, rotation: 0 }
   ];
 }
 

@@ -3235,7 +3235,7 @@ function StudioFeedWorld({
 
       {/* Studio PC prompt */}
       {nearDesk && !modal && !placingItem && (
-        <button className="desk-prompt" onClick={() => setModal("studio")}>
+        <button className={"desk-prompt" + (chatOpen ? " chat-open" : "")} onClick={() => setModal("studio")}>
           <Monitor size={16} /> Open Studio PC
         </button>
       )}

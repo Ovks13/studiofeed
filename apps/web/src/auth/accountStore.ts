@@ -291,6 +291,30 @@ export function hydrateSave(parsed: Partial<SaveData> | undefined, ownerEmail: s
     };
   }
 
+  // Legacy starter layout: chair sat off-center against the desk's left corner (back to camera)
+  // and both speakers were jammed against the desk. Upgrade untouched starter sets to the
+  // spaced layout (centered camera-facing chair, speakers one clear square away).
+  for (let ri = 0; ri < loadedRooms.length; ri++) {
+    const furn = loadedRooms[ri].furniture;
+    const at = (id: string, x: number, y: number, rot: number) =>
+      furn.some((f) => f.instanceId === id && f.x === x && f.y === y && (((f.rotation % 4) + 4) % 4) === rot);
+    if (
+      at("starter-desk-pc", 2, 1, 0) &&
+      at("starter-chair-1", 2, 3, 2) &&
+      at("starter-spk-1", 1, 1, 0) &&
+      at("starter-spk-2", 4, 1, 0)
+    ) {
+      const fresh = new Map(createStarterRoomFurniture().map((f) => [f.instanceId, f]));
+      loadedRooms[ri] = {
+        ...loadedRooms[ri],
+        furniture: furn.map((f) => {
+          const n = fresh.get(f.instanceId);
+          return n ? { ...f, x: n.x, y: n.y, rotation: n.rotation } : f;
+        })
+      };
+    }
+  }
+
   return {
     ...base,
     ...parsed,

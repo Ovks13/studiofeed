@@ -1028,12 +1028,14 @@ function drawDioramaWalls(ctx: CanvasRenderingContext2D, opts: RenderOptions, ti
     const plaques = opts.unlockedPlaques ?? [];
     if (plaques.length > 0) {
       const slots: string[] = [];
+      // Plaques are wider than a single slot's centre gap, so also skip the tiles directly
+      // beside each window and the door: plaques never overlap windows or doors.
       for (const x of neXs) {
-        if (x === neWindowX || x === 0) continue;
+        if (Math.abs(x - neWindowX) <= 1 || x === 0) continue;
         slots.push("NE:" + x);
       }
       for (const y of nwYs) {
-        if (y === nwWindowY || Math.abs(y - doorY) <= 1 || y === 0) continue;
+        if (Math.abs(y - nwWindowY) <= 1 || Math.abs(y - doorY) <= 2 || y === 0) continue;
         slots.push("NW:" + y);
       }
       for (let i = 0; i < Math.min(plaques.length, slots.length); i++) {

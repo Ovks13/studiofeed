@@ -2042,3 +2042,22 @@
     gap: 2px !important;
   }
 }
+
+
+/* Studio PC prompt: cozy cream pill, always stacked ABOVE the emote bar and Proximity Chat */
+.desk-prompt {
+  bottom: calc(140px + var(--safe-bottom)) !important;
+  color: #2e1c14 !important;
+  background: linear-gradient(180deg, #fff9eb 0%, #faf3e0 55%, #f1e2c2 100%) !important;
+  border: 2.5px solid #2e1c14 !important;
+  box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.75), 0 3px 0 #2e1c14, 0 8px 18px rgba(46,28,20,0.28) !important;
+  animation: none !important;
+  z-index: 27;
+}
+.desk-prompt svg { color: #2e1c14; stroke: #2e1c14; }
+.desk-prompt:active { transform: translateX(-50%) translateY(1.5px); box-shadow: inset 0 1.5px 0 rgba(255,255,255,0.75), 0 1px 0 #2e1c14 !important; }
+@media (max-width: 640px) {
+  .desk-prompt { bottom: calc(162px + var(--safe-bottom)) !important; }
+  .desk-prompt.chat-open { bottom: calc(246px + var(--safe-bottom)) !important; }
+}
+:root { color-scheme: light; }
