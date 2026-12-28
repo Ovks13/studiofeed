@@ -67,7 +67,9 @@ import {
   SocialSettings,
   sanitizeSocialAudience,
   sanitizeSocialLinks,
-  socialPlatformMeta
+  socialPlatformMeta,
+  getFurnitureCenterOffset,
+  getFurnitureFootprintTiles
 } from "@studiofeed/shared";
 import { buildPrivateRoomLayout, buildVenueLayout, SceneLayout, VenueProp, WorldNpc } from "./data/WorldLayouts";
 import {
@@ -939,13 +941,14 @@ function StudioFeedWorld({
         // Chairs & stools: strictly 1 person
         seats.push({ x: f.x, y: f.y, facing });
       } else {
-        // Sofas & booths: multiple distinct clickable seat slots
-        const offsets = cap === 2 ? [-0.42, 0.42] : [-0.68, 0, 0.68];
+        // Sofas & booths: multiple distinct clickable seat slots centered over the 2x1 footprint
+        const cOff = getFurnitureCenterOffset(f.itemId, f.rotation);
+        const offsets = cap === 2 ? [-0.38, 0.38] : [-0.55, 0, 0.55];
         const alongY = facing === "E" || facing === "W";
         for (const off of offsets) {
           seats.push({
-            x: f.x + (alongY ? 0 : off),
-            y: f.y + (alongY ? off : 0),
+            x: f.x + cOff.dx + (alongY ? 0 : off),
+            y: f.y + cOff.dy + (alongY ? off : 0),
             facing,
             seatGroupId: f.instanceId
           });
@@ -1209,16 +1212,44 @@ function StudioFeedWorld({
 
   const tileExists = (x: number, y: number) => layoutRef.current.tiles.some((t) => t.x === x && t.y === y);
 
-  const canPlaceAt = (itemId: string, x: number, y: number, ignoreInstance?: string | null) => {
-    if (!tileExists(x, y)) return false;
+  const canPlaceAt = (itemId: string, x: number, y: number, ignoreInstance?: string | null, rotation = 0) => {
+    const targetTiles = getFurnitureFootprintTiles(itemId, x, y, rotation);
     const item = FURN_BY_ID.get(itemId);
     const furn = currentRoomFurniture();
-    if (item?.isFloorDecal) {
-      return !furn.some((f) => f.x === x && f.y === y && FURN_BY_ID.get(f.itemId)?.isFloorDecal && f.instanceId !== ignoreInstance);
+    for (const t of targetTiles) {
+      if (!tileExists(t.x, t.y)) return false;
     }
-    if (!layoutRef.current.walkableTiles.has(tileKey(x, y)) && !furn.some((f) => f.instanceId === ignoreInstance && f.x === x && f.y === y)) return false;
-    if (furn.some((f) => f.x === x && f.y === y && !FURN_BY_ID.get(f.itemId)?.isFloorDecal && f.instanceId !== ignoreInstance)) return false;
-    if (Math.round(player.current.x) === x && Math.round(player.current.y) === y) return false;
+    if (item?.isFloorDecal) {
+      return !furn.some(
+        (f) => f.x === x && f.y === y && FURN_BY_ID.get(f.itemId)?.isFloorDecal && f.instanceId !== ignoreInstance
+      );
+    }
+    // Collect tiles currently occupied by ignored instance (when moving/rotating it)
+    const ignoredKeys = new Set<string>();
+    if (ignoreInstance) {
+      const ig = furn.find((f) => f.instanceId === ignoreInstance);
+      if (ig) {
+        for (const t of getFurnitureFootprintTiles(ig.itemId, ig.x, ig.y, ig.rotation)) {
+          ignoredKeys.add(tileKey(t.x, t.y));
+        }
+      }
+    }
+    // Collect all tiles occupied by other solid furniture
+    const occupiedKeys = new Set<string>();
+    for (const f of furn) {
+      if (f.instanceId === ignoreInstance || FURN_BY_ID.get(f.itemId)?.isFloorDecal) continue;
+      for (const ft of getFurnitureFootprintTiles(f.itemId, f.x, f.y, f.rotation)) {
+        occupiedKeys.add(tileKey(ft.x, ft.y));
+      }
+    }
+    const px = Math.round(player.current.x);
+    const py = Math.round(player.current.y);
+    for (const t of targetTiles) {
+      const k = tileKey(t.x, t.y);
+      if (occupiedKeys.has(k)) return false;
+      if (!layoutRef.current.walkableTiles.has(k) && !ignoredKeys.has(k)) return false;
+      if (px === t.x && py === t.y) return false;
+    }
     return true;
   };
 
@@ -1229,7 +1260,7 @@ function StudioFeedWorld({
   const placeFromBackpack = (itemId: string, x: number, y: number, rotation: number) => {
     const loc = locationRef.current;
     if (loc.kind !== "private") return;
-    if (!canPlaceAt(itemId, x, y)) {
+    if (!canPlaceAt(itemId, x, y, null, rotation)) {
       showToast("Can't place there — pick an empty floor tile.");
       return;
     }
@@ -1258,7 +1289,7 @@ function StudioFeedWorld({
     const g = ghost.current;
     if (!g || !canEditRoomRef.current) return;
     if (placingRef.current) {
-      if (!canPlaceAt(placingRef.current, g.x, g.y)) {
+      if (!canPlaceAt(placingRef.current, g.x, g.y, null, ghostRotRef.current)) {
         showToast("Can't place there — pick an empty floor tile.");
         return;
       }
@@ -1281,7 +1312,7 @@ function StudioFeedWorld({
     if (loc.kind !== "private") return;
     const f = currentRoomFurniture().find((ff) => ff.instanceId === instanceId);
     if (!f) return;
-    if (!canPlaceAt(f.itemId, x, y, instanceId)) {
+    if (!canPlaceAt(f.itemId, x, y, instanceId, rotation)) {
       showToast("Can't move there.");
       return;
     }
@@ -1605,7 +1636,7 @@ function StudioFeedWorld({
     if (loc.kind === "private") {
       const furn = currentRoomFurniture();
       const canEdit = canEditRoomRef.current;
-      const tileFurn = [...furn].reverse().find((f) => f.x === tx && f.y === ty && !FURN_BY_ID.get(f.itemId)?.isFloorDecal);
+      const tileFurn = [...furn].reverse().find((f) => !FURN_BY_ID.get(f.itemId)?.isFloorDecal && getFurnitureFootprintTiles(f.itemId, f.x, f.y, f.rotation).some((ft) => ft.x === tx && ft.y === ty));
       // Which furniture is actually drawn under the pointer?
       // 3D: alpha-tested raycast against the illustrated sprite / model (transparent sprite
       // margins and contact shadows don't count). 2D fallback: the legacy body box, but only
@@ -1625,7 +1656,7 @@ function StudioFeedWorld({
         const seatNow = seat;
         if (seatNow) {
           const seatOwner = furn.find((f) => f.instanceId === seatNow.seatGroupId || (f.x === Math.round(seatNow.x) && f.y === Math.round(seatNow.y)));
-          const onSeatTile = !!seatOwner && seatOwner.x === tx && seatOwner.y === ty;
+          const onSeatTile = !!seatOwner && getFurnitureFootprintTiles(seatOwner.itemId, seatOwner.x, seatOwner.y, seatOwner.rotation).some((ft) => ft.x === tx && ft.y === ty);
           const onSeatSprite = !!seatOwner && visualFurn?.instanceId === seatOwner.instanceId;
           if (!onSeatTile && !onSeatSprite) seat = null;
         }
@@ -2173,7 +2204,7 @@ function StudioFeedWorld({
                 x: ghost.current.x,
                 y: ghost.current.y,
                 rotation: rot,
-                valid: canPlaceAt(itemId, ghost.current.x, ghost.current.y, movingRef.current),
+                valid: canPlaceAt(itemId, ghost.current.x, ghost.current.y, movingRef.current, rot),
                 customColor: gColor
               };
             }
@@ -2518,6 +2549,10 @@ function StudioFeedWorld({
   const rotateSelected = () => {
     if (!currentRoom || !selectedFurniture) return;
     const nextRot = ((selectedFurniture.rotation + 1) % 4) as 0 | 1 | 2 | 3;
+    if (!canPlaceAt(selectedFurniture.itemId, selectedFurniture.x, selectedFurniture.y, selectedFurniture.instanceId, nextRot)) {
+      showToast("Not enough floor squares to rotate there — move it first.");
+      return;
+    }
     updateRoom(currentRoom.id, (r) => ({
       ...r,
       furniture: r.furniture.map((f) => (f.instanceId === selectedFurniture.instanceId ? { ...f, rotation: nextRot } : f))
@@ -2973,7 +3008,7 @@ function StudioFeedWorld({
       {(placingItem || movingFurn) && (() => {
         const movingObj = movingFurn ? currentRoom?.furniture.find((f) => f.instanceId === movingFurn) : undefined;
         const previewItemId = placingItem ?? movingObj?.itemId ?? null;
-        const previewValid = !!previewTile && !!previewItemId && canPlaceAt(previewItemId, previewTile.x, previewTile.y, movingFurn);
+        const previewValid = !!previewTile && !!previewItemId && canPlaceAt(previewItemId, previewTile.x, previewTile.y, movingFurn, ghostRotRef.current);
         const previewName = previewItemId ? FURN_BY_ID.get(previewItemId)?.name ?? "furniture" : "furniture";
         return (
           <div className="action-banner placement-preview-bar" role="toolbar" aria-label="Furniture placement preview">

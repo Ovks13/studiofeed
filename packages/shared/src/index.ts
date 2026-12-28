@@ -1368,6 +1368,56 @@ export interface PrivateRoom {
   createdAt: number;
 }
 
+const TWO_TILE_CATEGORIES = new Set(["desk-pc", "couch", "coffee-table", "divider"]);
+
+/**
+ * Standardized furniture floor-square footprint length (strictly 1x1 or 2x1).
+ * - 1x1 (1 floor square): chairs, armchairs, stools, side tables, speakers, fridges, mini-fridges, lamps/plants/props.
+ * - 2x1 (2 floor squares): studio-desk-pc, couches, sofas, booths, coffee tables, room dividers.
+ */
+export function getFurnitureFootprintSize(itemId: string): 1 | 2 {
+  if (
+    itemId === "studio-desk-pc" ||
+    itemId.startsWith("couch-") ||
+    itemId.startsWith("sofa-") ||
+    itemId.startsWith("coffeetable-") ||
+    itemId.startsWith("divider-")
+  ) {
+    return 2;
+  }
+  const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
+  if (item && TWO_TILE_CATEGORIES.has(item.category)) return 2;
+  return 1;
+}
+
+/**
+ * All floor squares occupied by a furniture piece placed at anchor (x, y) with rotation (0..3).
+ * Rotation 0 (S) & 2 (N) extend along +x: (x, y) and (x + 1, y).
+ * Rotation 1 (W) & 3 (E) extend along +y: (x, y) and (x, y + 1).
+ */
+export function getFurnitureFootprintTiles(
+  itemId: string,
+  x: number,
+  y: number,
+  rotation: number
+): { x: number; y: number }[] {
+  if (getFurnitureFootprintSize(itemId) === 1) {
+    return [{ x, y }];
+  }
+  const rot = ((Math.round(rotation) % 4) + 4) % 4;
+  if (rot === 1 || rot === 3) {
+    return [{ x, y }, { x, y: y + 1 }];
+  }
+  return [{ x, y }, { x: x + 1, y }];
+}
+
+/** Offset from anchor (x, y) to the geometric midpoint of the piece's 1x1 or 2x1 footprint. */
+export function getFurnitureCenterOffset(itemId: string, rotation: number): { dx: number; dy: number } {
+  if (getFurnitureFootprintSize(itemId) === 1) return { dx: 0, dy: 0 };
+  const rot = ((Math.round(rotation) % 4) + 4) % 4;
+  return rot === 1 || rot === 3 ? { dx: 0, dy: 0.5 } : { dx: 0.5, dy: 0 };
+}
+
 export function createStarterRoomFurniture(): PlacedFurniture[] {
   return [
     { instanceId: 'starter-desk-pc', itemId: 'studio-desk-pc', x: 2, y: 1, rotation: 0 },

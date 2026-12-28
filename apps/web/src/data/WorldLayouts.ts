@@ -5,7 +5,8 @@ import {
   RoomShapeId,
   VenueId,
   VENUES,
-  resolveVenueId
+  resolveVenueId,
+  getFurnitureFootprintTiles
 } from "@studiofeed/shared";
 import { tileKey } from "../engine/Pathfinding";
 
@@ -1421,7 +1422,9 @@ export function buildPrivateRoomLayout(
   const blocked = new Set<string>();
   for (const furn of placedFurniture) {
     if (!floorDecalIds.has(furn.itemId)) {
-      blocked.add(tileKey(furn.x, furn.y));
+      for (const ft of getFurnitureFootprintTiles(furn.itemId, furn.x, furn.y, furn.rotation)) {
+        blocked.add(tileKey(ft.x, ft.y));
+      }
     }
   }
 

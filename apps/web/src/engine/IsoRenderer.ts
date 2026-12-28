@@ -14,7 +14,9 @@ import {
   RoomShapeId,
   RoomStyle,
   VenueInfo,
-  VoteBadge
+  VoteBadge,
+  getFurnitureCenterOffset,
+  getFurnitureFootprintTiles
 } from "@studiofeed/shared";
 import { SceneLayout, VenueProp } from "../data/WorldLayouts";
 import { drawChibiCharacter } from "./ChibiCharacter";
@@ -4170,9 +4172,9 @@ function drawSpriteFurniture(
   const fam = entry.spriteKey.replace(/-(se|sw|ne|nw)$/, "");
   const anchorBelow = entry.anchorBelow;
   ctx.save();
-  ctx.fillStyle = "rgba(12, 10, 16, 0.22)";
+  ctx.fillStyle = "rgba(46, 28, 20, 0.24)";
   ctx.beginPath();
-  ctx.ellipse(cx, cy + 2, entry.shadowRx * 32, entry.shadowRz * 16, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy + 3, entry.shadowRx * 34, entry.shadowRz * 18, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
@@ -4196,17 +4198,22 @@ function drawFurniture(
 ) {
   const item = FURNITURE_BY_ID.get(f.itemId);
   if (!item) return;
-  const c = gridToWorld(f.x, f.y);
+  const cOff = getFurnitureCenterOffset(f.itemId, f.rotation);
+  const c = gridToWorld(f.x + cOff.dx, f.y + cOff.dy);
+  const fTiles = getFurnitureFootprintTiles(f.itemId, f.x, f.y, f.rotation);
 
   ctx.save();
   if (ghost) {
     ctx.globalAlpha = 1;
-    diamond(ctx, c.x, c.y, TILE_W - 4, TILE_H - 2);
-    ctx.fillStyle = ghost.valid ? "rgba(34,197,94,0.32)" : "rgba(239,68,68,0.36)";
-    ctx.fill();
-    ctx.strokeStyle = ghost.valid ? "#4ade80" : "#f87171";
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    for (const ft of fTiles) {
+      const tc = gridToWorld(ft.x, ft.y);
+      diamond(ctx, tc.x, tc.y, TILE_W - 4, TILE_H - 2);
+      ctx.fillStyle = ghost.valid ? "rgba(125,166,120,0.38)" : "rgba(224,122,95,0.40)";
+      ctx.fill();
+      ctx.strokeStyle = ghost.valid ? "#4ade80" : "#e07a5f";
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
   }
 
   const isMovingSource =
@@ -4234,10 +4241,13 @@ function drawFurniture(
   }
 
   if (opts.selectedFurnitureId && "instanceId" in f && (f as PlacedFurniture).instanceId === opts.selectedFurnitureId) {
-    diamond(ctx, c.x, c.y, TILE_W - 2, TILE_H - 1);
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
+    for (const ft of fTiles) {
+      const tc = gridToWorld(ft.x, ft.y);
+      diamond(ctx, tc.x, tc.y, TILE_W - 2, TILE_H - 1);
+      ctx.strokeStyle = "#eab308";
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -4258,8 +4268,8 @@ export function drawFurnitureThumbnail(canvas: HTMLCanvasElement, item: Furnitur
 
   // Soft studio pedestal backdrop
   const bg = ctx.createRadialGradient(w / 2, h * 0.55, 6, w / 2, h * 0.55, w * 0.55);
-  bg.addColorStop(0, "rgba(56,189,248,0.14)");
-  bg.addColorStop(1, "rgba(15,23,42,0.02)");
+  bg.addColorStop(0, "rgba(245,196,81,0.16)");
+  bg.addColorStop(1, "rgba(46,28,20,0.03)");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 

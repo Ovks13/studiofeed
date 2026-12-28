@@ -6,7 +6,9 @@ import {
   FurnitureItem,
   PlaqueMilestone,
   RoomStyle,
-  WallPatternId
+  WallPatternId,
+  getFurnitureCenterOffset,
+  getFurnitureFootprintTiles
 } from "@studiofeed/shared";
 import { RenderOptions } from "./IsoRenderer";
 import {
@@ -288,25 +290,19 @@ function setGroupOpacity(root: THREE.Object3D, opacity: number) {
 function makeGhostTile(): THREE.Group {
   const g = new THREE.Group();
   const hw = 0.46;
-  const shape = new THREE.Shape();
-  shape.moveTo(0, -hw);
-  shape.lineTo(hw, 0);
-  shape.lineTo(0, hw);
-  shape.lineTo(-hw, 0);
-  shape.closePath();
   const fill = new THREE.Mesh(
-    new THREE.ShapeGeometry(shape),
-    new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(hw * 2, hw * 2),
+    new THREE.MeshBasicMaterial({ color: 0x7da678, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })
   );
-  fill.rotation.x = Math.PI / 2;
+  fill.rotation.x = -Math.PI / 2;
   fill.name = "ghost-tile-fill";
   fill.renderOrder = 4;
   g.add(fill);
   const pts = [
-    new THREE.Vector3(0, 0, -hw),
-    new THREE.Vector3(hw, 0, 0),
-    new THREE.Vector3(0, 0, hw),
-    new THREE.Vector3(-hw, 0, 0)
+    new THREE.Vector3(-hw, 0, -hw),
+    new THREE.Vector3(hw, 0, -hw),
+    new THREE.Vector3(hw, 0, hw),
+    new THREE.Vector3(-hw, 0, hw)
   ];
   const line = new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints(pts),
@@ -350,6 +346,7 @@ export class ThreeSceneRenderer {
   private ghostMesh: THREE.Group | null = null;
   private ghostSig = "";
   private ghostTile: THREE.Group | null = null;
+  private ghostTile2: THREE.Group | null = null;
 
   private doorPanelMat: THREE.MeshStandardMaterial | THREE.MeshToonMaterial | null = null;
   private danceFloorMat: THREE.MeshStandardMaterial | THREE.MeshToonMaterial | null = null;
@@ -438,6 +435,10 @@ export class ThreeSceneRenderer {
     this.targetRing = makeRing(0.22, 0.34, 0x38bdf8, 0.85);
     this.selectRing = makeRing(0.42, 0.54, 0xf59e0b, 0.9);
     this.deskRing = makeRing(0.48, 0.60, 0xa855f7, 0.75);
+    this.proximityRing.renderOrder = 2;
+    this.targetRing.renderOrder = 2;
+    this.selectRing.renderOrder = 2;
+    this.deskRing.renderOrder = 2;
   }
 
   private getCachedTexture(kind: "floor" | "wall", pattern: string, color: string): THREE.CanvasTexture {
@@ -1221,18 +1222,18 @@ export class ThreeSceneRenderer {
       const item = FURN_BY_ID.get(f.itemId);
       const isRug = Boolean(item?.isFloorDecal);
       const tiles = furnitureSpriteWidthTiles(f.itemId);
-      // Long axis of multi-tile pieces runs perpendicular to the facing direction.
-      const facingEW = f.rotation % 2 === 1;
+      const centerOff = getFurnitureCenterOffset(f.itemId, f.rotation);
+      const cx = f.x + centerOff.dx;
+      const cy = f.y + centerOff.dy;
       const halfLong = Math.max(0, (tiles - 1) / 2);
-      const front = f.x + f.y + halfLong + (tiles > 1 ? 0.0 : 0);
-      void facingEW;
-      const depth = isRug ? -1000 + f.x + f.y : front;
+      const front = cx + cy + halfLong;
+      const depth = isRug ? -1000 + cx + cy : front;
       const mesh = entry.mesh;
       const sittable = Boolean(item?.isSittable);
       const cap = item?.seatCapacity ?? (item?.category === "couch" ? 2 : 1);
       items.push({
         order: depth,
-        seat: sittable ? { x: f.x, y: f.y, radius: cap > 1 ? 1.15 : 0.8 } : undefined,
+        seat: sittable ? { x: cx, y: cy, radius: cap > 1 ? 1.25 : 0.8 } : undefined,
         set: (o) => {
           mesh.traverse((obj) => {
             if (obj.userData?.isFurnitureSprite) obj.renderOrder = o;
@@ -1374,7 +1375,8 @@ export class ThreeSceneRenderer {
         const mesh =
           (isSpriteFurniture(f.itemId) ? buildSpriteFurniture(f.itemId, f.rotation, f.customColor) : null) ??
           buildFurnitureMesh(item, { customColor: f.customColor, rotation: f.rotation });
-        mesh.position.set(f.x, dimmed ? 0.18 : 0, f.y);
+        const cOff = getFurnitureCenterOffset(f.itemId, f.rotation);
+        mesh.position.set(f.x + cOff.dx, dimmed ? 0.18 : 0, f.y + cOff.dy);
         mesh.traverse((o) => {
           o.userData.furnitureId = f.instanceId;
         });
@@ -1528,7 +1530,10 @@ export class ThreeSceneRenderer {
     let selPos: { x: number; y: number } | null = null;
     if (opts.selectedFurnitureId) {
       const f = opts.furniture.find((ff) => ff.instanceId === opts.selectedFurnitureId);
-      if (f) selPos = { x: f.x, y: f.y };
+      if (f) {
+        const cOff = getFurnitureCenterOffset(f.itemId, f.rotation);
+        selPos = { x: f.x + cOff.dx, y: f.y + cOff.dy };
+      }
     } else if (opts.selectedVenuePropId) {
       const vp = opts.layout.props.find((pp) => pp.id === opts.selectedVenuePropId);
       if (vp) selPos = { x: vp.x, y: vp.y };
@@ -1578,23 +1583,38 @@ export class ThreeSceneRenderer {
         }
         this.ghostSig = sig;
       }
+      const gOff = getFurnitureCenterOffset(g.itemId, g.rotation);
+      const gTiles = getFurnitureFootprintTiles(g.itemId, g.x, g.y, g.rotation);
       if (this.ghostMesh) {
         this.ghostMesh.visible = true;
-        this.ghostMesh.position.set(g.x, 0.02, g.y);
+        this.ghostMesh.position.set(g.x + gOff.dx, 0.02, g.y + gOff.dy);
       }
       if (!this.ghostTile) {
         this.ghostTile = makeGhostTile();
         this.fxGroup.add(this.ghostTile);
       }
-      this.ghostTile.visible = true;
-      this.ghostTile.position.set(g.x, 0.035, g.y);
-      const fill = this.ghostTile.getObjectByName("ghost-tile-fill") as THREE.Mesh | undefined;
-      const line = this.ghostTile.getObjectByName("ghost-tile-line") as THREE.Line | undefined;
-      if (fill) (fill.material as THREE.MeshBasicMaterial).color.set(g.valid ? 0x22c55e : 0xef4444);
-      if (line) (line.material as THREE.LineBasicMaterial).color.set(g.valid ? 0x4ade80 : 0xf87171);
+      if (!this.ghostTile2) {
+        this.ghostTile2 = makeGhostTile();
+        this.fxGroup.add(this.ghostTile2);
+      }
+      const paintGhostSq = (sq: THREE.Group, tile: { x: number; y: number } | undefined) => {
+        if (!tile) {
+          sq.visible = false;
+          return;
+        }
+        sq.visible = true;
+        sq.position.set(tile.x, 0.035, tile.y);
+        const fill = sq.getObjectByName("ghost-tile-fill") as THREE.Mesh | undefined;
+        const line = sq.getObjectByName("ghost-tile-line") as THREE.Line | undefined;
+        if (fill) (fill.material as THREE.MeshBasicMaterial).color.set(g.valid ? 0x7da678 : 0xe07a5f);
+        if (line) (line.material as THREE.LineBasicMaterial).color.set(g.valid ? 0x4ade80 : 0xef4444);
+      };
+      paintGhostSq(this.ghostTile, gTiles[0]);
+      paintGhostSq(this.ghostTile2, gTiles[1]);
     } else {
       if (this.ghostMesh) this.ghostMesh.visible = false;
       if (this.ghostTile) this.ghostTile.visible = false;
+      if (this.ghostTile2) this.ghostTile2.visible = false;
     }
   }
 
@@ -1637,6 +1657,9 @@ export class ThreeSceneRenderer {
       style.floorPattern + "|" + style.wallColor + "|" + style.wallPattern + "|" + plaqueIds;
     if (nextSig !== this.roomSig) {
       this.rebuildRoom(opts);
+      this.roomGroup.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh || (o as THREE.Line).isLine) o.renderOrder = -10;
+      });
       this.roomSig = nextSig;
     }
 

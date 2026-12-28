@@ -56,26 +56,26 @@ interface FamilySpec {
 
 // Tuned against the in-game Aura (standing sprite screen height 2.65 world units).
 const FAMILIES: Record<Family, FamilySpec> = {
-  chair: { heightWorld: 1.42, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.34, tint: "chair", anchorBelow: 0.22 },
-  couch: { heightWorld: 1.5, widthScale: 1.55, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "couch", anchorBelow: 0.62 },
-  "pc-desk": { heightWorld: 1.95, widthScale: 1, widthTiles: 2, yOffset: 0.0, shadowRx: 0.95, shadowRz: 0.55, tint: "none", anchorBelow: 0.34 },
-  speaker: { heightWorld: 1.75, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.42, shadowRz: 0.32, tint: "wood", anchorBelow: 0.2 },
-  "chair-retro": { heightWorld: 1.3, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.36, tint: "auto", anchorBelow: 0.22 },
-  "chair-modern": { heightWorld: 1.38, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.44, shadowRz: 0.34, tint: "auto", anchorBelow: 0.22 },
-  "couch-retro": { heightWorld: 1.5, widthScale: 1.25, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "auto", anchorBelow: 0.55 },
-  "couch-retro-velvet": { heightWorld: 1.5, widthScale: 1.25, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "auto", anchorBelow: 0.55 },
-  "couch-booth": { heightWorld: 1.45, widthScale: 1.25, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "auto", anchorBelow: 0.55 },
-  "couch-modern": { heightWorld: 1.35, widthScale: 1.25, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "auto", anchorBelow: 0.55 },
-  "sofa-modern": { heightWorld: 1.3, widthScale: 1.2, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.7, tint: "auto", anchorBelow: 0.55 },
-  stool: { heightWorld: 1.15, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.36, shadowRz: 0.28, tint: "auto", anchorBelow: 0.16 },
-  sidetable: { heightWorld: 0.95, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.38, shadowRz: 0.28, tint: "auto", anchorBelow: 0.16 },
-  coffeetable: { heightWorld: 0.72, widthScale: 1, widthTiles: 2, yOffset: 0.0, shadowRx: 0.8, shadowRz: 0.45, tint: "auto", anchorBelow: 0.3 },
-  fridge: { heightWorld: 2.3, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.5, shadowRz: 0.38, tint: "auto", anchorBelow: 0.24 },
-  minifridge: { heightWorld: 1.3, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.42, shadowRz: 0.32, tint: "auto", anchorBelow: 0.2 },
-  "speaker-retro": { heightWorld: 1.7, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.44, shadowRz: 0.34, tint: "auto", anchorBelow: 0.2 },
-  "speaker-modern": { heightWorld: 1.8, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.42, shadowRz: 0.32, tint: "auto", anchorBelow: 0.2 },
-  "divider-half": { heightWorld: 1.25, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.5, shadowRz: 0.18, tint: "auto", anchorBelow: 0.12 },
-  "divider-full": { heightWorld: 2.05, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.5, shadowRz: 0.18, tint: "auto", anchorBelow: 0.12 }
+  chair: { heightWorld: 1.38, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.47, shadowRz: 0.47, tint: "chair", anchorBelow: 0.28 },
+  couch: { heightWorld: 1.38, widthScale: 1.08, widthTiles: 2, yOffset: 0.0, shadowRx: 0.96, shadowRz: 0.47, tint: "couch", anchorBelow: 0.46 },
+  "pc-desk": { heightWorld: 1.82, widthScale: 1.0, widthTiles: 2, yOffset: 0.0, shadowRx: 0.96, shadowRz: 0.48, tint: "wood", anchorBelow: 0.42 },
+  speaker: { heightWorld: 1.65, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.46, tint: "wood", anchorBelow: 0.26 },
+  "chair-retro": { heightWorld: 1.28, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.47, shadowRz: 0.47, tint: "auto", anchorBelow: 0.28 },
+  "chair-modern": { heightWorld: 1.34, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.46, tint: "auto", anchorBelow: 0.28 },
+  "couch-retro": { heightWorld: 1.36, widthScale: 1.05, widthTiles: 2, yOffset: 0.0, shadowRx: 0.96, shadowRz: 0.47, tint: "auto", anchorBelow: 0.46 },
+  "couch-retro-velvet": { heightWorld: 1.36, widthScale: 1.05, widthTiles: 2, yOffset: 0.0, shadowRx: 0.96, shadowRz: 0.47, tint: "auto", anchorBelow: 0.46 },
+  "couch-booth": { heightWorld: 1.34, widthScale: 1.05, widthTiles: 2, yOffset: 0.0, shadowRx: 0.96, shadowRz: 0.47, tint: "auto", anchorBelow: 0.46 },
+  "couch-modern": { heightWorld: 1.28, widthScale: 1.05, widthTiles: 2, yOffset: 0.0, shadowRx: 0.96, shadowRz: 0.47, tint: "auto", anchorBelow: 0.46 },
+  "sofa-modern": { heightWorld: 1.24, widthScale: 1.05, widthTiles: 2, yOffset: 0.0, shadowRx: 0.96, shadowRz: 0.48, tint: "auto", anchorBelow: 0.46 },
+  stool: { heightWorld: 1.12, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.42, shadowRz: 0.42, tint: "auto", anchorBelow: 0.24 },
+  sidetable: { heightWorld: 0.92, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.44, shadowRz: 0.44, tint: "auto", anchorBelow: 0.24 },
+  coffeetable: { heightWorld: 0.72, widthScale: 1.0, widthTiles: 2, yOffset: 0.0, shadowRx: 0.94, shadowRz: 0.46, tint: "auto", anchorBelow: 0.38 },
+  fridge: { heightWorld: 2.18, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.48, shadowRz: 0.48, tint: "auto", anchorBelow: 0.28 },
+  minifridge: { heightWorld: 1.24, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.45, shadowRz: 0.45, tint: "auto", anchorBelow: 0.26 },
+  "speaker-retro": { heightWorld: 1.62, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.46, tint: "auto", anchorBelow: 0.26 },
+  "speaker-modern": { heightWorld: 1.7, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.46, tint: "auto", anchorBelow: 0.26 },
+  "divider-half": { heightWorld: 1.22, widthScale: 1.02, widthTiles: 2, yOffset: 0.0, shadowRx: 0.94, shadowRz: 0.34, tint: "auto", anchorBelow: 0.38 },
+  "divider-full": { heightWorld: 1.98, widthScale: 1.02, widthTiles: 2, yOffset: 0.0, shadowRx: 0.94, shadowRz: 0.34, tint: "auto", anchorBelow: 0.38 }
 };
 
 /**
@@ -303,8 +303,8 @@ export function getFurnitureSprite(itemId: string, rotation: number): FurnitureS
     yOffset: spec.yOffset,
     flipX: false,
     backView: rd.back,
-    shadowRx: spec.shadowRx * cozyScale,
-    shadowRz: spec.shadowRz * cozyScale,
+    shadowRx: spec.shadowRx,
+    shadowRz: spec.shadowRz,
     anchorBelow: spec.anchorBelow
   };
 }
@@ -326,7 +326,7 @@ export function spriteUrl(spriteKey: string): string {
 }
 
 interface LoadedSprite {
-  img: HTMLImageElement;
+  img: HTMLCanvasElement | HTMLImageElement;
   texture: THREE.Texture;
   width: number;
   height: number;
@@ -359,6 +359,49 @@ function configureTexture(tex: THREE.Texture) {
   tex.needsUpdate = true;
 }
 
+/**
+ * Ensure 100% solid opaque fills (alpha = 255) inside every furniture sprite
+ * silhouette so background wall/floor lines NEVER bleed through foreground furniture.
+ * Only the 1px outer anti-aliased edge keeps smooth alpha; interior pixels >= 180 snap to 255.
+ */
+function solidifySpriteAlpha(src: HTMLImageElement): HTMLCanvasElement | HTMLImageElement {
+  if (typeof document === "undefined" || !src.naturalWidth || !src.naturalHeight) return src;
+  const c = document.createElement("canvas");
+  c.width = src.naturalWidth;
+  c.height = src.naturalHeight;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return src;
+  ctx.drawImage(src, 0, 0);
+  const data = ctx.getImageData(0, 0, c.width, c.height);
+  const px = data.data;
+  const w = c.width;
+  const h = c.height;
+  const alphaAt = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return 0;
+    return px[(y * w + x) * 4 + 3];
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4 + 3;
+      const a = px[i];
+      if (a < 24) {
+        px[i] = 0;
+        continue;
+      }
+      const edge =
+        alphaAt(x - 1, y) < 24 ||
+        alphaAt(x + 1, y) < 24 ||
+        alphaAt(x, y - 1) < 24 ||
+        alphaAt(x, y + 1) < 24;
+      // Interior body pixels are fully opaque so floor/wall lines never show through.
+      // Only the outer anti-aliased silhouette edge keeps its partial alpha.
+      if (!edge || a >= 180) px[i] = 255;
+    }
+  }
+  ctx.putImageData(data, 0, 0);
+  return c;
+}
+
 export function loadSprite(spriteKey: string): Promise<LoadedSprite | null> {
   const have = loaded.get(spriteKey);
   if (have) return Promise.resolve(have);
@@ -369,10 +412,11 @@ export function loadSprite(spriteKey: string): Promise<LoadedSprite | null> {
     const img = new Image();
     img.decoding = "async";
     img.onload = () => {
-      const texture = new THREE.Texture(img);
+      const solid = solidifySpriteAlpha(img);
+      const texture = new THREE.Texture(solid);
       configureTexture(texture);
       texture.userData.shared = true;
-      const entry = { img, texture, width: img.naturalWidth, height: img.naturalHeight };
+      const entry = { img: solid, texture, width: img.naturalWidth, height: img.naturalHeight };
       loaded.set(spriteKey, entry);
       pending.delete(spriteKey);
       version++;
@@ -439,9 +483,15 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
 }
 
 /**
- * Recolour upholstery / accent pixels toward `customColor` while keeping the
- * dark ink outlines, highlights and wood / screen details intact.
- * Returns an offscreen canvas (cached by spriteKey + colour).
+ * Ink-preserving 2-tone cel furniture tinting.
+ *
+ * Separates dark espresso-ink outline pixels (#2e1c14 / low luminance) from
+ * painted body pixels so custom-colored furniture (even very light cream, pink,
+ * or pastel tints) always keeps razor-sharp #2e1c14 ink outlines untouched,
+ * with smooth anti-aliasing at the ink edge and crisp 2-tone cel shading
+ * (base + shadow + subtle highlight) matching the cozy illustrated aesthetic.
+ *
+ * Cached by spriteKey + hexColor (covers itemId + rotation + hexColor).
  */
 export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): HTMLCanvasElement | HTMLImageElement | null {
   const src = loaded.get(spriteKey);
@@ -468,74 +518,130 @@ export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): 
   const px = data.data;
   const [th, ts, tl] = rgbToHsl(target[0], target[1], target[2]);
 
-  // Reference lightness of the source upholstery so the tint keeps its shading range.
-  let refL = rule === "couch" ? 0.42 : rule === "chair" ? 0.45 : 0.36;
+  // Derive 2-tone cel palette from target custom color:
+  // - Base tone: player's chosen color
+  // - Shadow tone: richer, slightly deeper cel shadow (never muddy)
+  // - Highlight tone: soft warm cel lift
+  const baseL = Math.max(0.16, Math.min(0.92, tl));
+  const shadowL = Math.max(0.11, baseL * 0.77 - 0.02);
+  const hiL = Math.min(0.96, baseL + (1 - baseL) * 0.24);
+  const baseS = ts;
+  const shadowS = ts < 0.06 ? ts : Math.min(1, ts * 1.08 + 0.03);
+  const hiS = ts < 0.06 ? ts : Math.max(0, ts * 0.88);
+  // Subtle warm-shift on shadow hue for cozy illustrated depth
+  const shadowH = (th + (th > 40 && th < 220 ? 6 : -4) + 360) % 360;
+  const [baseR, baseG, baseB] = hslToRgb(th, baseS, baseL);
+  const [shadR, shadG, shadB] = hslToRgb(shadowH, shadowS, shadowL);
+  const [hiR, hiG, hiB] = hslToRgb(th, hiS, hiL);
 
-  // "auto": new illustrated pieces come in many hues (amber velvet, navy, slate,
-  // mint, red vinyl...). Tint the dominant saturated material: find the hue with the
-  // most saturated pixel weight, then recolour pixels close to that hue. Neutrals
-  // (chrome, white shells, glass, black) and dark ink outlines stay untouched.
+  // Reference lightness of the source material so shadow/base/highlight cel bands
+  // align cleanly with the hand-illustrated sprite's existing shading.
+  let refL = rule === "couch" ? 0.48 : rule === "chair" ? 0.50 : 0.42;
+
   let autoHue = 0;
+  let autoNeutralBody = false;
   if (rule === "auto") {
     const bins = new Float64Array(36);
     const lightSum = new Float64Array(36);
+    let neutralCount = 0;
+    let neutralLSum = 0;
     for (let i = 0; i < px.length; i += 4) {
       if (px[i + 3] < 200) continue;
       const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      if (lum < 0.26 || lum > 0.92) continue;
       const [h, s, l] = rgbToHsl(r, g, b);
-      if (s < 0.22 || l < 0.14 || l > 0.9 || Math.max(r, g, b) < 0.2) continue;
+      if (s < 0.16) {
+        neutralCount++;
+        neutralLSum += l;
+        continue;
+      }
       const bin = Math.min(35, Math.floor(h / 10));
       bins[bin] += s;
       lightSum[bin] += l * s;
     }
-    // smooth bins circularly
     let best = -1, bestV = 0;
     const sm = new Float64Array(36);
     for (let k = 0; k < 36; k++) sm[k] = bins[(k + 35) % 36] * 0.5 + bins[k] + bins[(k + 1) % 36] * 0.5;
     for (let k = 0; k < 36; k++) if (sm[k] > bestV) { bestV = sm[k]; best = k; }
-    if (best < 0) return src.img;
-    autoHue = best * 10 + 5;
-    let ls = 0, ws = 0;
-    for (let d = -1; d <= 1; d++) { const k = (best + d + 36) % 36; ls += lightSum[k]; ws += bins[k]; }
-    refL = ws > 0 ? ls / ws : 0.45;
+    if (best < 0 || bestV < 60) {
+      // Neutral-bodied modern furniture (grey/slate/white sofas, fridges, tables)
+      if (neutralCount < 60) return src.img;
+      autoNeutralBody = true;
+      refL = neutralLSum / neutralCount;
+    } else {
+      autoHue = best * 10 + 5;
+      let ls = 0, ws = 0;
+      for (let d = -1; d <= 1; d++) { const k = (best + d + 36) % 36; ls += lightSum[k]; ws += bins[k]; }
+      refL = ws > 0 ? ls / ws : 0.48;
+    }
   }
 
   for (let i = 0; i < px.length; i += 4) {
-    const a = px[i + 3];
-    if (a === 0) continue;
+    let a = px[i + 3];
+    if (a < 24) { px[i + 3] = 0; continue; }
+    if (a >= 180) { px[i + 3] = 255; a = 255; }
     const r = px[i] / 255;
     const g = px[i + 1] / 255;
     const b = px[i + 2] / 255;
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+    // 1) Strictly protect dark espresso-ink outlines (#2e1c14, lum ~0.12) & dark screens/drivers.
+    // Smooth anti-aliased edge ramp from lum 0.20 (100% preserved ink) to 0.30 (100% tintable fill).
+    if (lum <= 0.20) continue;
+    const inkDist = Math.hypot(r - 0.18, g - 0.11, b - 0.078);
+    if (inkDist < 0.12) continue;
+    const inkMask = smooth(lum, 0.20, 0.30) * smooth(inkDist, 0.12, 0.22);
+    if (inkMask <= 0) continue;
+
     const mx = Math.max(r, g, b);
-    const orange = r - b; // warm upholstery separates from darker wood by red-blue gap & brightness
     const [h, s, l] = rgbToHsl(r, g, b);
-    const warm = h >= 8 && h <= 48 && s > 0.3;
+
+    // 2) Preserve crisp near-white/cream specular glints & paper highlights.
+    const specKeep = lum > 0.90 && s < 0.14 ? 1 - smooth(lum, 0.90, 0.96) : 1;
+    if (specKeep <= 0) continue;
+
+    const orange = r - b;
+    const warm = h >= 6 && h <= 52 && s > 0.24;
     if (rule !== "auto" && !warm) continue;
-    // Dark ink outlines (#2d1f1a and darker) stay untouched.
-    if (mx < 0.2 || l < 0.1) continue;
 
     let w = 0;
     if (rule === "chair") {
-      // Orange leather cushions: bright & strongly orange. Walnut shell stays wood.
-      w = smooth(orange, 0.5, 0.6) * smooth(mx, 0.56, 0.64);
+      w = smooth(orange, 0.36, 0.50) * smooth(mx, 0.48, 0.58);
     } else if (rule === "couch") {
-      // Tan leather upholstery, wooden legs/base stay wood.
-      w = smooth(orange, 0.36, 0.46) * smooth(mx, 0.46, 0.54);
+      w = smooth(orange, 0.30, 0.44) * smooth(mx, 0.42, 0.52);
     } else if (rule === "wood") {
-      // Wooden speaker cabinet: tint the wood itself, keep black drivers/grille.
-      w = smooth(mx, 0.2, 0.28);
+      w = smooth(lum, 0.24, 0.34);
     } else if (rule === "auto") {
-      if (s < 0.2 || l > 0.92) continue;
-      let dh = Math.abs(h - autoHue);
-      if (dh > 180) dh = 360 - dh;
-      w = 1 - smooth(dh, 22, 38);
-      w *= smooth(s, 0.2, 0.3);
+      if (autoNeutralBody) {
+        w = (1 - smooth(s, 0.18, 0.30)) * smooth(lum, 0.24, 0.34);
+      } else {
+        if (s < 0.16) continue;
+        let dh = Math.abs(h - autoHue);
+        if (dh > 180) dh = 360 - dh;
+        w = (1 - smooth(dh, 24, 42)) * smooth(s, 0.16, 0.28);
+      }
     }
+    w *= inkMask * specKeep;
     if (w <= 0) continue;
 
-    const nl = Math.max(0.04, Math.min(0.96, tl + (l - refL) * 0.9));
-    const ns = ts < 0.08 ? ts : Math.min(1, ts * 0.55 + s * 0.45);
-    const [nr, ng, nb] = hslToRgb(th, ns, nl);
+    // 3) Crisp 2-tone cel shading (shadow -> base -> subtle highlight) driven by source luminance
+    const dl = l - refL;
+    let nr: number, ng: number, nb: number;
+    if (dl < 0.04) {
+      // Stepped cel transition between shadow tone and base tone
+      const t = smooth(dl, -0.10, 0.01);
+      nr = shadR + (baseR - shadR) * t;
+      ng = shadG + (baseG - shadG) * t;
+      nb = shadB + (baseB - shadB) * t;
+    } else {
+      // Subtle cel highlight on bright top planes
+      const t = smooth(dl, 0.06, 0.18);
+      nr = baseR + (hiR - baseR) * t;
+      ng = baseG + (hiG - baseG) * t;
+      nb = baseB + (hiB - baseB) * t;
+    }
+
     px[i] = Math.round((r + (nr - r) * w) * 255);
     px[i + 1] = Math.round((g + (ng - g) * w) * 255);
     px[i + 2] = Math.round((b + (nb - b) * w) * 255);
@@ -594,10 +700,12 @@ function getShadowTexture(): THREE.CanvasTexture {
   c.height = 128;
   const ctx = c.getContext("2d");
   if (ctx) {
-    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-    g.addColorStop(0, "rgba(12, 10, 16, 0.42)");
-    g.addColorStop(0.55, "rgba(12, 10, 16, 0.22)");
-    g.addColorStop(1, "rgba(12, 10, 16, 0)");
+    // Soft warm espresso-brown (#2e1c14) contact shadow matching the cozy illustrated palette
+    const g = ctx.createRadialGradient(64, 64, 14, 64, 64, 60);
+    g.addColorStop(0, "rgba(46, 28, 20, 0.42)");
+    g.addColorStop(0.55, "rgba(46, 28, 20, 0.30)");
+    g.addColorStop(0.82, "rgba(46, 28, 20, 0.12)");
+    g.addColorStop(1, "rgba(46, 28, 20, 0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
   }
@@ -647,9 +755,13 @@ export function buildSpriteFurniture(
     toneMapped: false,
     fog: false
   });
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(entry.shadowRx * 2, entry.shadowRz * 2), shadowMat);
+  const rotNorm = ((Math.round(rotation) % 4) + 4) % 4;
+  const shadowAlongZ = entry.widthTiles === 2 && (rotNorm === 1 || rotNorm === 3);
+  const swX = shadowAlongZ ? entry.shadowRz * 2 : entry.shadowRx * 2;
+  const swZ = shadowAlongZ ? entry.shadowRx * 2 : entry.shadowRz * 2;
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(swX, swZ), shadowMat);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.012;
+  shadow.position.y = 0.015;
   shadow.renderOrder = 1;
   shadow.userData.isContactShadow = true;
   g.add(shadow);
@@ -660,7 +772,8 @@ export function buildSpriteFurniture(
     map: tex,
     transparent: true,
     premultipliedAlpha: true,
-    alphaTest: 0.35,
+    alphaTest: 0.45,
+    opacity: 1,
     side: THREE.DoubleSide,
     toneMapped: false,
     fog: false,
