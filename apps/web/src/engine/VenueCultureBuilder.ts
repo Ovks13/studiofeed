@@ -17,6 +17,20 @@ export interface VenueCultureSpec {
 }
 
 export const VENUE_CULTURE: Record<VenueId, VenueCultureSpec> = {
+  "the-hub": {
+    id: "the-hub",
+    bgHex: "#7dd3fc",
+    wallHex: "#f1ece1",
+    floorHex: "#f1ece1",
+    danceHex: "#dbeafe",
+    stageAccent: "#0ea5e9",
+    secondaryAccent: "#f59e0b",
+    hemiSky: 0xe0f2fe,
+    hemiGround: 0xfef3c7,
+    hemiIntensity: 1.72,
+    billboards: ["STUDIOFEED INTERNATIONAL", "DEPARTURES · GATES A–D", "THE HUB · TERMINAL"],
+    screenSubtitle: "THE HUB • INTERNATIONAL TERMINAL"
+  },
   "bangkok-nightlife": {
     id: "bangkok-nightlife",
     bgHex: "#120b1c",
@@ -211,7 +225,34 @@ export function makeVenueFloorTexture(venueId: VenueId): THREE.CanvasTexture {
   ctx.fillStyle = spec.floorHex;
   ctx.fillRect(0, 0, 256, 256);
 
-  if (venueId === "rio-carnival") {
+  if (venueId === "the-hub") {
+    // Polished warm light-terrazzo airport concourse tile floor with subtle mineral flecks & crisp slate grout
+    ctx.fillStyle = "#efeae0";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let ty = 0; ty < 256; ty += 64) {
+      for (let tx = 0; tx < 256; tx += 64) {
+        ctx.fillStyle = ((tx + ty) / 64) % 2 === 0 ? "#f3efe6" : "#e9e3d7";
+        ctx.fillRect(tx + 2, ty + 2, 60, 60);
+      }
+    }
+    // Subtle terrazzo aggregate flecks
+    const flecks = ["#cbd5e1", "#d6cbb8", "#94a3b8", "#e2d4be", "#bae6fd"];
+    let seed = 4219;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    for (let i = 0; i < 110; i++) {
+      ctx.fillStyle = flecks[i % flecks.length];
+      ctx.globalAlpha = 0.48;
+      ctx.fillRect(Math.floor(rnd() * 252), Math.floor(rnd() * 252), 2 + (i % 3), 2 + ((i + 1) % 2));
+    }
+    ctx.globalAlpha = 1;
+    // Crisp architectural tile joints
+    ctx.strokeStyle = "rgba(100,116,139,0.28)";
+    ctx.lineWidth = 2;
+    for (let i = 0; i <= 256; i += 64) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+    }
+  } else if (venueId === "rio-carnival") {
     // Iconic Copacabana black-and-white wavy mosaic promenade!
     ctx.fillStyle = "#f8fafc";
     ctx.fillRect(0, 0, 256, 256);
@@ -590,12 +631,13 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
   const accent = spec.stageAccent;
   const secondary = spec.secondaryAccent;
 
-  // ==================== 1. PROMINENT LOCAL-LANGUAGE BILLBOARDS (ALL 10 CITIES!) ====================
-  // Left & Right prominent billboards framing the stage/dancefloor so you see local language IMMEDIATELY!
-  addBillboardStand(g, 14.5, 2.7, 3.8, 0.25, spec.billboards[0], accent, secondary, false);
-  addBillboardStand(g, 35.8, 2.6, 5.2, -0.35, spec.billboards[1], secondary, accent, false);
-  // Vertical glowing neon street signpost near the dancefloor flank
-  addBillboardStand(g, 16.2, 2.4, 13.5, 0.55, spec.billboards[2], accent, secondary, true);
+  // ==================== 1. PROMINENT LOCAL-LANGUAGE BILLBOARDS ====================
+  // The Hub uses bespoke airport DEPARTURES boards & gate signage in VenueArchetypeBuilder.
+  if (venueId !== "the-hub") {
+    addBillboardStand(g, 14.5, 2.7, 3.8, 0.25, spec.billboards[0], accent, secondary, false);
+    addBillboardStand(g, 35.8, 2.6, 5.2, -0.35, spec.billboards[1], secondary, accent, false);
+    addBillboardStand(g, 16.2, 2.4, 13.5, 0.55, spec.billboards[2], accent, secondary, true);
+  }
 
   // ==================== 2. BESPOKE LOCAL CULTURAL 3D LANDMARKS PER CITY ====================
   if (venueId === "bangkok-nightlife") {
@@ -1280,6 +1322,7 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
 
   // Keep every venue's unique stage, right-side queue, back-left exit stairs, and main dancefloor 100% clear of legacy culture props
   const STAGE_CLEAR_ZONES: Record<VenueId, { x0: number; x1: number; z0: number; z1: number }> = {
+    "the-hub":                { x0: 12, x1: 28, z0: 9, z1: 16 },
     "nyc-boroughs":           { x0: 4,  x1: 22, z0: 0, z1: 16 },
     "tokyo-shibuya-sky":      { x0: 16, x1: 34, z0: 0, z1: 15 },
     "mexico-city-roma-plaza": { x0: 26, x1: 44, z0: 0, z1: 16 },
@@ -1328,6 +1371,7 @@ export function makeLocalFabricTexture(venueId: VenueId | null, variantIdx: numb
   if (existing) return existing;
 
   const palettes: Record<string, [string, string, string][]> = {
+    "the-hub": [["#0ea5e9", "#f8fafc", "#bae6fd"], ["#1e3a5f", "#f59e0b", "#dbeafe"], ["#0f766e", "#fef3c7", "#99f6e4"], ["#b45309", "#f8fafc", "#fde68a"], ["#334155", "#38bdf8", "#e2e8f0"]],
     "bangkok-nightlife": [["#0f766e", "#f59e0b", "#fef3c7"], ["#9d174d", "#fbbf24", "#fbcfe8"], ["#4338ca", "#f59e0b", "#e0e7ff"], ["#b45309", "#14b8a6", "#fef9c3"], ["#6d28d9", "#f472b6", "#fde68a"]],
     "berlin-underground": [["#334155", "#22d3ee", "#94a3b8"], ["#3f3f46", "#f59e0b", "#d4d4d8"], ["#1e293b", "#38bdf8", "#64748b"], ["#44403c", "#fb7185", "#a8a29e"], ["#27272a", "#a78bfa", "#cbd5e1"]],
     "ibiza-superclub": [["#0284c7", "#fef3c7", "#38bdf8"], ["#ea580c", "#fff7ed", "#fdba74"], ["#0d9488", "#f8fafc", "#5eead4"], ["#e11d48", "#fef2f2", "#fda4af"], ["#2563eb", "#eff6ff", "#93c5fd"]],

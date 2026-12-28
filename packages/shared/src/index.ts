@@ -14,6 +14,7 @@ export type EmoteId = 'heart' | 'heartbreak' | 'laugh' | 'wave' | 'dance' | 'hop
 export type VoteBadge = 'up' | 'down';
 
 export type VenueId =
+  | 'the-hub'
   | 'bangkok-nightlife'
   | 'berlin-underground'
   | 'ibiza-superclub'
@@ -50,6 +51,24 @@ export interface VenueInfo {
 }
 
 export const VENUES: VenueInfo[] = [
+  {
+    id: 'the-hub',
+    name: 'The Hub',
+    city: 'StudioFeed International Terminal',
+    country: 'International',
+    tagline: 'Bright glass-walled international airport terminal with gate benches, 1–4 person café tables, live departures board, atrium stage & commercial airliners outside.',
+    vibe: 'lounge',
+    accentColor: '#0ea5e9',
+    secondaryColor: '#f59e0b',
+    skyTop: '#1d4ed8',
+    skyBottom: '#bae6fd',
+    floorPrimary: '#f1ece1',
+    floorSecondary: '#e5dfd2',
+    stageAccent: '#0ea5e9',
+    baseCrowd: 96,
+    signage: ['STUDIOFEED INTERNATIONAL TERMINAL', 'GATE A1 · BOARDING NOW'],
+    themeTags: ['Main Hub', 'Airport Terminal', 'Gate Benches & Cafés']
+  },
   {
     id: 'bangkok-nightlife',
     name: 'Bangkok Riverside Night Terrace',

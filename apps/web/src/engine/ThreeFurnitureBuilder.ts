@@ -1079,6 +1079,62 @@ export function buildVenuePropMesh(
         break;
       }
 
+      if (prop.seat === "bench") {
+        // Illustrated chibi airport terminal gate bench (beam-mounted ergonomic seats + chrome armrests!)
+        const isMulti = prop.multiSlot && prop.multiSlot !== "single";
+        const w = isMulti ? 1.02 : 0.92;
+        const beamMat = stdMat("#334155", 0.42, 0.55);
+        const cushionPalette = ["#1e3a5f", "#0f766e", "#334155", "#1d4ed8", "#3b5998"];
+        const seatMat = stdMat(cushionPalette[variantIdx % cushionPalette.length], 0.62, 0.08);
+
+        // Continuous horizontal steel under-beam
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.14), beamMat);
+        beam.position.set(0, 0.30, -0.02);
+        g.add(beam);
+
+        // Angled brushed-metal terminal legs on outer ends (or single)
+        if (!isMulti || prop.multiSlot === "left" || prop.multiSlot === "right") {
+          const lx = !isMulti ? 0 : prop.multiSlot === "left" ? -0.28 : 0.28;
+          const legCol = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.08), chromeMat);
+          legCol.position.set(lx, 0.14, -0.02);
+          g.add(legCol);
+          const foot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.04, 0.56), beamMat);
+          foot.position.set(lx, 0.02, 0.0);
+          g.add(foot);
+        }
+
+        // Ergonomic sculpted seat pan & padded cushion
+        const seatPan = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 0.54), seatMat);
+        seatPan.position.set(0, 0.38, 0.04);
+        g.add(seatPan);
+        const frontLip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.76, 10), seatMat);
+        frontLip.rotation.z = Math.PI / 2;
+        frontLip.position.set(0, 0.38, 0.30);
+        g.add(frontLip);
+
+        // Slightly reclined backrest shell
+        const backShell = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.40, 0.08), seatMat);
+        backShell.position.set(0, 0.62, -0.22);
+        backShell.rotation.x = -0.15;
+        g.add(backShell);
+        const backBracket = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.05), chromeMat);
+        backBracket.position.set(0, 0.46, -0.20);
+        backBracket.rotation.x = -0.18;
+        g.add(backBracket);
+
+        // Chrome loop armrest dividers between terminal seats
+        for (const ax of [-w / 2 + 0.04, w / 2 - 0.04]) {
+          if (isMulti && prop.multiSlot !== "left" && ax < 0) continue;
+          const armTop = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.04, 0.44), chromeMat);
+          armTop.position.set(ax, 0.56, 0.02);
+          g.add(armTop);
+          const armPost = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.20, 0.04), chromeMat);
+          armPost.position.set(ax, 0.46, -0.14);
+          g.add(armPost);
+        }
+        break;
+      }
+
       if (prop.seat === "chrome") {
         // Sleek Chrome-Legged Lounge & Café Chair with curved upholstered local-design cushions!
         for (const [lx, lz] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) {
@@ -1219,6 +1275,42 @@ export function buildVenuePropMesh(
     }
 
     case "table": {
+      if (prop.table === "cafe") {
+        // Cozy airport terminal café / lounge table (alternates round bistro & square oak tabletop with coffee cup!)
+        const isRound = variantIdx % 2 === 0;
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.05, 16), darkMat);
+        base.position.y = 0.025;
+        g.add(base);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.54, 12), chromeMat);
+        stem.position.y = 0.30;
+        g.add(stem);
+        const topMat = stdMat(isRound ? "#f5ead6" : "#d9a973", 0.48, 0.06);
+        const rimMat = stdMat("#5c3a21", 0.55, 0.08);
+        if (isRound) {
+          const top = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 20), topMat);
+          top.position.y = 0.59;
+          g.add(top);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.022, 8, 22), rimMat);
+          rim.rotation.x = Math.PI / 2;
+          rim.position.y = 0.59;
+          g.add(rim);
+        } else {
+          const top = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 0.84), topMat);
+          top.position.y = 0.59;
+          g.add(top);
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.03, 0.88), rimMat);
+          trim.position.y = 0.57;
+          g.add(trim);
+        }
+        // Cute chibi takeaway coffee cup & pastry saucer on the table
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.038, 0.11, 10), stdMat("#ffffff", 0.35));
+        cup.position.set(0.14, 0.675, 0.08);
+        g.add(cup);
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.044, 0.04, 10), stdMat("#0ea5e9", 0.5));
+        sleeve.position.set(0.14, 0.675, 0.08);
+        g.add(sleeve);
+        break;
+      }
       // Long Wood-Framed Inlaid Table with rectangular timber legs & colorful patterned/tiled inlaid top!
       for (const [lx, lz] of [[-0.42, -0.22], [0.42, -0.22], [-0.42, 0.22], [0.42, 0.22]]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.50, 0.06), warmWoodMat);

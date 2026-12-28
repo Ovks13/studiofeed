@@ -123,6 +123,7 @@ interface VenuePinMeta {
 }
 
 const VENUE_PINS: VenuePinMeta[] = [
+  { id: "the-hub", lon: -38.0, lat: 42.0, shortLabel: "The Hub", region: "International Terminal", labelDx: 12, labelDy: -6, anchor: "start" },
   { id: "bangkok-nightlife", lon: 100.50, lat: 13.75, shortLabel: "Bangkok", region: "Southeast Asia", labelDx: 12, labelDy: 4, anchor: "start" },
   { id: "berlin-underground", lon: 13.40, lat: 52.52, shortLabel: "Berlin", region: "Central Europe", labelDx: 12, labelDy: -10, anchor: "start" },
   { id: "ibiza-superclub", lon: 1.43, lat: 38.91, shortLabel: "Ibiza", region: "Balearic Islands", labelDx: -12, labelDy: 16, anchor: "end" },
@@ -329,7 +330,7 @@ export function GlobalWorldMap({
         {tab === "public" && (
           <>
             <div className="sfn-map">
-              <svg className="sfn-map-svg" viewBox="0 0 1000 480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="StudioFeed world map with 13 nightlife cities">
+              <svg className="sfn-map-svg" viewBox="0 0 1000 480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="StudioFeed world map with The Hub and 13 global cities">
                 <defs>
                   <radialGradient id="sfnOcean" cx="50%" cy="45%" r="70%">
                     <stop offset="0%" stopColor="#132744" />

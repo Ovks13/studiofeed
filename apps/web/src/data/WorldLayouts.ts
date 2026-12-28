@@ -14,13 +14,13 @@ export interface VenueProp {
   id: string;
   kind: "stage" | "speaker" | "lounge" | "palm" | "bar" | "desk-pc" | "lamp" | "plant" | "table" | "cabana";
   /** Lounge seat style for venue seating (defaults to "booth"). */
-  seat?: "chair" | "couch" | "booth" | "lounger" | "cabana" | "bistro" | "chrome" | "ottoman" | "pouf";
+  seat?: "chair" | "couch" | "booth" | "lounger" | "cabana" | "bistro" | "chrome" | "ottoman" | "pouf" | "bench";
   /** Multi-seat sofa/booth slot position so adjacent seats render as one continuous piece. */
   multiSlot?: "single" | "left" | "mid" | "right";
   /** Shared group id for multi-seat sofas/booths. */
   seatGroupId?: string;
   /** Table material theme. */
-  table?: "wood" | "glass" | "marble" | "teak";
+  table?: "wood" | "glass" | "marble" | "teak" | "cafe";
   /** Floor elevation level (0 = floor, 1 = stage deck). Speakers share the exact same level. */
   level?: number;
   x: number;
@@ -77,7 +77,7 @@ function addMultiSeat(
   groupId: string,
   tiles: [number, number][],
   facing: Direction8,
-  seat: "couch" | "booth" | "cabana"
+  seat: "couch" | "booth" | "cabana" | "bench"
 ) {
   tiles.forEach(([sx, sy], i) => {
     const multiSlot: VenueProp["multiSlot"] =
@@ -172,7 +172,8 @@ export function buildVenueLayout(
     venueId === "nyc-boroughs" ||
     venueId === "bangkok-nightlife" ||
     venueId === "iceland-aurora-lagoon" ||
-    venueId === "seoul-hongdae-night";
+    venueId === "seoul-hongdae-night" ||
+    venueId === "the-hub";
 
   // 50x50 expansive public venue grid
   const W = 50;
@@ -182,6 +183,7 @@ export function buildVenueLayout(
   // Every stage keeps 12x5 footprint, right-side queue -> back-right entry stairs, back-left exit stairs,
   // and twin speakers pointing "S" at level 0.
   const STAGE_SPECS: Record<VenueId, { x0: number; y0: number; spawnX: number; spawnY: number }> = {
+    "the-hub":                { x0: 14, y0: 10, spawnX: 14, spawnY: 16 },
     "nyc-boroughs":           { x0: 7,  y0: 1,  spawnX: 13, spawnY: 10 },
     "tokyo-shibuya-sky":      { x0: 19, y0: 0,  spawnX: 24, spawnY: 10 },
     "mexico-city-roma-plaza": { x0: 29, y0: 1,  spawnX: 34, spawnY: 11 },
@@ -211,6 +213,13 @@ export function buildVenueLayout(
 
       if (x >= STAGE_X0 && x <= STAGE_X1 && y >= STAGE_Y0 && y <= STAGE_Y1) {
         kind = "stage";
+      } else if (venueId === "the-hub") {
+        // The Hub International Airport Terminal: polished terrazzo concourse, subtle guideways,
+        // recessed atrium live-music court, and warm timber café & lounge islands
+        if (x >= 13 && x <= 26 && y >= 15 && y <= 20) kind = "dancefloor";
+        else if (x >= 4 && x <= 11 && y >= 7 && y <= 24) kind = "deck";
+        else if (x >= 30 && x <= 41 && y >= 7 && y <= 24) kind = "deck";
+        else if (y === 5 || y === 25 || x === 12 || x === 29) kind = "accent";
       } else if (venueId === "nyc-boroughs") {
         // NYC Rooftop: NW corner terrace stage, hardwood dancefloor below, central lounge deck island, east cocktail terrace
         if (x >= 7 && x <= 18 && y >= 7 && y <= 14) kind = "dancefloor";
@@ -388,7 +397,7 @@ export function buildVenueLayout(
     groupId: string,
     seatTiles: [number, number][],
     facing: Direction8,
-    seat: "couch" | "booth" | "cabana"
+    seat: "couch" | "booth" | "cabana" | "bench"
   ) => {
     for (const [sx, sy] of seatTiles) {
       if (!isClearFloor(sx, sy) || protectedStageZone(sx, sy) || blocked.has(tileKey(sx, sy))) return;
@@ -402,8 +411,87 @@ export function buildVenueLayout(
   blocked.add(tileKey(STAGE_X0 - 1, STAGE_Y0 + 3));
   blocked.add(tileKey(STAGE_X1 + 1, STAGE_Y0 + 3));
 
-  // ── 2. Bespoke Per-Venue Seating, Bars & Potted Greenery (13 Distinct Floorplans!) ──
-  if (venueId === "nyc-boroughs") {
+  // ── 2. Bespoke Per-Venue Seating, Bars & Potted Greenery (The Hub + 13 Global Cities!) ──
+  if (venueId === "the-hub") {
+    // ── Terminal Gate Bench Rows (multi-seat airport benches facing the glass windows & concourse) ──
+    // North gate waiting zone (facing north glass curtain-wall windows & parked airliners!)
+    addSafeMultiSeat("hub-bench-n1", [[6, 3], [7, 3], [8, 3], [9, 3]], "N", "bench");
+    addSafeMultiSeat("hub-bench-n2", [[13, 3], [14, 3], [15, 3], [16, 3]], "N", "bench");
+    addSafeMultiSeat("hub-bench-n3", [[22, 3], [23, 3], [24, 3], [25, 3]], "N", "bench");
+    addSafeMultiSeat("hub-bench-n4", [[29, 3], [30, 3], [31, 3], [32, 3]], "N", "bench");
+    // Second row of north concourse benches facing south toward atrium & departures
+    addSafeMultiSeat("hub-bench-n5", [[13, 7], [14, 7], [15, 7]], "S", "bench");
+    addSafeMultiSeat("hub-bench-n6", [[21, 7], [22, 7], [23, 7]], "S", "bench");
+    addSafeMultiSeat("hub-bench-n7", [[29, 7], [30, 7], [31, 7]], "S", "bench");
+
+    // West gate waiting zone (facing west glass curtain-wall windows & Gate B1 airliner!)
+    addSafeMultiSeat("hub-bench-w1", [[2, 7], [2, 8], [2, 9]], "W", "bench");
+    addSafeMultiSeat("hub-bench-w2", [[2, 15], [2, 16], [2, 17]], "W", "bench");
+    addSafeMultiSeat("hub-bench-w3", [[2, 21], [2, 22], [2, 23]], "W", "bench");
+
+    // South concourse atrium waiting benches (facing north toward the atrium stage!)
+    addSafeMultiSeat("hub-bench-s1", [[14, 23], [15, 23], [16, 23], [17, 23]], "N", "bench");
+    addSafeMultiSeat("hub-bench-s2", [[21, 23], [22, 23], [23, 23], [24, 23]], "N", "bench");
+
+    // ── Helper to build 1–4 person café & lounge tables surrounded by clickable chairs ──
+    const addCafeTableGroup = (
+      id: string,
+      tx: number,
+      ty: number,
+      seats: ("N" | "S" | "E" | "W")[],
+      seatStyle: "chrome" | "bistro" = "chrome"
+    ) => {
+      addProp({ id: id + "-tbl", kind: "table", x: tx, y: ty, table: "cafe" });
+      for (const side of seats) {
+        const dx = side === "E" ? 1 : side === "W" ? -1 : 0;
+        const dy = side === "S" ? 1 : side === "N" ? -1 : 0;
+        const face: Direction8 = side === "N" ? "S" : side === "S" ? "N" : side === "E" ? "W" : "E";
+        addProp({
+          id: id + "-ch-" + side,
+          kind: "lounge",
+          x: tx + dx,
+          y: ty + dy,
+          sittable: true,
+          facing: face,
+          seat: seatStyle,
+          seatGroupId: id
+        });
+      }
+    };
+
+    // West Concourse Café & Lounge Island (1, 2, 3, and 4-person tables!)
+    addCafeTableGroup("hub-w-t1", 7, 9, ["N", "S", "E", "W"], "bistro");   // 4-person table
+    addCafeTableGroup("hub-w-t2", 7, 14, ["N", "S", "E", "W"], "chrome");  // 4-person table
+    addCafeTableGroup("hub-w-t3", 7, 19, ["N", "E", "W"], "bistro");       // 3-person table
+    addCafeTableGroup("hub-w-t4", 10, 11, ["N", "S"], "chrome");           // 2-person table
+    addCafeTableGroup("hub-w-t5", 10, 17, ["N", "S"], "bistro");           // 2-person table
+    addCafeTableGroup("hub-w-t6", 7, 23, ["N"], "chrome");                 // 1-person solo table
+
+    // East Terminal Food-Court & Espresso Lounge Island (1, 2, 3, and 4-person tables!)
+    addCafeTableGroup("hub-e-t1", 32, 11, ["N", "S", "E", "W"], "chrome"); // 4-person table
+    addCafeTableGroup("hub-e-t2", 32, 17, ["N", "S", "E", "W"], "bistro"); // 4-person table
+    addCafeTableGroup("hub-e-t3", 37, 11, ["N", "E", "W"], "bistro");      // 3-person table
+    addCafeTableGroup("hub-e-t4", 37, 17, ["E", "W"], "chrome");           // 2-person table
+    addCafeTableGroup("hub-e-t5", 32, 22, ["N", "S", "W"], "chrome");      // 3-person table
+    addCafeTableGroup("hub-e-t6", 37, 22, ["W"], "bistro");                // 1-person solo table
+
+    // South Atrium Café Pods (2 & 4-person tables)
+    addCafeTableGroup("hub-s-t1", 11, 26, ["N", "S", "E", "W"], "bistro"); // 4-person table
+    addCafeTableGroup("hub-s-t2", 28, 26, ["N", "S", "E", "W"], "chrome"); // 4-person table
+    addCafeTableGroup("hub-s-t3", 19, 27, ["E", "W"], "bistro");           // 2-person table
+
+    // Terminal Espresso / Coffee Kiosk Bar counter on the east concourse
+    addProp({ id: "bar-hub-espresso-1", kind: "bar", x: 39, y: 7 });
+    addProp({ id: "bar-hub-espresso-2", kind: "bar", x: 40, y: 7 });
+
+    // Potted chibi terminal palms & plants framing concourse walkways & seating zones
+    for (const [px, py] of [[4, 6], [11, 6], [28, 6], [35, 6], [4, 24], [28, 22], [41, 14]] as [number, number][]) {
+      addProp({ id: "hub-plant-" + px + "-" + py, kind: "plant", x: px, y: py });
+    }
+    for (const [px, py] of [[11, 21], [30, 6], [41, 22]] as [number, number][]) {
+      addProp({ id: "hub-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
+    }
+  } else if (venueId === "nyc-boroughs") {
     // NW terrace stage -> central lounge island + east cocktail bar + rooftop planters
     for (const [gx, gy, facing] of [
       [24, 11, "W"], [24, 16, "W"], [30, 11, "W"], [30, 16, "W"],
@@ -682,6 +770,20 @@ function buildVenueNpcs(
   }
 
   const SPECS: Record<VenueId, CityNpcSpec> = {
+    "the-hub": {
+      names: ["Maya", "Liam", "Sora", "Mateo"],
+      lines: [
+        ["Welcome to The Hub! Grab a gate bench or a 4-seat café table while watching the jets outside.", "Hop in the atrium stage queue anytime to spin a live track!"],
+        ["Flight SF101 to Tokyo is boarding at Gate A1 — catching one more set before takeoff!", "Love watching the airliners taxi right past the glass windows."],
+        ["Pull up a chair at our café table — plenty of room for friends and proximity chat!", "The espresso kiosk on the east concourse is always buzzing."],
+        ["Every StudioFeed city connects right through The Hub!"]
+      ],
+      skin: ["#d89b6a", "#f1c7a6", "#fde2cf", "#8d5524"],
+      hair: ["ponytail", "fade", "bob", "wavy"],
+      hairCol: ["#291810", "#452414", "#18181b", "#3b2314"],
+      tops: ["#0ea5e9", "#f59e0b", "#14b8a6", "#6366f1"],
+      hats: ["none", "cap", "beanie", "none"]
+    },
     "bangkok-nightlife": {
       names: ["Ploy", "Natt", "Mali", "Khao"],
       lines: [

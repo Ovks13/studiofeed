@@ -1255,6 +1255,7 @@ function StudioFeedWorld({
     // Rooftop venues pull back so the back glass railing, skyscraper facade and skyline read clearly;
     // all other public venues pull back slightly so their chibi city landmarks, signage and transit frame the stage!
     if (isRooftopVenueId(locationRef.current)) return z * (isMobile ? 0.72 : 0.52);
+    if (locationRef.current.kind === "venue" && locationRef.current.venueId === "the-hub") return z * (isMobile ? 0.74 : 0.54);
     if (isVenue) return z * (isMobile ? 0.80 : 0.64);
     return z;
   };

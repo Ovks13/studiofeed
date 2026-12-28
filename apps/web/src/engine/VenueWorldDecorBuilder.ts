@@ -1480,11 +1480,270 @@ function buildNordicHouseRow(g: THREE.Object3D, x: number, y: number, z: number)
 // PER-VENUE MASTER BUILDER (ALL 13 PUBLIC VENUES!)
 // ============================================================================
 
+
+/** Build a chunky, chibi-illustrated commercial airliner (original non-trademarked liveries ONLY). */
+function buildChibiAirliner(opts: {
+  primary: string;
+  secondary: string;
+  scale?: number;
+}): THREE.Group {
+  const s = opts.scale ?? 1.0;
+  const plane = new THREE.Group();
+  const white = M("#f8fafc", 0.34, 0.08);
+  const belly = M("#cbd5e1", 0.45, 0.12);
+  const prim = M(opts.primary, 0.35, 0.12);
+  const sec = M(opts.secondary, 0.38, 0.1);
+  const glass = M("#0f172a", 0.15, 0.5);
+  const darkMetal = M("#334155", 0.38, 0.65);
+  const tire = M("#1e293b", 0.85, 0.04);
+
+  // Soft ground contact shadow beneath aircraft
+  const shad = new THREE.Mesh(
+    new THREE.CircleGeometry(4.2, 24),
+    new THREE.MeshBasicMaterial({ color: "#0f172a", transparent: true, opacity: 0.22, depthWrite: false })
+  );
+  shad.rotation.x = -Math.PI / 2;
+  shad.scale.set(1.35, 0.85, 1);
+  shad.position.set(0, 0.03, 0);
+  plane.add(shad);
+
+  // Chunky rounded chibi fuselage aligned along +X (nose at +X, tail at -X)
+  const body = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.84, 7.6, 18), white), 0.04);
+  body.rotation.z = Math.PI / 2;
+  body.position.set(0, 1.55, 0);
+  plane.add(body);
+
+  // Rounded nose cone (+X)
+  const nose = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.88, 16, 12), white), 0.045);
+  nose.scale.set(1.45, 0.96, 0.98);
+  nose.position.set(3.8, 1.52, 0);
+  plane.add(nose);
+
+  // Tapered tail cone (-X)
+  const tailCone = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.84, 2.5, 16), white), 0.045);
+  tailCone.rotation.z = Math.PI / 2;
+  tailCone.position.set(-5.05, 1.62, 0);
+  plane.add(tailCone);
+
+  // Underbelly fairing
+  cBox(plane, 6.2, 0.36, 1.25, belly, 0.1, 0.82, 0, false);
+
+  // Airline livery cheatline stripes + row of chibi passenger cabin windows on both sides
+  for (const sz of [-0.87, 0.87]) {
+    cBox(plane, 7.5, 0.18, 0.04, prim, 0.0, 1.48, sz, false);
+    cBox(plane, 7.2, 0.08, 0.04, sec, 0.1, 1.34, sz, false);
+    for (let i = 0; i < 9; i++) {
+      cBox(plane, 0.32, 0.22, 0.05, glass, -2.5 + i * 0.66, 1.76, sz * 1.01, false);
+    }
+  }
+
+  // Crisp wraparound dark cockpit windshield near the nose
+  cBox(plane, 0.56, 0.30, 1.12, glass, 3.85, 1.82, 0, false);
+  cBox(plane, 0.12, 0.32, 0.12, white, 4.10, 1.82, 0, false);
+
+  // Swept main wings (left & right along +/-Z) with upturned colored winglets & twin turbofan engines
+  for (const dir of [-1, 1]) {
+    const wing = addOutline(new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.16, 4.6), white), 0.045);
+    wing.position.set(0.05, 1.18, dir * 2.85);
+    wing.rotation.y = dir * 0.28;
+    plane.add(wing);
+
+    // Upturned chibi winglet
+    const winglet = addOutline(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.72, 0.12), prim), 0.06);
+    winglet.position.set(-0.62, 1.54, dir * 5.02);
+    winglet.rotation.x = dir * 0.18;
+    plane.add(winglet);
+
+    // Under-wing twin turbofan jet engine nacelle
+    const eng = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.34, 1.48, 14), prim), 0.06);
+    eng.rotation.z = Math.PI / 2;
+    eng.position.set(0.82, 0.82, dir * 2.15);
+    plane.add(eng);
+    const intake = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.055, 8, 16), belly);
+    intake.rotation.y = Math.PI / 2;
+    intake.position.set(1.56, 0.82, dir * 2.15);
+    plane.add(intake);
+    const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.08, 12), glass);
+    fan.rotation.z = Math.PI / 2;
+    fan.position.set(1.52, 0.82, dir * 2.15);
+    plane.add(fan);
+  }
+
+  // Tall colorful swept tail fin (vertical stabilizer) + original geometric stripe emblem
+  const tailFin = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.85, 2.35, 0.20), prim), 0.05);
+  tailFin.position.set(-4.55, 2.95, 0);
+  tailFin.rotation.z = 0.28;
+  plane.add(tailFin);
+  const tailStripe = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.42, 0.23), sec);
+  tailStripe.position.set(-4.45, 3.05, 0);
+  tailStripe.rotation.z = 0.28;
+  plane.add(tailStripe);
+
+  // Horizontal tail stabilizers
+  for (const dir of [-1, 1]) {
+    const hStab = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.12, 1.85), white), 0.05);
+    hStab.position.set(-4.85, 1.82, dir * 1.12);
+    hStab.rotation.y = dir * 0.25;
+    plane.add(hStab);
+  }
+
+  // Chunky landing gear struts & wheels
+  for (const [gx, gz] of [[3.2, 0], [-0.2, -1.25], [-0.2, 1.25]] as [number, number][]) {
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 8), darkMetal);
+    strut.position.set(gx, 0.48, gz);
+    plane.add(strut);
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.22, 12), tire);
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(gx, 0.24, gz);
+    plane.add(wheel);
+  }
+
+  plane.scale.setScalar(s);
+  return plane;
+}
+
+/** Build an enclosed illustrated chibi airport jet bridge extending from the terminal window to a parked plane. */
+function buildJetBridge(g: THREE.Object3D, x: number, z: number, rotY: number, length = 5.4) {
+  const jb = new THREE.Group();
+  jb.position.set(x, 0, z);
+  jb.rotation.y = rotY;
+  const cream = M("#f1ece1", 0.45);
+  const accent = M("#0ea5e9", 0.4);
+  const steel = M("#475569", 0.4, 0.55);
+  const glass = new THREE.MeshStandardMaterial({ color: "#bae6fd", roughness: 0.18, transparent: true, opacity: 0.55 });
+
+  // Tunnel body extending along -Z from terminal wall
+  cBox(jb, 1.45, 1.55, length, cream, 0, 2.05, -length / 2, true);
+  cBox(jb, 1.50, 0.22, length, accent, 0, 2.75, -length / 2, false);
+  cBox(jb, 1.50, 0.58, length - 0.6, glass, 0, 2.15, -length / 2, false);
+  // Accordion canopy hood at aircraft door end
+  cBox(jb, 1.55, 1.62, 0.55, M("#334155"), 0, 2.05, -length - 0.2, true);
+  // Support wheel pillar
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.35, 10), steel);
+  pillar.position.set(0, 0.68, -length + 0.9);
+  jb.add(pillar);
+  cBox(jb, 0.9, 0.28, 0.55, M("#1e293b"), 0, 0.18, -length + 0.9, false);
+  g.add(jb);
+}
+
+/** Build The Hub exterior airport tarmac, jet bridges, parked & animated commercial airliners, and indoor chibi greenery. */
+function buildAirportTarmacAndAirplanes(g: THREE.Group) {
+  const tarmac = M("#5b6778", 0.88);
+  const apron = M("#768394", 0.84);
+  const runwayMat = M("#3d4654", 0.9);
+  const yellow = M("#facc15", 0.5);
+  const whitePaint = M("#f8fafc", 0.55);
+  const redPaint = M("#ef4444", 0.5);
+
+  // ── 1. North & West Airport Apron, Taxiway & Distant Runway (ZERO streets, ZERO cars!) ──
+  cBox(g, 118, 0.12, 46, tarmac, 14, -0.08, -23.5, false);
+  cBox(g, 46, 0.12, 62, tarmac, -23.5, -0.08, 22, false);
+
+  // Lighter concrete aircraft gate parking pads
+  for (const [ax, az] of [[10.5, -8.5], [26.5, -8.5], [-8.5, 11.5]] as [number, number][]) {
+    cBox(g, 11.5, 0.04, 10.5, apron, ax, -0.01, az, false);
+    cBox(g, 0.18, 0.04, 8.8, yellow, ax, 0.01, az, false);
+    cBox(g, 2.2, 0.04, 0.22, redPaint, ax, 0.015, az + 3.2, false);
+  }
+
+  // Main North Taxiway yellow centerline (z = -16.8)
+  cBox(g, 110, 0.04, 0.26, yellow, 16, 0.015, -16.8, false);
+  for (let x = -28; x <= 60; x += 4.5) {
+    cBox(g, 2.1, 0.04, 0.16, whitePaint, x, 0.015, -13.6, false);
+    cBox(g, 2.1, 0.04, 0.16, whitePaint, x, 0.015, -20.0, false);
+  }
+
+  // Distant parallel runway (z = -26.5) with crisp white centerline dashes & threshold stripes
+  cBox(g, 120, 0.06, 7.6, runwayMat, 16, 0.0, -26.5, false);
+  for (let x = -30; x <= 64; x += 5.5) {
+    cBox(g, 2.8, 0.04, 0.24, whitePaint, x, 0.04, -26.5, false);
+  }
+  for (const rz of [-28.8, -27.8, -25.2, -24.2]) {
+    cBox(g, 3.6, 0.04, 0.42, whitePaint, -22, 0.04, rz, false);
+  }
+
+  // Distant Airport Control Tower silhouette (NW background, x=-18, z=-21)
+  const tower = new THREE.Group();
+  tower.position.set(-18, 0, -21);
+  const shaft = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 9.5, 12), M("#e2e8f0")), 0.04);
+  shaft.position.set(0, 4.75, 0);
+  tower.add(shaft);
+  cBox(tower, 3.4, 1.6, 3.4, M("#0f2747"), 0, 10.2, 0, true);
+  cBox(tower, 3.6, 0.95, 3.6, GLOW("#38bdf8", 0.55), 0, 10.35, 0, false);
+  cBox(tower, 3.9, 0.32, 3.9, M("#cbd5e1"), 0, 11.15, 0, true);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 2.2, 8), M("#94a3b8"));
+  mast.position.set(0, 12.3, 0);
+  tower.add(mast);
+  const beacon = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 10, 8),
+    new THREE.MeshBasicMaterial({ color: "#ef4444" })
+  );
+  beacon.position.set(0, 13.45, 0);
+  tower.add(beacon);
+  g.add(tower);
+
+  // ── 2. Chibi Jet Bridges + 3 Parked Commercial Airliners Right Outside the Windows ──
+  buildJetBridge(g, 9.6, -0.5, 0, 3.6);
+  const jetA1 = buildChibiAirliner({ primary: "#0ea5e9", secondary: "#f59e0b", scale: 0.98 });
+  jetA1.position.set(11.6, 0, -6.5);
+  jetA1.rotation.y = -Math.PI * 0.28; // angled cleanly so full fuselage, wings, engines & tail fin show through windows!
+  g.add(jetA1);
+
+  buildJetBridge(g, 26.2, -0.5, 0, 3.6);
+  const jetA2 = buildChibiAirliner({ primary: "#14b8a6", secondary: "#fb7185", scale: 0.98 });
+  jetA2.position.set(27.8, 0, -6.5);
+  jetA2.rotation.y = -Math.PI * 0.28;
+  g.add(jetA2);
+
+  buildJetBridge(g, -0.5, 11.2, Math.PI / 2, 3.6);
+  const jetB1 = buildChibiAirliner({ primary: "#6366f1", secondary: "#38bdf8", scale: 0.98 });
+  jetB1.position.set(-6.5, 0, 11.8);
+  jetB1.rotation.y = -Math.PI * 0.16;
+  g.add(jetB1);
+
+  // ── 3. 2 Animated Commercial Airliners on Outer Taxiway & Runway ──
+  const taxiJet = buildChibiAirliner({ primary: "#0ea5e9", secondary: "#fbbf24", scale: 0.92 });
+  taxiJet.position.set(8, 0, -14.2);
+  taxiJet.rotation.y = 0;
+  attachCruise(taxiJet, { axis: "x", min: -20, max: 54, speed: 2.35, phase: 0.42 });
+  g.add(taxiJet);
+
+  const takeoffJet = buildChibiAirliner({ primary: "#6366f1", secondary: "#38bdf8", scale: 0.92 });
+  takeoffJet.position.set(-14, 0, -26.5);
+  takeoffJet.rotation.y = 0;
+  takeoffJet.userData.takeoffPlane = {
+    minX: -28,
+    maxX: 64,
+    liftX: 16,
+    baseY: 0,
+    speed: 4.8,
+    phase: 0.22,
+    climbH: 10.5
+  };
+  g.add(takeoffJet);
+
+  // ── 4. Lush Chibi Indoor Terminal Trees, Potted Monsteras & Flowering Planters ──
+  buildChibiTree(g, 4.2, 0, 2.2, "deciduous", 0.92);
+  buildChibiTree(g, 33.8, 0, 2.2, "deciduous", 0.92);
+  buildChibiTree(g, 3.8, 0, 26.8, "palm", 0.95);
+  buildChibiTree(g, 42.2, 0, 10.5, "palm", 0.92);
+  buildChibiFloweringBush(g, 11.8, 0, 2.2, 0.56, "#6ca85e", "#fde047");
+  buildChibiFloweringBush(g, 27.6, 0, 2.2, 0.56, "#6ca85e", "#fb7185");
+  buildChibiPottedPlant(g, 12.6, 0, 9.2, "monstera", "#f5e6d3", 1.05);
+  buildChibiPottedPlant(g, 27.8, 0, 9.2, "monstera", "#e8a87c", 1.05);
+  buildChibiPottedPlant(g, 12.6, 0, 22.8, "coral", "#b7dfd1", 1.0);
+  buildChibiPottedPlant(g, 26.8, 0, 22.8, "aloe", "#f5e6d3", 1.0);
+}
+
 export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
   const g = new THREE.Group();
   g.name = "venue-world-decor-" + venueId;
 
   switch (venueId) {
+    case "the-hub": {
+      buildAirportTarmacAndAirplanes(g);
+      break;
+    }
     case "nyc-boroughs": {
       // Iconic Statue of Liberty & Art-Deco Empire Spire rising from the skyline below (ZERO streets, cars, taxis, buses, or random street shops!)
       const GY = -11.45;

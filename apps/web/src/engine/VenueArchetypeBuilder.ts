@@ -3360,11 +3360,261 @@ function buildUnderground(g: THREE.Group, city: "berlin" | "london") {
   }
 }
 
-/** Build archetype architecture for the 9 re-typed venues. */
+
+/** Build the custom glowing DEPARTURES split-flap / LED flight board texture. */
+function makeDeparturesBoardMesh(w: number, h: number): THREE.Mesh {
+  const c = document.createElement("canvas");
+  c.width = 768;
+  c.height = 384;
+  const ctx = c.getContext("2d")!;
+
+  // Sleek dark navy-slate terminal display housing
+  ctx.fillStyle = "#0b1324";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+
+  // Header bar
+  ctx.fillStyle = "#0f2747";
+  ctx.fillRect(14, 14, c.width - 28, 62);
+  ctx.fillStyle = "#fbbf24";
+  ctx.font = "900 30px 'Segoe UI', Roboto, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("DEPARTURES", 34, 46);
+  ctx.fillStyle = "#bae6fd";
+  ctx.font = "700 20px 'Segoe UI', Roboto, sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("STUDIOFEED INTERNATIONAL", c.width - 34, 46);
+
+  // Column labels
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "800 16px 'Segoe UI', Roboto, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("FLIGHT", 34, 96);
+  ctx.fillText("DESTINATION", 150, 96);
+  ctx.fillText("GATE", 448, 96);
+  ctx.fillText("STATUS", 564, 96);
+
+  const rows: [string, string, string, string, string][] = [
+    ["SF 101", "TOKYO", "A1", "BOARDING", "#4ade80"],
+    ["SF 204", "NEW YORK", "A2", "ON TIME", "#38bdf8"],
+    ["SF 318", "LONDON", "B1", "BOARDING", "#4ade80"],
+    ["SF 405", "SEOUL", "B2", "ON TIME", "#38bdf8"],
+    ["SF 512", "IBIZA", "C1", "FINAL CALL", "#fbbf24"],
+    ["SF 609", "BANGKOK", "C2", "ON TIME", "#38bdf8"],
+    ["SF 720", "RIO DE JANEIRO", "D1", "ON TIME", "#38bdf8"],
+  ];
+
+  rows.forEach(([flt, dest, gate, status, stCol], idx) => {
+    const y = 128 + idx * 35;
+    ctx.fillStyle = idx % 2 === 0 ? "rgba(30, 58, 95, 0.36)" : "rgba(15, 23, 42, 0.36)";
+    ctx.fillRect(22, y - 15, c.width - 44, 30);
+
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "800 20px monospace";
+    ctx.textAlign = "left";
+    ctx.fillText(flt, 34, y);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 20px 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(dest, 150, y);
+
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "900 20px monospace";
+    ctx.fillText(gate, 454, y);
+
+    ctx.fillStyle = stCol;
+    ctx.font = "900 18px 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(status, 564, y);
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
+  );
+}
+
+/** Build a clean airport gate podium & illuminated overhead gate sign. */
+function buildGatePodium(g: THREE.Object3D, x: number, z: number, rotY: number, gateCode: string, dest: string) {
+  const grp = new THREE.Group();
+  grp.position.set(x, 0, z);
+  grp.rotation.y = rotY;
+
+  const oak = M("#c89664", { roughness: 0.55 });
+  const white = M("#f8fafc", { roughness: 0.42 });
+  const navy = M("#0f2747", { roughness: 0.48 });
+  const steel = M("#475569", { roughness: 0.35, metalness: 0.55 });
+
+  // Gate counter desk
+  box(grp, 2.2, 0.92, 0.68, white, 0, 0.46, 0, true);
+  box(grp, 2.26, 0.08, 0.76, oak, 0, 0.94, 0);
+  box(grp, 2.1, 0.14, 0.05, GLOW("#0ea5e9", 0.85), 0, 0.16, 0.35);
+  // Boarding pass scanner & monitor on desk
+  box(grp, 0.38, 0.28, 0.06, navy, -0.52, 1.14, -0.06);
+  box(grp, 0.32, 0.22, 0.02, GLOW("#38bdf8", 0.9), -0.52, 1.14, -0.02);
+
+  // Twin slim steel stanchion poles holding overhead illuminated gate sign
+  for (const px of [-0.95, 0.95]) {
+    cyl(grp, 0.045, 0.055, 2.95, steel, px, 1.48, -0.22, 10);
+  }
+  box(grp, 2.55, 0.76, 0.16, navy, 0, 2.85, -0.22, true);
+  const sign = textPlane(gateCode, {
+    w: 2.42, h: 0.66, fg: "#fbbf24", bg: "#0f2747", glow: "#f59e0b", sub: dest, subFg: "#e0f2fe"
+  });
+  sign.position.set(0, 2.85, -0.13);
+  grp.add(sign);
+
+  g.add(grp);
+}
+
+/** Build The Hub international airport terminal interior architecture. */
+function buildAirportTerminal(g: THREE.Group) {
+  const stone = M("#e7e0d3", { roughness: 0.65 });
+  const mullion = M("#3b2a22", { roughness: 0.55, metalness: 0.22 }); // warm espresso-brown chibi steel mullions
+  const truss = M("#475569", { roughness: 0.45, metalness: 0.45 });
+  const chrome = M("#cbd5e1", { roughness: 0.22, metalness: 0.8 });
+  const glass = new THREE.MeshStandardMaterial({
+    color: "#bae6fd",
+    roughness: 0.12,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.16,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const ledBlue = GLOW("#38bdf8", 0.95);
+  const ledWarm = GLOW("#fde68a", 0.85);
+
+  const WALL_H = 5.4;
+
+  // ── 1. Soaring North Glass Curtain-Wall Terminal Windows (z = -0.38, x = -0.4..50.4) ──
+  // Low warm terrazzo knee-wall & brushed sill
+  box(g, 51.0, 0.64, 0.34, stone, 25.0, 0.32, -0.38, true);
+  box(g, 51.0, 0.08, 0.42, chrome, 25.0, 0.66, -0.38);
+  box(g, 50.6, 0.05, 0.05, ledBlue, 25.0, 0.58, -0.18);
+
+  // Crystal-clear tall terminal glass curtain wall (planes stay 100% crisp through glass!)
+  const northGlass = new THREE.Mesh(new THREE.PlaneGeometry(50.8, WALL_H - 0.65), glass);
+  northGlass.position.set(25.0, 0.65 + (WALL_H - 0.65) / 2, -0.42);
+  g.add(northGlass);
+
+  // Vertical chibi structural steel mullions + horizontal transoms + angled roof-truss ribs
+  box(g, 51.0, 0.14, 0.24, mullion, 25.0, 3.15, -0.40);
+  box(g, 51.0, 0.26, 0.36, mullion, 25.0, WALL_H + 0.05, -0.42);
+  for (let x = 0; x <= 50; x += 4) {
+    const col = box(g, 0.18, WALL_H, 0.22, mullion, x, WALL_H / 2, -0.40);
+    col.rotation.x = 0.04; // subtle modern outward airport-glass tilt!
+    // Overhead sweeping terminal roof-truss rib (tucked high along the back wall so view is never obstructed)
+    if (x % 8 === 0) {
+      const rib = box(g, 0.20, 0.22, 3.2, truss, x, WALL_H + 0.32, 0.95);
+      rib.rotation.x = -0.16;
+      const sconce = box(g, 0.36, 0.06, 0.36, ledWarm, x, WALL_H - 0.05, 0.25);
+      void sconce;
+    }
+  }
+
+  // ── 2. Soaring West Glass Curtain-Wall Terminal Windows (x = -0.38, z = -0.4..50.4) ──
+  box(g, 0.34, 0.64, 51.0, stone, -0.38, 0.32, 25.0, true);
+  box(g, 0.42, 0.08, 51.0, chrome, -0.38, 0.66, 25.0);
+  box(g, 0.05, 0.05, 50.6, ledBlue, -0.18, 0.58, 25.0);
+
+  const westGlass = new THREE.Mesh(new THREE.PlaneGeometry(50.8, WALL_H - 0.65), glass);
+  westGlass.rotation.y = Math.PI / 2;
+  westGlass.position.set(-0.42, 0.65 + (WALL_H - 0.65) / 2, 25.0);
+  g.add(westGlass);
+
+  box(g, 0.24, 0.14, 51.0, mullion, -0.40, 3.15, 25.0);
+  box(g, 0.36, 0.26, 51.0, mullion, -0.42, WALL_H + 0.05, 25.0);
+  for (let z = 0; z <= 50; z += 4) {
+    const col = box(g, 0.22, WALL_H, 0.18, mullion, -0.40, WALL_H / 2, z);
+    col.rotation.z = -0.04;
+    if (z % 8 === 0) {
+      const rib = box(g, 3.2, 0.22, 0.20, truss, 0.95, WALL_H + 0.32, z);
+      rib.rotation.z = 0.16;
+      box(g, 0.36, 0.06, 0.36, ledWarm, 0.25, WALL_H - 0.05, z);
+    }
+  }
+
+  // Subtle low architectural baseboard along outer south & east edges (never blocks view)
+  box(g, 50.6, 0.18, 0.22, stone, 25.0, 0.09, 50.25);
+  box(g, 0.22, 0.18, 50.6, stone, 50.25, 0.09, 25.0);
+
+  // ── 3. Prominent Glowing DEPARTURES Split-Flap / LED Flight Boards ──
+  // Primary North Concourse Departures Board (facing south into the atrium)
+  const depGroupN = new THREE.Group();
+  depGroupN.position.set(18.8, 0, 0.62);
+  for (const px of [-2.4, 2.4]) {
+    cyl(depGroupN, 0.07, 0.08, 3.7, truss, px, 1.85, 0, 10);
+  }
+  box(depGroupN, 5.4, 2.65, 0.22, M("#0f172a"), 0, 2.85, 0, true);
+  const depFaceN = makeDeparturesBoardMesh(5.2, 2.5);
+  depFaceN.position.set(0, 2.85, 0.12);
+  depGroupN.add(depFaceN);
+  g.add(depGroupN);
+
+  // Secondary West Concourse Departures Board (facing east)
+  const depGroupW = new THREE.Group();
+  depGroupW.position.set(0.62, 0, 13.0);
+  depGroupW.rotation.y = Math.PI / 2;
+  for (const px of [-1.7, 1.7]) {
+    cyl(depGroupW, 0.06, 0.07, 3.4, truss, px, 1.7, 0, 10);
+  }
+  box(depGroupW, 3.9, 1.95, 0.2, M("#0f172a"), 0, 2.6, 0, true);
+  const depFaceW = makeDeparturesBoardMesh(3.75, 1.82);
+  depFaceW.position.set(0, 2.6, 0.11);
+  depGroupW.add(depFaceW);
+  g.add(depGroupW);
+
+  // ── 4. Airport Gate Podiums & Illuminated Gate Signs ──
+  buildGatePodium(g, 9.6, 0.9, 0, "GATE A1", "TOKYO · BOARDING");
+  buildGatePodium(g, 26.8, 0.9, 0, "GATE A2", "NEW YORK · ON TIME");
+  buildGatePodium(g, 37.5, 0.9, 0, "GATE A3", "SEOUL · ON TIME");
+  buildGatePodium(g, 0.9, 5.5, Math.PI / 2, "GATE B1", "LONDON · BOARDING");
+  buildGatePodium(g, 0.9, 19.5, Math.PI / 2, "GATE B2", "IBIZA · FINAL CALL");
+
+  // ── 5. Cozy Terminal Espresso & Café Kiosk (East Concourse, x=39.5, z=4.8) ──
+  const cafe = new THREE.Group();
+  cafe.position.set(39.5, 0, 4.8);
+  const oak = M("#b8804a", { roughness: 0.58 });
+  const cream = M("#faf5eb", { roughness: 0.5 });
+  const darkRoof = M("#1e293b", { roughness: 0.5 });
+  box(cafe, 4.6, 1.05, 1.2, oak, 0, 0.525, 0, true);
+  box(cafe, 4.8, 0.1, 1.35, cream, 0, 1.08, 0);
+  // Slatted canopy posts + roof fascia
+  for (const px of [-2.1, 2.1]) {
+    box(cafe, 0.14, 2.75, 0.14, darkRoof, px, 1.38, -0.45);
+  }
+  box(cafe, 5.0, 0.55, 1.8, darkRoof, 0, 2.85, 0, true);
+  const cafeSign = textPlane("THE HUB ESPRESSO", {
+    w: 4.5, h: 0.44, fg: "#fef3c7", bg: "#1e293b", glow: "#f59e0b", sub: "COFFEE · PASTRIES · JUICE", subFg: "#7dd3fc"
+  });
+  cafeSign.position.set(0, 2.85, 0.92);
+  cafe.add(cafeSign);
+  // Espresso machine & pastry dome on counter
+  box(cafe, 0.72, 0.52, 0.48, chrome, -1.1, 1.38, -0.1);
+  box(cafe, 0.95, 0.42, 0.52, glass, 0.9, 1.33, 0.05);
+  // Hanging warm pendant lamps under canopy
+  for (const lx of [-1.2, 0, 1.2]) {
+    cyl(cafe, 0.02, 0.02, 0.45, darkRoof, lx, 2.4, 0.45, 6);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), ledWarm);
+    bulb.position.set(lx, 2.15, 0.45);
+    cafe.add(bulb);
+  }
+  g.add(cafe);
+}
+
+/** Build archetype architecture for the venues (including The Hub airport terminal). */
 export function buildVenueArchetype(venueId: VenueId): THREE.Group {
   const g = new THREE.Group();
   g.name = "venue-archetype-" + venueId;
   switch (venueId) {
+    case "the-hub":
+      buildAirportTerminal(g);
+      break;
     case "tokyo-shibuya-sky":
       buildRooftop(g, {
         curb: "#2a2d3d", coping: "#475569", inkFrame: "#2e1c14", glassTint: "#67e8f9",

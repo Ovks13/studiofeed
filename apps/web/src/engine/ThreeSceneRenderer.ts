@@ -47,6 +47,13 @@ function getVenueSkyGradientTexture(venueId: VenueId | null): THREE.CanvasTextur
   const ctx = c.getContext("2d")!;
 
   const palettes: Record<string, { stops: [number, string][]; stars?: number; aurora?: boolean; glow?: { x: number; y: number; r: number; col: string }[] }> = {
+    "the-hub": {
+      stops: [[0, "#1d63c6"], [0.30, "#38a3f1"], [0.62, "#8cd5fb"], [0.85, "#dbeffe"], [1, "#fef7e0"]],
+      glow: [
+        { x: 360, y: 120, r: 190, col: "rgba(254,249,195,0.42)" },
+        { x: 160, y: 240, r: 220, col: "rgba(255,255,255,0.22)" }
+      ]
+    },
     "tokyo-shibuya-sky": {
       stops: [[0, "#06051a"], [0.32, "#190f45"], [0.64, "#421a6d"], [0.86, "#832569"], [1, "#1c2b59"]],
       stars: 120,
@@ -200,6 +207,7 @@ function getVenueSkyGradientTexture(venueId: VenueId | null): THREE.CanvasTextur
 }
 
 const VENUE_RIM_COLORS: Partial<Record<VenueId, number>> = {
+  "the-hub": 0x38bdf8,
   "tokyo-shibuya-sky": 0x67e8f9,
   "nyc-boroughs": 0xfde68a,
   "seoul-hongdae-night": 0xe879f9,
@@ -1736,6 +1744,24 @@ export class ThreeSceneRenderer {
           const pos = c.speed >= 0 ? c.min + raw : c.max - raw;
           if (c.axis === "x") obj.position.x = pos;
           else obj.position.z = pos;
+        }
+      }
+      if (obj.userData && obj.userData.takeoffPlane) {
+        const tp = obj.userData.takeoffPlane as {
+          minX: number; maxX: number; liftX: number; baseY: number; speed: number; phase: number; climbH: number;
+        };
+        const span = tp.maxX - tp.minX;
+        const raw = ((opts.time * tp.speed + tp.phase * span) % span + span) % span;
+        const x = tp.minX + raw;
+        obj.position.x = x;
+        if (x > tp.liftX) {
+          const prog = Math.min(1, (x - tp.liftX) / Math.max(1, tp.maxX - tp.liftX));
+          const ease = prog * prog;
+          obj.position.y = tp.baseY + ease * tp.climbH;
+          obj.rotation.z = Math.min(0.24, prog * 0.34);
+        } else {
+          obj.position.y = tp.baseY;
+          obj.rotation.z = 0;
         }
       }
     });
