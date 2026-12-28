@@ -443,7 +443,333 @@ function buildPottedRooftopTree(
   g.add(tree);
 }
 
+
+// ── v44: Elevated skyscraper body + dense illustrated surrounding cityscape ──
+const INK = "#2e1c14";
+const basic = (color: string) => new THREE.MeshBasicMaterial({ color });
+const inkLineMat = new THREE.LineBasicMaterial({ color: INK });
+
+function inkBox(
+  g: THREE.Object3D,
+  w: number, h: number, d: number,
+  mat: THREE.Material,
+  x: number, y: number, z: number,
+  outline = true
+) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  g.add(m);
+  if (outline) {
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), inkLineMat);
+    e.position.copy(m.position);
+    g.add(e);
+  }
+  return m;
+}
+
+function skyTexture(city: "tokyo" | "nyc" | "cdmx") {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 512;
+  const ctx = c.getContext("2d")!;
+  const grd = ctx.createLinearGradient(0, 0, 0, 512);
+  if (city === "tokyo") {
+    grd.addColorStop(0, "#07061a");
+    grd.addColorStop(0.45, "#1d1146");
+    grd.addColorStop(0.8, "#3b1d63");
+    grd.addColorStop(1, "#5b2a78");
+  } else if (city === "nyc") {
+    grd.addColorStop(0, "#0a0a22");
+    grd.addColorStop(0.45, "#1d1a44");
+    grd.addColorStop(0.8, "#3d2a55");
+    grd.addColorStop(1, "#6b4460");
+  } else {
+    grd.addColorStop(0, "#1c1a4e");
+    grd.addColorStop(0.4, "#5b2f6e");
+    grd.addColorStop(0.7, "#c2556a");
+    grd.addColorStop(0.9, "#f08a55");
+    grd.addColorStop(1, "#f8c36a");
+  }
+  ctx.fillStyle = grd;
+  ctx.fillRect(0, 0, 64, 512);
+  // stars (fewer for CDMX twilight)
+  const stars = city === "cdmx" ? 40 : 110;
+  for (let i = 0; i < stars; i++) {
+    ctx.fillStyle = i % 4 === 0 ? "rgba(253,230,138,0.9)" : "rgba(248,250,252,0.8)";
+    ctx.fillRect((i * 37) % 64, (i * 53) % (city === "cdmx" ? 260 : 380), i % 5 === 0 ? 2 : 1.2, i % 5 === 0 ? 2 : 1.2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+interface CityTowerOpts {
+  x: number; z: number; w: number; d: number;
+  top: number; bottom: number;
+  wall: string; side: string;
+  winA: string; winB: string;
+  seed: number;
+  faces: ("+z" | "+x" | "-z" | "-x")[];
+}
+
+function cityTower(g: THREE.Group, o: CityTowerOpts) {
+  const h = o.top - o.bottom;
+  const wallMat = basic(o.wall);
+  const sideMat = basic(o.side);
+  const geo = new THREE.BoxGeometry(o.w, h, o.d);
+  const mesh = new THREE.Mesh(geo, [wallMat, sideMat, wallMat, wallMat, wallMat, sideMat]);
+  mesh.position.set(o.x, o.bottom + h / 2, o.z);
+  g.add(mesh);
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), inkLineMat);
+  e.position.copy(mesh.position);
+  g.add(e);
+  // roof slab lip
+  inkBox(g, o.w + 0.25, 0.22, o.d + 0.25, basic(o.side), o.x, o.top + 0.1, o.z);
+  // window grids on requested faces
+  const litA = basic(o.winA);
+  const litB = basic(o.winB);
+  const dark = basic("#1a1426");
+  for (const f of o.faces) {
+    const alongX = f === "+z" || f === "-z";
+    const span = alongX ? o.w : o.d;
+    const cols = Math.max(2, Math.floor(span / 0.95));
+    let row = 0;
+    for (let y = o.top - 1.0; y > o.bottom + 0.6; y -= 1.25, row++) {
+      for (let c = 0; c < cols; c++) {
+        const off = -((cols - 1) * (span - 0.7)) / (2 * Math.max(1, cols - 1)) + c * ((span - 0.7) / Math.max(1, cols - 1));
+        const k = (row * 7 + c * 3 + o.seed * 5) % 6;
+        const m = k === 0 || k === 3 ? dark : k === 5 ? litB : litA;
+        if (alongX) {
+          const zz = f === "+z" ? o.z + o.d / 2 + 0.03 : o.z - o.d / 2 - 0.03;
+          box(g, 0.5, 0.62, 0.04, m, o.x + off, y, zz);
+        } else {
+          const xx = f === "+x" ? o.x + o.w / 2 + 0.03 : o.x - o.w / 2 - 0.03;
+          box(g, 0.04, 0.62, 0.5, m, xx, y, o.z + off);
+        }
+      }
+      // recessed floor band line
+      if (alongX) {
+        const zz = f === "+z" ? o.z + o.d / 2 + 0.02 : o.z - o.d / 2 - 0.02;
+        box(g, o.w, 0.06, 0.03, basic(o.side), o.x, y - 0.58, zz);
+      } else {
+        const xx = f === "+x" ? o.x + o.w / 2 + 0.02 : o.x - o.w / 2 - 0.02;
+        box(g, 0.03, 0.06, o.d, basic(o.side), xx, y - 0.58, o.z);
+      }
+    }
+  }
+}
+
+function verticalSign(g: THREE.Group, text: string, color: string, x: number, y: number, z: number, face: "+z" | "+x", w = 1.1, h = 3.6) {
+  const p = textPlane(text, { w, h, fg: "#ffffff", bg: "#140c26", border: color, glow: color });
+  p.position.set(x, y, z);
+  if (face === "+x") p.rotation.y = Math.PI / 2;
+  g.add(p);
+}
+
+function waterTower(g: THREE.Group, x: number, y: number, z: number) {
+  const wood = basic("#8a5a36");
+  for (const [lx, lz] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) inkBox(g, 0.1, 1.1, 0.1, basic(INK), x + lx, y + 0.55, z + lz, false);
+  cyl(g, 0.85, 0.85, 1.5, wood, x, y + 1.85, z, 12);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.7, 12), basic("#5a3a26"));
+  cone.position.set(x, y + 2.95, z);
+  g.add(cone);
+}
+
+function antenna(g: THREE.Group, x: number, y: number, z: number, h = 3) {
+  cyl(g, 0.05, 0.1, h, basic(INK), x, y + h / 2, z, 6);
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), GLOW("#ef4444", 1.8));
+  b.position.set(x, y + h + 0.1, z);
+  g.add(b);
+}
+
+function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
+  const root = new THREE.Group();
+  root.name = "rooftop-cityscape-" + city;
+  g.add(root);
+
+  // Sky backdrop planes far behind the back (-z) and left (-x) city
+  const skyMat = new THREE.MeshBasicMaterial({ map: skyTexture(city), side: THREE.DoubleSide, fog: false });
+  const skyBack = new THREE.Mesh(new THREE.PlaneGeometry(220, 70), skyMat);
+  skyBack.position.set(25, 17, -40);
+  root.add(skyBack);
+  const skyLeft = new THREE.Mesh(new THREE.PlaneGeometry(220, 70), skyMat);
+  skyLeft.rotation.y = Math.PI / 2;
+  skyLeft.position.set(-40, 17, 25);
+  root.add(skyLeft);
+
+  // Deep night city ground far below, with glowing street grid lines
+  const groundCol = city === "cdmx" ? "#2a1a2e" : "#0b0a1c";
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), basic(groundCol));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(25, -19.6, 25);
+  root.add(ground);
+  const streetA = basic(city === "tokyo" ? "#7c3aed" : city === "nyc" ? "#d97706" : "#f59e0b");
+  const streetB = basic(city === "tokyo" ? "#0891b2" : city === "nyc" ? "#f59e0b" : "#fb7185");
+  for (let i = -30; i <= 84; i += 9) {
+    box(root, 240, 0.05, 0.35, i % 18 === 0 ? streetA : streetB, 25, -19.5, i);
+    box(root, 0.35, 0.05, 240, i % 18 === 0 ? streetB : streetA, i, -19.5, 25);
+  }
+
+  // ── The skyscraper the venue sits on: facade plunging straight down on all outer edges ──
+  const facade = city === "tokyo"
+    ? { wall: "#2b3358", side: "#1d2340", winA: "#fde68a", winB: "#67e8f9", accent: "#22d3ee", accent2: "#f43f5e" }
+    : city === "nyc"
+      ? { wall: "#8e4f3a", side: "#6b3a2b", winA: "#fde68a", winB: "#fbbf24", accent: "#fbbf24", accent2: "#a855f7" }
+      : { wall: "#b5623f", side: "#8a472c", winA: "#fde68a", winB: "#fdba74", accent: "#f59e0b", accent2: "#14b8a6" };
+  const TOP = -0.35;
+  const BOT = -19.5;
+  cityTower(root, {
+    x: 24.5, z: 24.5, w: 51.4, d: 51.4, top: TOP, bottom: BOT,
+    wall: facade.wall, side: facade.side, winA: facade.winA, winB: facade.winB, seed: 2,
+    faces: ["+x", "+z", "-x", "-z"]
+  });
+  // Thick parapet slab + overhanging roof ledge around the deck edge
+  const slabMat = basic(city === "cdmx" ? "#c98a5a" : "#4b5166");
+  for (const [w, d, x, z] of [[52.6, 1.0, 24.5, -0.75], [52.6, 1.0, 24.5, 49.75], [1.0, 50.6, -0.75, 24.5], [1.0, 50.6, 49.75, 24.5]] as number[][]) {
+    inkBox(root, w, 0.55, d, slabMat, x, -0.2, z);
+  }
+  // Corner pilasters + glowing vertical accent strips + perimeter uplights
+  for (const [cx, cz] of [[-0.9, -0.9], [49.9, -0.9], [-0.9, 49.9], [49.9, 49.9]]) {
+    inkBox(root, 1.1, TOP - BOT, 1.1, basic(facade.side), cx, (TOP + BOT) / 2, cz);
+  }
+  for (let i = 0; i <= 8; i++) {
+    const t = 2 + i * 5.6;
+    box(root, 0.16, TOP - BOT - 1, 0.08, basic(i % 2 ? facade.accent : facade.accent2), 50.25, (TOP + BOT) / 2 - 0.3, t);
+    box(root, 0.08, TOP - BOT - 1, 0.16, basic(i % 2 ? facade.accent2 : facade.accent), t, (TOP + BOT) / 2 - 0.3, 50.25);
+  }
+  const upMat = GLOW(facade.accent, 1.6);
+  for (let i = 0; i < 12; i++) {
+    const t = 1 + i * 4.3;
+    box(root, 0.5, 0.18, 0.12, upMat, 50.3, -0.75, t);
+    box(root, 0.12, 0.18, 0.5, upMat, t, -0.75, 50.3);
+    box(root, 0.5, 0.18, 0.12, upMat, -0.8, -0.75, t);
+    box(root, 0.12, 0.18, 0.5, upMat, t, -0.75, -0.8);
+  }
+
+  // ── Surrounding city ──
+  const pal = city === "tokyo"
+    ? { walls: ["#3b3f7a", "#4a3d80", "#2f4a7a", "#533a78", "#374a86"], side: "#23264f", winA: "#fde68a", winB: "#67e8f9" }
+    : city === "nyc"
+      ? { walls: ["#9a5640", "#7d4636", "#56627a", "#a3654a", "#4b5568"], side: "#3a2a2a", winA: "#fde68a", winB: "#fcd34d" }
+      : { walls: ["#c46a45", "#d08a5a", "#4f8aa8", "#b5566a", "#c9a06a"], side: "#6e3b2a", winA: "#fef3c7", winB: "#fde68a" };
+
+  const tower = (x: number, z: number, w: number, d: number, top: number, seed: number, faces: CityTowerOpts["faces"], bottom = -19.5) => {
+    cityTower(root, {
+      x, z, w, d, top, bottom,
+      wall: pal.walls[seed % pal.walls.length],
+      side: pal.side, winA: pal.winA, winB: pal.winB, seed, faces
+    });
+  };
+
+  // Back (-z) row across the street chasm: varied heights, several rising above the deck
+  const backTops = city === "nyc" ? [9, 4, 14, 6, 11, 3, 16, 7, 12, 5, 13, 8]
+    : city === "tokyo" ? [8, 3, 12, 5, 10, 2, 14, 6, 11, 4, 9, 7]
+      : [5, 2, 8, 3, 6, 1.5, 9, 4, 7, 2.5, 6, 3.5];
+  backTops.forEach((top, i) => {
+    const x = -8 + i * 6.2;
+    const z = -8.2 - (i % 2) * 1.6;
+    const w = 4.6 + (i % 3) * 0.5;
+    tower(x, z, w, 4.6, top, i, ["+z", "+x"]);
+    if (city === "nyc") {
+      if (top >= 11) {
+        inkBox(root, w * 0.7, 2.4, 3.2, basic(pal.walls[i % pal.walls.length]), x, top + 1.3, z);
+        inkBox(root, w * 0.42, 2.0, 2.0, basic(pal.walls[i % pal.walls.length]), x, top + 3.4, z);
+        cyl(root, 0.06, 0.14, 3.2, basic(INK), x, top + 6.0, z, 6);
+      }
+      if (i % 2 === 1) waterTower(root, x + 0.6, top + 0.2, z);
+    } else if (city === "tokyo") {
+      if (top >= 9) antenna(root, x, top + 0.2, z, 3.2);
+      if (i % 2 === 0) {
+        const cols = ["#f43f5e", "#22d3ee", "#a855f7", "#fbbf24"];
+        const labels = ["渋谷", "東京", "音楽", "屋上", "夜音", "空"];
+        verticalSign(root, labels[i % labels.length], cols[i % cols.length], x + w / 2 - 0.9, top - 3.2, z + 2.36, "+z", 1.1, 3.8);
+      }
+      // neon accent strip on tower edge
+      box(root, 0.14, Math.max(2, top + 18), 0.08, basic(i % 2 ? "#f43f5e" : "#22d3ee"), x - w / 2 + 0.2, (top - 19.5) / 2, z + 2.34);
+    } else {
+      if (i % 3 === 1) {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(w * 0.36, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), basic("#b5562f"));
+        dome.position.set(x, top + 0.2, z);
+        root.add(dome);
+      }
+      if (i % 2 === 0) {
+        // papel picado garland strung across the neighboring rooftop
+        const cols = ["#f472b6", "#facc15", "#34d399", "#60a5fa", "#fb923c"];
+        for (let k = 0; k < 6; k++) box(root, 0.5, 0.6, 0.04, basic(cols[(k + i) % cols.length]), x - 1.8 + k * 0.72, top + 1.2 - Math.sin((k / 5) * Math.PI) * 0.3, z + 1.6);
+        box(root, 4.2, 0.04, 0.04, basic(INK), x, top + 1.55, z + 1.6);
+      }
+    }
+  });
+
+  // Far back row (hazy, taller) for layered depth
+  for (let i = 0; i < 11; i++) {
+    const x = -12 + i * 7.4;
+    const top = (city === "nyc" ? 14 : city === "tokyo" ? 12 : 8) + ((i * 5) % 7);
+    tower(x, -19 - (i % 2) * 2.5, 5.6, 5, top, i + 3, ["+z"], -19.5);
+    if (city === "nyc" && i % 3 === 0) cyl(root, 0.06, 0.14, 4, basic(INK), x, top + 2.2, -19 - (i % 2) * 2.5, 6);
+  }
+
+  // Left (-x) flank across the street
+  for (let i = 0; i < 9; i++) {
+    const z = -6 + i * 7.2;
+    const top = (city === "cdmx" ? 3 : 5) + ((i * 7) % 9);
+    tower(-8.4 - (i % 2) * 1.5, z, 4.6, 5.2, top, i + 7, ["+x", "+z"]);
+    if (city === "nyc" && i % 2 === 0) waterTower(root, -8.4 - (i % 2) * 1.5, top + 0.2, z);
+    if (city === "tokyo" && i % 3 === 0) verticalSign(root, ["東京", "音楽", "夜音"][i % 3], "#22d3ee", -6.05 - (i % 2) * 1.5, top - 3, z, "+x");
+  }
+
+  // Right (+x) side: lower neighboring rooftops beyond our facade, set further out so the
+  // plunging facade of our own skyscraper stays visible beside them
+  for (let i = 0; i < 6; i++) {
+    const z = -4 + i * 10;
+    const top = -3.2 - (i % 3) * 1.1;
+    tower(68 + (i % 2) * 2, z, 7, 7.5, top, i + 11, ["-x", "+z"]);
+    if (city === "nyc") waterTower(root, 68 + (i % 2) * 2, top + 0.2, z);
+    if (city === "tokyo") box(root, 1.2, 0.7, 0.9, basic("#cbd5e1"), 68.5 + (i % 2) * 2, top + 0.55, z + 1);
+  }
+
+  // Tokyo helipad on a neighboring back rooftop
+  if (city === "tokyo") {
+    const hx = 17.6, hz = -9.8, hy = 5.25;
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.08, 24), basic("#1f2937"));
+    pad.position.set(hx, hy, hz);
+    root.add(pad);
+    box(root, 0.25, 0.04, 1.6, basic("#f8fafc"), hx - 0.5, hy + 0.06, hz);
+    box(root, 0.25, 0.04, 1.6, basic("#f8fafc"), hx + 0.5, hy + 0.06, hz);
+    box(root, 1.2, 0.04, 0.25, basic("#f8fafc"), hx, hy + 0.06, hz);
+  }
+
+  // NYC distant bridge lights along the horizon behind the far skyline
+  if (city === "nyc") {
+    for (let i = 0; i < 40; i++) {
+      const x = -20 + i * 2.4;
+      const y = 9 + Math.sin((i / 39) * Math.PI * 2) * 1.6;
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), GLOW("#fde68a", 1.6));
+      b.position.set(x, y, -30);
+      root.add(b);
+    }
+    for (const bx of [-8, 28, 64]) inkBox(root, 1.2, 16, 1.2, basic("#2a2438"), bx, 8, -30);
+  }
+
+  // CDMX twinkling hillside city lights on the horizon
+  if (city === "cdmx") {
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(60, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), basic("#3b2450"));
+    hill.scale.set(1.6, 0.22, 0.2);
+    hill.position.set(25, -2, -34);
+    root.add(hill);
+    for (let i = 0; i < 90; i++) {
+      const x = -30 + ((i * 17) % 120);
+      const y = 1 + ((i * 7) % 9) * 0.7;
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), GLOW(i % 3 ? "#fde68a" : "#fb923c", 1.5));
+      b.position.set(x, y, -31);
+      root.add(b);
+    }
+  }
+}
+
 function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | "cdmx") {
+  buildRooftopCityscape(g, city);
   const curbMat = M(st.curb, { roughness: 0.82 });
   const capMat = M(st.coping, { roughness: 0.72 });
   const inkMat = M(st.inkFrame, { roughness: 0.45, metalness: 0.35 });
@@ -640,10 +966,7 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
   neighbor(28.5, 54.2, 9, 8, -1.9, 2, "z+");
   neighbor(40, 55.8, 10, 9, -3.0, 3, "z+");
   neighbor(49.5, 54.0, 7, 8, -2.4, 4, "z+");
-  neighbor(54.5, 7, 8, 9, -2.6, 1, "x+");
-  neighbor(55.5, 18.5, 9, 10, -1.9, 3, "x+");
-  neighbor(54.2, 30.5, 8, 9, -3.1, 0, "x+");
-  neighbor(55.6, 42, 9, 9, -2.3, 2, "x+");
+  // Right-side neighbors moved outward by buildRooftopCityscape so the skyscraper facade stays visible.
   neighbor(55.0, 54.5, 9, 9, -2.8, 4, "x+");
 
   // ── 4. Rooftop Stairwell Penthouse (back-left corner) ──
@@ -753,6 +1076,7 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
   }
 
   // ── 7. Rich Layered Illustrated Night Skyline Backdrop (3 depth layers!) ──
+  if (false) {
   const skyNearMat = M(st.skylineNear, { roughness: 0.85 });
   const skyFarMat = M(st.skylineFar, { roughness: 0.92 });
   const litA = GLOW(st.skylineLightA, 1.15);
@@ -889,6 +1213,8 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
     );
     s.position.set(-14 + ((i * 37.7) % 78), 11 + ((i * 13.3) % 20), -24 + ((i * 19.1) % 24));
     g.add(s);
+  }
+
   }
 
   // ── 8. Back-Right Cozy Lounge Pergola (illuminated with warm string bulbs) ──

@@ -1188,6 +1188,9 @@ function StudioFeedWorld({
   };
 
   // ------------- screen <-> grid
+  const isRooftopVenueId = (loc: { kind: string; venueId?: string }) =>
+    loc.kind === "venue" && (loc.venueId === "tokyo-shibuya-sky" || loc.venueId === "nyc-boroughs" || loc.venueId === "mexico-city-roma-plaza");
+
   const zoomFor = (w: number, h: number) => {
     const isVenue = locationRef.current.kind === "venue";
     const isMobile = w < 640;
@@ -1196,7 +1199,10 @@ function StudioFeedWorld({
       return Math.max(isVenue ? 0.86 : 0.96, Math.min(1.18, mobileBase * 0.96 + 0.08));
     }
     const base = Math.min(w / (isVenue ? 960 : 820), h / (isVenue ? 620 : 540));
-    return Math.max(0.88, Math.min(isVenue ? 1.34 : 1.46, base * 1.04 + 0.14));
+    const z = Math.max(0.88, Math.min(isVenue ? 1.34 : 1.46, base * 1.04 + 0.14));
+    // Rooftop venues pull back so the back glass railing, the drop into the city chasm,
+    // the skyscraper facade and the surrounding skyline read clearly on entry.
+    return isRooftopVenueId(locationRef.current) ? z * (isMobile ? 0.72 : 0.52) : z;
   };
 
   const screenToGrid = (sx: number, sy: number) => {
@@ -2131,8 +2137,12 @@ function StudioFeedWorld({
           // While the Studio PC is open on wide screens the Music Creator docks right, so shift the camera
           // to keep the Aura (wearing studio headphones) visible on the left side of the room.
           const studioShift = modalRef.current === "studio" && window.innerWidth >= 1100 ? 3.2 : 0;
-          camera.current.x += (p.x + studioShift - camera.current.x) * Math.min(1, dt * 6);
-          camera.current.y += (p.y - studioShift - camera.current.y) * Math.min(1, dt * 6);
+          // Rooftop sightline: bias the camera toward the back-right so the railing, skyline and right-edge facade stay in frame.
+          const roofCam = isRooftopVenueId(locationRef.current);
+          const roofX = roofCam ? 6 : 0;
+          const roofY = roofCam ? -3 : 0;
+          camera.current.x += (p.x + studioShift + roofX - camera.current.x) * Math.min(1, dt * 6);
+          camera.current.y += (p.y - studioShift + roofY - camera.current.y) * Math.min(1, dt * 6);
 
           // desk proximity
           const desk = layoutRef.current.deskPcTile;
