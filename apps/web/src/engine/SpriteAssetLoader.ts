@@ -78,6 +78,139 @@ const FAMILIES: Record<Family, FamilySpec> = {
   "divider-full": { heightWorld: 2.05, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.5, shadowRz: 0.18, tint: "auto", anchorBelow: 0.12 }
 };
 
+/**
+ * Cozy hand-illustrated sprites are fitted into the previous sprite canvases, and the
+ * wider-aspect drawings (PC desk front, modern chair, mini fridges, mid-century stool, ...)
+ * end up with transparent padding above the art. The renderer sizes a sprite by its full
+ * image height, so that padding would shrink the drawing on screen.
+ *
+ * Each factor is the square root of oldContentHeight / newContentHeight for that sprite.
+ * Restoring the full height ratio also widens these wider-aspect drawings by the same
+ * factor (PC desk front x1.61, modern chair x1.65), which made them swamp neighbouring
+ * tiles and the seated Aura, so the square root splits the correction between height and
+ * footprint: pieces regain most of their lost height while staying close to their tile.
+ * The factor multiplies the sprite height AND width equally (uniform, aspect-preserving); the bottom edge stays anchored, so
+ * bases remain grounded on the tile. sofa-modern fills its canvas height and needs no boost.
+ */
+const COZY_CONTENT_SCALE: Record<string, number> = {
+  "chair-modern-ne": 1.313,
+  "chair-modern-nw": 1.313,
+  "chair-modern-se": 1.283,
+  "chair-modern-sw": 1.283,
+  "chair-ne": 1.155,
+  "chair-nw": 1.155,
+  "chair-retro-ne": 1.131,
+  "chair-retro-nw": 1.131,
+  "chair-retro-se": 1.152,
+  "chair-retro-sw": 1.152,
+  "chair-se": 1.180,
+  "chair-sw": 1.194,
+  "coffeetable-mid-ne": 1.108,
+  "coffeetable-mid-nw": 1.108,
+  "coffeetable-mid-se": 1.108,
+  "coffeetable-mid-sw": 1.108,
+  "coffeetable-modern-ne": 1.100,
+  "coffeetable-modern-nw": 1.100,
+  "coffeetable-modern-se": 1.100,
+  "coffeetable-modern-sw": 1.100,
+  "coffeetable-retro-ne": 1.159,
+  "coffeetable-retro-nw": 1.159,
+  "coffeetable-retro-se": 1.159,
+  "coffeetable-retro-sw": 1.159,
+  "couch-booth-ne": 1.090,
+  "couch-booth-nw": 1.090,
+  "couch-booth-se": 1.086,
+  "couch-booth-sw": 1.086,
+  "couch-modern-ne": 1.072,
+  "couch-modern-nw": 1.072,
+  "couch-modern-se": 1.088,
+  "couch-modern-sw": 1.088,
+  "couch-ne": 1.115,
+  "couch-nw": 1.115,
+  "couch-retro-ne": 1.063,
+  "couch-retro-nw": 1.063,
+  "couch-retro-se": 1.017,
+  "couch-retro-sw": 1.017,
+  "couch-retro-velvet-ne": 1.027,
+  "couch-retro-velvet-nw": 1.027,
+  "couch-retro-velvet-se": 1.055,
+  "couch-retro-velvet-sw": 1.055,
+  "couch-se": 1.094,
+  "couch-sw": 1.094,
+  "divider-full-ne": 1.026,
+  "divider-full-nw": 1.026,
+  "divider-full-se": 1.026,
+  "divider-full-sw": 1.026,
+  "divider-half-ne": 1.168,
+  "divider-half-nw": 1.168,
+  "divider-half-se": 1.168,
+  "divider-half-sw": 1.168,
+  "fridge-mid-ne": 1.071,
+  "fridge-mid-nw": 1.071,
+  "fridge-mid-se": 1.035,
+  "fridge-mid-sw": 1.035,
+  "fridge-modern-ne": 1.159,
+  "fridge-modern-nw": 1.159,
+  "fridge-modern-se": 1.155,
+  "fridge-modern-sw": 1.155,
+  "fridge-retro-ne": 1.030,
+  "fridge-retro-nw": 1.030,
+  "fridge-retro-se": 1.030,
+  "fridge-retro-sw": 1.030,
+  "minifridge-mid-ne": 1.236,
+  "minifridge-mid-nw": 1.236,
+  "minifridge-mid-se": 1.224,
+  "minifridge-mid-sw": 1.224,
+  "minifridge-modern-ne": 1.229,
+  "minifridge-modern-nw": 1.229,
+  "minifridge-modern-se": 1.236,
+  "minifridge-modern-sw": 1.236,
+  "minifridge-retro-ne": 1.231,
+  "minifridge-retro-nw": 1.231,
+  "minifridge-retro-se": 1.208,
+  "minifridge-retro-sw": 1.208,
+  "pc-desk-ne": 1.079,
+  "pc-desk-nw": 1.079,
+  "pc-desk-se": 1.268,
+  "pc-desk-sw": 1.268,
+  "sidetable-mid-ne": 1.159,
+  "sidetable-mid-nw": 1.159,
+  "sidetable-mid-se": 1.159,
+  "sidetable-mid-sw": 1.159,
+  "sidetable-modern-ne": 1.147,
+  "sidetable-modern-nw": 1.147,
+  "sidetable-modern-se": 1.147,
+  "sidetable-modern-sw": 1.147,
+  "sidetable-retro-ne": 1.068,
+  "sidetable-retro-nw": 1.068,
+  "sidetable-retro-se": 1.068,
+  "sidetable-retro-sw": 1.068,
+  "speaker-modern-ne": 1.086,
+  "speaker-modern-nw": 1.086,
+  "speaker-modern-se": 1.068,
+  "speaker-modern-sw": 1.068,
+  "speaker-ne": 1.112,
+  "speaker-nw": 1.112,
+  "speaker-retro-ne": 1.111,
+  "speaker-retro-nw": 1.111,
+  "speaker-retro-se": 1.092,
+  "speaker-retro-sw": 1.092,
+  "speaker-se": 1.122,
+  "speaker-sw": 1.122,
+  "stool-mid-ne": 1.229,
+  "stool-mid-nw": 1.229,
+  "stool-mid-se": 1.229,
+  "stool-mid-sw": 1.229,
+  "stool-modern-ne": 1.129,
+  "stool-modern-nw": 1.129,
+  "stool-modern-se": 1.129,
+  "stool-modern-sw": 1.129,
+  "stool-retro-ne": 1.164,
+  "stool-retro-nw": 1.164,
+  "stool-retro-se": 1.164,
+  "stool-retro-sw": 1.164,
+};
+
 /** itemId → sprite family (shared sizing / tint spec). */
 const ITEM_FAMILY: Record<string, Family> = {
   "chair-mid": "chair",
@@ -155,16 +288,17 @@ export function getFurnitureSprite(itemId: string, rotation: number): FurnitureS
   const rot = ((((Math.round(rotation) % 4) + 4) % 4) as SpriteRotation);
   const spec = FAMILIES[fam];
   const rd = ROT_DIR[rot];
+  const cozyScale = COZY_CONTENT_SCALE[(ITEM_PREFIX[itemId] ?? fam) + "-" + rd.dir] ?? 1;
   return {
     spriteKey: (ITEM_PREFIX[itemId] ?? fam) + "-" + rd.dir,
     widthTiles: spec.widthTiles,
-    heightWorld: spec.heightWorld,
+    heightWorld: spec.heightWorld * cozyScale,
     widthScale: spec.widthScale,
     yOffset: spec.yOffset,
     flipX: false,
     backView: rd.back,
-    shadowRx: spec.shadowRx,
-    shadowRz: spec.shadowRz,
+    shadowRx: spec.shadowRx * cozyScale,
+    shadowRz: spec.shadowRz * cozyScale,
     anchorBelow: spec.anchorBelow
   };
 }
