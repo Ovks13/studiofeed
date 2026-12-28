@@ -593,6 +593,776 @@ function antenna(g: THREE.Group, x: number, y: number, z: number, h = 3) {
   g.add(b);
 }
 
+
+// ── v47: Diverse city facades (balconies, AC units, awnings, fire escapes…) + original local shop signs ──
+type CityId = "tokyo" | "nyc" | "cdmx";
+type Face = "+z" | "-z" | "+x" | "-x";
+
+interface ShopDef { name: string; sub: string; icon: string; bg: string; fg: string; accent: string }
+
+const CITY_SHOPS: Record<CityId, ShopDef[]> = {
+  tokyo: [
+    { name: "YORU RAMEN", sub: "NOODLE BAR", icon: "ramen", bg: "#b91c1c", fg: "#fff7d6", accent: "#fbbf24" },
+    { name: "KITSUNE VINYL", sub: "RECORD SHOP", icon: "record", bg: "#1e1b4b", fg: "#f5d0fe", accent: "#e879f9" },
+    { name: "MOCHI CAFÉ", sub: "SWEETS & TEA", icon: "mochi", bg: "#fbcfe8", fg: "#831843", accent: "#f472b6" },
+    { name: "HOSHI ARCADE", sub: "GAME CENTER", icon: "arcade", bg: "#0f172a", fg: "#67e8f9", accent: "#22d3ee" },
+    { name: "SHIBUYA SYNTH", sub: "MUSIC GEAR", icon: "synth", bg: "#4c1d95", fg: "#fde68a", accent: "#a78bfa" },
+    { name: "NEON BENTO", sub: "LATE NIGHT EATS", icon: "bento", bg: "#065f46", fg: "#ecfdf5", accent: "#fbbf24" }
+  ],
+  nyc: [
+    { name: "BOROUGH SLICE PIZZA", sub: "HOT SLICES • 24 HRS", icon: "pizza", bg: "#b91c1c", fg: "#fff7d6", accent: "#22c55e" },
+    { name: "BLEECKER RECORDS", sub: "VINYL & TAPES", icon: "record", bg: "#1e293b", fg: "#fde68a", accent: "#f97316" },
+    { name: "MIDTOWN ESPRESSO", sub: "COFFEE ROASTERS", icon: "coffee", bg: "#3f2a1d", fg: "#fef3c7", accent: "#d6a15c" },
+    { name: "24H BODEGA & DELI", sub: "SANDWICHES • GROCERIES", icon: "bodega", bg: "#facc15", fg: "#1c1917", accent: "#16a34a" },
+    { name: "SOHO THREADS", sub: "VINTAGE CLOTHING", icon: "shirt", bg: "#6d28d9", fg: "#fdf4ff", accent: "#f0abfc" },
+    { name: "HUDSON JAZZ", sub: "LIVE CLUB • NIGHTLY", icon: "sax", bg: "#172554", fg: "#fde68a", accent: "#60a5fa" }
+  ],
+  cdmx: [
+    { name: "TAQUERÍA EL SOL", sub: "TACOS AL PASTOR", icon: "taco", bg: "#ea580c", fg: "#fffbeb", accent: "#fde047" },
+    { name: "CAFÉ CONDESA", sub: "CAFÉ DE OLLA", icon: "coffee", bg: "#78350f", fg: "#fef3c7", accent: "#fbbf24" },
+    { name: "MEZCALERÍA LUNA", sub: "MEZCAL & MÚSICA", icon: "moon", bg: "#312e81", fg: "#fde68a", accent: "#c4b5fd" },
+    { name: "DISCOS ROMA", sub: "DISCOS Y VINILOS", icon: "record", bg: "#0f766e", fg: "#fef9c3", accent: "#f472b6" },
+    { name: "PANADERÍA DULCE", sub: "PAN DULCE • CAFÉ", icon: "bread", bg: "#fef3c7", fg: "#9a3412", accent: "#f59e0b" },
+    { name: "GALERÍA AZTECA", sub: "ARTE Y CULTURA", icon: "art", bg: "#be185d", fg: "#fff1f2", accent: "#5eead4" }
+  ]
+};
+
+function drawShopIcon(ctx: CanvasRenderingContext2D, icon: string, cx: number, cy: number, s: number, col: string, ink: string) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.lineWidth = s * 0.07;
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = col;
+  ctx.lineJoin = "round";
+  const fillStroke = () => { ctx.fill(); ctx.stroke(); };
+  switch (icon) {
+    case "ramen": {
+      // bowl + noodles + chopsticks + steam
+      ctx.beginPath(); ctx.arc(0, s * 0.05, s * 0.42, 0, Math.PI); ctx.closePath(); fillStroke();
+      ctx.fillStyle = "#fff7d6";
+      ctx.beginPath(); ctx.ellipse(0, s * 0.05, s * 0.42, s * 0.12, 0, 0, Math.PI * 2); fillStroke();
+      ctx.strokeStyle = col; ctx.lineWidth = s * 0.05;
+      for (const dx of [-0.18, 0, 0.18]) { ctx.beginPath(); ctx.moveTo(dx * s, -s * 0.02); ctx.quadraticCurveTo(dx * s + s * 0.08, -s * 0.25, dx * s, -s * 0.42); ctx.stroke(); }
+      ctx.strokeStyle = ink; ctx.lineWidth = s * 0.06;
+      ctx.beginPath(); ctx.moveTo(-s * 0.1, -s * 0.02); ctx.lineTo(s * 0.48, -s * 0.46); ctx.moveTo(s * 0.02, -s * 0.02); ctx.lineTo(s * 0.52, -s * 0.36); ctx.stroke();
+      break;
+    }
+    case "record": {
+      ctx.fillStyle = "#111827";
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.46, 0, Math.PI * 2); fillStroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = s * 0.03;
+      for (const r of [0.36, 0.28]) { ctx.beginPath(); ctx.arc(0, 0, s * r, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.fillStyle = col; ctx.strokeStyle = ink;
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.17, 0, Math.PI * 2); fillStroke();
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(0, 0, s * 0.04, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case "mochi": {
+      for (const [dx, dy, c] of [[-0.2, 0.08, "#f9a8d4"], [0.2, 0.08, "#bbf7d0"], [0, -0.16, "#fef08a"]] as [number, number, string][]) {
+        ctx.fillStyle = c;
+        ctx.beginPath(); ctx.ellipse(dx * s, dy * s, s * 0.24, s * 0.19, 0, 0, Math.PI * 2); fillStroke();
+      }
+      break;
+    }
+    case "arcade": {
+      ctx.beginPath(); ctx.roundRect(-s * 0.3, -s * 0.46, s * 0.6, s * 0.92, s * 0.08); fillStroke();
+      ctx.fillStyle = "#0b1020"; ctx.fillRect(-s * 0.22, -s * 0.38, s * 0.44, s * 0.34);
+      ctx.fillStyle = "#f472b6"; ctx.fillRect(-s * 0.14, -s * 0.3, s * 0.1, s * 0.1);
+      ctx.fillStyle = "#fde047"; ctx.fillRect(s * 0.04, -s * 0.22, s * 0.1, s * 0.1);
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(-s * 0.1, s * 0.16, s * 0.06, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(s * 0.1, s * 0.2, s * 0.06, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case "synth": {
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath(); ctx.roundRect(-s * 0.48, -s * 0.26, s * 0.96, s * 0.52, s * 0.05); fillStroke();
+      ctx.fillStyle = ink;
+      for (let i = 0; i < 6; i++) ctx.fillRect(-s * 0.46 + i * s * 0.16 + s * 0.1, -s * 0.26, s * 0.06, s * 0.28);
+      ctx.fillStyle = col; ctx.fillRect(-s * 0.3, -s * 0.42, s * 0.6, s * 0.12);
+      break;
+    }
+    case "bento": {
+      ctx.fillStyle = "#111827";
+      ctx.beginPath(); ctx.roundRect(-s * 0.46, -s * 0.34, s * 0.92, s * 0.68, s * 0.08); fillStroke();
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(-s * 0.4, -s * 0.28, s * 0.44, s * 0.56);
+      ctx.fillStyle = "#fb7185"; ctx.beginPath(); ctx.arc(-s * 0.18, 0, s * 0.14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fbbf24"; ctx.fillRect(s * 0.1, -s * 0.28, s * 0.3, s * 0.25);
+      ctx.fillStyle = "#4ade80"; ctx.fillRect(s * 0.1, s * 0.03, s * 0.3, s * 0.25);
+      break;
+    }
+    case "pizza": {
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath(); ctx.moveTo(0, s * 0.48); ctx.lineTo(-s * 0.4, -s * 0.36); ctx.quadraticCurveTo(0, -s * 0.52, s * 0.4, -s * 0.36); ctx.closePath(); fillStroke();
+      ctx.fillStyle = "#b45309"; ctx.beginPath(); ctx.moveTo(-s * 0.4, -s * 0.36); ctx.quadraticCurveTo(0, -s * 0.52, s * 0.4, -s * 0.36); ctx.lineTo(s * 0.36, -s * 0.26); ctx.quadraticCurveTo(0, -s * 0.4, -s * 0.36, -s * 0.26); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#dc2626";
+      for (const [dx, dy] of [[0, 0.1], [-0.14, -0.14], [0.15, -0.12]]) { ctx.beginPath(); ctx.arc(dx * s, dy * s, s * 0.07, 0, Math.PI * 2); ctx.fill(); }
+      break;
+    }
+    case "coffee": {
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath(); ctx.roundRect(-s * 0.36, -s * 0.12, s * 0.6, s * 0.5, s * 0.08); fillStroke();
+      ctx.beginPath(); ctx.arc(s * 0.28, s * 0.1, s * 0.14, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+      ctx.fillStyle = "#6b3e1e"; ctx.beginPath(); ctx.ellipse(-s * 0.06, -s * 0.1, s * 0.28, s * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = s * 0.05;
+      for (const dx of [-0.18, 0.04]) { ctx.beginPath(); ctx.moveTo(dx * s, -s * 0.2); ctx.quadraticCurveTo(dx * s + s * 0.08, -s * 0.32, dx * s, -s * 0.46); ctx.stroke(); }
+      break;
+    }
+    case "bodega": {
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath(); ctx.roundRect(-s * 0.34, -s * 0.2, s * 0.68, s * 0.64, s * 0.06); fillStroke();
+      ctx.beginPath(); ctx.arc(0, -s * 0.2, s * 0.18, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = col; ctx.fillRect(-s * 0.34, s * 0.02, s * 0.68, s * 0.14);
+      break;
+    }
+    case "shirt": {
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.16, -s * 0.4); ctx.lineTo(-s * 0.46, -s * 0.22); ctx.lineTo(-s * 0.34, -s * 0.02); ctx.lineTo(-s * 0.26, -s * 0.08);
+      ctx.lineTo(-s * 0.26, s * 0.42); ctx.lineTo(s * 0.26, s * 0.42); ctx.lineTo(s * 0.26, -s * 0.08); ctx.lineTo(s * 0.34, -s * 0.02);
+      ctx.lineTo(s * 0.46, -s * 0.22); ctx.lineTo(s * 0.16, -s * 0.4); ctx.quadraticCurveTo(0, -s * 0.26, -s * 0.16, -s * 0.4);
+      ctx.closePath(); fillStroke();
+      break;
+    }
+    case "sax": {
+      ctx.strokeStyle = col; ctx.lineWidth = s * 0.16; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-s * 0.1, -s * 0.44); ctx.lineTo(-s * 0.06, s * 0.05); ctx.quadraticCurveTo(0, s * 0.42, s * 0.26, s * 0.2); ctx.stroke();
+      ctx.strokeStyle = ink; ctx.lineWidth = s * 0.04;
+      ctx.beginPath(); ctx.moveTo(-s * 0.22, -s * 0.46); ctx.lineTo(s * 0.02, -s * 0.4); ctx.stroke();
+      ctx.fillStyle = ink;
+      for (const dy of [-0.2, -0.06, 0.08]) { ctx.beginPath(); ctx.arc(-s * 0.07, dy * s, s * 0.035, 0, Math.PI * 2); ctx.fill(); }
+      break;
+    }
+    case "taco": {
+      ctx.fillStyle = "#fcd34d";
+      ctx.beginPath(); ctx.arc(0, s * 0.18, s * 0.44, Math.PI, 0); ctx.closePath(); fillStroke();
+      ctx.fillStyle = "#65a30d";
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-s * 0.32 + i * s * 0.16, s * 0.16 - (i % 2) * s * 0.05, s * 0.08, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = "#b45309"; ctx.fillRect(-s * 0.36, s * 0.1, s * 0.72, s * 0.08);
+      break;
+    }
+    case "moon": {
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.44, 0, Math.PI * 2); fillStroke();
+      ctx.fillStyle = "#312e81"; ctx.beginPath(); ctx.arc(s * 0.16, -s * 0.1, s * 0.36, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+    case "bread": {
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath(); ctx.ellipse(0, s * 0.06, s * 0.46, s * 0.3, 0, 0, Math.PI * 2); fillStroke();
+      ctx.strokeStyle = "#fef3c7"; ctx.lineWidth = s * 0.05;
+      for (const dx of [-0.2, 0, 0.2]) { ctx.beginPath(); ctx.moveTo(dx * s - s * 0.06, -s * 0.1); ctx.lineTo(dx * s + s * 0.06, s * 0.16); ctx.stroke(); }
+      break;
+    }
+    case "art": {
+      ctx.fillStyle = "#fef3c7";
+      ctx.beginPath(); ctx.ellipse(0, 0, s * 0.46, s * 0.36, -0.3, 0, Math.PI * 2); fillStroke();
+      for (const [dx, dy, c] of [[-0.2, -0.08, "#ef4444"], [0.02, -0.16, "#3b82f6"], [0.2, -0.02, "#22c55e"], [-0.08, 0.12, "#f59e0b"]] as [number, number, string][]) {
+        ctx.fillStyle = c; ctx.beginPath(); ctx.arc(dx * s, dy * s, s * 0.08, 0, Math.PI * 2); ctx.fill();
+      }
+      break;
+    }
+  }
+  ctx.restore();
+}
+
+function shopTexture(def: ShopDef, aspect: number, vertical = false): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  if (vertical) { c.width = 256; c.height = Math.round(256 * aspect); }
+  else { c.width = 1024; c.height = Math.round(1024 / aspect); }
+  const ctx = c.getContext("2d")!;
+  const W = c.width, H = c.height;
+  // dark ink outer frame
+  ctx.fillStyle = INK;
+  ctx.fillRect(0, 0, W, H);
+  const pad = Math.round(Math.min(W, H) * 0.06);
+  ctx.fillStyle = def.bg;
+  ctx.fillRect(pad, pad, W - pad * 2, H - pad * 2);
+  // inner accent border
+  ctx.strokeStyle = def.accent;
+  ctx.lineWidth = Math.max(4, pad * 0.45);
+  ctx.strokeRect(pad * 1.9, pad * 1.9, W - pad * 3.8, H - pad * 3.8);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const font = "'Segoe UI', 'Arial Black', Roboto, sans-serif";
+  if (vertical) {
+    // stacked characters / words running top to bottom
+    const chars = def.name.replace(/ /g, "·").split("");
+    const iconS = W * 0.62;
+    drawShopIcon(ctx, def.icon, W / 2, pad * 2 + iconS * 0.55, iconS, def.accent, INK);
+    const top = pad * 2 + iconS * 1.25;
+    const avail = H - top - pad * 2;
+    const step = avail / chars.length;
+    let size = Math.min(step * 0.86, W * 0.6);
+    ctx.font = "900 " + Math.round(size) + "px " + font;
+    ctx.shadowColor = def.accent; ctx.shadowBlur = 18;
+    ctx.fillStyle = def.fg;
+    chars.forEach((ch, i) => ctx.fillText(ch, W / 2, top + step * (i + 0.5)));
+  } else {
+    const iconS = H * 0.62;
+    const iconX = pad * 2 + iconS * 0.55;
+    drawShopIcon(ctx, def.icon, iconX, H / 2, iconS, def.accent, INK);
+    const textL = iconX + iconS * 0.62;
+    const textR = W - pad * 2.4;
+    const cx = (textL + textR) / 2;
+    const maxW = textR - textL;
+    let size = Math.round(H * 0.36);
+    ctx.font = "900 " + size + "px " + font;
+    while (ctx.measureText(def.name).width > maxW && size > 14) { size -= 3; ctx.font = "900 " + size + "px " + font; }
+    ctx.shadowColor = def.accent; ctx.shadowBlur = 22;
+    ctx.fillStyle = def.fg;
+    ctx.fillText(def.name, cx, H * 0.42);
+    ctx.shadowBlur = 8;
+    let s2 = Math.round(H * 0.17);
+    ctx.font = "800 " + s2 + "px " + font;
+    while (ctx.measureText(def.sub).width > maxW && s2 > 10) { s2 -= 2; ctx.font = "800 " + s2 + "px " + font; }
+    ctx.fillStyle = def.accent;
+    ctx.fillText(def.sub, cx, H * 0.74);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Place a plane so it faces outward from the given face. */
+function facePlane(tex: THREE.Texture, w: number, h: number, face: Face): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  if (face === "-z") m.rotation.y = Math.PI;
+  else if (face === "+x") m.rotation.y = Math.PI / 2;
+  else if (face === "-x") m.rotation.y = -Math.PI / 2;
+  return m;
+}
+
+/** Offset helper: returns [x, z] moved outward from a face by d, and along the face by a. */
+function faceOffset(face: Face, a: number, d: number): [number, number] {
+  if (face === "+z") return [a, d];
+  if (face === "-z") return [-a, -d];
+  if (face === "+x") return [d, -a];
+  return [-d, a];
+}
+
+/** Illuminated horizontal shop sign / billboard mounted on a facade. (x,z) = point on the wall surface. */
+function facadeShopSign(g: THREE.Group, def: ShopDef, x: number, y: number, z: number, face: Face, w: number, h: number) {
+  const horiz = face === "+z" || face === "-z";
+  // warm glow halo behind the sign
+  const [hx, hz] = faceOffset(face, 0, 0.04);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.5, h + 0.5), new THREE.MeshBasicMaterial({ color: def.accent, transparent: true, opacity: 0.22, depthWrite: false }));
+  halo.position.set(x + hx, y, z + hz);
+  if (face === "-z") halo.rotation.y = Math.PI; else if (face === "+x") halo.rotation.y = Math.PI / 2; else if (face === "-x") halo.rotation.y = -Math.PI / 2;
+  g.add(halo);
+  inkBox(g, horiz ? w + 0.22 : 0.16, h + 0.22, horiz ? 0.16 : w + 0.22, basic(INK), x + faceOffset(face, 0, 0.08)[0], y, z + faceOffset(face, 0, 0.08)[1]);
+  const p = facePlane(shopTexture(def, w / h), w, h, face);
+  const [px, pz] = faceOffset(face, 0, 0.18);
+  p.position.set(x + px, y, z + pz);
+  g.add(p);
+  // little lamp hoods above the sign
+  for (const a of [-w * 0.3, w * 0.3]) {
+    const [lx, lz] = faceOffset(face, a, 0.3);
+    box(g, horiz ? 0.34 : 0.3, 0.1, horiz ? 0.3 : 0.34, basic("#3b261c"), x + lx, y + h / 2 + 0.2, z + lz);
+    const [bx, bz] = faceOffset(face, a, 0.36);
+    box(g, 0.12, 0.08, 0.12, GLOW("#fde68a", 1.6), x + bx, y + h / 2 + 0.12, z + bz);
+  }
+}
+
+/** Rooftop billboard on posts, facing the given direction. (x,z) = center on the roof. */
+function rooftopBillboard(g: THREE.Group, def: ShopDef, x: number, y: number, z: number, face: Face, w: number, h: number, postH = 1.3) {
+  const horiz = face === "+z" || face === "-z";
+  for (const a of [-w * 0.34, w * 0.34]) {
+    const [px, pz] = faceOffset(face, a, -0.12);
+    inkBox(g, 0.16, postH + h * 0.5, 0.16, basic("#3b261c"), x + px, y + (postH + h * 0.5) / 2, z + pz, false);
+  }
+  const cy = y + postH + h / 2;
+  inkBox(g, horiz ? w + 0.3 : 0.2, h + 0.3, horiz ? 0.2 : w + 0.3, basic(INK), x, cy, z);
+  const tex = shopTexture(def, w / h);
+  const p = facePlane(tex, w, h, face);
+  const [ox, oz] = faceOffset(face, 0, 0.12);
+  p.position.set(x + ox, cy, z + oz);
+  g.add(p);
+  // mirrored-UV copy on the reverse side so the board reads correctly from either side
+  const backTex = tex.clone();
+  backTex.wrapS = THREE.RepeatWrapping;
+  backTex.repeat.x = -1;
+  backTex.offset.x = 1;
+  backTex.needsUpdate = true;
+  const backFace: Face = face === "+z" ? "-z" : face === "-z" ? "+z" : face === "+x" ? "-x" : "+x";
+  const pb = facePlane(backTex, w, h, backFace);
+  const [bx, bz] = faceOffset(face, 0, -0.12);
+  pb.position.set(x + bx, cy, z + bz);
+  g.add(pb);
+  // gooseneck billboard lights on top
+  for (const a of [-w * 0.28, 0, w * 0.28]) {
+    const [lx, lz] = faceOffset(face, a, 0.0);
+    box(g, 0.08, 0.5, 0.08, basic(INK), x + lx, cy + h / 2 + 0.35, z + lz);
+    const [fx, fz] = faceOffset(face, a, 0.3);
+    box(g, 0.08, 0.08, 0.08, basic(INK), x + lx + (fx - lx) * 0.5, cy + h / 2 + 0.58, z + lz + (fz - lz) * 0.5);
+    box(g, 0.3, 0.12, 0.22, GLOW("#fff7d6", 1.5), x + fx, cy + h / 2 + 0.5, z + fz);
+  }
+}
+
+/** Tokyo-style vertical neon blade sign projecting sideways off a facade. */
+function bladeSign(g: THREE.Group, def: ShopDef, x: number, y: number, z: number, face: Face, w = 1.25, h = 4.2) {
+  const horiz = face === "+z" || face === "-z";
+  const [bx, bz] = faceOffset(face, 0, w / 2 + 0.1);
+  // bracket arms
+  for (const dy of [h * 0.38, -h * 0.38]) {
+    const [ax, az] = faceOffset(face, 0, w / 2 + 0.1);
+    box(g, horiz ? 0.08 : w + 0.2, 0.08, horiz ? w + 0.2 : 0.08, basic(INK), x + ax, y + dy, z + az);
+  }
+  inkBox(g, horiz ? 0.2 : w + 0.16, h + 0.16, horiz ? w + 0.16 : 0.2, basic(INK), x + bx, y, z + bz);
+  const tex = shopTexture(def, h / w, true);
+  // blade faces are perpendicular to the wall: readable faces are ±x for z-walls, ±z for x-walls
+  for (const side of [-1, 1]) {
+    const bladeFace: Face = horiz ? (side > 0 ? "+x" : "-x") : (side > 0 ? "+z" : "-z");
+    const p = facePlane(tex, w, h, bladeFace);
+    const [sx, sz] = horiz ? [side * 0.12, 0] : [0, side * 0.12];
+    p.position.set(x + bx + sx, y, z + bz + sz);
+    g.add(p);
+  }
+}
+
+/** Protruding balcony with railing, glowing sliding door and optional plant / string lights. */
+function balcony(
+  g: THREE.Group, x: number, y: number, z: number, face: Face, width: number,
+  style: CityId, railCol: string, doorCol: string, accent = 0
+) {
+  const horiz = face === "+z" || face === "-z";
+  const depth = 0.95;
+  const put = (a: number, d: number): [number, number] => { const [ox, oz] = faceOffset(face, a, d); return [x + ox, z + oz]; };
+  const dims = (along: number, thick: number): [number, number] => (horiz ? [along, thick] : [thick, along]);
+  // glowing sliding glass door behind the balcony
+  {
+    const [dx, dz] = put(0, 0.04);
+    const [dw, dd] = dims(width * 0.62, 0.05);
+    box(g, dw + (horiz ? 0.12 : 0), 1.55, dd + (horiz ? 0 : 0.12), basic(INK), dx, y + 0.78, dz);
+    box(g, dw, 1.45, dd, GLOW(doorCol, 1.1), dx, y + 0.76, dz + (horiz ? (face === "+z" ? 0.02 : -0.02) : 0), );
+    const [mx, mz] = put(0, 0.08);
+    box(g, horiz ? 0.05 : 0.06, 1.45, horiz ? 0.06 : 0.05, basic(INK), mx, y + 0.76, mz);
+  }
+  // balcony slab
+  {
+    const [sx, sz] = put(0, depth / 2);
+    const [sw, sd] = dims(width, depth);
+    inkBox(g, sw, 0.14, sd, basic(style === "cdmx" ? "#c98a5a" : "#6b7280"), sx, y - 0.02, sz);
+  }
+  const railH = style === "cdmx" ? 0.78 : 0.72;
+  const front = depth - 0.05;
+  if (style === "tokyo") {
+    // frosted glass balcony panel with slim metal frame
+    const [fx, fz] = put(0, front);
+    const [fw, fd] = dims(width - 0.06, 0.05);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(fw, railH, fd), new THREE.MeshBasicMaterial({ color: railCol, transparent: true, opacity: 0.62 }));
+    glass.position.set(fx, y + railH / 2, fz);
+    g.add(glass);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(glass.geometry), inkLineMat); e.position.copy(glass.position); g.add(e);
+    box(g, horiz ? width : 0.08, 0.07, horiz ? 0.08 : width, basic(INK), fx, y + railH + 0.02, fz);
+    for (const s of [-1, 1]) {
+      const [cx, cz] = put(s * (width / 2 - 0.03), depth / 2);
+      const [cw, cd] = dims(0.05, depth);
+      const sg = new THREE.Mesh(new THREE.BoxGeometry(cw, railH, cd), new THREE.MeshBasicMaterial({ color: railCol, transparent: true, opacity: 0.62 }));
+      sg.position.set(cx, y + railH / 2, cz); g.add(sg);
+    }
+  } else {
+    // metal (NYC) or wrought-iron (CDMX) balusters
+    const n = Math.max(4, Math.round(width / 0.28));
+    for (let i = 0; i <= n; i++) {
+      const a = -width / 2 + (i * width) / n;
+      const [bx, bz] = put(a, front);
+      box(g, 0.045, railH, 0.045, basic(railCol), bx, y + railH / 2, bz);
+      if (style === "cdmx" && i % 2 === 1) {
+        const curl = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.02, 4, 8), basic(railCol));
+        curl.position.set(bx, y + railH * 0.55, bz);
+        if (!horiz) curl.rotation.y = Math.PI / 2;
+        g.add(curl);
+      }
+    }
+    for (const s of [-1, 1]) {
+      const n2 = 3;
+      for (let i = 1; i <= n2; i++) {
+        const [bx, bz] = put(s * (width / 2), (i * depth) / n2);
+        box(g, 0.045, railH, 0.045, basic(railCol), bx, y + railH / 2, bz);
+      }
+      const [rx, rz] = put(s * (width / 2), depth / 2);
+      const [rw, rd] = dims(0.07, depth);
+      box(g, rw, 0.07, rd, basic(railCol), rx, y + railH + 0.02, rz);
+    }
+    const [fx, fz] = put(0, front);
+    const [fw, fd] = dims(width + 0.06, 0.07);
+    box(g, fw, 0.07, fd, basic(railCol), fx, y + railH + 0.02, fz);
+    if (style === "nyc") {
+      const [mx, mz] = put(0, front);
+      box(g, horiz ? width : 0.04, 0.04, horiz ? 0.04 : width, basic(railCol), mx, y + railH * 0.5, mz);
+    }
+  }
+  // accents: potted plant / flower box / string lights
+  if (accent === 1 || style === "cdmx") {
+    const [px, pz] = put(width * 0.28, front + 0.08);
+    const [pw, pd] = dims(style === "cdmx" ? width * 0.42 : 0.5, 0.26);
+    box(g, pw, 0.22, pd, basic(style === "cdmx" ? "#b45309" : "#7c5234"), px, y + railH * 0.62, pz);
+    const flowers = style === "cdmx" ? ["#f472b6", "#fb7185", "#fde047", "#f472b6"] : ["#4ade80"];
+    const cnt = style === "cdmx" ? 4 : 1;
+    for (let k = 0; k < cnt; k++) {
+      const [fx, fz] = put(width * 0.28 + (k - (cnt - 1) / 2) * 0.2, front + 0.08);
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(style === "cdmx" ? 0.13 : 0.26, 7, 6), basic(k % 2 ? flowers[k % flowers.length] : (style === "cdmx" ? flowers[k % flowers.length] : "#4ade80")));
+      leaf.position.set(fx, y + railH * 0.62 + 0.24, fz);
+      if (style !== "cdmx") leaf.scale.set(1, 1.2, 1);
+      g.add(leaf);
+    }
+    if (style !== "cdmx") {
+      const [lx, lz] = put(-width * 0.3, depth * 0.55);
+      cyl(g, 0.16, 0.12, 0.22, basic("#b45309"), lx, y + 0.16, lz, 8);
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.24, 7, 6), basic("#4d9a4a"));
+      bush.position.set(lx, y + 0.5, lz); g.add(bush);
+    }
+  } else if (accent === 2) {
+    // tiny warm string lights draped along the railing
+    const n = 6;
+    for (let k = 0; k < n; k++) {
+      const a = -width / 2 + ((k + 0.5) * width) / n;
+      const [bx, bz] = put(a, front + 0.04);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), GLOW(k % 2 ? "#fde68a" : "#fdba74", 1.6));
+      b.position.set(bx, y + railH - 0.1 - Math.sin((k / (n - 1)) * Math.PI) * 0.12, bz);
+      g.add(b);
+    }
+  }
+}
+
+/** Exterior AC compressor unit with fan grille, tucked beside a window. */
+function acUnit(g: THREE.Group, x: number, y: number, z: number, face: Face) {
+  const horiz = face === "+z" || face === "-z";
+  const [ox, oz] = faceOffset(face, 0, 0.26);
+  inkBox(g, horiz ? 0.78 : 0.5, 0.56, horiz ? 0.5 : 0.78, basic("#d6d3d1"), x + ox, y, z + oz);
+  const [fx, fz] = faceOffset(face, 0, 0.52);
+  const fan = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), basic("#57534e"));
+  fan.position.set(x + fx, y, z + fz);
+  if (face === "-z") fan.rotation.y = Math.PI; else if (face === "+x") fan.rotation.y = Math.PI / 2; else if (face === "-x") fan.rotation.y = -Math.PI / 2;
+  g.add(fan);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.24, 12), basic(INK));
+  ring.position.copy(fan.position); ring.rotation.copy(fan.rotation); g.add(ring);
+  for (const a of [-0.26, 0.26]) {
+    const [bx, bz] = faceOffset(face, a, 0.12);
+    box(g, 0.05, 0.05, 0.24, basic(INK), x + bx, y - 0.32, z + bz);
+  }
+}
+
+/** Striped canvas awning over a window / shopfront. */
+function awning(g: THREE.Group, x: number, y: number, z: number, face: Face, width: number, colA: string, colB: string) {
+  const horiz = face === "+z" || face === "-z";
+  const stripes = Math.max(4, Math.round(width / 0.42));
+  const sw = width / stripes;
+  for (let i = 0; i < stripes; i++) {
+    const a = -width / 2 + (i + 0.5) * sw;
+    const [ox, oz] = faceOffset(face, a, 0.42);
+    const m = basic(i % 2 ? colA : colB);
+    const top = box(g, horiz ? sw + 0.01 : 0.84, 0.06, horiz ? 0.84 : sw + 0.01, m, x + ox, y - 0.2, z + oz);
+    top.rotation[horiz ? "x" : "z"] = horiz ? (face === "+z" ? 0.42 : -0.42) : (face === "+x" ? -0.42 : 0.42);
+    const [fx, fz] = faceOffset(face, a, 0.8);
+    box(g, horiz ? sw + 0.01 : 0.05, 0.26, horiz ? 0.05 : sw + 0.01, m, x + fx, y - 0.5, z + fz);
+  }
+  const [ex, ez] = faceOffset(face, 0, 0.82);
+  box(g, horiz ? width + 0.04 : 0.03, 0.03, horiz ? 0.03 : width + 0.04, basic(INK), x + ex, y - 0.63, z + ez);
+}
+
+/** NYC iron fire escape: zig-zag stairs between balcony landings on a brick facade. */
+function fireEscape(g: THREE.Group, x: number, z: number, face: Face, yTop: number, floors: number, floorH = 1.25) {
+  const horiz = face === "+z" || face === "-z";
+  const iron = basic("#1f1a1a");
+  const put = (a: number, d: number): [number, number] => { const [ox, oz] = faceOffset(face, a, d); return [x + ox, z + oz]; };
+  const dims = (along: number, thick: number): [number, number] => (horiz ? [along, thick] : [thick, along]);
+  const lw = 2.3, ld = 0.8;
+  for (let f = 0; f < floors; f++) {
+    const y = yTop - f * floorH;
+    const [sx, sz] = put(0, ld / 2);
+    const [sw, sd] = dims(lw, ld);
+    box(g, sw, 0.07, sd, iron, sx, y, sz);
+    // landing railings
+    const [fx, fz] = put(0, ld - 0.03);
+    box(g, horiz ? lw : 0.04, 0.05, horiz ? 0.04 : lw, iron, fx, y + 0.62, fz);
+    for (let k = 0; k <= 6; k++) {
+      const [bx, bz] = put(-lw / 2 + (k * lw) / 6, ld - 0.03);
+      box(g, 0.035, 0.62, 0.035, iron, bx, y + 0.31, bz);
+    }
+    for (const s of [-1, 1]) {
+      const [rx, rz] = put(s * lw / 2, ld / 2);
+      const [rw, rd] = dims(0.04, ld);
+      box(g, rw, 0.05, rd, iron, rx, y + 0.62, rz);
+      for (let k = 1; k <= 2; k++) {
+        const [bx, bz] = put(s * lw / 2, (k * ld) / 2);
+        box(g, 0.035, 0.62, 0.035, iron, bx, y + 0.31, bz);
+      }
+    }
+    if (f < floors - 1) {
+      // diagonal stair run alternating direction each floor
+      const dir = f % 2 === 0 ? 1 : -1;
+      const steps = 5;
+      for (let k = 0; k < steps; k++) {
+        const a = dir * (-lw * 0.32 + (k * lw * 0.64) / (steps - 1));
+        const [tx, tz] = put(a, ld * 0.55);
+        box(g, horiz ? 0.34 : 0.5, 0.05, horiz ? 0.5 : 0.34, iron, tx, y - ((k + 1) * floorH) / (steps + 1), tz);
+      }
+      const [r1x, r1z] = put(-dir * lw * 0.36, ld * 0.82);
+      const [r2x, r2z] = put(dir * lw * 0.36, ld * 0.82);
+      const len = Math.hypot(lw * 0.72, floorH);
+      const rail = box(g, len, 0.04, 0.04, iron, (r1x + r2x) / 2, y - floorH / 2 + 0.55, (r1z + r2z) / 2);
+      const ang = Math.atan2(floorH, lw * 0.72);
+      if (horiz) rail.rotation.z = dir * ang; else rail.rotation.x = -dir * ang;
+    }
+  }
+}
+
+function hvacBox(g: THREE.Group, x: number, y: number, z: number, s = 1) {
+  inkBox(g, 1.3 * s, 0.8 * s, 1.0 * s, basic("#9ca3af"), x, y + 0.4 * s, z);
+  const fan = new THREE.Mesh(new THREE.CircleGeometry(0.3 * s, 12), basic("#4b5563"));
+  fan.rotation.x = -Math.PI / 2;
+  fan.position.set(x, y + 0.81 * s, z);
+  g.add(fan);
+}
+
+function satelliteDish(g: THREE.Group, x: number, y: number, z: number) {
+  cyl(g, 0.04, 0.05, 0.6, basic(INK), x, y + 0.3, z, 6);
+  const dish = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshBasicMaterial({ color: "#e5e7eb", side: THREE.DoubleSide }));
+  dish.position.set(x, y + 0.62, z);
+  dish.rotation.x = -0.9;
+  g.add(dish);
+}
+
+function cornice(g: THREE.Group, x: number, y: number, z: number, face: Face, span: number, col: string) {
+  const horiz = face === "+z" || face === "-z";
+  const [ox, oz] = faceOffset(face, 0, 0.14);
+  inkBox(g, horiz ? span + 0.3 : 0.28, 0.26, horiz ? 0.28 : span + 0.3, basic(col), x + ox, y, z + oz);
+}
+
+function pilasters(g: THREE.Group, x: number, z: number, face: Face, span: number, y0: number, y1: number, col: string) {
+  const horiz = face === "+z" || face === "-z";
+  const n = Math.max(2, Math.round(span / 1.6));
+  for (let i = 0; i <= n; i++) {
+    const a = -span / 2 + (i * span) / n;
+    const [ox, oz] = faceOffset(face, a, 0.06);
+    box(g, horiz ? 0.14 : 0.1, y1 - y0, horiz ? 0.1 : 0.14, basic(col), x + ox, (y0 + y1) / 2, z + oz);
+  }
+}
+
+
+
+function enrichRooftopCityscape(root: THREE.Group, city: CityId) {
+  const shops = CITY_SHOPS[city];
+  const S = (i: number) => shops[((i % shops.length) + shops.length) % shops.length];
+  const trim = city === "tokyo" ? "#8b93b8" : city === "nyc" ? "#d6c3a5" : "#f5e6c8";
+  const rail = city === "tokyo" ? "#bfe3ee" : city === "nyc" ? "#1f1a1a" : "#1c1917";
+  const door = city === "cdmx" ? "#fde68a" : "#fcd9a0";
+  const corniceCol = city === "tokyo" ? "#a5b4d4" : city === "nyc" ? "#e7d7bd" : "#f8e3b0";
+  const tileCols = ["#14b8a6", "#f59e0b", "#2563eb", "#f8fafc"];
+
+  interface T { x: number; z: number; w: number; d: number; top: number }
+  const back: T[] = [];
+  const backTops = city === "nyc" ? [9, 4, 14, 6, 11, 3, 16, 7, 12, 5, 13, 8]
+    : city === "tokyo" ? [8, 3, 12, 5, 10, 2, 14, 6, 11, 4, 9, 7]
+      : [5, 2, 8, 3, 6, 1.5, 9, 4, 7, 2.5, 6, 3.5];
+  backTops.forEach((top, i) => back.push({ x: -8 + i * 6.2, z: -8.2 - (i % 2) * 1.6, w: 4.6 + (i % 3) * 0.5, d: 4.6, top }));
+  const left: T[] = [];
+  for (let i = 0; i < 9; i++) left.push({ x: -8.4 - (i % 2) * 1.5, z: -6 + i * 7.2, w: 4.6, d: 5.2, top: (city === "cdmx" ? 3 : 5) + ((i * 7) % 9) });
+
+  const decorate = (t: T, face: Face, i: number, signIdx: number, opts: { billboard?: boolean; blade?: boolean; fire?: boolean }) => {
+    const horiz = face === "+z" || face === "-z";
+    const span = horiz ? t.w : t.d;
+    const wallD = horiz ? t.d : t.w;
+    const [ox, oz] = faceOffset(face, 0, wallD / 2);
+    const fx = t.x + ox, fz = t.z + oz;
+    const along = (a: number): [number, number] => { const [ax, az] = faceOffset(face, a, 0); return [fx + ax, fz + az]; };
+    const bottom = -19.5;
+    const rows: number[] = [];
+    for (let y = t.top - 1.0; y > bottom + 0.6; y -= 1.25) rows.push(y);
+
+    // cornice band just under the roof lip + pilasters on alternating towers
+    cornice(root, fx, t.top - 0.32, fz, face, span, corniceCol);
+    if (i % 2 === 0) pilasters(root, fx, fz, face, span - 0.3, Math.max(bottom + 0.5, t.top - 12), t.top - 0.5, trim);
+    if (city === "cdmx") {
+      // colorful tile trim band under the cornice
+      const [tx, tz] = faceOffset(face, 0, 0.05);
+      box(root, horiz ? span : 0.06, 0.22, horiz ? 0.06 : span, basic(tileCols[i % tileCols.length]), fx + tx, t.top - 0.72, fz + tz);
+    }
+
+    // facade shop sign on an upper floor (below the cornice)
+    const signY = t.top - 2.35;
+    if (opts.blade) {
+      const [bx, bz] = along(span / 2 - 0.35);
+      bladeSign(root, S(signIdx), bx, signY - 0.6, bz, face, 1.2, 4.0);
+    } else {
+      facadeShopSign(root, S(signIdx), fx, signY, fz, face, Math.min(span - 0.5, 4.3), 1.25);
+    }
+
+    // balconies on several floors below the sign
+    const balcRows = rows.filter((y) => y < signY - 1.3 && y > -12);
+    balcRows.forEach((y, k) => {
+      if ((k + i) % 2 === 1 && city !== "cdmx") return;
+      if (city === "cdmx" && (k + i) % 3 === 2) return;
+      const a = ((k + i) % 2 === 0 ? -1 : 1) * span * 0.2;
+      const [bx, bz] = along(a);
+      balcony(root, bx, y - 0.36, bz, face, Math.min(2.3, span * 0.46), city, rail, door, (k + i) % 3);
+    });
+
+    // AC units tucked beside windows
+    rows.filter((y) => y < signY - 1.0 && y > -13).forEach((y, k) => {
+      if ((k + i) % 2 === 0) return;
+      const [ax, az] = along(-span * 0.36);
+      acUnit(root, ax, y - 0.42, az, face);
+    });
+
+    // striped awnings over a mid-level window row
+    const awRow = rows.find((y) => y < -1.2 && y > -6);
+    if (awRow !== undefined && i % 2 === (city === "nyc" ? 1 : 0)) {
+      const [ax, az] = along(span * 0.18);
+      const cols: [string, string] = city === "tokyo" ? ["#f43f5e", "#fff1f2"] : city === "nyc" ? ["#166534", "#fef9c3"] : ["#ea580c", "#fef3c7"];
+      awning(root, ax, awRow + 0.42, az, face, Math.min(2.4, span * 0.5), cols[0], cols[1]);
+    }
+
+    if (opts.fire) fireEscape(root, fx + faceOffset(face, span * 0.02, 0)[0], fz + faceOffset(face, span * 0.02, 0)[1], face, t.top - 4.3, 6);
+
+    // rooftop details
+    if (opts.billboard) {
+      rooftopBillboard(root, S(signIdx + 3), t.x, t.top + 0.2, t.z + (horiz ? 0.4 : 0), face, Math.min(span + 0.6, 5.2), 1.9, 1.1);
+    } else {
+      if (i % 3 === 0) hvacBox(root, t.x - t.w * 0.22, t.top + 0.2, t.z - t.d * 0.15, 0.9);
+      if (i % 3 === 1) satelliteDish(root, t.x + t.w * 0.25, t.top + 0.2, t.z - t.d * 0.2);
+      if (city === "tokyo" && i % 3 === 2) antenna(root, t.x, t.top + 0.2, t.z, 2.6);
+      if (city === "cdmx") {
+        // rooftop terracotta planters + small pergola overhang
+        for (let k = 0; k < 3; k++) {
+          const px = t.x - 1.4 + k * 1.4;
+          cyl(root, 0.26, 0.2, 0.4, basic("#b45309"), px, t.top + 0.42, t.z + t.d * 0.3, 8);
+          const bush = new THREE.Mesh(new THREE.SphereGeometry(0.34, 7, 6), basic(k % 2 ? "#4d9a4a" : "#65a30d"));
+          bush.position.set(px, t.top + 0.86, t.z + t.d * 0.3);
+          root.add(bush);
+        }
+        if (i % 2 === 1) {
+          for (const [px, pz] of [[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.0], [1.6, 1.0]]) box(root, 0.12, 1.6, 0.12, basic("#6b3e1e"), t.x + px, t.top + 1.0, t.z + pz);
+          for (let k = 0; k <= 5; k++) box(root, 0.1, 0.1, 2.8, basic("#8a5a36"), t.x - 1.8 + k * 0.72, t.top + 1.85, t.z - 0.1);
+        }
+      }
+    }
+    if (city === "cdmx" && i % 3 === 2 && !opts.billboard) {
+      // sloped terracotta tiled roof
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(t.w, t.d) * 0.72, 1.5, 4), basic("#b4532a"));
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(t.w / Math.max(t.w, t.d), 1, t.d / Math.max(t.w, t.d));
+      roof.position.set(t.x, t.top + 0.95, t.z);
+      root.add(roof);
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(roof.geometry), inkLineMat);
+      e.rotation.copy(roof.rotation); e.scale.copy(roof.scale); e.position.copy(roof.position);
+      root.add(e);
+    }
+  };
+
+  back.forEach((t, i) => {
+    decorate(t, "+z", i, i, {
+      billboard: i % 3 === 1,
+      blade: city === "tokyo" && i % 2 === 0,
+      fire: city === "nyc" && i % 2 === 0
+    });
+  });
+  left.forEach((t, i) => {
+    if (i === 0) return;
+    decorate(t, "+x", i + 2, i + 2, {
+      billboard: i % 3 === 2,
+      blade: city === "tokyo" && i % 2 === 1,
+      fire: city === "nyc" && i % 2 === 1
+    });
+  });
+
+  // ── Host skyscraper facade dropping below the deck (+x right face, +z front face) ──
+  const HX = 50.2, HZ = 50.2;
+  for (const face of ["+x", "+z"] as Face[]) {
+    const horiz = face === "+z";
+    const base = face === "+x" ? { x: HX, z: 24.5 } : { x: 24.5, z: HZ };
+    const at = (a: number, d = 0): [number, number] => { const [ox, oz] = faceOffset(face, a, d); return [base.x + ox, base.z + oz]; };
+    for (const y of [-1.3, -8.2, -13.6]) {
+      const [cx, cz] = at(0, 0.0);
+      cornice(root, cx, y, cz, face, 49, corniceCol);
+    }
+    if (city === "cdmx") {
+      const [tx, tz] = at(0, 0.05);
+      box(root, horiz ? 49 : 0.06, 0.26, horiz ? 0.06 : 49, basic("#14b8a6"), tx, -1.68, tz);
+    }
+    // venue shop billboards high on the host facade, in the band visible just below the deck edge
+    const signs: [number, number, number][] = face === "+x" ? [[-21.5, -4.3, 0], [-11.5, -4.3, 1]] : [[19, -4.3, 3], [9.5, -4.3, 4]];
+    for (const [a, y, si] of signs) {
+      const [sx, sz] = at(a);
+      facadeShopSign(root, S(si), sx, y, sz, face, 6.4, 2.3);
+    }
+    if (city === "tokyo") {
+      const [bx, bz] = at(face === "+x" ? -16.5 : 14.2);
+      bladeSign(root, S(face === "+x" ? 5 : 2), bx, -4.4, bz, face, 1.3, 4.2);
+    }
+    const rowsHost: number[] = [];
+    for (let y = -0.35 - 1.0; y > -19; y -= 1.25) rowsHost.push(y);
+    const visA: number[] = face === "+x" ? [-25, -16.5, -8, -2, 6] : [22, 14, 6, -2];
+    rowsHost.forEach((y, k) => {
+      if (y > -6.4 && y < -1.6) return;
+      visA.forEach((a, j) => {
+        if ((k + j) % 2 !== 0) return;
+        const [bx, bz] = at(a);
+        balcony(root, bx, y - 0.36, bz, face, 2.6, city, rail, door, (k + j) % 3);
+      });
+    });
+    rowsHost.forEach((y, k) => {
+      if (k % 2 === 0 || (y > -6.4 && y < -1.6)) return;
+      for (const a of (face === "+x" ? [-20.5, -12.5, -4.5] : [18, 10, 2])) {
+        const [ax, az] = at(a);
+        acUnit(root, ax, y - 0.42, az, face);
+      }
+    });
+    if (city === "nyc") {
+      for (const a of (face === "+x" ? [-16.5, -5] : [15, 4])) {
+        const [ex, ez] = at(a);
+        fireEscape(root, ex, ez, face, -8.6, 5);
+      }
+    }
+    if (city !== "tokyo") {
+      const cols: [string, string] = city === "nyc" ? ["#166534", "#fef9c3"] : ["#ea580c", "#fef3c7"];
+      for (const a of (face === "+x" ? [-24, -7] : [21, 5])) {
+        const [ax, az] = at(a);
+        awning(root, ax, -7.6, az, face, 3.0, cols[0], cols[1]);
+      }
+    }
+  }
+
+  // ── Venue perimeter shop signs: mounted on the venue's own outer parapet walls, facing out over the city ──
+  {
+    const parapets: [Face, number, number, number][] = [
+      ["+x", 50.25, 38.5, 2],
+      ["+x", 50.25, 46.5, 5],
+      ["+z", 40.5, 50.25, 3],
+      ["+z", 30.5, 50.25, 4]
+    ];
+    for (const [face, x, z, si] of parapets) {
+      const horiz = face === "+z";
+      facadeShopSign(root, S(si), x, -0.55, z, face, 5.6, 1.7);
+      for (const a of [-2.2, 2.2]) {
+        const [ox, oz] = faceOffset(face, a, -0.1);
+        box(root, horiz ? 0.1 : 0.3, 0.1, horiz ? 0.3 : 0.1, basic(INK), x + ox, 0.25, z + oz);
+      }
+    }
+  }
+
+  // ── Shop billboards standing on the venue deck itself, along the back glass railing, facing the guests ──
+  {
+    const venueBoards: [number, number, number, Face][] = city === "tokyo"
+      ? [[16.4, 1.0, 0, "-z"], [45.6, 1.0, 4, "-z"]]
+      : city === "nyc"
+        ? [[16.6, 1.0, 1, "-z"], [45.6, 1.0, 4, "-z"]]
+        : [[16.4, 1.0, 0, "-z"], [45.6, 1.0, 5, "-z"]];
+    for (const [x, z, si, face] of venueBoards) {
+      rooftopBillboard(root, S(si), x, 0.05, z, face, 4.6, 1.55, 1.35);
+    }
+    // side-railing shop board on the left glass railing, facing into the deck
+    rooftopBillboard(root, S(city === "tokyo" ? 2 : city === "nyc" ? 2 : 1), 1.0, 0.05, 24.5, "-x", 4.2, 1.45, 1.3);
+  }
+
+  // NYC classic wooden rooftop water towers on neighboring Manhattan rooftops (visible in the back skyline)
+  if (city === "nyc") {
+    // on the venue rooftop deck beside the back-left railing, where it is inside the default camera frame
+    waterTower(root, 11.2, 0, 1.7);
+  }
+}
+
+
 function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
   const root = new THREE.Group();
   root.name = "rooftop-cityscape-" + city;
@@ -761,6 +1531,8 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
     }
     for (const bx of [-8, 28, 64]) inkBox(root, 1.2, 16, 1.2, basic("#2a2438"), bx, 8, -30);
   }
+
+  enrichRooftopCityscape(root, city);
 
   // CDMX twinkling hillside city lights on the horizon
   if (city === "cdmx") {
