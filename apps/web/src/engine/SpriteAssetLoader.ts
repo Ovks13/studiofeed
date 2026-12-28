@@ -38,7 +38,8 @@ type Family =
   | "chair" | "couch" | "pc-desk" | "speaker"
   | "chair-retro" | "chair-modern"
   | "couch-retro" | "couch-retro-velvet" | "couch-booth" | "couch-modern" | "sofa-modern"
-  | "stool" | "sidetable" | "coffeetable" | "fridge";
+  | "stool" | "sidetable" | "coffeetable" | "fridge"
+  | "minifridge" | "speaker-retro" | "speaker-modern" | "divider-half" | "divider-full";
 
 interface FamilySpec {
   heightWorld: number;
@@ -69,7 +70,12 @@ const FAMILIES: Record<Family, FamilySpec> = {
   stool: { heightWorld: 1.15, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.36, shadowRz: 0.28, tint: "auto", anchorBelow: 0.16 },
   sidetable: { heightWorld: 0.95, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.38, shadowRz: 0.28, tint: "auto", anchorBelow: 0.16 },
   coffeetable: { heightWorld: 0.72, widthScale: 1, widthTiles: 2, yOffset: 0.0, shadowRx: 0.8, shadowRz: 0.45, tint: "auto", anchorBelow: 0.3 },
-  fridge: { heightWorld: 2.3, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.5, shadowRz: 0.38, tint: "auto", anchorBelow: 0.24 }
+  fridge: { heightWorld: 2.3, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.5, shadowRz: 0.38, tint: "auto", anchorBelow: 0.24 },
+  minifridge: { heightWorld: 1.3, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.42, shadowRz: 0.32, tint: "auto", anchorBelow: 0.2 },
+  "speaker-retro": { heightWorld: 1.7, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.44, shadowRz: 0.34, tint: "auto", anchorBelow: 0.2 },
+  "speaker-modern": { heightWorld: 1.8, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.42, shadowRz: 0.32, tint: "auto", anchorBelow: 0.2 },
+  "divider-half": { heightWorld: 1.25, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.5, shadowRz: 0.18, tint: "auto", anchorBelow: 0.12 },
+  "divider-full": { heightWorld: 2.05, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.5, shadowRz: 0.18, tint: "auto", anchorBelow: 0.12 }
 };
 
 /** itemId → sprite family (shared sizing / tint spec). */
@@ -85,8 +91,8 @@ const ITEM_FAMILY: Record<string, Family> = {
   "couch-retro-velvet": "couch-retro-velvet",
   "studio-desk-pc": "pc-desk",
   "speaker-mid": "speaker",
-  "speaker-retro": "speaker",
-  "speaker-modern": "speaker",
+  "speaker-retro": "speaker-retro",
+  "speaker-modern": "speaker-modern",
   "stool-retro": "stool",
   "stool-mid": "stool",
   "stool-modern": "stool",
@@ -96,7 +102,14 @@ const ITEM_FAMILY: Record<string, Family> = {
   "coffeetable-retro": "coffeetable",
   "coffeetable-mid": "coffeetable",
   "coffeetable-modern": "coffeetable",
-  "fridge-retro": "fridge"
+  "fridge-retro": "fridge",
+  "fridge-mid": "fridge",
+  "fridge-modern": "fridge",
+  "minifridge-retro": "minifridge",
+  "minifridge-mid": "minifridge",
+  "minifridge-modern": "minifridge",
+  "divider-half": "divider-half",
+  "divider-full": "divider-full"
 };
 
 /** Sprite file prefix per item where it differs from the family name. */
@@ -110,7 +123,12 @@ const ITEM_PREFIX: Record<string, string> = {
   "coffeetable-retro": "coffeetable-retro",
   "coffeetable-mid": "coffeetable-mid",
   "coffeetable-modern": "coffeetable-modern",
-  "fridge-retro": "fridge-retro"
+  "fridge-retro": "fridge-retro",
+  "fridge-mid": "fridge-mid",
+  "fridge-modern": "fridge-modern",
+  "minifridge-retro": "minifridge-retro",
+  "minifridge-mid": "minifridge-mid",
+  "minifridge-modern": "minifridge-modern"
 };
 
 /**
