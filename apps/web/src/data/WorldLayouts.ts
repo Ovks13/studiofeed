@@ -385,8 +385,8 @@ export function buildVenueLayout(
       [11, 12, "NE"], [35, 12, "NW"], [15, 19, "NE"], [21, 20, "N"], [27, 20, "N"],
       [33, 19, "NW"], [18, 27, "N"], [24, 28, "N"], [30, 27, "N"]
     ] as [number, number, Direction8][]) {
-      addMultiSeat(props, blocked, "nyc-booth-" + gx + "-" + gy, [[gx, gy], [gx + 1, gy], [gx + 2, gy]], facing, "booth");
-      addProp({ id: "nyc-tbl-" + gx + "-" + gy, kind: "table", x: gx + 1, y: gy - 1, table: "wood" });
+      addMultiSeat(props, blocked, "nyc-booth-" + gx + "-" + gy, [[gx, gy], [gx + 1, gy], [gx + 2, gy]], facing, (gx + gy) % 2 === 0 ? "couch" : "booth");
+      addProp({ id: "nyc-tbl-" + gx + "-" + gy, kind: "table", x: gx + 1, y: gy - 1, table: "marble" });
     }
     addProp({ id: "bar-soho", kind: "bar", x: 7, y: 13 });
     addProp({ id: "bar-vinyl", kind: "bar", x: 41, y: 13 });

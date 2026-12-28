@@ -22,7 +22,7 @@ import { SceneLayout, VenueProp } from "../data/WorldLayouts";
 import { drawChibiCharacter } from "./ChibiCharacter";
 import { drawIllustratedAura } from "./IllustratedAura2D";
 import {
-  getFurnitureShadowProfile,
+  SPRITE_SHADOW_PAD_FRAC,
   getFurnitureSprite,
   getLoadedSpriteSize,
   getSpriteImageSource,
@@ -412,13 +412,15 @@ function drawBackdropLegacy(ctx: CanvasRenderingContext2D, w: number, h: number,
   glow(ctx, w * 0.5, h * 0.46, Math.max(w, h) * 0.55, accent, 0.16 + opts.audioPulse * 0.07);
 
   // Surrounding distant city skyline extending beneath & around rooftop venues
-  if (venue && venue.vibe === "rooftop") {
-    const isLA = venue.id === "bangkok-nightlife";
+  if (venue && (venue.vibe === "rooftop" || venue.id === "tokyo-shibuya-sky" || venue.id === "nyc-boroughs" || venue.id === "mexico-city-roma-plaza")) {
+    const isLA = venue.id === "bangkok-nightlife" || venue.id === "mexico-city-roma-plaza";
+    const isNyc = venue.id === "nyc-boroughs";
+    const isTokyo = venue.id === "tokyo-shibuya-sky";
     const baseY = h * 0.88;
     // Distant haze horizon
     const haze = ctx.createLinearGradient(0, h * 0.42, 0, h);
     haze.addColorStop(0, "rgba(0,0,0,0)");
-    haze.addColorStop(0.55, isLA ? "rgba(251,146,60,0.16)" : "rgba(56,189,248,0.14)");
+    haze.addColorStop(0.55, isNyc ? "rgba(168,85,247,0.22)" : isTokyo ? "rgba(34,211,238,0.18)" : isLA ? "rgba(251,146,60,0.20)" : "rgba(56,189,248,0.14)");
     haze.addColorStop(1, "rgba(7,10,22,0.85)");
     ctx.fillStyle = haze;
     ctx.fillRect(0, h * 0.42, w, h * 0.58);
@@ -4168,51 +4170,21 @@ function drawSpriteFurniture(
   const size = getLoadedSpriteSize(entry.spriteKey);
   if (!img || !size) return false;
   const pxPerUnit = 32 * Math.SQRT2;
-  const h = entry.heightWorld * pxPerUnit;
-  const w = h * (size.width / size.height) * entry.widthScale;
-  const fam = entry.spriteKey.replace(/-(se|sw|ne|nw)$/, "");
+  const baseH = entry.heightWorld * pxPerUnit;
+  const padPx = Math.max(14, Math.round(size.height * SPRITE_SHADOW_PAD_FRAC));
+  const h = baseH * ((size.height + padPx) / size.height);
+  const w = baseH * (size.width / size.height) * entry.widthScale;
   const anchorBelow = entry.anchorBelow;
   ctx.save();
-  const sProf = getFurnitureShadowProfile(itemId, entry);
-  const sRot = ((Math.round(rotation) % 4) + 4) % 4;
-  const alongY = sRot === 1 || sRot === 3;
-  const hx = (alongY ? sProf.depth : sProf.length) * 0.5;
-  const hy = (alongY ? sProf.length : sProf.depth) * 0.5;
-  if (sProf.shape === "circle") {
-    for (const [sc, a] of [[1.12, 0.08], [0.96, 0.14]] as const) {
-      ctx.fillStyle = `rgba(46, 28, 20, ${a})`;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 2, hx * TILE_W * 0.85 * sc, hy * TILE_H * 0.85 * sc, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else {
-    // Isometric parallelogram aligned strictly to the tile grid axes (+x = (TILE_W/2, TILE_H/2), +y = (-TILE_W/2, TILE_H/2))
-    const ux = TILE_W * 0.5;
-    const uy = TILE_H * 0.5;
-    for (const [sc, a] of [[1.14, 0.07], [1.0, 0.15]] as const) {
-      const dx1 = hx * sc * ux;
-      const dy1 = hx * sc * uy;
-      const dx2 = -hy * sc * ux;
-      const dy2 = hy * sc * uy;
-      ctx.fillStyle = `rgba(46, 28, 20, ${a})`;
-      ctx.beginPath();
-      ctx.moveTo(cx - dx1 - dx2, cy + 2 - dy1 - dy2);
-      ctx.lineTo(cx + dx1 - dx2, cy + 2 + dy1 - dy2);
-      ctx.lineTo(cx + dx1 + dx2, cy + 2 + dy1 + dy2);
-      ctx.lineTo(cx - dx1 + dx2, cy + 2 - dy1 + dy2);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  const bottom = cy + anchorBelow * pxPerUnit + entry.yOffset * pxPerUnit;
+  const topY = cy + anchorBelow * pxPerUnit + entry.yOffset * pxPerUnit - baseH;
   if (entry.flipX) {
     ctx.translate(cx, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(img, -w / 2, bottom - h, w, h);
+    ctx.drawImage(img, -w / 2, topY, w, h);
   } else {
-    ctx.drawImage(img, cx - w / 2, bottom - h, w, h);
+    ctx.drawImage(img, cx - w / 2, topY, w, h);
   }
   ctx.restore();
   return true;
@@ -4369,7 +4341,12 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
 
   const previewVenueId = opts.scene.type === "venue" ? opts.scene.venue.id : null;
   const isRooftopScene =
-    theme.style === "vegas" || theme.style === "amsterdam" || theme.style === "cdmx" || previewVenueId === "nyc-boroughs";
+    theme.style === "vegas" ||
+    theme.style === "amsterdam" ||
+    theme.style === "cdmx" ||
+    previewVenueId === "nyc-boroughs" ||
+    previewVenueId === "tokyo-shibuya-sky" ||
+    previewVenueId === "mexico-city-roma-plaza";
   const isBeachScene = theme.style === "ibiza" || theme.style === "rio" || theme.style === "miami";
 
   if (isBeachScene) drawBeachSurround(ctx, layout, theme, opts.time);
@@ -4686,24 +4663,33 @@ export function renderScene(ctx: CanvasRenderingContext2D, width: number, height
       }
     }
 
-    // Draping warm string lights across the rooftop terrace
-    const pA = gridToWorld(0, 2);
-    const pB = gridToWorld(12, 2);
-    ctx.strokeStyle = "rgba(30,41,59,0.65)";
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(pA.x, pA.y - 96);
-    ctx.quadraticCurveTo((pA.x + pB.x) / 2, (pA.y + pB.y) / 2 - 70, pB.x, pB.y - 96);
-    ctx.stroke();
-    for (let i = 1; i <= 9; i++) {
-      const u = i / 10;
-      const lx = (1 - u) * (1 - u) * pA.x + 2 * (1 - u) * u * ((pA.x + pB.x) / 2) + u * u * pB.x;
-      const ly = (1 - u) * (1 - u) * (pA.y - 96) + 2 * (1 - u) * u * ((pA.y + pB.y) / 2 - 70) + u * u * (pB.y - 96);
-      glow(ctx, lx, ly + 2, 16, "#fde68a", 0.42);
-      ctx.fillStyle = "#fef9c3";
+    // Crisscrossed warm Edison string lights across the rooftop terrace
+    const spans: [number, number, number, number][] = [
+      [0, 2, 12, 2],
+      [0, 2, 12, 10],
+      [12, 2, 0, 10]
+    ];
+    for (const [ax, ay, bx, by] of spans) {
+      const pA = gridToWorld(ax, ay);
+      const pB = gridToWorld(bx, by);
+      const mx = (pA.x + pB.x) / 2;
+      const my = (pA.y + pB.y) / 2 - 72;
+      ctx.strokeStyle = "rgba(46,28,20,0.72)";
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.arc(lx, ly + 2, 2.3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(pA.x, pA.y - 96);
+      ctx.quadraticCurveTo(mx, my, pB.x, pB.y - 96);
+      ctx.stroke();
+      for (let i = 1; i <= 9; i++) {
+        const u = i / 10;
+        const lx = (1 - u) * (1 - u) * pA.x + 2 * (1 - u) * u * mx + u * u * pB.x;
+        const ly = (1 - u) * (1 - u) * (pA.y - 96) + 2 * (1 - u) * u * my + u * u * (pB.y - 96);
+        glow(ctx, lx, ly + 2, 16, "#fde68a", 0.46);
+        ctx.fillStyle = "#fef9c3";
+        ctx.beginPath();
+        ctx.arc(lx, ly + 2, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -5612,8 +5598,15 @@ function drawRooftopBackParapet(ctx: CanvasRenderingContext2D, layout: SceneLayo
         ctx.lineTo(e.x1, e.y1 - paraH - railH + 1.5);
         ctx.lineTo(e.x0, e.y0 - paraH - railH + 1.5);
         ctx.closePath();
-        ctx.fillStyle = "rgba(186,230,253,0.11)";
+        ctx.fillStyle = theme.style === "cdmx" ? "rgba(253,230,138,0.16)" : "rgba(186,230,253,0.18)";
         ctx.fill();
+        // Glowing perimeter LED edge strip along glass base
+        ctx.strokeStyle = alpha(theme.style === "cdmx" ? "#f59e0b" : theme.style === "vegas" ? "#a855f7" : "#22d3ee", 0.82);
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(e.x0, e.y0 - paraH - 1);
+        ctx.lineTo(e.x1, e.y1 - paraH - 1);
+        ctx.stroke();
 
         ctx.strokeStyle = alpha(steelCol, 0.85);
         ctx.lineWidth = 1.05;

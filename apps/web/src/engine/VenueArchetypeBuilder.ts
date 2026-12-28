@@ -310,66 +310,295 @@ function bench(wood: string, len = 2.4): THREE.Group {
 }
 
 // ---------------------------------------------------------------------------
-// ROOFTOP
+// ROOFTOP (Tokyo Shibuya Sky, NYC Boroughs, Mexico City Roma Terrace)
+// Redesigned in StudioFeed's cozy illustrated cel-shaded aesthetic with
+// glass skyline railings, LED perimeter edge strips, crisscrossed Edison
+// string lights, layered illustrated city skylines, and city-specific lounges.
 // ---------------------------------------------------------------------------
 interface RooftopStyle {
-  parapet: string;
+  curb: string;
   coping: string;
+  inkFrame: string;
+  glassTint: string;
+  ledPrimary: string;
+  ledSecondary: string;
   band: string;
   bandAlt: string;
   neon: string;
   neonGlow: string;
   neonText: string;
+  neonSub?: string;
   penthouse: string;
   neighbors: { wall: string; roof: string; pitched: boolean }[];
-  skyline: string;
-  skylineLight: string;
-  floorTint?: string;
+  skylineNear: string;
+  skylineFar: string;
+  skylineLightA: string;
+  skylineLightB: string;
+  bulbColor: string;
 }
 
-function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc") {
-  const stone = M(st.parapet, { roughness: 0.9 });
-  const cap = M(st.coping, { roughness: 0.8 });
-  const bandA = M(st.band, { roughness: 0.4 });
-  const bandB = M(st.bandAlt, { roughness: 0.4 });
+function buildEdisonStringLight(
+  g: THREE.Group,
+  x0: number, z0: number,
+  x1: number, z1: number,
+  h: number, sag: number,
+  bulbColor: string,
+  wireMat: THREE.Material
+) {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const segs = Math.max(8, Math.round(len / 1.55));
+  const ang = Math.atan2(z1 - z0, x1 - x0);
+  // Use MeshBasicMaterial for delicate cafe wire & warm bulbs so cel-outline pass doesn't thicken the cord
+  const daintyWireMat = new THREE.MeshBasicMaterial({
+    color: "#3b261c",
+    transparent: true,
+    opacity: 0.42
+  });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: "#fffbeb" });
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: bulbColor,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false
+  });
+  const bulbGeo = new THREE.SphereGeometry(0.072, 8, 6);
+  const haloGeo = new THREE.SphereGeometry(0.21, 8, 6);
+  void wireMat;
 
-  const parapet = (x0: number, z0: number, x1: number, z1: number) => {
+  for (let i = 0; i < segs; i++) {
+    const t0 = i / segs;
+    const t1 = (i + 1) / segs;
+    const ax = x0 + (x1 - x0) * t0;
+    const az = z0 + (z1 - z0) * t0;
+    const ay = h - Math.sin(t0 * Math.PI) * sag;
+    const bx = x0 + (x1 - x0) * t1;
+    const bz = z0 + (z1 - z0) * t1;
+    const by = h - Math.sin(t1 * Math.PI) * sag;
+    const segLen = Math.hypot(bx - ax, by - ay, bz - az);
+    const wire = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.01, 0.016, 0.016), daintyWireMat);
+    wire.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    wire.rotation.y = -ang;
+    wire.rotation.z = Math.atan2(by - ay, Math.hypot(bx - ax, bz - az));
+    g.add(wire);
+
+    if (i > 0) {
+      const b = new THREE.Mesh(bulbGeo, bulbMat);
+      b.position.set(ax, ay - 0.09, az);
+      g.add(b);
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.position.set(ax, ay - 0.09, az);
+      g.add(halo);
+    }
+  }
+}
+
+function buildPottedRooftopTree(
+  g: THREE.Group,
+  x: number,
+  z: number,
+  variant: "maple" | "palm" | "olive",
+  inkMat: THREE.Material
+) {
+  const tree = new THREE.Group();
+  const potCol = variant === "palm" ? "#b5562f" : variant === "maple" ? "#2e2a38" : "#3a3532";
+  const pot = M(potCol, { roughness: 0.72 });
+  box(tree, 0.92, 0.62, 0.92, pot, 0, 0.31, 0, true);
+  box(tree, 1.0, 0.09, 1.0, inkMat, 0, 0.64, 0);
+  // warm uplight ring inside planter
+  box(tree, 0.78, 0.05, 0.78, GLOW("#fde68a", 0.85), 0, 0.63, 0);
+
+  const bark = M("#4a2e1d", { roughness: 0.85 });
+  if (variant === "palm") {
+    cyl(tree, 0.1, 0.16, 2.2, bark, 0, 1.65, 0, 8);
+    const frondMat = M("#2f855a", { roughness: 0.6 });
+    const frondHi = M("#48bb78", { roughness: 0.55 });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const frond = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.34), i % 2 === 0 ? frondMat : frondHi);
+      frond.position.set(Math.cos(a) * 0.52, 2.75, Math.sin(a) * 0.52);
+      frond.rotation.y = -a;
+      frond.rotation.z = -0.32;
+      frond.castShadow = true;
+      tree.add(frond);
+    }
+  } else {
+    cyl(tree, 0.11, 0.17, 1.85, bark, 0, 1.5, 0, 8);
+    const leafA = M(variant === "maple" ? "#e11d48" : "#3f7d4c", { roughness: 0.58 });
+    const leafB = M(variant === "maple" ? "#fb7185" : "#5ca365", { roughness: 0.55 });
+    const puffs: [number, number, number, number, number][] = [
+      [0, 2.55, 0, 0.82, 0],
+      [-0.48, 2.25, 0.28, 0.58, 1],
+      [0.5, 2.3, -0.22, 0.6, 0],
+      [0.12, 2.85, 0.22, 0.54, 1]
+    ];
+    for (const [px, py, pz, r, k] of puffs) {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), k === 0 ? leafA : leafB);
+      p.scale.set(1.15, 0.76, 1.15);
+      p.position.set(px, py, pz);
+      p.castShadow = true;
+      tree.add(p);
+    }
+  }
+  tree.position.set(x, 0, z);
+  g.add(tree);
+}
+
+function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | "cdmx") {
+  const curbMat = M(st.curb, { roughness: 0.82 });
+  const capMat = M(st.coping, { roughness: 0.72 });
+  const inkMat = M(st.inkFrame, { roughness: 0.45, metalness: 0.35 });
+  const bandA = M(st.band, { roughness: 0.38 });
+  const bandB = M(st.bandAlt, { roughness: 0.38 });
+  const ledA = GLOW(st.ledPrimary, 1.55);
+  const ledB = GLOW(st.ledSecondary, 1.35);
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: st.glassTint,
+    transparent: true,
+    opacity: 0.27,
+    roughness: 0.12,
+    metalness: 0.18,
+    side: THREE.DoubleSide
+  });
+
+  // ── 1. Illustrated Glass Skyline Railings + LED Edge Uplighting on all 4 sides ──
+  const glassPerimeter = (x0: number, z0: number, x1: number, z1: number) => {
     const len = Math.hypot(x1 - x0, z1 - z0);
     const horiz = Math.abs(x1 - x0) > Math.abs(z1 - z0);
     const grp = new THREE.Group();
-    box(grp, horiz ? len : 1.0, 2.4, horiz ? 1.0 : len, stone, 0, 0.85 - 1.2, 0, true);
-    box(grp, horiz ? len + 0.12 : 1.24, 0.16, horiz ? 1.24 : len + 0.12, cap, 0, 0.88, 0);
-    const n = Math.floor(len / 1.0);
-    for (let i = 0; i < n; i++) {
-      const t = -len / 2 + (i + 0.5) * (len / n);
-      const tile = box(grp, horiz ? 0.5 : 0.03, 0.24, horiz ? 0.03 : 0.5, i % 2 === 0 ? bandA : bandB, horiz ? t : 0, 0.42, horiz ? 0 : t);
-      if (horiz) tile.position.z = z0 < 0 ? 0.515 : -0.515;
-      else tile.position.x = x0 < 0 ? 0.515 : -0.515;
+
+    // Elevated building slab & low architectural curb (extends below y=0 so rooftop feels high-rise)
+    box(grp, horiz ? len : 0.72, 2.2, horiz ? 0.72 : len, curbMat, 0, -0.72, 0, true);
+    box(grp, horiz ? len + 0.08 : 0.84, 0.12, horiz ? 0.84 : len + 0.08, capMat, 0, 0.42, 0);
+
+    // City decorative curb band (talavera tiles for CDMX, neon/accent tiles for Tokyo & NYC)
+    const nTiles = Math.floor(len / 1.2);
+    for (let i = 0; i < nTiles; i++) {
+      const t = -len / 2 + (i + 0.5) * (len / nTiles);
+      const tile = box(
+        grp,
+        horiz ? 0.56 : 0.03,
+        0.18,
+        horiz ? 0.03 : 0.56,
+        i % 2 === 0 ? bandA : bandB,
+        horiz ? t : 0,
+        0.22,
+        horiz ? 0 : t
+      );
+      if (horiz) tile.position.z = z0 < 0 ? 0.37 : -0.37;
+      else tile.position.x = x0 < 0 ? 0.37 : -0.37;
     }
-    // slim metal safety rail above the coping
-    const rail = M(city === "tokyo" ? "#94a3b8" : "#4b5563", { metalness: 0.8, roughness: 0.3 });
-    box(grp, horiz ? len : 0.06, 0.05, horiz ? 0.06 : len, rail, 0, 1.5, 0);
-    box(grp, horiz ? len : 0.04, 0.04, horiz ? 0.04 : len, rail, 0, 1.2, 0);
-    for (let i = 0; i <= n; i += 2) {
-      const t = -len / 2 + i * (len / n);
-      box(grp, 0.05, 0.58, 0.05, rail, horiz ? t : 0, 1.24, horiz ? 0 : t);
+
+    // Continuous glowing perimeter LED edge strip tucked under the glass rail!
+    const ledStrip = box(
+      grp,
+      horiz ? len - 0.1 : 0.09,
+      0.085,
+      horiz ? 0.09 : len - 0.1,
+      ledA,
+      0,
+      0.5,
+      0
+    );
+    if (horiz) ledStrip.position.z = z0 < 0 ? 0.24 : -0.24;
+    else ledStrip.position.x = x0 < 0 ? 0.24 : -0.24;
+
+    // Secondary accent LED strip on outer/upper lip for NYC purple high-rise & Tokyo dual-neon glow
+    const outerLed = box(
+      grp,
+      horiz ? len - 0.1 : 0.07,
+      0.06,
+      horiz ? 0.07 : len - 0.1,
+      city === "nyc" ? ledA : ledB,
+      0,
+      0.47,
+      0
+    );
+    if (horiz) outerLed.position.z = z0 < 0 ? -0.28 : 0.28;
+    else outerLed.position.x = x0 < 0 ? -0.28 : 0.28;
+
+    // Tall transparent tinted glass skyline panel
+    const pane = new THREE.Mesh(
+      new THREE.BoxGeometry(horiz ? len : 0.05, 1.12, horiz ? 0.05 : len),
+      glassMat
+    );
+    pane.position.set(0, 1.04, 0);
+    grp.add(pane);
+
+    // Crisp espresso-ink top handrail + mid-bar + vertical mullions
+    box(grp, horiz ? len + 0.06 : 0.1, 0.075, horiz ? 0.1 : len + 0.06, inkMat, 0, 1.62, 0);
+    box(grp, horiz ? len : 0.06, 0.04, horiz ? 0.06 : len, capMat, 0, 1.66, 0);
+    const posts = Math.floor(len / 2.0);
+    for (let i = 0; i <= posts; i++) {
+      const t = -len / 2 + i * (len / posts);
+      box(grp, 0.07, 1.18, 0.07, inkMat, horiz ? t : 0, 1.04, horiz ? 0 : t);
     }
+
     grp.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
     g.add(grp);
   };
-  parapet(-0.5, -0.55, 49.5, -0.55);
-  parapet(-0.55, -0.5, -0.55, 49.5);
-  parapet(49.55, -0.5, 49.55, 49.5);
-  parapet(-0.5, 49.55, 49.5, 49.55);
+  glassPerimeter(-0.5, -0.55, 49.5, -0.55);
+  glassPerimeter(-0.55, -0.5, -0.55, 49.5);
+  glassPerimeter(49.55, -0.5, 49.55, 49.5);
+  glassPerimeter(-0.5, 49.55, 49.5, 49.55);
 
-  // Neighboring buildings right below the ledge on the camera-facing sides (+z front, +x right)
-  const winDark = M("#16203a", { roughness: 0.3 });
-  const winLit = GLOW(city === "tokyo" ? "#fde68a" : "#fcd34d", 0.95);
+  // ── 2. Crisscrossed Overhead Warm Edison String Lights ──
+  const poleSpots: [number, number][] = [
+    [8.0, -0.35], [16.8, -0.35], [32.2, -0.35], [41.0, -0.35],
+    [8.5, 10.5], [40.5, 10.5],
+    [8.5, 21.5], [40.5, 21.5],
+    [10.5, 32.5], [38.5, 32.5]
+  ];
+  for (const [px, pz] of poleSpots) {
+    cyl(g, 0.065, 0.085, 5.15, inkMat, px, 2.575, pz, 8);
+    box(g, 0.24, 0.14, 0.24, inkMat, px, 0.07, pz);
+    // warm finial bulb at top of each post
+    const topB = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), GLOW(st.bulbColor, 1.4));
+    topB.position.set(px, 5.2, pz);
+    g.add(topB);
+  }
+
+  // Crisscrossed catenary spans framing the rooftop deck & lounges overhead (Ref 01 & 02)
+  const stringSpans: [number, number, number, number, number, number][] = [
+    [8.0, -0.35, 16.8, -0.35, 5.25, 0.34],
+    [32.2, -0.35, 41.0, -0.35, 5.25, 0.34],
+    [8.0, -0.35, 8.5, 10.5, 5.25, 0.42],
+    [41.0, -0.35, 40.5, 10.5, 5.25, 0.42],
+    [16.8, -0.35, 40.5, 10.5, 5.35, 0.55],
+    [32.2, -0.35, 8.5, 10.5, 5.35, 0.55],
+    [8.5, 10.5, 40.5, 21.5, 5.35, 0.58],
+    [40.5, 10.5, 8.5, 21.5, 5.35, 0.58],
+    [8.5, 21.5, 38.5, 32.5, 5.3, 0.55],
+    [40.5, 21.5, 10.5, 32.5, 5.3, 0.55]
+  ];
+  for (const [x0, z0, x1, z1, h, sag] of stringSpans) {
+    buildEdisonStringLight(g, x0, z0, x1, z1, h, sag, st.bulbColor, inkMat);
+  }
+
+  // Warm ambient overhead glow pools from the Edison string lights
+  const warmPool1 = new THREE.PointLight(new THREE.Color(st.bulbColor), 2.4, 24, 1.4);
+  warmPool1.position.set(17, 4.6, 12);
+  g.add(warmPool1);
+  const warmPool2 = new THREE.PointLight(new THREE.Color(st.bulbColor), 2.4, 24, 1.4);
+  warmPool2.position.set(32, 4.6, 12);
+  g.add(warmPool2);
+  if (city === "nyc") {
+    // Purple/violet perimeter LED uplight bounce (Ref 07)
+    const purpleUp1 = new THREE.PointLight(0xa855f7, 3.2, 22, 1.5);
+    purpleUp1.position.set(14, 1.8, 1.2);
+    g.add(purpleUp1);
+    const purpleUp2 = new THREE.PointLight(0xa855f7, 3.2, 22, 1.5);
+    purpleUp2.position.set(35, 1.8, 1.2);
+    g.add(purpleUp2);
+  }
+
+  // ── 3. Neighboring Lower Rooftops Below the Ledge (+z front, +x right) ──
+  const winDark = M("#141b30", { roughness: 0.35 });
+  const winLit = GLOW(st.skylineLightA, 0.95);
   const neighbor = (cx: number, cz: number, w: number, d: number, top: number, idx: number, face: "x+" | "z+") => {
     const n = st.neighbors[idx % st.neighbors.length];
-    const bottom = -10;
+    const bottom = -11;
     const h = top - bottom;
-    box(g, w, h, d, M(n.wall, { roughness: 0.88 }), cx, bottom + h / 2, cz);
+    box(g, w, h, d, M(n.wall, { roughness: 0.86 }), cx, bottom + h / 2, cz);
     if (n.pitched) {
       const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.74, 1.7, 4), M(n.roof, { roughness: 0.8 }));
       roof.rotation.y = Math.PI / 4;
@@ -377,27 +606,22 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc") {
       roof.position.set(cx, top + 0.85, cz);
       g.add(roof);
     } else {
-      box(g, w + 0.3, 0.25, d + 0.3, M(n.roof, { roughness: 0.9 }), cx, top + 0.12, cz);
+      box(g, w + 0.3, 0.25, d + 0.3, M(n.roof, { roughness: 0.88 }), cx, top + 0.12, cz);
       if (city === "nyc") {
-        // wooden rooftop water tower on stilts
         const wood = M("#7c5234", { roughness: 0.8 });
-        for (const [lx, lz] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) box(g, 0.08, 0.9, 0.08, M("#374151"), cx + w * 0.2 + lx, top + 0.7, cz + lz);
+        for (const [lx, lz] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) {
+          box(g, 0.08, 0.9, 0.08, inkMat, cx + w * 0.2 + lx, top + 0.7, cz + lz);
+        }
         cyl(g, 0.75, 0.75, 1.4, wood, cx + w * 0.2, top + 1.85, cz, 12);
         const cone = new THREE.Mesh(new THREE.ConeGeometry(0.9, 0.6, 12), M("#4b3626"));
         cone.position.set(cx + w * 0.2, top + 2.85, cz);
         g.add(cone);
+      } else if (city === "tokyo") {
+        box(g, 1.0, 0.65, 0.75, M("#cbd5e1", { metalness: 0.25 }), cx + w * 0.2, top + 0.55, cz);
+        box(g, 0.06, 1.8, 0.06, inkMat, cx - w * 0.25, top + 1.1, cz - d * 0.2);
       } else {
-        // Tokyo: small rooftop AC units & antenna
-        box(g, 0.9, 0.6, 0.7, M("#cbd5e1", { metalness: 0.3 }), cx + w * 0.2, top + 0.55, cz);
-        box(g, 0.06, 1.8, 0.06, M("#475569"), cx - w * 0.25, top + 1.1, cz - d * 0.2);
-      }
-      if (city === "nyc") {
-        // fire escape zigzag on the outward face
-        const fe = M("#1f2937", { metalness: 0.6 });
-        for (let fy = top - 1.2; fy > top - 7; fy -= 1.9) {
-          if (face === "z+") box(g, 2.0, 0.06, 0.6, fe, cx, fy, cz + d / 2 + 0.3);
-          else box(g, 0.6, 0.06, 2.0, fe, cx + w / 2 + 0.3, fy, cz);
-        }
+        // CDMX: rooftop water tank + warm clay parapet trim
+        cyl(g, 0.55, 0.55, 0.9, M("#2c3340", { roughness: 0.5 }), cx + w * 0.22, top + 0.7, cz - d * 0.2, 12);
       }
     }
     for (let fy = top - 1.5; fy > bottom + 1; fy -= 1.9) {
@@ -409,31 +633,6 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc") {
         if (face === "x+") win.position.set(cx + w / 2 + 0.03, fy, cz + off);
         else win.position.set(cx + off, fy, cz + d / 2 + 0.03);
       }
-    }
-    if (city === "tokyo" && !n.pitched) {
-      // vertical neon kanji sign on the outward face
-      const cols = ["#f43f5e", "#22d3ee", "#facc15", "#a855f7"];
-      const col = cols[Math.abs(idx) % cols.length];
-      const chars = ["渋", "谷", "東", "京", "音", "楽"];
-      const sg = textPlane(chars[Math.abs(idx) % chars.length], { w: 0.7, h: 0.7, fg: "#ffffff", glow: col });
-      const panel = box(g, face === "x+" ? 0.08 : 1.0, 3.4, face === "x+" ? 1.0 : 0.08, M("#0f172a"), 0, top - 2.6, 0);
-      if (face === "x+") {
-        panel.position.set(cx + w / 2 + 0.5, top - 2.6, cz - d * 0.3);
-        for (let q = 0; q < 4; q++) {
-          const t = textPlane(chars[(idx + q) % chars.length], { w: 0.7, h: 0.75, fg: "#fff", glow: col });
-          t.rotation.y = Math.PI / 2;
-          t.position.set(cx + w / 2 + 0.56, top - 1.3 - q * 0.8, cz - d * 0.3);
-          g.add(t);
-        }
-      } else {
-        panel.position.set(cx - w * 0.3, top - 2.6, cz + d / 2 + 0.5);
-        for (let q = 0; q < 4; q++) {
-          const t = textPlane(chars[(idx + q) % chars.length], { w: 0.7, h: 0.75, fg: "#fff", glow: col });
-          t.position.set(cx - w * 0.3, top - 1.3 - q * 0.8, cz + d / 2 + 0.56);
-          g.add(t);
-        }
-      }
-      void sg;
     }
   };
   neighbor(5, 54.5, 9, 8, -2.2, 0, "z+");
@@ -447,160 +646,266 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc") {
   neighbor(55.6, 42, 9, 9, -2.3, 2, "x+");
   neighbor(55.0, 54.5, 9, 9, -2.8, 4, "x+");
 
-  // Stepped lower side balcony terrace (outside the left parapet, front-left) with concrete stairs
-  const bal = new THREE.Group();
-  box(bal, 5.0, 1.2, 9.0, stone, -3.6, -1.6, 36, true);
-  box(bal, 5.2, 0.12, 9.2, cap, -3.6, -0.96, 36);
-  box(bal, 0.5, 0.9, 9.0, stone, -6.0, -0.5, 36);
-  box(bal, 5.0, 0.9, 0.5, stone, -3.6, -0.5, 40.4);
-  box(bal, 5.0, 0.9, 0.5, stone, -3.6, -0.5, 31.6);
-  for (let i = 0; i < 4; i++) {
-    box(bal, 0.55, 0.25 * (i + 1), 1.8, cap, -0.8 - i * 0.55 + 0.3, -1.0 + 0.125 * (i + 1) - 0.5 + 0.5, 36);
-  }
-  for (const [cx, cz, col] of [[-4.4, 33.5, st.band], [-4.4, 38.5, st.bandAlt]] as [number, number, string][]) {
-    const ch = foldingChair(col);
-    ch.position.set(cx, -0.9, cz);
-    ch.rotation.y = Math.PI / 2;
-    bal.add(ch);
-  }
-  const bcr = crate(city === "tokyo" ? "#7c5a3a" : "#8a5a34");
-  bcr.position.set(-5.2, -0.9, 36);
-  bal.add(bcr);
-  g.add(bal);
-
-  // Rooftop stairwell penthouse at the back-left edge
+  // ── 4. Rooftop Stairwell Penthouse (back-left corner) ──
   const pent = new THREE.Group();
-  const pw = M(st.penthouse, { roughness: 0.86 });
+  const pw = M(st.penthouse, { roughness: 0.84 });
   box(pent, 4.2, 3.4, 3.6, pw, 0, 1.7, 0, true);
-  box(pent, 4.6, 0.28, 4.0, cap, 0, 3.54, 0);
-  box(pent, 1.3, 2.3, 0.08, M("#1c1917"), 0.4, 1.15, 1.83);
-  box(pent, 1.1, 2.1, 0.04, GLOW(city === "tokyo" ? "#fbcfe8" : "#fcd9a0", 0.55), 0.4, 1.1, 1.88);
+  box(pent, 4.6, 0.28, 4.0, capMat, 0, 3.54, 0);
+  box(pent, 1.3, 2.3, 0.08, inkMat, 0.4, 1.15, 1.83);
+  box(pent, 1.1, 2.1, 0.04, GLOW(city === "tokyo" ? "#fbcfe8" : "#fcd9a0", 0.65), 0.4, 1.1, 1.88);
   box(pent, 0.9, 0.6, 0.06, winLit, -1.25, 2.5, 1.83);
   box(pent, 4.24, 0.22, 3.64, bandA, 0, 0.5, 0);
   if (city === "tokyo") {
-    box(pent, 1.6, 1.0, 1.2, M("#cbd5e1", { metalness: 0.3 }), -1.0, 4.18, -0.6);
-  } else {
-    box(pent, 0.8, 0.7, 0.8, M("#6b7280", { metalness: 0.5 }), 1.2, 4.0, -0.8);
+    box(pent, 1.6, 1.0, 1.2, M("#cbd5e1", { metalness: 0.25 }), -1.0, 4.18, -0.6);
   }
   pent.position.set(3.2, 0, 2.4);
   g.add(pent);
 
-  // Metal parapet neon sign frame with original local text
-  const nf = new THREE.Group();
-  const metal = M("#2b2f3a", { roughness: 0.35, metalness: 0.8 });
-  for (const sx of [-2.5, 2.5]) {
-    box(nf, 0.12, 3.2, 0.12, metal, sx, 1.6, 0);
-    const br = box(nf, 0.08, 1.4, 0.08, metal, sx, 1.4, -0.55);
-    br.rotation.x = -0.38;
-  }
-  for (const sy of [1.25, 3.15]) box(nf, 5.2, 0.1, 0.1, metal, 0, sy, 0);
-  const sign = textPlane(st.neonText, {
-    w: 4.9, h: 1.6, fg: "#ffffff", glow: st.neonGlow,
-    font: city === "nyc" ? "'Segoe UI', Impact, sans-serif" : "'Segoe UI', 'Hiragino Sans', sans-serif"
-  });
-  // tint the neon by layering a colored glow copy behind
-  sign.position.set(0, 2.2, 0.08);
-  nf.add(sign);
-  const glowCopy = textPlane(st.neonText, { w: 4.9, h: 1.6, fg: st.neon, glow: st.neonGlow });
-  glowCopy.position.set(0, 2.2, 0.06);
-  nf.add(glowCopy);
-  const pl = new THREE.PointLight(new THREE.Color(st.neonGlow), 6, 9, 1.6);
-  pl.position.set(0, 2.2, 1.0);
-  nf.add(pl);
-  nf.position.set(11.2, 0.95, -0.55);
-  g.add(nf);
+  // ── 5. Signature Parapet Neon Signage + City-Specific Bar Edge Signage ──
+  const addNeonBoard = (
+    text: string,
+    sub: string | undefined,
+    fg: string,
+    glowCol: string,
+    x: number,
+    y: number,
+    z: number,
+    rotY = 0,
+    w = 4.9,
+    h = 1.55
+  ) => {
+    const nf = new THREE.Group();
+    for (const sx of [-w * 0.48, w * 0.48]) {
+      box(nf, 0.1, h + 1.4, 0.1, inkMat, sx, (h + 1.4) / 2, 0);
+    }
+    box(nf, w + 0.22, 0.1, 0.1, inkMat, 0, 1.1, 0);
+    box(nf, w + 0.22, 0.1, 0.1, inkMat, 0, 1.1 + h + 0.1, 0);
+    const backing = box(nf, w + 0.06, h + 0.06, 0.08, M("#161124", { roughness: 0.5 }), 0, 1.15 + h / 2, -0.02);
+    void backing;
+    const sign = textPlane(text, {
+      w,
+      h,
+      fg: "#ffffff",
+      glow: glowCol,
+      border: fg,
+      sub,
+      subFg: fg,
+      font: city === "nyc" ? "'Segoe UI', Impact, sans-serif" : "'Segoe UI', 'Hiragino Sans', sans-serif"
+    });
+    sign.position.set(0, 1.15 + h / 2, 0.06);
+    nf.add(sign);
+    nf.position.set(x, y, z);
+    nf.rotation.y = rotY;
+    g.add(nf);
+  };
 
-  // Distant skyline silhouette beyond the back & side parapets
-  const sky = M(st.skyline, { roughness: 0.9 });
-  const lit = GLOW(st.skylineLight, 1.0);
-  const tower = (x: number, z: number, w: number, h: number, d: number, faceZ: boolean) => {
-    box(g, w, h, d, sky, x, h / 2 - 1.2, z);
-    const rows = Math.floor(h / 1.1);
-    for (let r = 1; r < rows; r++) {
-      if ((r * 7 + Math.round(x + z)) % 3 === 0) continue;
-      if (faceZ) box(g, w * 0.62, 0.16, 0.04, lit, x, r * 1.1 - 1.2, z + d / 2 + 0.02);
-      else box(g, 0.04, 0.16, d * 0.62, lit, x + w / 2 + 0.02, r * 1.1 - 1.2, z);
+  // Back-left & back-right parapet neon signs (clearly visible in default camera view!)
+  addNeonBoard(st.neonText, st.neonSub, st.neon, st.neonGlow, 12.6, 0.55, -0.55, 0, 5.1, 1.55);
+
+  if (city === "tokyo") {
+    // Vibrant multi-panel Japanese-inspired neon bar signage along the back-right & east bar edge (Ref 02 & 04)
+    addNeonBoard("東京サウンド", "SHIBUYA ROOFTOP BAR", "#22d3ee", "#22d3ee", 36.8, 0.55, -0.55, 0, 5.2, 1.55);
+    addNeonBoard("屋上バー • LIVE", "TOKYO NIGHTS", "#f43f5e", "#f43f5e", 42.6, 0.4, 15.8, -Math.PI / 2, 4.4, 1.35);
+    addNeonBoard("渋谷ラウンジ", "IZAKAYA DECK", "#fbbf24", "#f59e0b", 6.4, 0.4, 14.0, Math.PI / 2, 4.4, 1.35);
+  } else if (city === "nyc") {
+    // Sleek Midtown rooftop bar signage + warm cove-lit bar canopies (Ref 01 & 07)
+    addNeonBoard("SKYLINE LOUNGE", "MIDTOWN • ROOFTOP", "#a855f7", "#c084fc", 36.8, 0.55, -0.55, 0, 5.2, 1.55);
+    // Warm recessed cove-lit architectural bar canopies over the west & east bars (Ref 01)
+    for (const [bx, bz] of [[7.0, 13.0], [41.0, 13.0]] as [number, number][]) {
+      const can = new THREE.Group();
+      for (const [px, pz] of [[-1.6, -1.8], [1.6, -1.8], [-1.6, 1.8], [1.6, 1.8]]) {
+        box(can, 0.14, 3.2, 0.14, inkMat, px, 1.6, pz, true);
+      }
+      box(can, 3.6, 0.24, 4.0, M("#2b2438", { roughness: 0.55 }), 0, 3.3, 0);
+      box(can, 3.3, 0.06, 3.7, GLOW("#fde68a", 1.25), 0, 3.16, 0);
+      can.position.set(bx, 0, bz);
+      g.add(can);
+    }
+  } else {
+    // CDMX: glowing festive rooftop bar sign + warm terracotta lantern pergola accents
+    addNeonBoard("AZOTEA ROMA", "MEZCAL & MÚSICA", "#f59e0b", "#fb7185", 36.8, 0.55, -0.55, 0, 5.2, 1.55);
+    // Glowing festive paper lanterns strung near the terrace bars
+    const lanternCols = ["#f59e0b", "#fb7185", "#14b8a6", "#fde047"];
+    for (let i = 0; i < 6; i++) {
+      const lan = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 10, 8),
+        GLOW(lanternCols[i % lanternCols.length], 1.35)
+      );
+      lan.scale.set(1, 1.2, 1);
+      lan.position.set(8.2, 3.85, 8.5 + i * 2.2);
+      g.add(lan);
+      const lanR = lan.clone();
+      lanR.position.set(40.8, 3.85, 8.5 + i * 2.2);
+      g.add(lanR);
+    }
+  }
+
+  // ── 6. Lush Potted Greenery Planters Around the Lounge Deck ──
+  const treeVariant = city === "tokyo" ? "maple" : city === "cdmx" ? "palm" : "olive";
+  const planterSpots: [number, number][] =
+    city === "tokyo"
+      ? [[16.2, 6.2], [33.2, 6.2], [9.2, 18.0], [39.5, 20.0], [15.5, 29.5], [33.5, 29.5]]
+      : city === "nyc"
+        ? [[16.2, 6.2], [33.2, 6.2], [9.5, 16.8], [39.2, 16.8], [15.2, 24.5], [33.8, 24.5]]
+        : [[16.2, 6.2], [33.2, 6.2], [9.2, 18.5], [39.5, 18.5], [15.5, 31.0], [33.5, 31.0]];
+  for (const [tx, tz] of planterSpots) {
+    buildPottedRooftopTree(g, tx, tz, treeVariant, inkMat);
+  }
+
+  // ── 7. Rich Layered Illustrated Night Skyline Backdrop (3 depth layers!) ──
+  const skyNearMat = M(st.skylineNear, { roughness: 0.85 });
+  const skyFarMat = M(st.skylineFar, { roughness: 0.92 });
+  const litA = GLOW(st.skylineLightA, 1.15);
+  const litB = GLOW(st.skylineLightB, 1.1);
+  const beaconMat = GLOW("#ef4444", 1.85);
+
+  const buildSkyTower = (
+    x: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    faceZ: boolean,
+    far: boolean,
+    idx: number
+  ) => {
+    const mat = far ? skyFarMat : skyNearMat;
+    box(g, w, h, d, mat, x, h / 2 - 2.2, z);
+    // crisp illustrated roof trim
+    box(g, w + 0.14, 0.16, d + 0.14, inkMat, x, h - 2.15, z);
+
+    // Glowing illustrated window bands
+    const rows = Math.floor(h / 1.15);
+    for (let r = 2; r < rows; r++) {
+      if ((r * 5 + idx * 3) % 4 === 0) continue;
+      const wMat = (r + idx) % 3 === 0 ? litB : litA;
+      const cols = Math.max(2, Math.floor((faceZ ? w : d) / 1.1));
+      for (let c = 0; c < cols; c++) {
+        if ((r * 7 + c * 11 + idx) % 5 === 0) continue;
+        const off = -((cols - 1) * 0.45) + c * 0.9;
+        if (faceZ) {
+          box(g, 0.55, 0.24, 0.05, wMat, x + off * 0.85, r * 1.15 - 2.2, z + d / 2 + 0.03);
+        } else {
+          box(g, 0.05, 0.24, 0.55, wMat, x + w / 2 + 0.03, r * 1.15 - 2.2, z + off * 0.85);
+        }
+      }
+    }
+
+    if (city === "tokyo") {
+      // Sleek antenna spire + glowing red aircraft beacon on taller Tokyo towers
+      if (h >= 12) {
+        cyl(g, 0.05, 0.1, 2.8, inkMat, x, h - 0.8, z, 6);
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), beaconMat);
+        beacon.position.set(x, h + 0.65, z);
+        g.add(beacon);
+      }
+      // Vertical glowing Japanese-inspired neon signs on near towers (original stylized chars)
+      if (!far && faceZ && idx % 2 === 0) {
+        const neonCols = ["#f43f5e", "#22d3ee", "#fbbf24", "#a855f7"];
+        const nc = neonCols[idx % neonCols.length];
+        const labels = ["渋谷", "東京", "音楽", "屋上", "夜音", "空"];
+        const bb = textPlane(labels[idx % labels.length], {
+          w: 1.5,
+          h: 2.6,
+          fg: "#ffffff",
+          bg: "#120c24",
+          border: nc,
+          glow: nc
+        });
+        bb.position.set(x, h - 4.2, z + d / 2 + 0.14);
+        g.add(bb);
+      }
+    } else if (city === "nyc") {
+      // Stepped Art Deco Manhattan setbacks + illuminated golden/violet crown spires (Ref 01 & 07)
+      if (h >= 13) {
+        box(g, w * 0.7, 2.6, d * 0.7, mat, x, h - 0.9, z);
+        box(g, w * 0.72, 0.14, d * 0.72, idx % 2 === 0 ? litB : litA, x, h + 0.42, z);
+      }
+      if (h >= 17) {
+        box(g, w * 0.44, 2.2, d * 0.44, mat, x, h + 1.4, z);
+        cyl(g, 0.06, 0.14, 3.6, inkMat, x, h + 4.2, z, 6);
+        const spireGlow = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), idx % 2 === 0 ? litB : beaconMat);
+        spireGlow.position.set(x, h + 6.05, z);
+        g.add(spireGlow);
+      }
+    } else {
+      // CDMX: Warm twilight colonial domes & spires mixed with Reforma-style towers (Ref 06!)
+      if (!far && idx % 3 === 1) {
+        // Illustrated baroque/colonial dome with golden lantern finial
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(w * 0.42, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+          M("#b5562f", { roughness: 0.72 })
+        );
+        dome.position.set(x, h - 2.1, z);
+        g.add(dome);
+        const finial = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), litA);
+        finial.position.set(x, h - 2.1 + w * 0.44, z);
+        g.add(finial);
+      } else if (h >= 13) {
+        cyl(g, 0.06, 0.14, 2.6, inkMat, x, h - 0.8, z, 6);
+        const bcn = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), beaconMat);
+        bcn.position.set(x, h + 0.55, z);
+        g.add(bcn);
+      }
     }
   };
-  if (city === "nyc") {
-    // Manhattan: tall stepped setback towers
-    const heights = [9, 14, 11, 18, 12, 22, 10, 16, 13, 19, 11, 15, 9, 17, 12];
-    heights.forEach((h, i) => {
-      const x = -4 + i * 4.2;
-      const z = -8.5 - (i % 3) * 1.2;
-      tower(x, z, 3.2, h, 3.2, true);
-      if (h > 13) {
-        box(g, 2.2, 2.2, 2.2, sky, x, h - 1.2 + 1.1, z);
-        if (h > 18) box(g, 0.18, 3.0, 0.18, sky, x, h + 2.4, z);
-      }
-    });
-  } else {
-    // Tokyo / Shibuya: dense mid-rise blocks with glowing neon billboards
-    const heights = [6, 9, 7, 11, 8, 10, 6, 12, 7, 9, 8, 11, 6, 9, 7];
-    const neonCols = ["#f43f5e", "#22d3ee", "#facc15", "#a855f7", "#34d399"];
-    heights.forEach((h, i) => {
-      const x = -4 + i * 4.2;
-      const z = -8 - (i % 3) * 1.2;
-      tower(x, z, 3.4, h, 3.2, true);
-      if (i % 2 === 0) {
-        const bb = box(g, 2.2, 1.3, 0.08, GLOW(neonCols[i % neonCols.length], 1.1), x, h - 2.4, z + 1.66);
-        void bb;
-      }
-    });
-  }
-  for (const [z, w, h] of [[2, 3.4, 6], [8, 4.2, 9], [15, 3.2, 5], [22, 4.4, 8], [30, 3.6, 7], [38, 4.0, 10], [46, 3.4, 6]] as [number, number, number][]) {
-    tower(-9, z, 3.0, h, w, false);
-    tower(58, z + 3, 3.0, h * 0.85, w, false);
+
+  // Near skyline row directly behind the back glass railing (z = -5.5..-8.5)
+  const nearHeights =
+    city === "nyc"
+      ? [11, 16, 13, 20, 15, 23, 14, 18, 15, 21, 13, 17, 12, 19, 14]
+      : city === "tokyo"
+        ? [9, 13, 10, 15, 12, 17, 11, 16, 12, 14, 11, 15, 10, 13, 11]
+        : [7, 10, 8, 13, 9, 15, 8, 12, 10, 14, 9, 11, 8, 12, 9];
+  nearHeights.forEach((h, i) => {
+    const x = -5 + i * 4.1;
+    const z = -5.8 - (i % 3) * 1.4;
+    buildSkyTower(x, z, 3.3, h, 3.0, true, false, i);
+  });
+
+  // Far hazy skyline row behind the near row for lush layered city depth (z = -12.5..-16)
+  for (let i = 0; i < 12; i++) {
+    const x = -6 + i * 5.2;
+    const h = (city === "nyc" ? 16 : city === "tokyo" ? 13 : 11) + ((i * 7) % 9);
+    buildSkyTower(x, -13.2 - (i % 2) * 2.2, 4.2, h, 3.4, true, true, i + 20);
   }
 
-  // Stars
+  // Left (-x) and Right (+x) flanking skyline towers
+  const sideSpecs: [number, number, number][] = [
+    [2, 3.4, 9], [8, 4.2, 13], [15, 3.4, 10], [22, 4.2, 14], [30, 3.6, 11], [38, 4.0, 13], [46, 3.4, 9]
+  ];
+  sideSpecs.forEach(([z, w, h], i) => {
+    buildSkyTower(-6.8 - (i % 2) * 1.4, z, 3.1, h + (city === "nyc" ? 4 : 0), w, false, false, i + 40);
+    buildSkyTower(56.5 + (i % 2) * 1.4, z + 2, 3.1, h * 0.9, w, false, true, i + 60);
+  });
+
+  // Twinkling stars high in the night/twilight sky
   const starMat = new THREE.MeshBasicMaterial({ color: "#f8fafc" });
-  for (let i = 0; i < 110; i++) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.07 + ((i * 7) % 5) * 0.025, 6, 6), starMat);
-    s.position.set(-14 + ((i * 37.7) % 78), 8 + ((i * 13.3) % 22), -26 + ((i * 19.1) % 30));
+  const starWarm = new THREE.MeshBasicMaterial({ color: "#fde68a" });
+  for (let i = 0; i < 120; i++) {
+    const s = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07 + ((i * 7) % 5) * 0.025, 6, 6),
+      i % 3 === 0 ? starWarm : starMat
+    );
+    s.position.set(-14 + ((i * 37.7) % 78), 11 + ((i * 13.3) % 20), -24 + ((i * 19.1) % 24));
     g.add(s);
   }
 
-  // Rooftop pergola / lighting near the back-right terrace
+  // ── 8. Back-Right Cozy Lounge Pergola (illuminated with warm string bulbs) ──
   const perg = new THREE.Group();
-  const pm = M(city === "tokyo" ? "#3f2a1d" : "#5b4636", { roughness: 0.7 });
-  for (const [px, pz] of [[0, 0], [6, 0], [0, 4], [6, 4]]) box(perg, 0.18, 3.2, 0.18, pm, px, 1.6, pz, true);
-  for (let i = 0; i <= 6; i++) box(perg, 0.12, 0.16, 4.6, pm, i, 3.25, 2);
-  box(perg, 6.4, 0.18, 0.16, pm, 3, 3.1, 0);
-  box(perg, 6.4, 0.18, 0.16, pm, 3, 3.1, 4);
-  const bulb = GLOW(city === "tokyo" ? "#fda4af" : "#fde68a", 1.3);
-  for (let i = 0; i <= 8; i++) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), bulb);
-    b.position.set(i * 0.75, 2.95 - Math.sin((i / 8) * Math.PI) * 0.25, 2);
+  const pm = M(city === "cdmx" ? "#8a4b2a" : "#3a2820", { roughness: 0.7 });
+  for (const [px, pz] of [[0, 0], [5.5, 0], [0, 3.8], [5.5, 3.8]]) box(perg, 0.16, 3.1, 0.16, pm, px, 1.55, pz, true);
+  for (let i = 0; i <= 5; i++) box(perg, 0.11, 0.14, 4.2, pm, i * 1.1, 3.15, 1.9);
+  box(perg, 5.9, 0.16, 0.14, pm, 2.75, 3.0, 0);
+  box(perg, 5.9, 0.16, 0.14, pm, 2.75, 3.0, 3.8);
+  const bulb = GLOW(st.bulbColor, 1.4);
+  for (let i = 0; i <= 7; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), bulb);
+    b.position.set(i * 0.78, 2.86 - Math.sin((i / 7) * Math.PI) * 0.24, 1.9);
     perg.add(b);
   }
-  perg.position.set(40.5, 0, 2.0);
+  perg.position.set(41.2, 0, 2.2);
   g.add(perg);
-
-  // Rooftop folding chairs, crates & small tables
-  const chairCols = city === "tokyo" ? ["#f43f5e", "#e2e8f0", "#22d3ee", "#f8fafc"] : ["#dc2626", "#e5e7eb", "#f59e0b", "#e5e7eb"];
-  const spots: [number, number, number][] = [
-    [8.5, 43.5, 0.2], [10.0, 44.2, -0.2], [39.5, 44.0, 0.1], [41.0, 43.4, -0.3],
-    [4.0, 30.0, 1.4], [4.0, 33.0, 1.6], [46.0, 32.0, -1.5], [46.0, 35.0, -1.6],
-    [14.0, 46.5, 0.0], [35.0, 46.5, 0.0]
-  ];
-  spots.forEach(([x, z, r], i) => {
-    const ch = foldingChair(chairCols[i % chairCols.length]);
-    ch.position.set(x, 0, z);
-    ch.rotation.y = r + Math.PI;
-    g.add(ch);
-  });
-  for (const [x, z] of [[6.5, 45.5], [43.5, 45.5], [3.0, 26.0], [47.0, 28.0], [12.5, 44.0]] as [number, number][]) {
-    const cr = crate(city === "tokyo" ? "#8b6a45" : "#a33b2a");
-    cr.position.set(x, 0, z);
-    cr.rotation.y = (x * 0.37) % 1;
-    g.add(cr);
-  }
-  for (const [x, z] of [[9.2, 42.2], [40.2, 42.2]] as [number, number][]) {
-    const t = bistroSet(city === "tokyo" ? "#1f2937" : "#f1f5f9", chairCols[1]);
-    t.position.set(x, 0, z);
-    g.add(t);
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1336,31 +1641,60 @@ export function buildVenueArchetype(venueId: VenueId): THREE.Group {
   switch (venueId) {
     case "tokyo-shibuya-sky":
       buildRooftop(g, {
-        parapet: "#8d939c", coping: "#c3c8cf", band: "#f43f5e", bandAlt: "#22d3ee",
-        neon: "#22d3ee", neonGlow: "#22d3ee", neonText: "TOKYO • 渋谷", penthouse: "#9aa0a8",
+        curb: "#2a2d3d", coping: "#475569", inkFrame: "#2e1c14", glassTint: "#67e8f9",
+        ledPrimary: "#22d3ee", ledSecondary: "#f43f5e",
+        band: "#f43f5e", bandAlt: "#22d3ee",
+        neon: "#f43f5e", neonGlow: "#f43f5e", neonText: "SHIBUYA SKY", neonSub: "TOKYO • 渋谷屋上",
+        penthouse: "#3f4454",
         neighbors: [
-          { wall: "#5b6270", roof: "#3b4150", pitched: false },
-          { wall: "#7c6f64", roof: "#4b5563", pitched: false },
-          { wall: "#4b5563", roof: "#374151", pitched: false },
-          { wall: "#6b5b73", roof: "#3f3f46", pitched: true },
-          { wall: "#707a8a", roof: "#475569", pitched: false }
+          { wall: "#33394a", roof: "#232836", pitched: false },
+          { wall: "#46424f", roof: "#2d2a36", pitched: false },
+          { wall: "#2f3a4a", roof: "#1e2633", pitched: false },
+          { wall: "#4b3e52", roof: "#2e2536", pitched: true },
+          { wall: "#3d4657", roof: "#28303d", pitched: false }
         ],
-        skyline: "#11162b", skylineLight: "#67e8f9"
+        skylineNear: "#151932", skylineFar: "#0d1024",
+        skylineLightA: "#67e8f9", skylineLightB: "#fb7185",
+        bulbColor: "#fde68a"
       }, "tokyo");
       break;
     case "nyc-boroughs":
       buildRooftop(g, {
-        parapet: "#9a8f84", coping: "#c9bfb2", band: "#b45309", bandAlt: "#e7e5e4",
-        neon: "#fbbf24", neonGlow: "#f59e0b", neonText: "NYC • ROOFTOP", penthouse: "#8b8178",
+        curb: "#2d2638", coping: "#4c435c", inkFrame: "#2e1c14", glassTint: "#c4b5fd",
+        ledPrimary: "#a855f7", ledSecondary: "#fbbf24",
+        band: "#a855f7", bandAlt: "#fbbf24",
+        neon: "#fbbf24", neonGlow: "#a855f7", neonText: "NYC ROOFTOP", neonSub: "MIDTOWN • SKYLINE",
+        penthouse: "#3d3647",
         neighbors: [
-          { wall: "#8b4a34", roof: "#4b3a30", pitched: false },
-          { wall: "#a3573d", roof: "#3f3a36", pitched: false },
-          { wall: "#7a4332", roof: "#4b3a30", pitched: false },
-          { wall: "#9c6b4f", roof: "#44403c", pitched: false },
-          { wall: "#6f3b2c", roof: "#3f3a36", pitched: false }
+          { wall: "#4a322d", roof: "#2b2220", pitched: false },
+          { wall: "#523832", roof: "#2f2624", pitched: false },
+          { wall: "#3e2c2e", roof: "#241d21", pitched: false },
+          { wall: "#5c4338", roof: "#332924", pitched: false },
+          { wall: "#3b2c36", roof: "#231c24", pitched: false }
         ],
-        skyline: "#0f172a", skylineLight: "#fde68a"
+        skylineNear: "#16122e", skylineFar: "#0e0b20",
+        skylineLightA: "#fde68a", skylineLightB: "#c084fc",
+        bulbColor: "#fde68a"
       }, "nyc");
+      break;
+    case "mexico-city-roma-plaza":
+      buildRooftop(g, {
+        curb: "#9e5434", coping: "#d9a066", inkFrame: "#2e1c14", glassTint: "#fde68a",
+        ledPrimary: "#f59e0b", ledSecondary: "#fb7185",
+        band: "#1d4ed8", bandAlt: "#f8fafc",
+        neon: "#fb923c", neonGlow: "#fb7185", neonText: "CDMX • ROMA", neonSub: "AZOTEA • ROOFTOP",
+        penthouse: "#b56c45",
+        neighbors: [
+          { wall: "#8f4529", roof: "#6e321c", pitched: true },
+          { wall: "#b57a43", roof: "#594e45", pitched: false },
+          { wall: "#9c4b60", roof: "#5c303c", pitched: true },
+          { wall: "#a85b35", roof: "#6b361e", pitched: true },
+          { wall: "#82644b", roof: "#4f3e31", pitched: false }
+        ],
+        skylineNear: "#221b3d", skylineFar: "#15112b",
+        skylineLightA: "#fde68a", skylineLightB: "#fb923c",
+        bulbColor: "#fcd34d"
+      }, "cdmx");
       break;
     case "ibiza-superclub":
       buildBeach(g, {

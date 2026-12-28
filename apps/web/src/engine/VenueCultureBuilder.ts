@@ -75,17 +75,17 @@ export const VENUE_CULTURE: Record<VenueId, VenueCultureSpec> = {
   },
   "nyc-boroughs": {
     id: "nyc-boroughs",
-    bgHex: "#110d12",
-    wallHex: "#5c2c24",
-    floorHex: "#6e472b",
-    danceHex: "#3b2316",
-    stageAccent: "#f59e0b",
-    secondaryAccent: "#f43f5e",
-    hemiSky: 0xfde68a,
-    hemiGround: 0x3b1e16,
-    hemiIntensity: 1.38,
-    billboards: ["DOWNTOWN LISTENING ROOM", "SOHO LATE NIGHT • NYC", "24/7 VINYL & BEATS"],
-    screenSubtitle: "NEW YORK CITY • LOFT"
+    bgHex: "#0d091c",
+    wallHex: "#2d2638",
+    floorHex: "#4f4a54",
+    danceHex: "#3b1d5e",
+    stageAccent: "#a855f7",
+    secondaryAccent: "#fbbf24",
+    hemiSky: 0xf5e8ff,
+    hemiGround: 0x2a1f3d,
+    hemiIntensity: 1.44,
+    billboards: ["MIDTOWN SKYLINE ROOFTOP", "NYC • HIGH-RISE LOUNGE", "LIVE ON THE ROOFTOP"],
+    screenSubtitle: "NEW YORK CITY • ROOFTOP"
   },
   "las-vegas-strip": {
     id: "las-vegas-strip",
@@ -131,17 +131,17 @@ export const VENUE_CULTURE: Record<VenueId, VenueCultureSpec> = {
   },
   "mexico-city-roma-plaza": {
     id: "mexico-city-roma-plaza",
-    bgHex: "#070a1f",
+    bgHex: "#15112e",
     wallHex: "#b5653a",
     floorHex: "#c2703f",
     danceHex: "#9d174d",
     stageAccent: "#f59e0b",
     secondaryAccent: "#14b8a6",
-    hemiSky: 0xdbeafe,
+    hemiSky: 0xfeefc3,
     hemiGround: 0x7c2d12,
-    hemiIntensity: 1.42,
-    billboards: ["CDMX • NOCHES DE ROMA", "MÉXICO SONIDO • EN VIVO", "ESCENARIO CENTRAL • LIVE"],
-    screenSubtitle: "CDMX • MÉXICO"
+    hemiIntensity: 1.46,
+    billboards: ["CDMX • AZOTEA ROMA", "MÉXICO SONIDO • EN VIVO", "ESCENARIO CENTRAL • LIVE"],
+    screenSubtitle: "CDMX • ROMA ROOFTOP"
   },
   "seoul-hongdae-night": {
     id: "seoul-hongdae-night",
@@ -230,16 +230,16 @@ export function makeVenueFloorTexture(venueId: VenueId): THREE.CanvasTexture {
       ctx.fill();
     }
   } else if (venueId === "nyc-boroughs") {
-    // NYC rooftop: clean warm grey rooftop paver tiles
-    ctx.fillStyle = "#8f8a84";
+    // NYC high-rise rooftop: warm architectural slate & limestone pavers with espresso-ink seams
+    ctx.fillStyle = "#5c5663";
     ctx.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 256; y += 64) {
       for (let x = 0; x < 256; x += 64) {
-        ctx.fillStyle = ((x + y) / 64) % 2 === 0 ? "#9a948c" : "#87817a";
+        ctx.fillStyle = ((x + y) / 64) % 2 === 0 ? "#686170" : "#56505e";
         ctx.fillRect(x + 3, y + 3, 58, 58);
       }
     }
-    ctx.strokeStyle = "rgba(40,36,32,0.45)";
+    ctx.strokeStyle = "rgba(46,28,20,0.58)";
     ctx.lineWidth = 3;
     for (let i = 0; i <= 256; i += 64) {
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
@@ -696,28 +696,56 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
       }
     }
   } else if (venueId === "nyc-boroughs") {
-    // Exposed brick loft arches & glowing wooden vinyl record shelves flanking the Manhattan listening floor!
-    const woodMat = new THREE.MeshStandardMaterial({ color: "#78350f", roughness: 0.6 });
-    const sleeveColors = ["#ef4444", "#f59e0b", "#38bdf8", "#a855f7", "#22c55e"];
-    for (const [vx, vz, rot] of [[15.2, 8.5, Math.PI / 2], [33.8, 11.5, -Math.PI / 2]] as [number, number, number][]) {
-      const shelf = new THREE.Group();
-      const unit = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 0.45), woodMat);
-      unit.position.y = 1.1;
-      unit.castShadow = true;
-      shelf.add(unit);
-      for (let row = 0; row < 3; row++) {
-        for (let i = 0; i < 6; i++) {
-          const rec = new THREE.Mesh(
-            new THREE.BoxGeometry(0.32, 0.34, 0.08),
-            new THREE.MeshStandardMaterial({ color: sleeveColors[(row + i) % sleeveColors.length], roughness: 0.4 })
-          );
-          rec.position.set(-1.0 + i * 0.4, 0.48 + row * 0.62, 0.25);
-          shelf.add(rec);
-        }
+    // NYC high-rise rooftop: warm recessed step glow strips framing the VIP lounge deck + glowing candlelight clusters on the marble coffee tables!
+    const goldStripMat = new THREE.MeshStandardMaterial({
+      color: "#fde68a",
+      emissive: "#f59e0b",
+      emissiveIntensity: 1.25,
+      roughness: 0.25
+    });
+    const purpleStripMat = new THREE.MeshStandardMaterial({
+      color: "#c084fc",
+      emissive: "#a855f7",
+      emissiveIntensity: 1.25,
+      roughness: 0.25
+    });
+    // Recessed warm LED step trim along the lounge deck edge (Ref 01)
+    const stepStrip = new THREE.Mesh(new THREE.BoxGeometry(29.5, 0.04, 0.1), goldStripMat);
+    stepStrip.position.set(24.5, 0.03, 16.5);
+    g.add(stepStrip);
+    for (const sx of [15.5, 33.5]) {
+      const sideStrip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 8.2), purpleStripMat);
+      sideStrip.position.set(sx, 0.03, 11.5);
+      g.add(sideStrip);
+    }
+    // Glowing candlelight votive clusters resting on NYC's VIP marble coffee tables
+    const glassCupMat = new THREE.MeshStandardMaterial({
+      color: "#fef3c7",
+      emissive: "#fbbf24",
+      emissiveIntensity: 1.35,
+      transparent: true,
+      opacity: 0.88
+    });
+    const flameMat = new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      emissive: "#fde047",
+      emissiveIntensity: 1.8
+    });
+    const tableSpots: [number, number][] = [
+      [12, 11], [36, 11], [16, 18], [22, 19], [28, 19], [34, 18], [19, 26], [25, 27], [31, 26]
+    ];
+    for (const [tx, tz] of tableSpots) {
+      const cluster = new THREE.Group();
+      for (const [ox, oz, ch] of [[-0.14, -0.06, 0.16], [0.12, 0.08, 0.12], [0.02, -0.1, 0.19]] as [number, number, number][]) {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, ch, 8), glassCupMat);
+        cup.position.set(ox, 0.56 + ch / 2, oz);
+        cluster.add(cup);
+        const flame = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), flameMat);
+        flame.position.set(ox, 0.56 + ch + 0.03, oz);
+        cluster.add(flame);
       }
-      shelf.position.set(vx, 0, vz);
-      shelf.rotation.y = rot;
-      g.add(shelf);
+      cluster.position.set(tx, 0, tz);
+      g.add(cluster);
     }
   } else if (venueId === "las-vegas-strip") {
     // Gold Art Deco columns + multi-tier glowing neon Strip fountain centerpiece with illuminated water jets!
@@ -851,226 +879,8 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
     const gold = new THREE.MeshStandardMaterial({ color: "#f2c14e", roughness: 0.3, metalness: 0.55 });
     const turquoise = new THREE.MeshStandardMaterial({ color: "#0d9488", roughness: 0.3 });
 
-    // --- Thick concrete/stone rooftop parapet ledges (reference-inspired) with terracotta coping & a slim glass rail on top ---
-    const glass = new THREE.MeshStandardMaterial({ color: "#bae6fd", transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide });
-    const stone = new THREE.MeshStandardMaterial({ color: "#b9b3a6", roughness: 0.88 });
-    const stoneCap = new THREE.MeshStandardMaterial({ color: "#d3cec2", roughness: 0.8 });
-    const parapet = (x0: number, z0: number, x1: number, z1: number) => {
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      const horiz = Math.abs(x1 - x0) > Math.abs(z1 - z0);
-      const grp = new THREE.Group();
-      // thick ledge, extending below the terrace floor so the rooftop reads as elevated
-      const base = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len : 1.0, 2.3, horiz ? 1.0 : len), stone);
-      base.position.y = 0.8 - 1.15;
-      base.castShadow = true;
-      base.receiveShadow = true;
-      grp.add(base);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len + 0.1 : 1.22, 0.16, horiz ? 1.22 : len + 0.1), stoneCap);
-      cap.position.y = 0.86;
-      grp.add(cap);
-      const coping = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len + 0.12 : 0.5, 0.08, horiz ? 0.5 : len + 0.12), terracotta);
-      coping.position.y = 0.97;
-      grp.add(coping);
-      // talavera cobalt & white tile band on the inner parapet face
-      const n = Math.floor(len / 0.9);
-      for (let i = 0; i < n; i++) {
-        const t = -len / 2 + (i + 0.5) * (len / n);
-        const tile = new THREE.Mesh(new THREE.BoxGeometry(horiz ? 0.42 : 0.03, 0.26, horiz ? 0.03 : 0.42), i % 2 === 0 ? cobalt : talaveraWhite);
-        if (horiz) tile.position.set(t, 0.4, z0 < 0 ? 0.515 : -0.515);
-        else tile.position.set(x0 < 0 ? 0.515 : -0.515, 0.4, t);
-        grp.add(tile);
-      }
-      const pane = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len : 0.05, 0.5, horiz ? 0.05 : len), glass);
-      pane.position.y = 1.27;
-      grp.add(pane);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(horiz ? len : 0.07, 0.06, horiz ? 0.07 : len), gold);
-      rail.position.y = 1.54;
-      grp.add(rail);
-      for (let i = 0; i <= n; i += 2) {
-        const t = -len / 2 + i * (len / n);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.54, 0.06), stoneCap);
-        post.position.set(horiz ? t : 0, 1.27, horiz ? 0 : t);
-        grp.add(post);
-      }
-      grp.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
-      g.add(grp);
-    };
-    parapet(-0.5, -0.55, 49.5, -0.55); // back edge behind the stage
-    parapet(-0.55, -0.5, -0.55, 49.5); // left edge
-    parapet(49.55, -0.5, 49.55, 49.5); // right edge
-    parapet(-0.5, 49.55, 49.5, 49.55); // front edge
-
-    // --- Surrounding neighboring CDMX apartment buildings & rooftops visible BELOW the parapet ledge ---
-    const brickA = new THREE.MeshStandardMaterial({ color: "#9a4a2c", roughness: 0.85 });
-    const brickB = new THREE.MeshStandardMaterial({ color: "#b5653a", roughness: 0.85 });
-    const ochreWall = new THREE.MeshStandardMaterial({ color: "#c9924f", roughness: 0.85 });
-    const roseWall = new THREE.MeshStandardMaterial({ color: "#a8526a", roughness: 0.85 });
-    const roofTile = new THREE.MeshStandardMaterial({ color: "#8a3b22", roughness: 0.8 });
-    const flatRoof = new THREE.MeshStandardMaterial({ color: "#6b6258", roughness: 0.9 });
-    const winDark = new THREE.MeshStandardMaterial({ color: "#1f2a44", roughness: 0.3 });
-    const winLit = new THREE.MeshStandardMaterial({ color: "#fde68a", emissive: "#fbbf24", emissiveIntensity: 0.9 });
-    const neighbor = (cx: number, cz: number, w: number, d: number, top: number, wall: THREE.Material, pitched: boolean, face: "x+" | "x-" | "z+" | "z-") => {
-      const bottom = -9;
-      const h = top - bottom;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wall);
-      b.position.set(cx, bottom + h / 2, cz);
-      b.receiveShadow = true;
-      g.add(b);
-      if (pitched) {
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, 1.6, 4), roofTile);
-        roof.rotation.y = Math.PI / 4;
-        roof.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
-        roof.position.set(cx, top + 0.8, cz);
-        g.add(roof);
-      } else {
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.25, d + 0.3), flatRoof);
-        roof.position.set(cx, top + 0.12, cz);
-        g.add(roof);
-        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.9, 12), new THREE.MeshStandardMaterial({ color: "#1f2937", roughness: 0.5 }));
-        tank.position.set(cx + w * 0.22, top + 0.7, cz - d * 0.2);
-        g.add(tank);
-      }
-      for (let fy = top - 1.6; fy > bottom + 1; fy -= 1.9) {
-        for (let k = -1; k <= 1; k++) {
-          const lit = (Math.round(fy * 3) + k + Math.round(cx)) % 3 === 0;
-          const along = face === "x+" || face === "x-" ? d : w;
-          const off = k * along * 0.28;
-          const side = face === "x+" || face === "x-";
-          const win = new THREE.Mesh(new THREE.BoxGeometry(side ? 0.05 : 0.7, 0.95, side ? 0.7 : 0.05), lit ? winLit : winDark);
-          if (face === "x+") win.position.set(cx + w / 2 + 0.03, fy, cz + off);
-          else if (face === "x-") win.position.set(cx - w / 2 - 0.03, fy, cz + off);
-          else if (face === "z+") win.position.set(cx + off, fy, cz + d / 2 + 0.03);
-          else win.position.set(cx + off, fy, cz - d / 2 - 0.03);
-          g.add(win);
-        }
-      }
-    };
-    // front (+z) and right (+x) are the camera-facing sides where lower neighbors show below the ledge
-    neighbor(6, 54.5, 9, 8, -2.2, brickA, true, "z+");
-    neighbor(17, 55.5, 10, 9, -3.4, ochreWall, false, "z+");
-    neighbor(29, 54.2, 9, 8, -1.8, brickB, true, "z+");
-    neighbor(40, 55.8, 10, 9, -3.0, roseWall, false, "z+");
-    neighbor(49, 54.0, 7, 8, -2.4, brickA, true, "z+");
-    neighbor(54.5, 8, 8, 9, -2.6, ochreWall, false, "x+");
-    neighbor(55.5, 19, 9, 10, -1.9, brickB, true, "x+");
-    neighbor(54.2, 31, 8, 9, -3.2, brickA, false, "x+");
-    neighbor(55.6, 42, 9, 9, -2.3, roseWall, true, "x+");
-    neighbor(55.0, 54.5, 9, 9, -2.8, brickB, true, "z+");
-
-    // --- Rooftop stairwell penthouse (concrete block with doorway) in the back-left corner ---
-    const pent = new THREE.Group();
-    const pentWall = new THREE.MeshStandardMaterial({ color: "#a8a296", roughness: 0.86 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.4, 3.6), pentWall);
-    body.position.y = 1.7;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    pent.add(body);
-    const pentRoof = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.28, 4.0), stoneCap);
-    pentRoof.position.y = 3.54;
-    pent.add(pentRoof);
-    const doorway = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.3, 0.08), new THREE.MeshStandardMaterial({ color: "#1c1917", roughness: 0.6 }));
-    doorway.position.set(0.4, 1.15, 1.83);
-    pent.add(doorway);
-    const doorGlow = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.04), new THREE.MeshStandardMaterial({ color: "#fcd9a0", emissive: "#f59e0b", emissiveIntensity: 0.55 }));
-    doorGlow.position.set(0.4, 1.1, 1.88);
-    pent.add(doorGlow);
-    const ventWin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.06), winLit);
-    ventWin.position.set(-1.25, 2.5, 1.83);
-    pent.add(ventWin);
-    const pentBand = new THREE.Mesh(new THREE.BoxGeometry(4.24, 0.22, 3.64), cobalt);
-    pentBand.position.y = 0.5;
-    pent.add(pentBand);
-    pent.position.set(3.2, 0, 2.4);
-    g.add(pent);
-
-    // --- Metal parapet neon sign frame with original "CDMX • ROMA" lettering (back-left parapet) ---
-    const neonFrame = new THREE.Group();
-    const metal = new THREE.MeshStandardMaterial({ color: "#2b2f3a", roughness: 0.35, metalness: 0.8 });
-    for (const sx of [-2.3, 2.3]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 0.12), metal);
-      leg.position.set(sx, 1.6, 0);
-      neonFrame.add(leg);
-      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.4, 0.08), metal);
-      brace.position.set(sx, 1.4, -0.55);
-      brace.rotation.x = -0.38;
-      neonFrame.add(brace);
-    }
-    for (const sy of [1.25, 3.15]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.1, 0.1), metal);
-      bar.position.set(0, sy, 0);
-      neonFrame.add(bar);
-    }
-    const nc = document.createElement("canvas");
-    nc.width = 640;
-    nc.height = 220;
-    const nctx = nc.getContext("2d")!;
-    nctx.clearRect(0, 0, 640, 220);
-    nctx.font = "italic 900 118px 'Brush Script MT', 'Segoe Script', cursive, sans-serif";
-    nctx.textAlign = "center";
-    nctx.textBaseline = "middle";
-    nctx.shadowColor = "#fb7185";
-    nctx.shadowBlur = 34;
-    nctx.strokeStyle = "#fb923c";
-    nctx.lineWidth = 10;
-    nctx.strokeText("CDMX • ROMA", 320, 112);
-    nctx.fillStyle = "#fff1e6";
-    nctx.fillText("CDMX • ROMA", 320, 112);
-    const neonTex = new THREE.CanvasTexture(nc);
-    neonTex.colorSpace = THREE.SRGBColorSpace;
-    const neonSign = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 1.55), new THREE.MeshBasicMaterial({ map: neonTex, transparent: true, side: THREE.DoubleSide }));
-    neonSign.position.set(0, 2.2, 0.08);
-    neonFrame.add(neonSign);
-    const neonGlow = new THREE.PointLight(0xfb7185, 6, 9, 1.6);
-    neonGlow.position.set(0, 2.2, 1.0);
-    neonFrame.add(neonGlow);
-    neonFrame.position.set(11.2, 0.95, -0.55);
-    g.add(neonFrame);
-
-    // --- Distant Mexico City skyline silhouette beyond the back & side parapets ---
-    const skyMat = new THREE.MeshStandardMaterial({ color: "#141a3a", roughness: 0.9 });
-    const winMat = new THREE.MeshStandardMaterial({ color: "#fde68a", emissive: "#fbbf24", emissiveIntensity: 1.1 });
-    const tower = (x: number, z: number, w: number, h: number, d: number, rot = 0) => {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), skyMat);
-      b.position.set(x, h / 2 - 1.2, z);
-      b.rotation.y = rot;
-      g.add(b);
-      const rows = Math.floor(h / 1.1);
-      for (let r = 1; r < rows; r++) {
-        if ((r * 7 + Math.round(x)) % 3 === 0) continue;
-        const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.16, 0.04), winMat);
-        win.position.set(x, r * 1.1 - 1.2, z + d / 2 + 0.02);
-        g.add(win);
-      }
-    };
-    const backSky: [number, number, number][] = [
-      [-4, 3.2, 4.2], [0, 4.0, 7.5], [4.5, 3.0, 5.2], [8, 4.6, 9.4], [12.5, 3.4, 6.0], [16.5, 5.2, 11.5],
-      [21, 3.6, 5.0], [25, 4.4, 8.2], [29.5, 3.2, 6.4], [33.5, 5.0, 10.2], [38, 3.8, 5.6], [42, 4.2, 7.8],
-      [46.5, 3.4, 4.8], [51, 4.0, 6.6], [55, 3.0, 4.0]
-    ];
-    for (const [x, w, h] of backSky) tower(x, -7.5 - ((Math.round(x) % 3) * 1.4), w, h, 3.2);
-    // slender original communications tower silhouette (no real landmark likeness)
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 15, 8), skyMat);
-    mast.position.set(29.5, 6.3, -9.5);
-    g.add(mast);
-    const mastLight = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshStandardMaterial({ color: "#f87171", emissive: "#ef4444", emissiveIntensity: 1.6 }));
-    mastLight.position.set(29.5, 13.9, -9.5);
-    g.add(mastLight);
-    for (const [z, w, h] of [[2, 3.4, 5.5], [8, 4.2, 8.0], [15, 3.2, 4.6], [22, 4.4, 7.2], [30, 3.6, 6.0], [38, 4.0, 8.6], [46, 3.4, 5.0]] as [number, number, number][]) {
-      tower(-8.5, z, 3.0, h, w);
-      tower(57.5, z + 3, 3.0, h * 0.85, w);
-    }
-
-    // --- Starry night sky: scattered glowing stars high above & behind the rooftop ---
-    const starMat = new THREE.MeshBasicMaterial({ color: "#f8fafc" });
-    const starWarm = new THREE.MeshBasicMaterial({ color: "#fde68a" });
-    for (let i = 0; i < 140; i++) {
-      const sx = -14 + ((i * 37.7) % 78);
-      const sy = 7 + ((i * 13.3) % 22);
-      const sz = -26 + ((i * 19.1) % 30);
-      const star = new THREE.Mesh(new THREE.SphereGeometry(0.07 + ((i * 7) % 5) * 0.025, 6, 6), i % 4 === 0 ? starWarm : starMat);
-      star.position.set(sx, sy, sz);
-      g.add(star);
-    }
+    // Perimeter glass skyline railings, twilight domes/skyline, penthouse, neon bar signage & Edison string lights
+    // are built by buildRooftop(..., "cdmx") in VenueArchetypeBuilder.ts.
 
     // --- Festive multicolor papel picado cut-paper banner strings overhead ---
     const papelColors = ["#ec4899", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#a855f7", "#ef4444", "#14b8a6"];

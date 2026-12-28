@@ -493,6 +493,102 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
  *
  * Cached by spriteKey + hexColor (covers itemId + rotation + hexColor).
  */
+/** Extra bottom canvas padding fraction so baked ground contact shadows are never clipped. */
+export const SPRITE_SHADOW_PAD_FRAC = 0.06;
+
+/**
+ * Bake a soft warm espresso-brown ground contact shadow directly underneath a furniture
+ * sprite's own painted bottom silhouette (following each column's exact lowest opaque pixel
+ * so diagonal isometric bases — dividers, sofas, desks, coffee tables, chairs — align 100%
+ * with the sprite's true shape and rotation angle).
+ */
+function bakeGroundContactShadow(source: HTMLCanvasElement | HTMLImageElement, srcW: number, srcH: number): HTMLCanvasElement {
+  const padBottom = Math.max(14, Math.round(srcH * SPRITE_SHADOW_PAD_FRAC));
+  const outH = srcH + padBottom;
+
+  const probe = document.createElement("canvas");
+  probe.width = srcW;
+  probe.height = srcH;
+  const pctx = probe.getContext("2d", { willReadFrequently: true });
+  if (!pctx) return source instanceof HTMLCanvasElement ? source : probe;
+  pctx.drawImage(source, 0, 0, srcW, srcH);
+  const imgData = pctx.getImageData(0, 0, srcW, srcH);
+  const px = imgData.data;
+
+  // Find opaque vertical bounds and each column's lowest opaque pixel (follows exact isometric floor angle)
+  let minY = srcH;
+  let maxY = 0;
+  const colMaxY = new Int32Array(srcW).fill(-1);
+  for (let y = 0; y < srcH; y++) {
+    const rowOff = y * srcW * 4;
+    for (let x = 0; x < srcW; x++) {
+      if (px[rowOff + x * 4 + 3] >= 120) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        colMaxY[x] = y;
+      }
+    }
+  }
+
+  const out = document.createElement("canvas");
+  out.width = srcW;
+  out.height = outH;
+  const octx = out.getContext("2d");
+  if (!octx) return probe;
+
+  if (maxY > minY) {
+    const bodyH = maxY - minY;
+    const bandH = Math.max(8, Math.round(bodyH * 0.14));
+    const sil = document.createElement("canvas");
+    sil.width = srcW;
+    sil.height = outH;
+    const sctx = sil.getContext("2d");
+    if (sctx) {
+      const silData = sctx.createImageData(srcW, outH);
+      const sd = silData.data;
+      // Paint a compact, vertically compressed espresso-brown (#2e1c14) contact silhouette
+      // hugging each column's bottom base edge so wide diagonal pieces (dividers, sofas, desks)
+      // cast a tight grounded shadow strictly along their true isometric footprint.
+      for (let x = 0; x < srcW; x++) {
+        const by = colMaxY[x];
+        if (by < 0) continue;
+        const yStart = Math.max(0, by - bandH);
+        for (let y = yStart; y <= by; y++) {
+          const a = px[(y * srcW + x) * 4 + 3];
+          if (a < 120) continue;
+          // Compress upward pixels down toward the base pixel by 62% for a flat floor-hugger shadow
+          const ty = Math.min(outH - 1, Math.round(by - (by - y) * 0.38));
+          const di = (ty * srcW + x) * 4;
+          sd[di] = 46;
+          sd[di + 1] = 28;
+          sd[di + 2] = 20;
+          sd[di + 3] = 255;
+        }
+      }
+      sctx.putImageData(silData, 0, 0);
+
+      // Soft ambient shadow pass slightly below base
+      const dySoft = Math.max(4, Math.round(srcH * 0.015));
+      octx.save();
+      octx.filter = "blur(4px)";
+      octx.globalAlpha = 0.24;
+      octx.drawImage(sil, 0, dySoft);
+      // Tighter grounded contact pass right under legs/base
+      const dyCore = Math.max(2, Math.round(srcH * 0.008));
+      octx.filter = "blur(1.8px)";
+      octx.globalAlpha = 0.16;
+      octx.drawImage(sil, 0, dyCore);
+      octx.restore();
+    }
+  }
+
+  // Draw the 100% solid opaque furniture sprite strictly ON TOP of its baked ground contact shadow
+  octx.filter = "none";
+  octx.globalAlpha = 1;
+  octx.drawImage(probe, 0, 0);
+  return out;
+}
+
 export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): HTMLCanvasElement | HTMLImageElement | null {
   const src = loaded.get(spriteKey);
   if (!src) {
@@ -501,12 +597,16 @@ export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): 
   }
   const fam = spriteFamily(spriteKey);
   const rule = FAMILIES[fam]?.tint ?? "none";
-  if (!customColor || rule === "none") return src.img;
-  const key = spriteKey + ":" + customColor.toLowerCase();
+  const hasTint = Boolean(customColor && rule !== "none" && hexToRgb(customColor));
+  const key = spriteKey + ":" + (hasTint ? customColor!.toLowerCase() : "__base__");
   const cached = tintedImages.get(key);
   if (cached) return cached;
-  const target = hexToRgb(customColor);
-  if (!target) return src.img;
+  if (!hasTint) {
+    const shadowedBase = bakeGroundContactShadow(src.img, src.width, src.height);
+    tintedImages.set(key, shadowedBase);
+    return shadowedBase;
+  }
+  const target = hexToRgb(customColor!)!;
 
   const c = document.createElement("canvas");
   c.width = src.width;
@@ -566,7 +666,11 @@ export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): 
     for (let k = 0; k < 36; k++) if (sm[k] > bestV) { bestV = sm[k]; best = k; }
     if (best < 0 || bestV < 60) {
       // Neutral-bodied modern furniture (grey/slate/white sofas, fridges, tables)
-      if (neutralCount < 60) return src.img;
+      if (neutralCount < 60) {
+        const sb = bakeGroundContactShadow(src.img, src.width, src.height);
+        tintedImages.set(key, sb);
+        return sb;
+      }
       autoNeutralBody = true;
       refL = neutralLSum / neutralCount;
     } else {
@@ -647,8 +751,9 @@ export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): 
     px[i + 2] = Math.round((b + (nb - b) * w) * 255);
   }
   ctx.putImageData(data, 0, 0);
-  tintedImages.set(key, c);
-  return c;
+  const shadowedTinted = bakeGroundContactShadow(c, src.width, src.height);
+  tintedImages.set(key, shadowedTinted);
+  return shadowedTinted;
 }
 
 function smooth(x: number, a: number, b: number) {
@@ -664,8 +769,11 @@ export function getSpriteTexture(spriteKey: string, customColor?: string): THREE
     return null;
   }
   const canvasOrImg = getTintedSpriteCanvas(spriteKey, customColor);
-  if (!canvasOrImg || canvasOrImg === src.img) return src.texture;
-  const key = spriteKey + ":" + (customColor ?? "").toLowerCase();
+  if (!canvasOrImg) return src.texture;
+  const fam = spriteFamily(spriteKey);
+  const rule = FAMILIES[fam]?.tint ?? "none";
+  const hasTint = Boolean(customColor && rule !== "none" && hexToRgb(customColor));
+  const key = spriteKey + ":" + (hasTint ? customColor!.toLowerCase() : "__base__");
   let tex = tintedTextures.get(key);
   if (!tex) {
     tex = new THREE.Texture(canvasOrImg);
@@ -835,35 +943,19 @@ export function buildSpriteFurniture(
   const g = new THREE.Group() as SpriteFurnitureGroup;
   g.name = "sprite-furn-" + itemId;
 
-  // Shape- and angle-matched isometric floor shadow aligned strictly to the piece's tile orientation.
-  const profile = getFurnitureShadowProfile(itemId, entry);
-  const shadowMat = new THREE.MeshBasicMaterial({
-    map: getShapedShadowTexture(profile.shape, profile.cornerFrac),
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-    fog: false
-  });
-  const rotNorm = ((Math.round(rotation) % 4) + 4) % 4;
-  const shadowAlongZ = rotNorm === 1 || rotNorm === 3;
-  // Slightly expand plane to account for the feathered outer halo in the 128x128 texture
-  const haloScale = 1.24;
-  const swX = (shadowAlongZ ? profile.depth : profile.length) * haloScale;
-  const swZ = (shadowAlongZ ? profile.length : profile.depth) * haloScale;
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(swX, swZ), shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.015;
-  shadow.renderOrder = 1;
-  shadow.userData.isContactShadow = true;
-  g.add(shadow);
-
-  const worldH = entry.heightWorld / ISO_COS_PITCH;
-  const worldW = worldH * (size.width / size.height) * entry.widthScale;
+  // Ground contact shadow is baked directly into the sprite canvas from the sprite's own
+  // bottom silhouette (100% shape- & isometric-angle-aligned, zero separate misaligned plane).
+  const padPx = Math.max(14, Math.round(size.height * SPRITE_SHADOW_PAD_FRAC));
+  const paddedH = size.height + padPx;
+  const baseWorldH = entry.heightWorld / ISO_COS_PITCH;
+  const worldH = baseWorldH * (paddedH / size.height);
+  const padWorldH = worldH - baseWorldH;
+  const worldW = baseWorldH * (size.width / size.height) * entry.widthScale;
   const mat = new THREE.MeshBasicMaterial({
     map: tex,
     transparent: true,
     premultipliedAlpha: true,
-    alphaTest: 0.45,
+    alphaTest: 0.02,
     opacity: 1,
     side: THREE.DoubleSide,
     toneMapped: false,
@@ -879,10 +971,10 @@ export function buildSpriteFurniture(
   mesh.userData.isFurnitureSprite = true;
   if (entry.flipX) mesh.scale.x = -1;
 
-  // Anchor: the bottom-centre of the art sits slightly below the tile centre so the
-  // footprint (whose front corner is lower on screen) reads as grounded on the tile.
+  // Anchor: keep the painted furniture body at the exact original vertical position while
+  // letting the baked bottom contact shadow extend smoothly into the bottom padding below it.
   const anchorBelow = entry.anchorBelow;
-  const base = new THREE.Vector3(0, worldH / 2 - anchorBelow - entry.yOffset, 0);
+  const base = new THREE.Vector3(0, baseWorldH / 2 - padWorldH / 2 - anchorBelow - entry.yOffset, 0);
   mesh.position.copy(base);
   g.add(mesh);
 

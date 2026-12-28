@@ -1104,11 +1104,17 @@ export class ThreeSceneRenderer {
         this.roomGroup.add(neonLeft);
       }
     } else {
-      // Outdoor beach/poolside waist-height railings along back edges
-      const railMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.35, metalness: 0.65 });
-      const topRail = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX + 1, 0.06, 0.06), railMat);
-      topRail.position.set(cx, 0.85, minY - 0.46);
-      this.roomGroup.add(topRail);
+      const isRooftopVenue =
+        venue?.id === "tokyo-shibuya-sky" ||
+        venue?.id === "nyc-boroughs" ||
+        venue?.id === "mexico-city-roma-plaza";
+      if (!isRooftopVenue) {
+        // Outdoor beach/poolside waist-height railings along back edges
+        const railMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.35, metalness: 0.65 });
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX + 1, 0.06, 0.06), railMat);
+        topRail.position.set(cx, 0.85, minY - 0.46);
+        this.roomGroup.add(topRail);
+      }
     }
 
     // ==================== CLICKABLE 3D EXIT DOOR ====================
