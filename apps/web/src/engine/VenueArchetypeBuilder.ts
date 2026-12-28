@@ -909,7 +909,7 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
 }
 
 // ---------------------------------------------------------------------------
-// BEACH
+// BEACH (Ibiza Night Yacht-Deck + Bonfire Club & Miami Beach Coral-Sunset Stage)
 // ---------------------------------------------------------------------------
 interface BeachStyle {
   sand: string;
@@ -931,21 +931,570 @@ interface BeachStyle {
   accentPosts: string;
 }
 
+/** Cozy glowing beach bonfire pit in the sand with cel-shaded flames, logs & warm glow. */
+function buildBonfirePit(g: THREE.Group, x: number, z: number, inkMat: THREE.Material) {
+  const pit = new THREE.Group();
+  const stoneA = M("#5c534a", { roughness: 0.92 });
+  const stoneB = M("#786d62", { roughness: 0.92 });
+  const ash = M("#2a1d17", { roughness: 0.98 });
+
+  // Outer stone fire ring & dark ash bed
+  cyl(pit, 1.38, 1.46, 0.14, inkMat, 0, 0.07, 0, 18);
+  cyl(pit, 1.18, 1.24, 0.16, ash, 0, 0.09, 0, 16);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const rock = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.24 + (i % 3) * 0.04, 0),
+      i % 2 === 0 ? stoneA : stoneB
+    );
+    rock.scale.set(1.2, 0.65, 1.0);
+    rock.position.set(Math.cos(a) * 1.26, 0.18, Math.sin(a) * 1.26);
+    rock.rotation.y = a;
+    pit.add(rock);
+  }
+
+  // Glowing ember bed & stacked charred logs
+  cyl(pit, 0.85, 0.95, 0.08, GLOW("#ea580c", 1.3), 0, 0.18, 0, 14);
+  const logMat = M("#3d2518", { roughness: 0.95 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.25;
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.15, 7), logMat);
+    log.position.set(Math.cos(a) * 0.34, 0.42, Math.sin(a) * 0.34);
+    log.rotation.z = Math.cos(a) * 0.58;
+    log.rotation.x = Math.sin(a) * 0.58;
+    pit.add(log);
+  }
+
+  // Layered stylized cel-shaded flames + floating ember sparks
+  const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.55, 8), GLOW("#f97316", 1.65));
+  flameOuter.position.set(0, 0.96, 0);
+  pit.add(flameOuter);
+  const flameMid = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.25, 8), GLOW("#fbbf24", 1.9));
+  flameMid.position.set(0.06, 0.88, -0.04);
+  pit.add(flameMid);
+  const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.82, 7), GLOW("#fef08a", 2.2));
+  flameCore.position.set(-0.04, 0.72, 0.05);
+  pit.add(flameCore);
+  for (const [ex, ey, ez] of [
+    [-0.35, 1.55, 0.2], [0.28, 1.85, -0.18], [0.1, 2.15, 0.26], [-0.18, 1.95, -0.3]
+  ]) {
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), GLOW("#fde047", 2.0));
+    spark.position.set(ex, ey, ez);
+    pit.add(spark);
+  }
+
+  // Warm campfire point light casting cozy glow over surrounding sand & beanbags
+  const fireLight = new THREE.PointLight(0xff8c24, 4.2, 20, 1.35);
+  fireLight.position.set(0, 1.45, 0);
+  pit.add(fireLight);
+
+  pit.position.set(x, 0, z);
+  g.add(pit);
+}
+
+/** Cozy plump sand beanbag chair (Ref 04 twilight beach lounge). */
+function buildSandBeanbag(color: string, inkMat: THREE.Material): THREE.Group {
+  const grp = new THREE.Group();
+  const fab = M(color, { roughness: 0.78 });
+  const base = new THREE.Mesh(new THREE.SphereGeometry(0.58, 14, 10), fab);
+  base.scale.set(1.12, 0.52, 1.16);
+  base.position.set(0, 0.28, 0.08);
+  base.castShadow = true;
+  grp.add(base);
+
+  const back = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 10), fab);
+  back.scale.set(1.05, 1.05, 0.78);
+  back.position.set(0, 0.56, -0.26);
+  back.castShadow = true;
+  grp.add(back);
+
+  // Crisp espresso-ink welt seam ring
+  const seam = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.028, 6, 18), inkMat);
+  seam.rotation.x = Math.PI / 2;
+  seam.position.set(0, 0.08, 0.06);
+  grp.add(seam);
+  return grp;
+}
+
+/** Low wooden beach table with optional glowing lantern candle (Ref 03 & 04). */
+function buildLowBeachTable(woodCol: string, inkMat: THREE.Material, withCandle = true): THREE.Group {
+  const grp = new THREE.Group();
+  const wood = M(woodCol, { roughness: 0.78 });
+  box(grp, 1.48, 0.09, 0.96, wood, 0, 0.44, 0, true);
+  box(grp, 1.54, 0.05, 1.02, inkMat, 0, 0.4, 0);
+  for (const [lx, lz] of [[-0.6, -0.36], [0.6, -0.36], [-0.6, 0.36], [0.6, 0.36]]) {
+    box(grp, 0.1, 0.42, 0.1, inkMat, lx, 0.21, lz);
+  }
+  if (withCandle) {
+    cyl(grp, 0.09, 0.1, 0.16, M("#fef3c7", { roughness: 0.5 }), 0, 0.56, 0, 8);
+    const flame = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), GLOW("#fde047", 2.0));
+    flame.position.set(0, 0.7, 0);
+    grp.add(flame);
+  }
+  return grp;
+}
+
+/** Colorful illustrated striped beach ball on the sand (Ref 05). */
+function buildBeachBall(colA: string, colB: string, radius = 0.42): THREE.Mesh {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext("2d")!;
+  const stripes = [colA, "#ffffff", colB, "#ffffff", "#fde047", "#ffffff"];
+  const sw = 256 / stripes.length;
+  stripes.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(i * sw, 0, sw + 1, 128);
+    ctx.fillStyle = "#2e1c14";
+    ctx.fillRect(i * sw, 0, 3, 128);
+  });
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 256, 16);
+  ctx.fillRect(0, 112, 256, 16);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 16, 12),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 })
+  );
+  ball.castShadow = true;
+  return ball;
+}
+
+/** Illustrated luxury superyacht anchored offshore between the beach venue and horizon (Ref 01). */
+function buildLuxuryYacht(
+  g: THREE.Group,
+  x: number,
+  z: number,
+  rotY: number,
+  scale: number,
+  inkMat: THREE.Material,
+  nightGlow: boolean
+) {
+  const yacht = new THREE.Group();
+  const hullMat = M("#f8fafc", { roughness: 0.38 });
+  const teakMat = M("#b07b4f", { roughness: 0.65 });
+  const darkGlass = M("#1e293b", { roughness: 0.2, metalness: 0.35 });
+  const cabinLight = GLOW(nightGlow ? "#fde68a" : "#fffbeb", nightGlow ? 1.85 : 0.95);
+  const accentGlow = GLOW(nightGlow ? "#22d3ee" : "#f472b6", nightGlow ? 1.45 : 0.85);
+
+  // Sleek white hull + pointed bow + crisp espresso-ink waterline trim
+  box(yacht, 10.2, 1.35, 3.1, hullMat, 0, 0.58, 0, true);
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(2.2, 3.6, 4), hullMat);
+  bow.rotation.z = -Math.PI / 2;
+  bow.rotation.x = Math.PI / 4;
+  bow.scale.set(0.65, 1.0, 0.98);
+  bow.position.set(6.8, 0.62, 0);
+  yacht.add(bow);
+
+  // Espresso-ink hull rub-rail & waterline stripe
+  box(yacht, 10.5, 0.14, 3.22, inkMat, 0.1, 1.24, 0);
+  box(yacht, 10.3, 0.18, 3.16, M("#1e3a5f", { roughness: 0.4 }), 0.1, 0.06, 0);
+
+  // Warm teak stern sun-deck
+  box(yacht, 2.2, 0.12, 2.8, teakMat, -4.1, 1.28, 0);
+
+  // Main deck cabin & glowing warm window band
+  box(yacht, 7.6, 1.15, 2.65, hullMat, -0.3, 1.85, 0, true);
+  box(yacht, 6.8, 0.42, 2.72, darkGlass, -0.1, 1.92, 0);
+  box(yacht, 6.4, 0.24, 2.76, cabinLight, -0.1, 1.92, 0);
+
+  // Upper flybridge deck + illuminated cockpit + radar mast
+  box(yacht, 5.2, 0.92, 2.1, hullMat, -0.6, 2.88, 0, true);
+  box(yacht, 4.4, 0.34, 2.16, cabinLight, -0.5, 2.9, 0);
+  box(yacht, 5.5, 0.1, 2.26, inkMat, -0.6, 3.36, 0);
+  box(yacht, 2.6, 0.6, 1.4, hullMat, -0.4, 3.68, 0);
+  cyl(yacht, 0.07, 0.12, 2.1, inkMat, -0.4, 4.85, 0, 8);
+  box(yacht, 1.3, 0.1, 0.14, hullMat, -0.4, 5.35, 0);
+  const mastLight = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), cabinLight);
+  mastLight.position.set(-0.4, 5.95, 0);
+  yacht.add(mastLight);
+
+  // Glowing underwater hull light & illustrated bow/stern wake foam ripples
+  const wakeMat = new THREE.MeshBasicMaterial({
+    color: nightGlow ? "#67e8f9" : "#f0fdff",
+    transparent: true,
+    opacity: nightGlow ? 0.55 : 0.72
+  });
+  const hullGlow = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 4.8), wakeMat);
+  hullGlow.rotation.x = -Math.PI / 2;
+  hullGlow.position.set(0.6, -0.02, 0);
+  yacht.add(hullGlow);
+  box(yacht, 9.6, 0.09, 3.24, accentGlow, 0.1, 0.32, 0);
+
+  if (nightGlow) {
+    const yachtPt = new THREE.PointLight(0x38bdf8, 3.2, 22, 1.4);
+    yachtPt.position.set(0, 2.2, 2.4);
+    yacht.add(yachtPt);
+  }
+
+  yacht.scale.setScalar(scale);
+  yacht.position.set(x, -0.22, z);
+  yacht.rotation.y = rotY;
+  yacht.userData = { bobBoat: true, baseY: -0.22, phase: x * 0.17 + z * 0.11 };
+  g.add(yacht);
+}
+
+/** Illustrated coastal sailboat floating between the beach and sunset horizon. */
+function buildCoastalSailboat(
+  g: THREE.Group,
+  x: number,
+  z: number,
+  rotY: number,
+  scale: number,
+  sailColA: string,
+  sailColB: string,
+  inkMat: THREE.Material
+) {
+  const boat = new THREE.Group();
+  const hullMat = M("#fffbeb", { roughness: 0.4 });
+  box(boat, 4.8, 0.78, 1.75, hullMat, 0, 0.35, 0, true);
+  box(boat, 5.0, 0.12, 1.84, inkMat, 0, 0.76, 0);
+  box(boat, 4.6, 0.16, 1.8, M(sailColA, { roughness: 0.45 }), 0, 0.22, 0);
+
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.9, 4), hullMat);
+  bow.rotation.z = -Math.PI / 2;
+  bow.rotation.x = Math.PI / 4;
+  bow.scale.set(0.65, 1.0, 0.95);
+  bow.position.set(3.2, 0.38, 0);
+  boat.add(bow);
+
+  // Crisp espresso-ink mast & dual vibrant cel-shaded sails
+  cyl(boat, 0.06, 0.09, 5.6, inkMat, 0.2, 3.4, 0, 8);
+  box(boat, 3.2, 0.08, 0.08, inkMat, -1.2, 1.35, 0);
+
+  const mainSailShape = new THREE.Shape();
+  mainSailShape.moveTo(0, 0);
+  mainSailShape.lineTo(-2.9, 0);
+  mainSailShape.lineTo(0, 4.5);
+  mainSailShape.closePath();
+  const mainSail = new THREE.Mesh(
+    new THREE.ShapeGeometry(mainSailShape),
+    M(sailColA, { roughness: 0.55, side: THREE.DoubleSide })
+  );
+  mainSail.position.set(0.15, 1.42, 0);
+  boat.add(mainSail);
+
+  const jibShape = new THREE.Shape();
+  jibShape.moveTo(0, 0);
+  jibShape.lineTo(2.4, 0);
+  jibShape.lineTo(0, 3.9);
+  jibShape.closePath();
+  const jib = new THREE.Mesh(
+    new THREE.ShapeGeometry(jibShape),
+    M(sailColB, { roughness: 0.55, side: THREE.DoubleSide })
+  );
+  jib.position.set(0.32, 1.42, 0.06);
+  boat.add(jib);
+
+  // Soft white wake ripple on the ocean surface
+  const wake = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.2, 2.7),
+    new THREE.MeshBasicMaterial({ color: "#f0fdff", transparent: true, opacity: 0.62 })
+  );
+  wake.rotation.x = -Math.PI / 2;
+  wake.position.set(0.2, -0.02, 0);
+  boat.add(wake);
+
+  boat.scale.setScalar(scale);
+  boat.position.set(x, -0.22, z);
+  boat.rotation.y = rotY;
+  boat.userData = { bobBoat: true, baseY: -0.22, phase: x * 0.23 + z * 0.13 };
+  g.add(boat);
+}
+
+/**
+ * Illustrated sandy shoreline, open ocean expanse & unmistakable sky/horizon backdrop
+ * placed directly behind (-z) and left (-x) of the venue so it frames the default camera view!
+ */
+function buildBeachOceanAndHorizon(g: THREE.Group, city: "ibiza" | "miami", inkMat: THREE.Material) {
+  const isIbiza = city === "ibiza";
+
+  // 1. Vast open illustrated ocean expanse extending out from the back-left cove (x <= 14.5, z <= 5.5) to the horizon!
+  const ocCanvas = document.createElement("canvas");
+  ocCanvas.width = 512;
+  ocCanvas.height = 512;
+  const octx = ocCanvas.getContext("2d")!;
+  const og = octx.createLinearGradient(0, 0, 512, 512);
+  if (isIbiza) {
+    // Deep twilight-cobalt Mediterranean ocean transitioning to glowing turquoise nearshore
+    og.addColorStop(0.0, "#0b1a42");
+    og.addColorStop(0.45, "#0e3a73");
+    og.addColorStop(0.8, "#0284c7");
+    og.addColorStop(1.0, "#22d3ee");
+  } else {
+    // Vibrant tropical Miami turquoise ocean catching warm coral-sunset reflections
+    og.addColorStop(0.0, "#0c4a6e");
+    og.addColorStop(0.42, "#0284c7");
+    og.addColorStop(0.78, "#06b6d4");
+    og.addColorStop(1.0, "#2dd4bf");
+  }
+  octx.fillStyle = og;
+  octx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 75; i++) {
+    const wy = (i * 7.3) % 500;
+    const wx = (i * 89) % 440;
+    const ww = 28 + (i % 5) * 16;
+    octx.fillStyle = isIbiza
+      ? (i % 4 === 0 ? "rgba(253,230,138,0.28)" : "rgba(103,232,249,0.34)")
+      : (i % 3 === 0 ? "rgba(253,186,116,0.38)" : "rgba(240,253,255,0.36)");
+    octx.fillRect(wx, wy, ww, 3);
+  }
+  const oceanTex = new THREE.CanvasTexture(ocCanvas);
+  oceanTex.colorSpace = THREE.SRGBColorSpace;
+  const oceanMat = new THREE.MeshBasicMaterial({ map: oceanTex });
+
+  // Outer ocean planes seamless with the back-left ocean cove
+  const backOcean = new THREE.Mesh(new THREE.PlaneGeometry(160, 70), oceanMat);
+  backOcean.rotation.x = -Math.PI / 2;
+  backOcean.position.set(14, -0.18, -35.5);
+  g.add(backOcean);
+  const leftOcean = new THREE.Mesh(new THREE.PlaneGeometry(70, 140), oceanMat);
+  leftOcean.rotation.x = -Math.PI / 2;
+  leftOcean.position.set(-35.5, -0.18, 20);
+  g.add(leftOcean);
+
+  // 2. Curved golden sandy beach & foaming whitecap surf right along the visible cove shoreline (x = 14.7, z = 0..6 & z = 5.7, x = 1..15)!
+  const wetSand = M(isIbiza ? "#c8ab74" : "#d8b477", { roughness: 0.58 });
+  const foamMat = new THREE.MeshBasicMaterial({ color: "#f0fdff", transparent: true, opacity: 0.9 });
+  box(g, 0.95, 0.04, 9.6, wetSand, 15.0, 0.006, 4.2);
+  box(g, 15.2, 0.04, 0.95, wetSand, 7.6, 0.006, 9.0);
+  for (let i = 0; i < 22; i++) {
+    const fz = -0.2 + i * 0.43;
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.26 + (i % 3) * 0.06, 8, 6), foamMat);
+    f.scale.set(0.65, 0.1, 1.8);
+    f.position.set(14.55 + Math.sin(i * 1.4) * 0.18, -0.02, fz);
+    g.add(f);
+  }
+  for (let i = 0; i < 24; i++) {
+    const fx = 1.0 + i * 0.58;
+    const f = new THREE.Mesh(new THREE.SphereGeometry(0.26 + (i % 3) * 0.06, 8, 6), foamMat);
+    f.scale.set(1.8, 0.1, 0.65);
+    f.position.set(fx, -0.02, 8.55 + Math.sin(i * 1.3) * 0.18);
+    g.add(f);
+  }
+  // Gentle rolling offshore wave crest lines across the visible bay
+  for (const [wx, wz, len] of [[12.6, 6.2, 7.5], [10.8, 4.2, 9.5], [9.2, 2.2, 11.5]] as [number, number, number][]) {
+    const wave = new THREE.Mesh(
+      new THREE.PlaneGeometry(len, 0.22),
+      new THREE.MeshBasicMaterial({ color: isIbiza ? "#bae6fd" : "#f0fdff", transparent: true, opacity: 0.62 })
+    );
+    wave.rotation.x = -Math.PI / 2;
+    wave.rotation.z = -Math.PI / 4;
+    wave.position.set(wx, -0.03, wz);
+    g.add(wave);
+  }
+
+  // 3. Crisp, unmistakable Illustrated Ocean Horizon & Sunset/Sky Backdrop angled perpendicular to the isometric camera!
+  // Because camera looks along (-1, -0.7, -1), a plane rotated by +PI/4 spans HORIZONTALLY across the top-left of the screen!
+  const hc = document.createElement("canvas");
+  hc.width = 1024;
+  hc.height = 512;
+  const ctx = hc.getContext("2d")!;
+  const skyG = ctx.createLinearGradient(0, 0, 0, 340);
+  if (isIbiza) {
+    // Tropical Ibiza sunset-into-twilight sky meeting the deep Mediterranean horizon
+    skyG.addColorStop(0.0, "#171c4d");
+    skyG.addColorStop(0.32, "#4a1d6b");
+    skyG.addColorStop(0.62, "#c2415c");
+    skyG.addColorStop(0.84, "#fb923c");
+    skyG.addColorStop(1.0, "#fde68a");
+  } else {
+    // Bright Miami Beach coral-sunset / coastal tropical sky
+    skyG.addColorStop(0.0, "#0284c7");
+    skyG.addColorStop(0.34, "#38bdf8");
+    skyG.addColorStop(0.64, "#f472b6");
+    skyG.addColorStop(0.86, "#fb923c");
+    skyG.addColorStop(1.0, "#fef08a");
+  }
+  ctx.fillStyle = skyG;
+  ctx.fillRect(0, 0, 1024, 340);
+
+  // Soft stylized illustrated clouds & stars
+  if (isIbiza) {
+    ctx.fillStyle = "#fffbeb";
+    for (let i = 0; i < 65; i++) {
+      ctx.globalAlpha = 0.45 + (i % 4) * 0.14;
+      ctx.beginPath();
+      ctx.arc((i * 113) % 1024, (i * 41) % 140, 1.5 + (i % 3) * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  const cloudCols = isIbiza ? ["#f472b6", "#fb923c", "#fde68a"] : ["#ffffff", "#fbcfe8", "#fef08a"];
+  for (let i = 0; i < 9; i++) {
+    const cx = 80 + i * 108;
+    const cy = 170 + (i % 3) * 34;
+    ctx.fillStyle = cloudCols[i % cloudCols.length];
+    ctx.globalAlpha = isIbiza ? 0.36 : 0.55;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 74 + (i % 2) * 30, 18 + (i % 3) * 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Glowing golden setting sun sitting RIGHT on the crisp ocean horizon line!
+  const sunX = 512;
+  const sunY = 338;
+  const halo = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 165);
+  halo.addColorStop(0, "rgba(254,249,195,0.98)");
+  halo.addColorStop(0.38, isIbiza ? "rgba(251,146,60,0.6)" : "rgba(251,113,133,0.58)");
+  halo.addColorStop(1, "rgba(251,146,60,0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 165, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fef9c3";
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 44, Math.PI, 0);
+  ctx.fill();
+
+  // Crisp horizon line + lower ocean band blending smoothly into the water plane
+  const seaG = ctx.createLinearGradient(0, 340, 0, 512);
+  seaG.addColorStop(0, isIbiza ? "#0e3a73" : "#0284c7");
+  seaG.addColorStop(1, isIbiza ? "#0e4f82" : "#06b6d4");
+  ctx.fillStyle = seaG;
+  ctx.fillRect(0, 340, 1024, 172);
+  // Sun shimmer reflection on the sea right below the sun
+  ctx.fillStyle = "rgba(254,240,138,0.58)";
+  for (let i = 0; i < 8; i++) {
+    const rw = 88 - i * 7;
+    ctx.fillRect(sunX - rw / 2, 346 + i * 16, rw, 5);
+  }
+  // Crisp sunlit horizon seam
+  ctx.fillStyle = "#fde68a";
+  ctx.fillRect(0, 338, 1024, 4);
+
+  const horizonTex = new THREE.CanvasTexture(hc);
+  horizonTex.colorSpace = THREE.SRGBColorSpace;
+  const horizonWall = new THREE.Mesh(
+    new THREE.PlaneGeometry(22, 6.2),
+    new THREE.MeshBasicMaterial({ map: horizonTex, side: THREE.DoubleSide })
+  );
+  // Positioned across the back of the visible upper-left bay at (11.4, 1.35, 3.8) so the sunset sky, sun & horizon line frame cleanly below the top HUD!
+  horizonWall.position.set(11.4, 1.35, 3.8);
+  horizonWall.rotation.y = Math.PI / 4;
+  g.add(horizonWall);
+
+  // Secondary matching horizon extension further right behind the stage
+  const backHorizon = new THREE.Mesh(
+    new THREE.PlaneGeometry(54, 18),
+    new THREE.MeshBasicMaterial({ map: horizonTex, side: THREE.DoubleSide })
+  );
+  backHorizon.position.set(28, 5.6, -16);
+  g.add(backHorizon);
+
+  // 4. Illustrated Luxury Yacht & Coastal Sailboat floating RIGHT BETWEEN the sandy beach shoreline & the ocean horizon!
+  // Positioned at (x = 11.2, z = 1.6) so it sits dead-center on the visible turquoise/indigo bay in the default 1280x800 frame!
+  if (isIbiza) {
+    // Primary glowing illustrated luxury superyacht right in the visible bay between shoreline & horizon!
+    buildLuxuryYacht(g, 13.1, 6.2, Math.PI / 4 + 0.08, 0.34, inkMat, true);
+    // Second distant yacht out near the right horizon
+    buildLuxuryYacht(g, 34.5, -10.5, -0.22, 0.85, inkMat, true);
+  } else {
+    // Miami Beach: Sleek illustrated cruiser yacht + colorful coral/turquoise sailboat right in the visible bay!
+    buildLuxuryYacht(g, 13.2, 5.9, Math.PI / 4 + 0.08, 0.32, inkMat, false);
+    buildCoastalSailboat(g, 11.6, 7.8, Math.PI / 4 - 0.06, 0.38, "#f472b6", "#22d3ee", inkMat);
+  }
+
+  // Shoreline palms framing the sandy edges WITHOUT blocking the yacht or sunset horizon!
+  const shorePalms: [number, number, number][] = [
+    [17.4, 5.2, 0.92],
+    [9.2, 10.6, 1.02],
+    [35.2, -1.5, 1.1]
+  ];
+  for (const [px, pz, s] of shorePalms) {
+    const p = palmTree(s, isIbiza ? "#2f9e57" : "#34a853");
+    p.position.set(px, 0, pz);
+    g.add(p);
+  }
+}
+
 function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
-  // Foaming shoreline along the front-left edge (+z) and left edge lower part
+  const isIbiza = city === "ibiza";
+  const inkMat = M("#2e1c14", { roughness: 0.48, metalness: 0.25 });
+
+  // ── 1. Illustrated Sandy Shoreline, Open Ocean Horizon & Offshore Yachts/Boats ──
+  buildBeachOceanAndHorizon(g, city, inkMat);
+
+  // ── 2. Venue Perimeter: Sleek Glass Ocean-Rail (Ibiza) or Coastal Timber Boardwalk Rail (Miami) ──
+  if (isIbiza) {
+    const teakCurb = M("#6b4426", { roughness: 0.72 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: "#bae6fd",
+      transparent: true,
+      opacity: 0.26,
+      roughness: 0.12,
+      metalness: 0.18,
+      side: THREE.DoubleSide
+    });
+    const ledCyan = GLOW("#22d3ee", 1.65);
+    const ledMag = GLOW("#e879f9", 1.55);
+
+    const glassOceanRail = (x0: number, z0: number, x1: number, z1: number, useCyan: boolean) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const horiz = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+      const grp = new THREE.Group();
+      box(grp, horiz ? len : 0.46, 0.34, horiz ? 0.46 : len, teakCurb, 0, 0.17, 0);
+      box(grp, horiz ? len - 0.1 : 0.09, 0.08, horiz ? 0.09 : len - 0.1, useCyan ? ledCyan : ledMag, 0, 0.38, 0);
+      const pane = new THREE.Mesh(
+        new THREE.BoxGeometry(horiz ? len : 0.05, 0.92, horiz ? 0.05 : len),
+        glassMat
+      );
+      pane.position.set(0, 0.84, 0);
+      grp.add(pane);
+      box(grp, horiz ? len + 0.06 : 0.09, 0.07, horiz ? 0.09 : len + 0.06, inkMat, 0, 1.32, 0);
+      const posts = Math.floor(len / 2.4);
+      for (let i = 0; i <= posts; i++) {
+        const t = -len / 2 + i * (len / posts);
+        box(grp, 0.065, 0.98, 0.065, inkMat, horiz ? t : 0, 0.84, horiz ? 0 : t);
+      }
+      grp.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      g.add(grp);
+    };
+    // Sleek glass ocean-rail right along the cove deck edge overlooking the yacht & ocean horizon!
+    glassOceanRail(15.6, 0.2, 15.6, 9.4, true);
+    glassOceanRail(8.0, 9.4, 15.6, 9.4, false);
+    glassOceanRail(31.8, -0.55, 49.5, -0.55, false);
+    glassOceanRail(49.55, -0.5, 49.55, 49.5, false);
+  } else {
+    // Miami Beach: Low sunlit driftwood/timber coastal boardwalk posts & rope railing framing the sandy beach
+    const postMat = M("#8c5a32", { roughness: 0.82 });
+    const ropeMat = M("#e7d3b0", { roughness: 0.85 });
+    const coralGlow = GLOW("#f472b6", 1.25);
+    const ropeRun = (x0: number, z0: number, x1: number, z1: number) => {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const horiz = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+      const steps = Math.max(2, Math.floor(len / 3.0));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = x0 + (x1 - x0) * t;
+        const pz = z0 + (z1 - z0) * t;
+        cyl(g, 0.09, 0.11, 1.05, postMat, px, 0.52, pz, 8);
+        cyl(g, 0.1, 0.1, 0.07, i % 2 === 0 ? coralGlow : inkMat, px, 1.08, pz, 8);
+      }
+      box(g, horiz ? len : 0.055, 0.055, horiz ? 0.055 : len, ropeMat, (x0 + x1) / 2, 0.82, (z0 + z1) / 2);
+      box(g, horiz ? len : 0.055, 0.055, horiz ? 0.055 : len, ropeMat, (x0 + x1) / 2, 0.48, (z0 + z1) / 2);
+    };
+    ropeRun(-0.4, -0.55, 17.4, -0.55);
+    ropeRun(31.8, -0.55, 49.4, -0.55);
+    ropeRun(49.4, -0.5, 49.4, 42.0);
+  }
+
+  // Front-left foaming ocean shoreline inside the 50x50 venue corner (+z & -x lower edge)
   const foam = new THREE.MeshBasicMaterial({ color: "#f0fdff", transparent: true, opacity: 0.85 });
   const wet = M("#d9bd86", { roughness: 0.5 });
   box(g, 36, 0.03, 0.7, wet, 17.5, 0.005, 45.1);
-  for (let i = 0; i < 60; i++) {
-    const fx = -0.5 + (i * 0.62) % 35.5;
+  for (let i = 0; i < 48; i++) {
+    const fx = -0.5 + (i * 0.75) % 35.5;
     const fz = 45.35 + Math.sin(i * 1.7) * 0.25;
     const f = new THREE.Mesh(new THREE.SphereGeometry(0.28 + (i % 3) * 0.08, 8, 6), foam);
     f.scale.set(1.6, 0.12, 0.7);
     f.position.set(fx, 0.02, fz);
     g.add(f);
   }
-  for (let i = 0; i < 26; i++) {
-    const fz = 27 + i * 0.7;
+  for (let i = 0; i < 24; i++) {
+    const fz = 27 + i * 0.76;
     const f = new THREE.Mesh(new THREE.SphereGeometry(0.26 + (i % 3) * 0.08, 8, 6), foam);
     f.scale.set(0.7, 0.12, 1.6);
     f.position.set(2.6 + Math.sin(i * 1.3) * 0.25, 0.02, fz);
@@ -953,222 +1502,277 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
   }
   box(g, 0.7, 0.03, 20, wet, 2.9, 0.005, 36);
 
-  // Sculpted coastal boulders along the front-right edge
-  const rockA = M("#8b8175", { roughness: 0.95 });
-  const rockB = M("#6f675d", { roughness: 0.95 });
-  const rockC = M(city === "ibiza" ? "#a39a8a" : "#9c8b78", { roughness: 0.95 });
-  for (let i = 0; i < 16; i++) {
-    const t = i / 15;
-    const bx = 35.5 + t * 15.5;
-    const bz = 47.2 + Math.sin(i * 2.1) * 1.2 - t * 2;
-    const r = 0.9 + ((i * 7) % 5) * 0.28;
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), [rockA, rockB, rockC][i % 3]);
-    rock.position.set(bx, r * 0.45 - 0.2, bz);
-    rock.rotation.set(i * 0.7, i * 1.1, i * 0.3);
-    rock.castShadow = true;
-    g.add(rock);
-  }
-  for (let i = 0; i < 7; i++) {
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.0 + (i % 3) * 0.3, 0), [rockB, rockC][i % 2]);
-    rock.position.set(50.6 + (i % 2) * 0.6, 0.4, 40 - i * 2.2);
-    rock.castShadow = true;
-    g.add(rock);
-  }
-
-  // Wooden slat beach fence along the back and right edges
-  const slat = M("#a9845a", { roughness: 0.85 });
-  const post = M("#7a5a38", { roughness: 0.85 });
-  const fenceRun = (horiz: boolean, fixed: number, a0: number, a1: number) => {
-    for (let a = a0; a <= a1; a += 0.32) {
-      if (horiz) box(g, 0.12, 1.15, 0.06, slat, a, 0.58, fixed);
-      else box(g, 0.06, 1.15, 0.12, slat, fixed, 0.58, a);
-    }
-    for (let a = a0; a <= a1; a += 2.4) {
-      if (horiz) box(g, 0.16, 1.35, 0.16, post, a, 0.67, fixed);
-      else box(g, 0.16, 1.35, 0.16, post, fixed, 0.67, a);
-    }
-    if (horiz) {
-      box(g, a1 - a0, 0.07, 0.05, post, (a0 + a1) / 2, 0.95, fixed + 0.05);
-      box(g, a1 - a0, 0.07, 0.05, post, (a0 + a1) / 2, 0.35, fixed + 0.05);
-    } else {
-      box(g, 0.05, 0.07, a1 - a0, post, fixed - 0.05, 0.95, (a0 + a1) / 2);
-      box(g, 0.05, 0.07, a1 - a0, post, fixed - 0.05, 0.35, (a0 + a1) / 2);
-    }
-  };
-  fenceRun(true, -0.6, 12.5, 44.5); // back edge to the right of the stage area
-  fenceRun(false, 45.2, -0.5, 38.5); // right edge
-
-  // Patterned stone coastal promenade beyond the fence (right side & behind back-right)
-  const pA = M(st.promenade[0], { roughness: 0.8 });
-  const pB = M(st.promenade[1], { roughness: 0.8 });
-  for (let x = 46; x <= 54; x += 1) {
-    for (let z = -4; z <= 40; z += 1) {
-      box(g, 0.96, 0.08, 0.96, (x + z) % 2 === 0 ? pA : pB, x, -0.02, z);
-    }
-  }
-  for (let x = 13; x <= 54; x += 1) {
-    for (let z = -5; z <= -1; z += 1) {
-      box(g, 0.96, 0.08, 0.96, (x + z) % 2 === 0 ? pA : pB, x, -0.02, z);
-    }
-  }
-  // leafy shade trees on the promenade
-  for (const [tx, tz, s] of [[48.5, 4, 1.1], [51.5, 12, 1.0], [48.5, 20, 1.2], [51.5, 28, 1.0], [48.8, 35, 1.1], [20, -3.2, 1.1], [30, -3.4, 1.0], [40, -3.2, 1.2]] as [number, number, number][]) {
-    const t = city === "miami" && (tx + tz) % 3 < 1 ? palmTree(s * 0.95, st.palmLeaf) : leafyTree(st.treeLeaf, s);
-    t.position.set(tx, 0, tz);
-    g.add(t);
-  }
-  // promenade lamps
-  for (const [lx, lz] of [[46.8, 8], [46.8, 24], [25, -1.6], [36, -1.6]] as [number, number][]) {
-    cyl(g, 0.06, 0.08, 3.0, M("#334155", { metalness: 0.5 }), lx, 1.5, lz, 8);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), GLOW(city === "miami" ? "#f9a8d4" : "#fef3c7", 1.0));
-    lamp.position.set(lx, 3.1, lz);
-    g.add(lamp);
-  }
-
-  // Weathered boardwalk behind / beside the stage
-  const plank = M("#9b7650", { roughness: 0.85 });
-  const plank2 = M("#8a6844", { roughness: 0.85 });
-  for (let x = 12; x <= 38; x += 0.5) {
-    box(g, 0.44, 0.06, 3.2, Math.round(x * 2) % 2 ? plank : plank2, x, 0.02, -1.9);
-  }
-
-  // Thatched / coastal canopy over the beach stage
-  const canopy = new THREE.Group();
-  const pole = M(st.accentPosts, { roughness: 0.7 });
-  // posts stand on the weathered boardwalk BEHIND the stage so the canopy never covers the DJ booth or LED screens
-  for (const [px, pz] of [[17.6, -3.6], [31.9, -3.6], [17.6, -0.7], [31.9, -0.7]]) {
-    cyl(canopy, 0.16, 0.2, 5.2, pole, px, 2.6, pz, 10);
-  }
-  const beam = M(st.accentPosts, { roughness: 0.7 });
-  box(canopy, 14.8, 0.22, 0.22, beam, 24.75, 5.1, -3.6);
-  box(canopy, 14.8, 0.22, 0.22, beam, 24.75, 5.1, -0.7);
-  canopy.position.z = 0;
-  if (city === "ibiza") {
-    // Mediterranean thatched pitched roof (ridge along x), kept behind the LED screens so the stage stays visible
-    const th = M(st.thatch, { roughness: 0.95 });
-    const th2 = M("#b08a4a", { roughness: 0.95 });
-    for (const side of [-1, 1]) {
-      const slab = box(canopy, 15.2, 0.22, 3.6, side < 0 ? th : th2, 24.75, 5.95, -2.15 + side * 1.55, true);
-      slab.rotation.x = side * 0.42;
-      for (let i = 0; i < 22; i++) {
-        const rib = box(canopy, 0.08, 0.06, 3.5, M("#8a6a34"), 17.6 + i * 0.68, 6.08, -2.15 + side * 1.55);
-        rib.rotation.x = side * 0.42;
+  // ── 3. Illuminated Beach Dancefloor Directly in Front of the Stage ──
+  const dc = document.createElement("canvas");
+  dc.width = 512;
+  dc.height = 384;
+  const dctx = dc.getContext("2d")!;
+  if (isIbiza) {
+    // Glowing magenta & cyan illuminated LED dancefloor grid (Ref 01!)
+    const dg = dctx.createLinearGradient(0, 0, 512, 384);
+    dg.addColorStop(0, "#701a75");
+    dg.addColorStop(0.5, "#c026d3");
+    dg.addColorStop(1, "#0891b2");
+    dctx.fillStyle = dg;
+    dctx.fillRect(0, 0, 512, 384);
+    const cols = 8, rows = 6;
+    const tw = 512 / cols, th = 384 / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const hot = (r + c) % 2 === 0;
+        dctx.fillStyle = hot ? "rgba(240,171,252,0.58)" : "rgba(103,232,249,0.52)";
+        dctx.fillRect(c * tw + 4, r * th + 4, tw - 8, th - 8);
+        // Spotlight glow pools
+        const rg = dctx.createRadialGradient(c * tw + tw / 2, r * th + th / 2, 2, c * tw + tw / 2, r * th + th / 2, tw * 0.55);
+        rg.addColorStop(0, hot ? "rgba(255,255,255,0.55)" : "rgba(224,242,254,0.48)");
+        rg.addColorStop(1, "rgba(255,255,255,0)");
+        dctx.fillStyle = rg;
+        dctx.fillRect(c * tw + 4, r * th + 4, tw - 8, th - 8);
       }
     }
-    box(canopy, 15.4, 0.26, 0.4, M("#8a6a34"), 24.75, 6.72, -2.15);
-    // thatch fringe strips along the eaves
-    for (let i = 0; i < 30; i++) {
-      const fr = box(canopy, 0.18, 0.42, 0.1, M(i % 2 ? "#b08a4a" : "#c9a35c"), 17.6 + i * 0.49, 5.05, -0.45);
-      fr.rotation.x = 0.2;
-    }
+    dctx.strokeStyle = "#2e1c14";
+    dctx.lineWidth = 6;
+    dctx.strokeRect(3, 3, 506, 378);
   } else {
-    // Miami Beach: pastel Art Deco stepped canopy with neon trim
-    const pastelPink = M("#f9a8d4", { roughness: 0.5 });
-    const pastelMint = M("#99f6e4", { roughness: 0.5 });
-    box(canopy, 15.4, 0.3, 6.4, pastelMint, 24.75, 5.35, -2.15, true);
-    box(canopy, 12.4, 0.5, 5.0, pastelPink, 24.75, 5.75, -2.15, true);
-    box(canopy, 8.4, 0.6, 3.4, M("#fef9c3", { roughness: 0.5 }), 24.75, 6.3, -2.15, true);
-    box(canopy, 1.0, 1.2, 1.0, pastelMint, 24.75, 7.2, -2.15);
-    box(canopy, 15.5, 0.08, 0.08, GLOW("#f472b6", 1.4), 24.75, 5.16, 1.07);
-    box(canopy, 0.08, 0.08, 6.5, GLOW("#22d3ee", 1.4), 17.05, 5.16, -2.15);
-    box(canopy, 0.08, 0.08, 6.5, GLOW("#22d3ee", 1.4), 32.45, 5.16, -2.15);
-  }
-  g.add(canopy);
-
-  // Woven grass/bamboo mat dancefloor directly in front of the stage
-  const mc = document.createElement("canvas");
-  mc.width = 256;
-  mc.height = 256;
-  const mctx = mc.getContext("2d")!;
-  mctx.fillStyle = city === "ibiza" ? "#6b8f3a" : "#8aa34a";
-  mctx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 8) {
-    for (let x = 0; x < 256; x += 16) {
-      const off = ((y / 8) % 2) * 8;
-      mctx.fillStyle = ((x + y) / 8) % 2 === 0 ? "rgba(255,255,220,0.18)" : "rgba(30,50,10,0.18)";
-      mctx.fillRect(x + off, y, 14, 6);
+    // Miami Beach: Vibrant illustrated turquoise & coral-pink boardwalk dancefloor (Ref 05!)
+    const dg = dctx.createLinearGradient(0, 0, 512, 384);
+    dg.addColorStop(0, "#06b6d4");
+    dg.addColorStop(0.5, "#38bdf8");
+    dg.addColorStop(1, "#f472b6");
+    dctx.fillStyle = dg;
+    dctx.fillRect(0, 0, 512, 384);
+    dctx.fillStyle = "rgba(255,255,255,0.22)";
+    for (let y = 0; y < 384; y += 32) {
+      dctx.fillRect(0, y, 512, 3);
     }
+    // Stylized illustrated pink & cream coastal wave graphic across the pad
+    dctx.strokeStyle = "#fdf2f8";
+    dctx.lineWidth = 10;
+    for (const wy of [120, 260]) {
+      dctx.beginPath();
+      for (let x = 24; x <= 488; x += 16) {
+        const y = wy + Math.sin(x * 0.035) * 18;
+        if (x === 24) dctx.moveTo(x, y);
+        else dctx.lineTo(x, y);
+      }
+      dctx.stroke();
+    }
+    dctx.strokeStyle = "#2e1c14";
+    dctx.lineWidth = 8;
+    dctx.strokeRect(4, 4, 504, 376);
   }
-  mctx.strokeStyle = city === "ibiza" ? "#d6c08a" : "#f9a8d4";
-  mctx.lineWidth = 8;
-  mctx.strokeRect(4, 4, 248, 248);
-  const matTex = new THREE.CanvasTexture(mc);
-  matTex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 8.6), new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.9 }));
-  mat.rotation.x = -Math.PI / 2;
-  mat.position.set(24.5, 0.012, 10);
-  mat.receiveShadow = true;
-  g.add(mat);
+  const danceTex = new THREE.CanvasTexture(dc);
+  danceTex.colorSpace = THREE.SRGBColorSpace;
+  const dancePad = new THREE.Mesh(
+    new THREE.PlaneGeometry(isIbiza ? 13.0 : 12.2, isIbiza ? 8.0 : 8.6),
+    new THREE.MeshStandardMaterial({
+      map: danceTex,
+      emissive: new THREE.Color(isIbiza ? "#d946ef" : "#22d3ee"),
+      emissiveIntensity: isIbiza ? 0.55 : 0.25,
+      roughness: 0.35
+    })
+  );
+  dancePad.rotation.x = -Math.PI / 2;
+  dancePad.position.set(isIbiza ? 25.0 : 24.5, 0.015, isIbiza ? 9.5 : 10.0);
+  dancePad.receiveShadow = true;
+  g.add(dancePad);
 
-  // Striped beach umbrellas over wooden folding beach chairs facing the stage
-  const umbrellaSpots: [number, number][] = [[14, 20], [20, 23], [29, 23], [35, 20], [12, 29], [37, 29], [18, 33], [31, 33]];
+  // ── 4. Beach Stage Coastal Truss Frame (kept strictly BEHIND the stage so booth/screens/speakers stay 100% clear!) ──
+  const stageFrame = new THREE.Group();
+  const frameMat = isIbiza ? M("#334155", { metalness: 0.55, roughness: 0.35 }) : M("#b97a45", { roughness: 0.7 });
+  for (const [px, pz] of [[17.6, -1.2], [31.9, -1.2]]) {
+    box(stageFrame, 0.34, 5.4, 0.34, frameMat, px, 2.7, pz, true);
+    box(stageFrame, 0.42, 0.14, 0.42, inkMat, px, 0.08, pz);
+  }
+  box(stageFrame, 14.8, 0.28, 0.28, frameMat, 24.75, 5.3, -1.2);
+  box(stageFrame, 14.9, 0.09, 0.09, GLOW(isIbiza ? "#e879f9" : "#22d3ee", 1.55), 24.75, 5.14, -1.04);
+  box(stageFrame, 14.9, 0.09, 0.09, GLOW(isIbiza ? "#22d3ee" : "#f472b6", 1.45), 24.75, 5.46, -1.04);
+  // Overhead stage festival spotlights along the top truss bar (Ref 01 & 05)
+  for (let i = 0; i < 6; i++) {
+    const lx = 19.2 + i * 2.2;
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.26, 8), inkMat);
+    can.position.set(lx, 5.05, -1.02);
+    stageFrame.add(can);
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 8, 6),
+      GLOW(i % 2 === 0 ? (isIbiza ? "#e879f9" : "#22d3ee") : (isIbiza ? "#22d3ee" : "#f472b6"), 1.8)
+    );
+    bulb.position.set(lx, 4.92, -0.96);
+    stageFrame.add(bulb);
+  }
+  g.add(stageFrame);
+
+  // Ibiza signature white coastal VIP terrace pavilion to the left of the stage (Ref 01!)
+  if (isIbiza) {
+    const pav = new THREE.Group();
+    const whiteMat = M("#f8fafc", { roughness: 0.55 });
+    for (const [px, pz] of [[-2.6, -1.8], [2.6, -1.8], [-2.6, 1.8], [2.6, 1.8]]) {
+      box(pav, 0.22, 3.2, 0.22, whiteMat, px, 1.6, pz, true);
+    }
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 1.3, 4), whiteMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.set(0, 3.85, 0);
+    pav.add(roof);
+    box(pav, 5.4, 0.16, 3.8, whiteMat, 0, 3.18, 0);
+    box(pav, 5.45, 0.08, 0.08, GLOW("#e879f9", 1.5), 0, 3.06, 1.92);
+    box(pav, 5.45, 0.08, 0.08, GLOW("#22d3ee", 1.4), 0, 3.06, -1.92);
+    pav.position.set(36.8, 0, 3.8);
+    g.add(pav);
+  }
+
+  // ── 5. Crisscrossed Overhead Warm Edison String Lights (Ref 03!) ──
+  const poleSpots: [number, number][] = [
+    [9.5, 5.5], [39.5, 5.5],
+    [9.5, 16.5], [39.5, 16.5],
+    [10.5, 27.5], [38.5, 27.5]
+  ];
+  for (const [px, pz] of poleSpots) {
+    cyl(g, 0.07, 0.09, 5.1, inkMat, px, 2.55, pz, 8);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), GLOW("#fde68a", 1.5));
+    finial.position.set(px, 5.16, pz);
+    g.add(finial);
+  }
+  const spans: [number, number, number, number, number, number][] = [
+    [9.5, 5.5, 39.5, 16.5, 5.3, 0.62],
+    [39.5, 5.5, 9.5, 16.5, 5.3, 0.62],
+    [9.5, 16.5, 38.5, 27.5, 5.25, 0.58],
+    [39.5, 16.5, 10.5, 27.5, 5.25, 0.58],
+    [9.5, 5.5, 9.5, 16.5, 5.2, 0.36],
+    [39.5, 5.5, 39.5, 16.5, 5.2, 0.36]
+  ];
+  for (const [x0, z0, x1, z1, h, sag] of spans) {
+    buildEdisonStringLight(g, x0, z0, x1, z1, h, sag, "#fde68a", inkMat);
+  }
+
+  // ── 6. Glowing Beach Bonfire Pit + Cozy Sand Beanbags & Low Wood Tables (Ref 03 & 04!) ──
+  const bfX = 13.8;
+  const bfZ = 15.8;
+  buildBonfirePit(g, bfX, bfZ, inkMat);
+
+  const beanbagColors = isIbiza
+    ? ["#f8fafc", "#bae6fd", "#f5d0fe", "#fef3c7"]
+    : ["#fffbeb", "#fbcfe8", "#a5f3fc", "#fed7aa"];
+  const beanbagSpots: [number, number, number][] = [
+    [bfX - 2.3, bfZ - 0.6, 1.3],
+    [bfX - 1.5, bfZ + 2.1, 0.6],
+    [bfX + 1.4, bfZ + 2.3, -0.5],
+    [bfX + 2.4, bfZ + 0.5, -1.3],
+    [bfX - 0.2, bfZ - 2.4, 0.05]
+  ];
+  beanbagSpots.forEach(([bx, bz, rot], i) => {
+    const bb = buildSandBeanbag(beanbagColors[i % beanbagColors.length], inkMat);
+    bb.position.set(bx, 0, bz);
+    bb.rotation.y = rot;
+    g.add(bb);
+  });
+
+  for (const [tx, tz, rot] of [
+    [bfX - 0.4, bfZ + 3.4, 0.15],
+    [bfX + 3.4, bfZ + 2.4, -0.35],
+    [35.5, 22.5, 0.25]
+  ] as [number, number, number][]) {
+    const tbl = buildLowBeachTable(isIbiza ? "#8c5a32" : "#b07b4f", inkMat, true);
+    tbl.position.set(tx, 0, tz);
+    tbl.rotation.y = rot;
+    g.add(tbl);
+  }
+
+  // ── 7. Striped Beach Umbrellas, Folding Chairs & White Coastal VIP Cabanas ──
+  const umbrellaSpots: [number, number][] = [
+    [13.5, 24.5], [20.5, 24.5], [29.5, 24.5], [35.5, 24.5],
+    [14.5, 33.5], [35.5, 33.5]
+  ];
   umbrellaSpots.forEach(([x, z], i) => {
     const u = beachUmbrella(i % 2 ? st.umbrellaB : st.umbrellaA, i % 2 ? st.umbrellaA : st.umbrellaB);
     u.position.set(x, 0, z);
     g.add(u);
     for (const s of [-1, 1]) {
       const ch = beachChair(st.chairCols[(i + s + 2) % st.chairCols.length]);
-      ch.position.set(x + s * 0.75, 0, z + 0.35);
-      ch.rotation.y = Math.PI + s * 0.15; // face toward the stage (-z)
+      ch.position.set(x + s * 0.78, 0, z + 0.35);
+      ch.rotation.y = Math.PI + s * 0.15;
       g.add(ch);
     }
   });
 
-  // Beach cabanas
-  for (const [x, z, r] of [[8, 24, 0.5], [41.5, 25, -0.5], [9, 36, 0.3], [40, 36, -0.3]] as [number, number, number][]) {
+  for (const [x, z, r] of [
+    [7.5, 28, 0.45],
+    [41.5, 26, -0.45],
+    [8.8, 37, 0.3],
+    [40.5, 37, -0.3]
+  ] as [number, number, number][]) {
     const cb = cabana(st.cabanaFrame, st.cabanaFabric, st.cabanaStripe);
     cb.position.set(x, 0, z);
     cb.rotation.y = r;
     g.add(cb);
   }
 
-  // White outdoor patio bistro sets facing the stage
-  for (const [x, z] of [[16, 38], [24.5, 40], [33, 38], [43, 17]] as [number, number][]) {
-    const b = bistroSet("#ffffff", "#f8fafc");
-    b.position.set(x, 0, z);
-    g.add(b);
+  // Colorful illustrated beach balls on the sand (Ref 05 — prominent in Miami, playful accent in Ibiza)
+  const ballSpecs: [number, number, string, string, number][] = isIbiza
+    ? [[18.2, 15.2, "#e879f9", "#22d3ee", 0.42], [32.6, 13.8, "#38bdf8", "#fbbf24", 0.42]]
+    : [
+        [18.2, 15.2, "#f97316", "#22d3ee", 0.48],
+        [32.0, 14.2, "#f472b6", "#38bdf8", 0.46],
+        [15.8, 9.2, "#a855f7", "#f97316", 0.42],
+        [28.8, 16.2, "#22d3ee", "#f472b6", 0.46]
+      ];
+  for (const [bx, bz, cA, cB, r] of ballSpecs) {
+    const ball = buildBeachBall(cA, cB, r);
+    ball.position.set(bx, r * 0.9, bz);
+    ball.rotation.set(bx * 0.4, bz * 0.7, 0.3);
+    g.add(ball);
   }
 
-  // Original beach refreshment kiosk
+  // ── 8. Original Beach Refreshment Kiosk, Palms with Uplights & Signature Coastal Accent ──
   const k = refreshmentKiosk(st.kioskBody, st.kioskRoof, st.kioskTitle, st.kioskSub, st.kioskFg);
-  k.position.set(41.5, 0, 9.5);
+  k.position.set(42.0, 0, 9.5);
   k.rotation.y = -0.6;
   g.add(k);
-  if (city === "ibiza") {
-    // whitewashed kiosk roof trim
-    box(g, 3.5, 0.08, 2.5, M("#ffffff"), 41.5, 2.72, 9.5).rotation.y = -0.6;
-  } else {
-    // pastel striped awning accent
-    for (let i = 0; i < 6; i++) {
-      const s = box(g, 0.5, 0.13, 1.0, M(i % 2 ? "#f9a8d4" : "#ffffff"), 40.3 + i * 0.45, 2.02, 10.9);
-      s.rotation.x = 0.25;
-    }
-  }
 
-  // Palm trees & tropical coastal accents
-  for (const [px, pz, s] of [[6, 8, 1.1], [44, 40, 1.2], [5, 42, 1.0], [36, 43, 0.95], [12, 44, 0.9], [43, 31, 1.0], [6, 16, 1.0]] as [number, number, number][]) {
+  for (const [px, pz, s] of [
+    [5.8, 9.5, 1.15],
+    [43.8, 18.5, 1.12],
+    [44.2, 39.5, 1.18],
+    [5.2, 41.5, 1.05],
+    [35.5, 42.5, 0.98],
+    [13.5, 43.0, 0.95]
+  ] as [number, number, number][]) {
     const p = palmTree(s, st.palmLeaf);
     p.position.set(px, 0, pz);
     g.add(p);
+    // Warm trunk uplight ring at palm base (Ref 01!)
+    cyl(g, 0.32, 0.38, 0.1, GLOW(isIbiza ? "#e879f9" : "#fde68a", 1.3), px, 0.05, pz, 10);
   }
-  if (city === "miami") {
-    // pastel Art Deco lifeguard tower
+
+  // Original glowing beach venue sign on the right boardwalk/rail
+  const sign = textPlane(isIbiza ? "IBIZA • YACHT CLUB" : "MIAMI • SUNSET STAGE", {
+    w: 5.4,
+    h: 1.5,
+    fg: "#ffffff",
+    bg: isIbiza ? "#140b29" : "#3b1236",
+    border: isIbiza ? "#22d3ee" : "#f472b6",
+    glow: isIbiza ? "#e879f9" : "#fb7185",
+    sub: isIbiza ? "COASTAL DECK & BONFIRE" : "CORAL BEACH LOUNGE",
+    subFg: isIbiza ? "#67e8f9" : "#fde68a"
+  });
+  sign.position.set(36.2, 2.55, -0.35);
+  g.add(sign);
+  for (const sx of [34.1, 38.3]) cyl(g, 0.07, 0.08, 2.1, inkMat, sx, 1.05, -0.38, 8);
+
+  if (!isIbiza) {
+    // Miami Beach pastel Art Deco lifeguard tower on the right sandy shore
     const lg = new THREE.Group();
-    for (const [lx, lz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) box(lg, 0.14, 2.2, 0.14, M("#fef9c3"), lx, 1.1, lz);
+    for (const [lx, lz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) {
+      box(lg, 0.14, 2.2, 0.14, M("#fef9c3"), lx, 1.1, lz);
+    }
     box(lg, 2.2, 1.5, 2.2, M("#a5f3fc", { roughness: 0.5 }), 0, 2.9, 0, true);
     box(lg, 2.6, 0.18, 2.6, M("#f9a8d4"), 0, 3.75, 0);
-    box(lg, 2.24, 0.14, 0.04, GLOW("#f472b6", 1.1), 0, 2.4, 1.12);
-    for (let i = 0; i < 6; i++) box(lg, 0.7, 0.08, 0.3, M("#fef9c3"), 0, 0.3 + i * 0.32, 1.1 + (5 - i) * 0.22);
-    lg.position.set(33, 0, 42.5);
-    lg.rotation.y = -0.4;
+    box(lg, 2.24, 0.14, 0.04, GLOW("#f472b6", 1.25), 0, 2.4, 1.12);
+    for (let i = 0; i < 6; i++) {
+      box(lg, 0.7, 0.08, 0.3, M("#fef9c3"), 0, 0.3 + i * 0.32, 1.1 + (5 - i) * 0.22);
+    }
+    lg.position.set(35.5, 0, 39.5);
+    lg.rotation.y = -0.45;
     g.add(lg);
-  } else {
-    // Mediterranean whitewashed arched beach wall segment with azure trim near left-back
-    const ww = new THREE.Group();
-    box(ww, 0.4, 1.6, 6, M("#fbfaf7", { roughness: 0.8 }), 0, 0.8, 0, true);
-    box(ww, 0.46, 0.12, 6.1, M("#38bdf8"), 0, 1.62, 0);
-    ww.position.set(1.2, 0, 12);
-    g.add(ww);
   }
 }
 

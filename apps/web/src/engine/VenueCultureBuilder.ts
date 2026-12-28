@@ -47,17 +47,17 @@ export const VENUE_CULTURE: Record<VenueId, VenueCultureSpec> = {
   },
   "ibiza-superclub": {
     id: "ibiza-superclub",
-    bgHex: "#1b1630",
-    wallHex: "#f1efe9",
-    floorHex: "#e7e2d5",
-    danceHex: "#5b21b6",
-    stageAccent: "#fb923c",
-    secondaryAccent: "#38bdf8",
-    hemiSky: 0xffedd5,
-    hemiGround: 0x4c1d95,
+    bgHex: "#090f24",
+    wallHex: "#f8fafc",
+    floorHex: "#9b6b43",
+    danceHex: "#a21caf",
+    stageAccent: "#e879f9",
+    secondaryAccent: "#22d3ee",
+    hemiSky: 0xffe4f0,
+    hemiGround: 0x1e1b4b,
     hemiIntensity: 1.5,
-    billboards: ["ATARDECER IBIZA", "SONIDO MEDITERRÁNEO", "SESIÓN EN VIVO"],
-    screenSubtitle: "IBIZA • PLAYA & SUNSET"
+    billboards: ["IBIZA • YACHT DECK CLUB", "NOCHE MEDITERRÁNEA", "COASTAL LIVE STAGE"],
+    screenSubtitle: "IBIZA • COASTAL YACHT CLUB"
   },
   "rio-carnival": {
     id: "rio-carnival",
@@ -117,17 +117,17 @@ export const VENUE_CULTURE: Record<VenueId, VenueCultureSpec> = {
   },
   "miami-wynwood": {
     id: "miami-wynwood",
-    bgHex: "#121029",
-    wallHex: "#1f2242",
-    floorHex: "#d8dce6",
-    danceHex: "#831843",
+    bgHex: "#2a1438",
+    wallHex: "#f9a8d4",
+    floorHex: "#f0d39c",
+    danceHex: "#0891b2",
     stageAccent: "#f472b6",
     secondaryAccent: "#22d3ee",
-    hemiSky: 0xfce7f3,
-    hemiGround: 0x164e63,
-    hemiIntensity: 1.5,
-    billboards: ["RITMO DE MIAMI • SOUTH BEACH", "WYNWOOD MURAL STAGE", "NOCHE TROPICAL"],
-    screenSubtitle: "MIAMI • ART DECO & WYNWOOD"
+    hemiSky: 0xffd2be,
+    hemiGround: 0x3b1d5e,
+    hemiIntensity: 1.58,
+    billboards: ["MIAMI BEACH • SUNSET STAGE", "OCEANFRONT LOUNGE", "CORAL COAST LIVE"],
+    screenSubtitle: "MIAMI BEACH • CORAL SUNSET"
   },
   "mexico-city-roma-plaza": {
     id: "mexico-city-roma-plaza",
@@ -286,14 +286,16 @@ export function makeVenueFloorTexture(venueId: VenueId): THREE.CanvasTexture {
       ctx.fillRect((i * 53) % 248, (i * 97) % 248, 8, 8);
     }
   } else if (venueId === "ibiza-superclub") {
-    // Sun-bleached Balearic limestone flagstones
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 3;
-    for (let y = 0; y < 256; y += 64) {
-      for (let x = 0; x < 256; x += 64) {
-        ctx.fillStyle = (x + y) % 128 === 0 ? "#ebe6da" : "#dfd8c8";
-        ctx.fillRect(x + 2, y + 2, 60, 60);
-      }
+    // Warm teak coastal yacht-club deck planks with crisp espresso-ink seams
+    ctx.strokeStyle = "rgba(46,28,20,0.52)";
+    ctx.lineWidth = 2.5;
+    for (let y = 0; y < 256; y += 32) {
+      ctx.fillStyle = (y / 32) % 2 === 0 ? "#a9774d" : "#96653e";
+      ctx.fillRect(0, y, 256, 32);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y);
+      ctx.stroke();
     }
   } else if (venueId === "las-vegas-strip") {
     // Dark marble with gold Art Deco diamond inlays
@@ -400,16 +402,18 @@ export function makeVenueFloorTexture(venueId: VenueId): THREE.CanvasTexture {
       }
     }
   } else if (venueId === "miami-wynwood") {
-    // Pastel Art Deco terrazzo with pink & cyan speckles
-    const specks = ["#f472b6", "#22d3ee", "#facc15", "#ffffff", "#94a3b8"];
-    for (let i = 0; i < 85; i++) {
-      ctx.fillStyle = specks[i % specks.length];
-      ctx.globalAlpha = 0.55;
+    // Sun-kissed coral-sunset beach sand with warm illustrated ripples
+    ctx.strokeStyle = "rgba(180,126,72,0.28)";
+    ctx.lineWidth = 3;
+    for (let y = 20; y < 256; y += 32) {
       ctx.beginPath();
-      ctx.arc((i * 71) % 256, (i * 113) % 256, 3 + (i % 6), 0, Math.PI * 2);
-      ctx.fill();
+      for (let x = 0; x <= 256; x += 16) {
+        const wy = y + Math.sin((x / 256) * Math.PI * 4 + y * 0.1) * 4;
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
     }
-    ctx.globalAlpha = 1;
   } else if (venueId === "mexico-city-roma-plaza") {
     // Warm sunlit terracotta plaza tiles framed by hand-painted cobalt, turquoise & gold talavera tile borders
     ctx.strokeStyle = "rgba(92,38,18,0.55)";
@@ -652,22 +656,29 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
     catwalk.position.set(16.5, 3.9, 10.5);
     g.add(catwalk);
   } else if (venueId === "ibiza-superclub") {
-    // Whitewashed Balearic Mediterranean arches & timber pergolas overlooking the turquoise infinity pool!
-    const plasterMat = new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.78 });
-    for (const az of [7.5, 12.5]) {
-      const arch = new THREE.Group();
-      for (const s of [-1, 1]) {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.8, 0.38), plasterMat);
-        col.position.set(0, 1.4, s * 1.3);
-        col.castShadow = true;
-        arch.add(col);
-      }
-      const top = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.22, 10, 20, Math.PI), plasterMat);
-      top.rotation.y = Math.PI / 2;
-      top.position.set(0, 2.6, 0);
-      arch.add(top);
-      arch.position.set(13.5, 0, az);
-      g.add(arch);
+    // Glowing magenta & cyan recessed yacht-deck floor edge LED strips framing the club dancefloor!
+    const magMat = new THREE.MeshStandardMaterial({
+      color: "#f0abfc",
+      emissive: "#e879f9",
+      emissiveIntensity: 1.45,
+      roughness: 0.2
+    });
+    const cyMat = new THREE.MeshStandardMaterial({
+      color: "#67e8f9",
+      emissive: "#22d3ee",
+      emissiveIntensity: 1.45,
+      roughness: 0.2
+    });
+    for (const [sx, sz, w, d, mat] of [
+      [25.0, 5.45, 13.4, 0.12, magMat],
+      [25.0, 13.65, 13.4, 0.12, cyMat],
+      [18.35, 9.55, 0.12, 8.3, magMat],
+      [31.65, 9.55, 0.12, 8.3, cyMat],
+      [25.0, 16.55, 24.4, 0.1, cyMat]
+    ] as [number, number, number, number, THREE.Material][]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.045, d), mat);
+      strip.position.set(sx, 0.025, sz);
+      g.add(strip);
     }
   } else if (venueId === "rio-carnival") {
     // Vibrant green, gold & cyan Carnival festoon arches & Botafogo tropical beach kiosk!
@@ -846,26 +857,25 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
       g.add(tip);
     }
   } else if (venueId === "miami-wynwood") {
-    // Giant colorful Wynwood geometric street-art mural walls + pastel Art Deco fluted pilasters!
-    const muralTex = makeWynwoodMuralTexture();
-    const muralMat = new THREE.MeshBasicMaterial({ map: muralTex });
-    for (const [mx, mz, rot] of [[15.5, 16.5, 0.3], [35.5, 13.5, -0.5]] as [number, number, number][]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.6, 0.22), new THREE.MeshStandardMaterial({ color: "#1e1b4b" }));
-      wall.position.set(mx, 1.3, mz);
-      wall.rotation.y = rot;
-      wall.castShadow = true;
-      g.add(wall);
-      const art = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 2.3), muralMat);
-      art.position.set(mx + Math.sin(rot) * 0.13, 1.3, mz + Math.cos(rot) * 0.13);
-      art.rotation.y = rot;
-      g.add(art);
+    // Glowing coral-pink & turquoise oceanfront boardwalk trim + illustrated beach-stage accent bollards!
+    const pinkMat = new THREE.MeshStandardMaterial({ color: "#f9a8d4", emissive: "#f472b6", emissiveIntensity: 1.25 });
+    const cyanMat = new THREE.MeshStandardMaterial({ color: "#67e8f9", emissive: "#22d3ee", emissiveIntensity: 1.25 });
+    const timberMat = new THREE.MeshStandardMaterial({ color: "#8c5a32", roughness: 0.75 });
+    for (const [px, pz, i] of [[17.4, 5.4, 0], [31.6, 5.4, 1], [18.4, 14.6, 1], [30.6, 14.6, 0]] as [number, number, number][]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.1, 8), timberMat);
+      post.position.set(px, 0.55, pz);
+      g.add(post);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.14, 10), i === 0 ? pinkMat : cyanMat);
+      cap.position.set(px, 1.15, pz);
+      g.add(cap);
     }
-    const pinkMat = new THREE.MeshStandardMaterial({ color: "#f472b6", emissive: "#ec4899", emissiveIntensity: 0.75 });
-    const cyanMat = new THREE.MeshStandardMaterial({ color: "#22d3ee", emissive: "#06b6d4", emissiveIntensity: 0.75 });
-    for (const [px, pz, i] of [[17, 5, 0], [32, 5, 1], [17, 14, 1], [32, 14, 0]] as [number, number, number][]) {
-      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.4, 10), i === 0 ? pinkMat : cyanMat);
-      pil.position.set(px, 1.7, pz);
-      g.add(pil);
+    for (const [sx, sz, w, d, mat] of [
+      [24.5, 5.45, 12.6, 0.1, cyanMat],
+      [24.5, 14.65, 12.6, 0.1, pinkMat]
+    ] as [number, number, number, number, THREE.Material][]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), mat);
+      strip.position.set(sx, 0.02, sz);
+      g.add(strip);
     }
   } else if (venueId === "mexico-city-roma-plaza") {
     // Mexico City: elevated CDMX Roma ROOFTOP terrace — terracotta & glass parapet railings, starry night sky,

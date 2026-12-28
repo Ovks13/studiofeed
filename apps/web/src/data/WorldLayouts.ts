@@ -150,12 +150,14 @@ export function buildVenueLayout(
         else if ((x === 18 || x === 31) && y >= 6 && y <= 38) kind = "accent";
         else if (y === 16 && x >= 12 && x <= 37) kind = "accent";
       } else if (venueId === "ibiza-superclub") {
-        // Ibiza: Mediterranean white-and-azure beach club — foaming shoreline along the front-left edges, warm sand floor
-        if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27)) {
+        // Ibiza: Night coastal yacht-deck club — open scenic ocean bay in back-left (visible in default camera!),
+        // teak wooden deck around glowing magenta/cyan LED dancefloor, golden sand bonfire & beanbag lounge
+        if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27) || (x >= 1 && x <= 14 && y <= 8)) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
         } else if (x >= 19 && x <= 31 && y >= 6 && y <= 13) kind = "dancefloor";
-        else if (x >= 46 || (y <= 1 && x >= 12)) kind = "accent";
+        else if ((x >= 17 && x <= 37 && y >= 5 && y <= 15) || (y <= 4 && x >= 17 && x <= 36)) kind = "deck";
+        else if (x >= 46 || (y <= 1 && x >= 32)) kind = "accent";
         else kind = "sand";
       } else if (venueId === "rio-carnival") {
         // Rio: Copacabana mosaic plaza + circular Carnival dancefloor + southern golden beach & ocean surf
@@ -197,13 +199,18 @@ export function buildVenueLayout(
           kind = "deck";
         }
       } else if (venueId === "miami-wynwood") {
-        // Miami Beach: pastel Art Deco beach club — foaming shoreline along the front-left edges, warm sand floor
-        if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27)) {
+        // Miami Beach: Coral-sunset illustrated beach stage & oceanfront lounge — open scenic ocean bay in back-left
+        // (visible in default camera!), warm golden sand beach, boardwalk deck strips & turquoise/coral dancefloor
+        if ((y >= 46 && x <= 34) || (x <= 2 && y >= 27) || (x >= 1 && x <= 14 && y <= 8)) {
           kind = "ocean";
           blocked.add(tileKey(x, y));
-        } else if (x >= 8 && x <= 16 && y >= 7 && y <= 17) kind = "sand";
-        else if (x >= 19 && x <= 30 && y >= 6 && y <= 14) kind = "dancefloor";
-        else if (x >= 46 || (y <= 1 && x >= 12)) kind = "accent";
+        } else if (x >= 19 && x <= 30 && y >= 6 && y <= 14) kind = "dancefloor";
+        else if (
+          (x >= 17 && x <= 33 && y === 5) ||
+          (x >= 23 && x <= 26 && y >= 15 && y <= 35) ||
+          (x >= 43 && x <= 44 && y >= 5 && y <= 38)
+        ) kind = "deck";
+        else if (x >= 46 || (y <= 1 && x >= 32)) kind = "accent";
         else kind = "sand";
       } else if (venueId === "mexico-city-roma-plaza") {
         // Mexico City: CDMX Roma rooftop terrace — sunken central mosaic dancefloor ringed by talavera tile borders,
@@ -340,12 +347,12 @@ export function buildVenueLayout(
     }
     addProp({ id: "bar-bunker-w", kind: "bar", x: 6, y: 15 });
     addProp({ id: "bar-bunker-e", kind: "bar", x: 42, y: 16 });
-    for (const [lx, ly] of [[15, 5], [35, 5], [16, 17], [33, 17], [16, 25], [33, 25]] as [number, number][]) {
+    for (const [lx, ly] of [[17, 5], [35, 5], [16, 17], [33, 17], [16, 25], [33, 25]] as [number, number][]) {
       addProp({ id: "ber-lamp-" + lx + "-" + ly, kind: "lamp", x: lx, y: ly });
     }
   } else if (venueId === "ibiza-superclub") {
     for (const [lx, ly, facing] of [
-      [15, 9, "NE"], [15, 12, "NE"], [15, 15, "NE"],
+      [16, 10, "NE"], [15, 12, "NE"], [15, 15, "NE"],
       [18, 18, "N"], [21, 18, "N"], [25, 18, "N"], [28, 18, "N"], [31, 18, "N"],
       [35, 12, "NW"], [35, 15, "NW"], [19, 25, "N"], [23, 25, "N"], [27, 25, "N"]
     ] as [number, number, Direction8][]) {
@@ -445,7 +452,7 @@ export function buildVenueLayout(
       addProp({ id: "mia-tbl-" + cx + "-" + cy, kind: "table", x: cx + 1, y: cy - 1, table: "marble" });
     }
     addProp({ id: "bar-wynwood", kind: "bar", x: 39, y: 12 });
-    for (const [px, py] of [[15, 5], [34, 5], [8, 19], [38, 19], [16, 33], [33, 33]] as [number, number][]) {
+    for (const [px, py] of [[17, 5], [34, 5], [8, 19], [38, 19], [16, 33], [33, 33]] as [number, number][]) {
       addProp({ id: "mia-palm-" + px + "-" + py, kind: "palm", x: px, y: py });
     }
   } else if (venueId === "mexico-city-roma-plaza") {

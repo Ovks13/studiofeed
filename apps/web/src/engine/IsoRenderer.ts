@@ -552,19 +552,19 @@ function getTheme(opts: RenderOptions): DioramaTheme {
       };
     case "ibiza-superclub":
       return {
-        wallLeft: "#dcd4c6",
-        wallRight: "#c7beb0",
-        wallCap: "#f2ece1",
-        baseboard: "#fb923c",
-        slabLeft: "#7a7063",
-        slabRight: "#5e554b",
-        floorA: "#e4dbcc",
-        floorB: "#ddd3c3",
-        accentFloor: "#cfa97e",
-        windowSkyTop: "#172554",
-        windowSkyBot: "#ea580c",
-        neonA: "#fb923c",
-        neonB: "#38bdf8",
+        wallLeft: "#1e293b",
+        wallRight: "#0f172a",
+        wallCap: "#f8fafc",
+        baseboard: "#e879f9",
+        slabLeft: "#5a3d28",
+        slabRight: "#422b1b",
+        floorA: "#9b6b43",
+        floorB: "#8f603a",
+        accentFloor: "#e879f9",
+        windowSkyTop: "#090f24",
+        windowSkyBot: "#1e3a8a",
+        neonA: "#e879f9",
+        neonB: "#22d3ee",
         style: "ibiza"
       };
     case "rio-carnival":
@@ -637,19 +637,19 @@ function getTheme(opts: RenderOptions): DioramaTheme {
       };
     case "miami-wynwood":
       return {
-        wallLeft: "#244c63",
-        wallRight: "#1a394d",
-        wallCap: "#3f7b96",
-        baseboard: "#ec4899",
-        slabLeft: "#6e5a46",
-        slabRight: "#544434",
-        floorA: "#d8cfc2",
-        floorB: "#cfc5b6",
-        accentFloor: "#9c6d7a",
-        windowSkyTop: "#161b40",
-        windowSkyBot: "#0e7490",
-        neonA: "#ec4899",
-        neonB: "#06b6d4",
+        wallLeft: "#5b2149",
+        wallRight: "#3b1533",
+        wallCap: "#fb7185",
+        baseboard: "#f472b6",
+        slabLeft: "#8c5a32",
+        slabRight: "#6b4324",
+        floorA: "#f0d39c",
+        floorB: "#e8c88c",
+        accentFloor: "#22d3ee",
+        windowSkyTop: "#2a1438",
+        windowSkyBot: "#fb7185",
+        neonA: "#f472b6",
+        neonB: "#22d3ee",
         style: "miami"
       };
     case "mexico-city-roma-plaza":
@@ -5850,9 +5850,10 @@ function drawBeachSurround(ctx: CanvasRenderingContext2D, layout: SceneLayout, t
     maxY = Math.max(maxY, t.y);
   }
   const pad = 3;
-  const monaco = theme.style === "ibiza" || theme.style === "cdmx";
-  const sandBase = monaco ? "#ded3be" : "#cbb38a";
-  const waterBase = monaco ? "#1d6591" : "#103550";
+  const isIbiza = theme.style === "ibiza";
+  const isMiami = theme.style === "miami";
+  const sandBase = isMiami ? "#f0d39c" : isIbiza ? "#e6cfa0" : "#cbb38a";
+  const waterBase = isMiami ? "#0ea5e9" : isIbiza ? "#0f2952" : "#103550";
 
   for (let s = minX + minY - pad * 2; s <= maxX + maxY + pad * 2; s++) {
     for (let x = minX - pad; x <= maxX + pad; x++) {
@@ -5888,6 +5889,44 @@ function drawBeachSurround(ctx: CanvasRenderingContext2D, layout: SceneLayout, t
         ctx.fill();
       }
     }
+  }
+
+  // Illustrated ocean horizon sunset glow + floating luxury yacht/boat between venue & horizon (2D fallback)
+  if (isIbiza || isMiami) {
+    const hz = gridToWorld(minX + 24, minY - 4.2);
+    const bob = Math.sin(time * 1.2) * 2.2;
+    const bx = hz.x + 120;
+    const by = hz.y - 34 + bob;
+    ctx.save();
+    // Horizon glow band
+    const hg = ctx.createLinearGradient(0, by - 46, 0, by + 18);
+    hg.addColorStop(0, "rgba(0,0,0,0)");
+    hg.addColorStop(0.55, isMiami ? "rgba(251,113,133,0.34)" : "rgba(251,146,60,0.28)");
+    hg.addColorStop(1, "rgba(14,165,233,0.22)");
+    ctx.fillStyle = hg;
+    ctx.fillRect(hz.x - 420, by - 46, 840, 64);
+    // Wake ripple
+    ctx.fillStyle = isIbiza ? "rgba(103,232,249,0.42)" : "rgba(240,253,255,0.58)";
+    ctx.beginPath();
+    ctx.ellipse(bx, by + 6, 42, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Crisp dark-ink illustrated yacht hull & cabin
+    ctx.fillStyle = "#f8fafc";
+    ctx.strokeStyle = "#2e1c14";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx - 34, by + 2);
+    ctx.lineTo(bx + 30, by + 2);
+    ctx.lineTo(bx + 40, by - 7);
+    ctx.lineTo(bx - 30, by - 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(bx - 20, by - 16, 36, 9);
+    ctx.strokeRect(bx - 20, by - 16, 36, 9);
+    ctx.fillStyle = "#fde68a";
+    ctx.fillRect(bx - 16, by - 13, 28, 3.5);
+    ctx.restore();
   }
 
   // Place realistic palms STRICTLY on the sandy shoreline / beach terrace edges (ZERO floating in water!)

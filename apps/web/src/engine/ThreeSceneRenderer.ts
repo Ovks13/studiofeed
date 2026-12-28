@@ -1104,11 +1104,13 @@ export class ThreeSceneRenderer {
         this.roomGroup.add(neonLeft);
       }
     } else {
-      const isRooftopVenue =
+      const hasBespokePerimeter =
         venue?.id === "tokyo-shibuya-sky" ||
         venue?.id === "nyc-boroughs" ||
-        venue?.id === "mexico-city-roma-plaza";
-      if (!isRooftopVenue) {
+        venue?.id === "mexico-city-roma-plaza" ||
+        venue?.id === "ibiza-superclub" ||
+        venue?.id === "miami-wynwood";
+      if (!hasBespokePerimeter) {
         // Outdoor beach/poolside waist-height railings along back edges
         const railMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.35, metalness: 0.65 });
         const topRail = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX + 1, 0.06, 0.06), railMat);
@@ -1487,6 +1489,16 @@ export class ThreeSceneRenderer {
     if (this.danceFloorMat) {
       this.danceFloorMat.emissiveIntensity = 0.16 + opts.audioPulse * 0.45;
     }
+
+    // Gently bob offshore yachts & coastal sailboats on the ocean!
+    this.roomGroup.traverse((obj) => {
+      if (obj.userData && obj.userData.bobBoat) {
+        const baseY = (obj.userData.baseY as number) ?? -0.22;
+        const ph = (obj.userData.phase as number) ?? 0;
+        obj.position.y = baseY + Math.sin(opts.time * 1.15 + ph) * 0.08;
+        obj.rotation.z = Math.sin(opts.time * 0.85 + ph) * 0.024;
+      }
+    });
 
     // Gently sweep overhead volumetric stage light beams!
     for (const beam of this.stageBeams) {
