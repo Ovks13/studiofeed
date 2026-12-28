@@ -4161,7 +4161,7 @@ function drawSpriteFurniture(
   const h = entry.heightWorld * pxPerUnit;
   const w = h * (size.width / size.height) * entry.widthScale;
   const fam = entry.spriteKey.replace(/-(se|sw|ne|nw)$/, "");
-  const anchorBelow = fam === "couch" ? 0.62 : fam === "pc-desk" ? 0.34 : fam === "speaker" ? 0.2 : 0.22;
+  const anchorBelow = entry.anchorBelow;
   ctx.save();
   ctx.fillStyle = "rgba(12, 10, 16, 0.22)";
   ctx.beginPath();

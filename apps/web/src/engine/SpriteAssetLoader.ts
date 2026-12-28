@@ -30,9 +30,15 @@ export interface FurnitureSpriteEntry {
   /** Ground contact shadow radii in world units. */
   shadowRx: number;
   shadowRz: number;
+  /** How far below the tile centre the bottom of the art is anchored (world units). */
+  anchorBelow: number;
 }
 
-type Family = "chair" | "couch" | "pc-desk" | "speaker";
+type Family =
+  | "chair" | "couch" | "pc-desk" | "speaker"
+  | "chair-retro" | "chair-modern"
+  | "couch-retro" | "couch-retro-velvet" | "couch-booth" | "couch-modern" | "sofa-modern"
+  | "stool" | "sidetable" | "coffeetable" | "fridge";
 
 interface FamilySpec {
   heightWorld: number;
@@ -41,32 +47,70 @@ interface FamilySpec {
   yOffset: number;
   shadowRx: number;
   shadowRz: number;
-  /** Which upholstery mask rule to use when tinting. */
-  tint: "chair" | "couch" | "wood" | "none";
+  /** Which mask rule to use when tinting. */
+  tint: "chair" | "couch" | "wood" | "none" | "auto";
+  /** How far below the tile centre the bottom of the art is anchored. */
+  anchorBelow: number;
 }
 
 // Tuned against the in-game Aura (standing sprite screen height 2.65 world units).
 const FAMILIES: Record<Family, FamilySpec> = {
-  chair: { heightWorld: 1.42, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.34, tint: "chair" },
-  couch: { heightWorld: 1.5, widthScale: 1.55, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "couch" },
-  "pc-desk": { heightWorld: 1.95, widthScale: 1, widthTiles: 2, yOffset: 0.0, shadowRx: 0.95, shadowRz: 0.55, tint: "none" },
-  speaker: { heightWorld: 1.75, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.42, shadowRz: 0.32, tint: "wood" }
+  chair: { heightWorld: 1.42, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.34, tint: "chair", anchorBelow: 0.22 },
+  couch: { heightWorld: 1.5, widthScale: 1.55, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "couch", anchorBelow: 0.62 },
+  "pc-desk": { heightWorld: 1.95, widthScale: 1, widthTiles: 2, yOffset: 0.0, shadowRx: 0.95, shadowRz: 0.55, tint: "none", anchorBelow: 0.34 },
+  speaker: { heightWorld: 1.75, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.42, shadowRz: 0.32, tint: "wood", anchorBelow: 0.2 },
+  "chair-retro": { heightWorld: 1.3, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.46, shadowRz: 0.36, tint: "auto", anchorBelow: 0.22 },
+  "chair-modern": { heightWorld: 1.38, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.44, shadowRz: 0.34, tint: "auto", anchorBelow: 0.22 },
+  "couch-retro": { heightWorld: 1.5, widthScale: 1.25, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "auto", anchorBelow: 0.55 },
+  "couch-retro-velvet": { heightWorld: 1.5, widthScale: 1.25, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "auto", anchorBelow: 0.55 },
+  "couch-booth": { heightWorld: 1.45, widthScale: 1.25, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "auto", anchorBelow: 0.55 },
+  "couch-modern": { heightWorld: 1.35, widthScale: 1.25, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.55, tint: "auto", anchorBelow: 0.55 },
+  "sofa-modern": { heightWorld: 1.3, widthScale: 1.2, widthTiles: 3, yOffset: 0.0, shadowRx: 1.25, shadowRz: 0.7, tint: "auto", anchorBelow: 0.55 },
+  stool: { heightWorld: 1.15, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.36, shadowRz: 0.28, tint: "auto", anchorBelow: 0.16 },
+  sidetable: { heightWorld: 0.95, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.38, shadowRz: 0.28, tint: "auto", anchorBelow: 0.16 },
+  coffeetable: { heightWorld: 0.72, widthScale: 1, widthTiles: 2, yOffset: 0.0, shadowRx: 0.8, shadowRz: 0.45, tint: "auto", anchorBelow: 0.3 },
+  fridge: { heightWorld: 2.3, widthScale: 1, widthTiles: 1, yOffset: 0.0, shadowRx: 0.5, shadowRz: 0.38, tint: "auto", anchorBelow: 0.24 }
 };
 
+/** itemId → sprite family (shared sizing / tint spec). */
 const ITEM_FAMILY: Record<string, Family> = {
   "chair-mid": "chair",
-  "chair-retro": "chair",
-  "chair-modern": "chair",
+  "chair-retro": "chair-retro",
+  "chair-modern": "chair-modern",
   "couch-mid": "couch",
-  "couch-retro": "couch",
-  "couch-booth": "couch",
-  "sofa-modern": "couch",
-  "couch-modern": "couch",
-  "couch-retro-velvet": "couch",
+  "couch-retro": "couch-retro",
+  "couch-booth": "couch-booth",
+  "sofa-modern": "sofa-modern",
+  "couch-modern": "couch-modern",
+  "couch-retro-velvet": "couch-retro-velvet",
   "studio-desk-pc": "pc-desk",
   "speaker-mid": "speaker",
   "speaker-retro": "speaker",
-  "speaker-modern": "speaker"
+  "speaker-modern": "speaker",
+  "stool-retro": "stool",
+  "stool-mid": "stool",
+  "stool-modern": "stool",
+  "sidetable-retro": "sidetable",
+  "sidetable-mid": "sidetable",
+  "sidetable-modern": "sidetable",
+  "coffeetable-retro": "coffeetable",
+  "coffeetable-mid": "coffeetable",
+  "coffeetable-modern": "coffeetable",
+  "fridge-retro": "fridge"
+};
+
+/** Sprite file prefix per item where it differs from the family name. */
+const ITEM_PREFIX: Record<string, string> = {
+  "stool-retro": "stool-retro",
+  "stool-mid": "stool-mid",
+  "stool-modern": "stool-modern",
+  "sidetable-retro": "sidetable-retro",
+  "sidetable-mid": "sidetable-mid",
+  "sidetable-modern": "sidetable-modern",
+  "coffeetable-retro": "coffeetable-retro",
+  "coffeetable-mid": "coffeetable-mid",
+  "coffeetable-modern": "coffeetable-modern",
+  "fridge-retro": "fridge-retro"
 };
 
 /**
@@ -94,7 +138,7 @@ export function getFurnitureSprite(itemId: string, rotation: number): FurnitureS
   const spec = FAMILIES[fam];
   const rd = ROT_DIR[rot];
   return {
-    spriteKey: fam + "-" + rd.dir,
+    spriteKey: (ITEM_PREFIX[itemId] ?? fam) + "-" + rd.dir,
     widthTiles: spec.widthTiles,
     heightWorld: spec.heightWorld,
     widthScale: spec.widthScale,
@@ -102,12 +146,19 @@ export function getFurnitureSprite(itemId: string, rotation: number): FurnitureS
     flipX: false,
     backView: rd.back,
     shadowRx: spec.shadowRx,
-    shadowRz: spec.shadowRz
+    shadowRz: spec.shadowRz,
+    anchorBelow: spec.anchorBelow
   };
 }
 
+const PREFIX_FAMILY: Record<string, Family> = (() => {
+  const m: Record<string, Family> = {};
+  for (const [itemId, fam] of Object.entries(ITEM_FAMILY)) m[ITEM_PREFIX[itemId] ?? fam] = fam;
+  return m;
+})();
+
 function spriteFamily(spriteKey: string): Family {
-  return spriteKey.replace(/-(se|sw|ne|nw)$/, "") as Family;
+  return PREFIX_FAMILY[spriteKey.replace(/-(se|sw|ne|nw)$/, "")] ?? "chair";
 }
 
 const BASE = (import.meta as unknown as { env: { BASE_URL: string } }).env.BASE_URL || "/";
@@ -183,8 +234,8 @@ export function loadSprite(spriteKey: string): Promise<LoadedSprite | null> {
 /** Kick off loading of every registered furniture sprite. */
 export function preloadFurnitureSprites() {
   const keys = new Set<string>();
-  for (const fam of Object.values(ITEM_FAMILY)) {
-    for (const d of ["se", "sw", "ne", "nw"]) keys.add(fam + "-" + d);
+  for (const [itemId, fam] of Object.entries(ITEM_FAMILY)) {
+    for (const d of ["se", "sw", "ne", "nw"]) keys.add((ITEM_PREFIX[itemId] ?? fam) + "-" + d);
   }
   keys.forEach((k) => void loadSprite(k));
 }
@@ -260,7 +311,36 @@ export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): 
   const [th, ts, tl] = rgbToHsl(target[0], target[1], target[2]);
 
   // Reference lightness of the source upholstery so the tint keeps its shading range.
-  const refL = rule === "couch" ? 0.42 : rule === "chair" ? 0.45 : 0.36;
+  let refL = rule === "couch" ? 0.42 : rule === "chair" ? 0.45 : 0.36;
+
+  // "auto": new illustrated pieces come in many hues (amber velvet, navy, slate,
+  // mint, red vinyl...). Tint the dominant saturated material: find the hue with the
+  // most saturated pixel weight, then recolour pixels close to that hue. Neutrals
+  // (chrome, white shells, glass, black) and dark ink outlines stay untouched.
+  let autoHue = 0;
+  if (rule === "auto") {
+    const bins = new Float64Array(36);
+    const lightSum = new Float64Array(36);
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 200) continue;
+      const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+      const [h, s, l] = rgbToHsl(r, g, b);
+      if (s < 0.22 || l < 0.14 || l > 0.9 || Math.max(r, g, b) < 0.2) continue;
+      const bin = Math.min(35, Math.floor(h / 10));
+      bins[bin] += s;
+      lightSum[bin] += l * s;
+    }
+    // smooth bins circularly
+    let best = -1, bestV = 0;
+    const sm = new Float64Array(36);
+    for (let k = 0; k < 36; k++) sm[k] = bins[(k + 35) % 36] * 0.5 + bins[k] + bins[(k + 1) % 36] * 0.5;
+    for (let k = 0; k < 36; k++) if (sm[k] > bestV) { bestV = sm[k]; best = k; }
+    if (best < 0) return src.img;
+    autoHue = best * 10 + 5;
+    let ls = 0, ws = 0;
+    for (let d = -1; d <= 1; d++) { const k = (best + d + 36) % 36; ls += lightSum[k]; ws += bins[k]; }
+    refL = ws > 0 ? ls / ws : 0.45;
+  }
 
   for (let i = 0; i < px.length; i += 4) {
     const a = px[i + 3];
@@ -272,7 +352,7 @@ export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): 
     const orange = r - b; // warm upholstery separates from darker wood by red-blue gap & brightness
     const [h, s, l] = rgbToHsl(r, g, b);
     const warm = h >= 8 && h <= 48 && s > 0.3;
-    if (!warm) continue;
+    if (rule !== "auto" && !warm) continue;
     // Dark ink outlines (#2d1f1a and darker) stay untouched.
     if (mx < 0.2 || l < 0.1) continue;
 
@@ -286,6 +366,12 @@ export function getTintedSpriteCanvas(spriteKey: string, customColor?: string): 
     } else if (rule === "wood") {
       // Wooden speaker cabinet: tint the wood itself, keep black drivers/grille.
       w = smooth(mx, 0.2, 0.28);
+    } else if (rule === "auto") {
+      if (s < 0.2 || l > 0.92) continue;
+      let dh = Math.abs(h - autoHue);
+      if (dh > 180) dh = 360 - dh;
+      w = 1 - smooth(dh, 22, 38);
+      w *= smooth(s, 0.2, 0.3);
     }
     if (w <= 0) continue;
 
@@ -420,13 +506,14 @@ export function buildSpriteFurniture(
     toneMapped: false,
     fog: false
   });
+  applyFloorClipGuard(mat);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH), mat);
   mesh.rotation.y = Math.PI * 0.25;
   if (entry.flipX) mesh.scale.x = -1;
 
   // Anchor: the bottom-centre of the art sits slightly below the tile centre so the
   // footprint (whose front corner is lower on screen) reads as grounded on the tile.
-  const anchorBelow = ANCHOR_BELOW[spriteFamily(entry.spriteKey)] ?? 0.25;
+  const anchorBelow = entry.anchorBelow;
   const base = new THREE.Vector3(0, worldH / 2 - anchorBelow - entry.yOffset, 0);
   mesh.position.copy(base);
   g.add(mesh);
@@ -443,16 +530,54 @@ export function buildSpriteFurniture(
   return g;
 }
 
-const ANCHOR_BELOW: Record<Family, number> = {
-  chair: 0.22,
-  couch: 0.62,
-  "pc-desk": 0.34,
-  speaker: 0.2
-};
 
 /** Shift a sprite furniture mesh along the camera view ray (no screen-space drift). */
 export function setSpriteFurnitureDepthBias(g: THREE.Group, bias: number) {
   const ud = g.userData as SpriteFurnitureGroup["userData"];
   if (!ud?.illustratedSprite) return;
   ud.spriteMesh.position.copy(ud.basePos).addScaledVector(CAM_VIEW_DIR, bias);
+}
+
+// ───────────────────────── Floor-clip guard ─────────────────────────
+//
+// Illustrated furniture sprites are vertical camera-facing planes whose bottom
+// edge is anchored slightly BELOW the tile centre (so the footprint's front
+// corner, which is lower on screen, reads as grounded). That puts the lower part
+// of wide sprites (3-seat couches, desks) below y = 0, i.e. underneath the floor
+// slab (tile boxes whose top is y = 0). The floor is closer to the camera there,
+// so it depth-tested those pixels away and sliced the bottom off along a straight
+// horizontal line.
+//
+// Fix: for fragments below y = 0 only, pull the fragment depth toward the camera
+// by exactly the distance from the fragment to where its view ray crosses the
+// floor, plus a hair, so the fragment lands just in front of the floor surface.
+// Screen position is untouched, fragments above the floor keep their true depth,
+// and anything standing in front of the floor at that pixel (an Aura walking past,
+// another piece of furniture) is still nearer than the floor and still occludes
+// the sprite correctly.
+const FLOOR_GUARD_NEAR = 0.5;
+const FLOOR_GUARD_FAR = 220;
+
+function applyFloorClipGuard(mat: THREE.MeshBasicMaterial) {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vSpriteWorldY;")
+      .replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\n  vSpriteWorldY = ( modelMatrix * vec4( transformed, 1.0 ) ).y;"
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vSpriteWorldY;")
+      .replace(
+        "#include <dithering_fragment>",
+        `#include <dithering_fragment>
+  gl_FragDepth = gl_FragCoord.z;
+  if ( vSpriteWorldY < 0.0 ) {
+    // distance along the view ray from the fragment up to the floor plane y = 0
+    float sFloor = -vSpriteWorldY / ${CAM_VIEW_DIR.y.toFixed(6)} + 0.03;
+    gl_FragDepth = gl_FragDepth - sFloor / ${(FLOOR_GUARD_FAR - FLOOR_GUARD_NEAR).toFixed(1)};
+  }`
+      );
+  };
+  mat.customProgramCacheKey = () => "sprite-floor-clip-guard";
 }
