@@ -1049,7 +1049,7 @@ function buildVenueNpcs(
     displayName: s.names[i],
     gender,
     clothingId: gender === "female" ? "f-cropped-neon" : "m-street-hoodie",
-    topStyle: (["bomber", "hoodie", "cropped", "tee", "tank", "overshirt", "buttondown", "sweater"] as const)[(i + venueIdx) % 8],
+    topStyle: (["bear-hoodie", "puffer", "cat-hoodie", "bomber", "frog-hoodie", "overshirt", "sweater", "tee"] as const)[(i + venueIdx) % 8],
     topColor: s.tops[i],
     bottomStyle: (["baggy", "cargo", "jeans", "shorts", "trousers", "skirt", "joggers"] as const)[(i * 2 + venueIdx) % 7],
     bottomColor: "#1f2937",

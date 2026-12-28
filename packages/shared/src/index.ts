@@ -671,7 +671,10 @@ export type TopStyle =
   | 'rugby'
   | 'windbreaker'
   | 'jersey'
-  | 'graphic-tee';
+  | 'graphic-tee'
+  | 'bear-hoodie'
+  | 'cat-hoodie'
+  | 'frog-hoodie';
 
 export type BottomStyle =
   | 'jeans'
@@ -1067,30 +1070,33 @@ export const TOP_CATALOG: ClothingPieceOption<TopStyle>[] = [
   { id: 'tee', name: 'Classic Crew Tee', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 0, styleTag: 'Starter' },
   { id: 'hoodie', name: 'Oversized Hoodie', gender: 'unisex', defaultColor: '#334e68', priceLikes: 0, styleTag: 'Starter' },
   { id: 'cropped', name: 'Cropped Top', gender: 'unisex', defaultColor: '#9e475c', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'sweater', name: 'Ribbed Crewneck Sweater', gender: 'unisex', defaultColor: '#7c2d3e', priceLikes: 30, styleTag: 'Cozy Studio' },
-  { id: 'bomber', name: 'Zip Street Jacket', gender: 'unisex', defaultColor: '#23262d', priceLikes: 35, styleTag: 'Streetwear' },
+  { id: 'sweater', name: 'Cropped Knit over Collar', gender: 'unisex', defaultColor: '#b39be0', priceLikes: 30, styleTag: 'Cozy Knit' },
+  { id: 'bomber', name: 'Varsity Letterman Jacket', gender: 'unisex', defaultColor: '#b83530', priceLikes: 35, styleTag: 'Varsity Street' },
   { id: 'buttondown', name: 'Collared Button-Down', gender: 'unisex', defaultColor: '#3482b8', priceLikes: 20, styleTag: 'Smart Casual' },
   { id: 'rugby', name: 'Striped Rugby Shirt', gender: 'unisex', defaultColor: '#2f5d50', priceLikes: 35, styleTag: 'Preppy Street' },
   { id: 'turtleneck', name: 'Cozy Turtleneck', gender: 'unisex', defaultColor: '#c8b6a0', priceLikes: 35, styleTag: 'Cozy Knit' },
   { id: 'zip-hoodie', name: 'Open Zip Hoodie', gender: 'unisex', defaultColor: '#6b7280', priceLikes: 45, styleTag: 'Layered Cozy' },
-  { id: 'puffer', name: 'Puffer Jacket', gender: 'unisex', defaultColor: '#f2c14e', priceLikes: 60, styleTag: 'Puffy Layer' },
+  { id: 'puffer', name: 'Open Puffer Jacket', gender: 'unisex', defaultColor: '#6cc79f', priceLikes: 60, styleTag: 'Puffy Layer' },
   { id: 'graphic-tee', name: 'Graphic Tee', gender: 'unisex', defaultColor: '#f4f1ea', priceLikes: 25, styleTag: 'Streetwear' },
   { id: 'jersey', name: 'Sport Jersey', gender: 'unisex', defaultColor: '#b8404f', priceLikes: 40, styleTag: 'Sporty' },
   { id: 'vest', name: 'Argyle Preppy Vest', gender: 'unisex', defaultColor: '#3f4a6b', priceLikes: 50, styleTag: 'Preppy' },
   { id: 'windbreaker', name: 'Windbreaker', gender: 'unisex', defaultColor: '#3b6ea5', priceLikes: 55, styleTag: 'Streetwear' },
   { id: 'tank', name: 'Sleeveless Tank', gender: 'unisex', defaultColor: '#f1f5f9', priceLikes: 15, styleTag: 'Summer' },
-  { id: 'overshirt', name: 'Denim Jacket over Tee', gender: 'unisex', defaultColor: '#4f6d8f', priceLikes: 45, styleTag: 'Layered' },
+  { id: 'overshirt', name: 'Denim Streetwear Jacket', gender: 'unisex', defaultColor: '#3b4c63', priceLikes: 45, styleTag: 'Layered Denim' },
   { id: 'linen', name: 'Open Resort Shirt', gender: 'unisex', defaultColor: '#3b7a8c', priceLikes: 40, styleTag: 'Riviera' },
   { id: 'moto', name: 'Moto Jacket', gender: 'unisex', defaultColor: '#24252a', priceLikes: 65, styleTag: 'Stage Edge' },
   { id: 'blazer', name: 'Tailored Blazer', gender: 'unisex', defaultColor: '#ebe6dc', priceLikes: 85, styleTag: 'VIP Lounge' },
-  { id: 'tech', name: 'Tech Pullover', gender: 'unisex', defaultColor: '#1c212b', priceLikes: 95, styleTag: 'Underground' }
+  { id: 'tech', name: 'Tech Pullover', gender: 'unisex', defaultColor: '#1c212b', priceLikes: 95, styleTag: 'Underground' },
+  { id: 'bear-hoodie', name: 'Bear Onesie Hoodie', gender: 'unisex', defaultColor: '#eb6a58', priceLikes: 55, styleTag: 'Animal Onesie' },
+  { id: 'cat-hoodie', name: 'Cat-Ear Hoodie', gender: 'unisex', defaultColor: '#f5adc3', priceLikes: 55, styleTag: 'Animal Onesie' },
+  { id: 'frog-hoodie', name: 'Frog Onesie Hoodie', gender: 'unisex', defaultColor: '#3bb0a8', priceLikes: 55, styleTag: 'Animal Onesie' }
 ];
 
 export const BOTTOM_CATALOG: ClothingPieceOption<BottomStyle>[] = [
   { id: 'baggy', name: 'Baggy Relaxed Jeans', gender: 'unisex', defaultColor: '#3b5578', priceLikes: 0, styleTag: 'Starter' },
   { id: 'joggers', name: 'Track Striped Joggers', gender: 'unisex', defaultColor: '#252c38', priceLikes: 0, styleTag: 'Starter' },
   { id: 'jeans', name: 'Cuffed Jeans', gender: 'unisex', defaultColor: '#2b3e58', priceLikes: 0, styleTag: 'Starter' },
-  { id: 'skirt', name: 'Pleated Skirt', gender: 'unisex', defaultColor: '#5e3120', priceLikes: 0, styleTag: 'Starter' },
+  { id: 'skirt', name: 'Pleated Plaid Skirt', gender: 'unisex', defaultColor: '#594854', priceLikes: 0, styleTag: 'Starter' },
   { id: 'shorts', name: 'High-Waisted Shorts', gender: 'unisex', defaultColor: '#39557a', priceLikes: 15, styleTag: 'Summer' },
   { id: 'cargo', name: 'Baggy Belted Cargo Pants', gender: 'unisex', defaultColor: '#48523d', priceLikes: 30, styleTag: 'Utility' },
   { id: 'trousers', name: 'Tailored Pants', gender: 'unisex', defaultColor: '#243552', priceLikes: 45, styleTag: 'Tailored' },

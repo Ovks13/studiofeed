@@ -19,13 +19,36 @@ const ACCENT_FILES = new Set<string>([
   "hair/high-ponytail-back-back-accent.png",
   "hair/high-ponytail-front-back-accent.png",
   "hair/high-ponytail-sit-front-back-accent.png",
+  "tops/bear-hoodie-front-accent.png",
+  "tops/bear-hoodie-hood-front-accent.png",
+  "tops/bear-hoodie-hood-sit-front-accent.png",
+  "tops/bear-hoodie-sit-front-accent.png",
+  "tops/bomber-back-accent.png",
   "tops/bomber-front-accent.png",
   "tops/bomber-sit-front-accent.png",
+  "tops/cat-hoodie-front-accent.png",
+  "tops/cat-hoodie-hood-front-accent.png",
+  "tops/cat-hoodie-hood-sit-front-accent.png",
+  "tops/cat-hoodie-sit-front-accent.png",
+  "tops/frog-hoodie-back-accent.png",
+  "tops/frog-hoodie-front-accent.png",
+  "tops/frog-hoodie-hood-front-accent.png",
+  "tops/frog-hoodie-hood-sit-front-accent.png",
+  "tops/frog-hoodie-sit-front-accent.png",
+  "tops/hoodie-front-accent.png",
+  "tops/hoodie-sit-front-accent.png",
+  "tops/overshirt-front-accent.png",
+  "tops/overshirt-sit-front-accent.png",
   "tops/puffer-front-accent.png",
   "tops/puffer-sit-front-accent.png",
   "tops/rugby-back-accent.png",
   "tops/rugby-front-accent.png",
   "tops/rugby-sit-front-accent.png",
+  "tops/sweater-front-accent.png",
+  "tops/sweater-sit-front-accent.png",
+  "tops/tee-back-accent.png",
+  "tops/tee-front-accent.png",
+  "tops/tee-sit-front-accent.png",
   "tops/zip-hoodie-front-accent.png",
   "tops/zip-hoodie-sit-front-accent.png",
   "bottoms/overall-skirt-back-accent.png",
@@ -48,7 +71,6 @@ const ACCENT_FILES = new Set<string>([
   "shoes/hightops-sit-front-accent.png",
   "shoes/loafers-sit-3q-accent.png",
   "shoes/loafers-sit-front-accent.png",
-  "shoes/platform-back-accent.png",
   "shoes/platform-front-accent.png",
   "shoes/platform-sit-3q-accent.png",
   "shoes/platform-sit-front-accent.png",
@@ -68,8 +90,9 @@ const ACCENT_FILES = new Set<string>([
   "shoes/sneakers-sit-front-accent.png",
   "hats/backwards-snapback-front-accent.png",
   "hats/backwards-snapback-sit-front-accent.png",
-  "hats/baseball-cap-front-accent.png",
-  "hats/baseball-cap-sit-front-accent.png",
+  "hats/baseball-cap-back-accent.png",
+  "hats/beanie-front-accent.png",
+  "hats/beanie-sit-front-accent.png",
   "hats/fedora-back-accent.png",
   "hats/fedora-front-accent.png",
   "hats/fedora-sit-front-accent.png",
@@ -128,8 +151,11 @@ const FACE_ALIAS: Record<string, string> = {
 
 const VALID_TOPS = new Set([
   "bomber", "buttondown", "cropped", "hoodie", "puffer",
-  "rugby", "sweater", "tee", "turtleneck", "zip-hoodie"
+  "rugby", "sweater", "tee", "turtleneck", "zip-hoodie",
+  "overshirt", "bear-hoodie", "cat-hoodie", "frog-hoodie"
 ]);
+
+const ANIMAL_HOODIE_TOPS = new Set(["bear-hoodie", "cat-hoodie", "frog-hoodie"]);
 
 const TOP_ALIAS: Record<string, string> = {
   "graphic-tee": "tee",
@@ -139,7 +165,6 @@ const TOP_ALIAS: Record<string, string> = {
   windbreaker: "bomber",
   tech: "bomber",
   linen: "buttondown",
-  overshirt: "buttondown",
   blazer: "buttondown",
   vest: "sweater"
 };
@@ -438,7 +463,8 @@ export function drawPaperdollAura(
   // Ponytail & bun styles bake the tail / bun domes into the "-back" hair layer, which pokes out
   // past every hat (side tail, top buns). While any hat is worn, swap that back layer for a clean
   // tucked hair cap (medium-flow) and keep the style's own front bangs / face-framing locks.
-  const backHairId = hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId) ? HAT_TUCKED_BACK_HAIR : hairId;
+  const isAnimalHoodie = ANIMAL_HOODIE_TOPS.has(topId);
+  const backHairId = (hatId || isAnimalHoodie) && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId) ? HAT_TUCKED_BACK_HAIR : hairId;
   const accessories = mapJewelryIds(avatar.jewelry);
   const torsoOverAcc = accessories.filter((a) => !HEAD_OVER_ACCESSORIES.has(a));
   const headOverAcc = accessories.filter((a) => HEAD_OVER_ACCESSORIES.has(a));
@@ -470,7 +496,11 @@ export function drawPaperdollAura(
     steps.push({ relPath: `faces/${faceId}-${view}.png` });
     if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
     if (glassesId) steps.push({ relPath: `glasses/${glassesId}-${view}-ink.png` });
-    if (hatId) pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
+    if (isAnimalHoodie) {
+      pushTintablePiece(steps, "tops", `${topId}-hood-${view}`, topColor);
+    } else if (hatId) {
+      pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
+    }
     for (const acc of headOverAcc) {
       steps.push({ relPath: `accessories/${acc}-${view}-ink.png` });
     }
@@ -493,7 +523,11 @@ export function drawPaperdollAura(
       pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor);
       pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor);
     }
-    if (hatId) pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
+    if (isAnimalHoodie) {
+      pushTintablePiece(steps, "tops", `${topId}-hood-${view}`, topColor);
+    } else if (hatId) {
+      pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor);
+    }
   }
 
   // Kick off loads for every layer in this stack; require core body + outfit to be ready before switching off fallback
