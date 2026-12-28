@@ -1346,24 +1346,11 @@ function enrichRooftopCityscape(root: THREE.Group, city: CityId) {
     }
   }
 
-  // ── Shop billboards standing on the venue deck itself, along the back glass railing, facing the guests ──
-  {
-    const venueBoards: [number, number, number, Face][] = city === "tokyo"
-      ? [[16.4, 1.0, 0, "+z"], [45.6, 1.0, 4, "+z"]]
-      : city === "nyc"
-        ? [[16.6, 1.0, 1, "+z"], [45.6, 1.0, 4, "+z"]]
-        : [[16.4, 1.0, 0, "+z"], [45.6, 1.0, 5, "+z"]];
-    for (const [x, z, si, face] of venueBoards) {
-      rooftopBillboard(root, S(si), x, 0.05, z, face, 4.6, 1.55, 1.35);
-    }
-    // side-railing shop board on the left glass railing, facing into the deck (+x toward camera)
-    rooftopBillboard(root, S(city === "tokyo" ? 2 : city === "nyc" ? 2 : 1), 1.0, 0.05, 24.5, "+x", 4.2, 1.45, 1.3);
-  }
-
-  // NYC classic wooden rooftop water towers on neighboring Manhattan rooftops (visible in the back skyline)
+  // Cohesive rooftop skyline details only — zero random street-shop billboards on the rooftop deck!
+  // NYC classic wooden rooftop water towers belong on neighboring Manhattan penthouse roofs, never blocking the deck.
   if (city === "nyc") {
-    // on the venue rooftop deck beside the back-left railing, where it is inside the default camera frame
-    waterTower(root, 11.2, 0, 1.7);
+    waterTower(root, -2.5, 0.5, -6.2);
+    waterTower(root, 48.5, 0.5, -6.8);
   }
 }
 
@@ -1389,12 +1376,7 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(25, -11.6, 25);
   root.add(ground);
-  const streetA = basic(city === "tokyo" ? "#7c3aed" : city === "nyc" ? "#d97706" : "#f59e0b");
-  const streetB = basic(city === "tokyo" ? "#0891b2" : city === "nyc" ? "#f59e0b" : "#fb7185");
-  for (let i = -36; i <= 86; i += 10) {
-    box(root, 260, 0.04, 0.25, i % 20 === 0 ? streetA : streetB, 25, -11.54, i);
-    box(root, 0.25, 0.04, 260, i % 20 === 0 ? streetB : streetA, i, -11.54, 25);
-  }
+  // Clean twilight city shadow basin below skyscrapers (no car streets or road grids)
 
   // ── The skyscraper the venue sits on: facade plunging straight down to street level (y = -11.5) ──
   const facade = city === "tokyo"
@@ -1809,19 +1791,18 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
     g.add(nf);
   };
 
-  // Back-left & back-right parapet neon signs (clearly visible in default camera view!)
-  addNeonBoard(st.neonText, st.neonSub, st.neon, st.neonGlow, 12.6, 0.55, -0.55, 0, 5.1, 1.55);
-
+  // Cohesive rooftop-appropriate parapet signage & bar architecture aligned to each rooftop's unique stage
   if (city === "tokyo") {
-    // Vibrant multi-panel Japanese-inspired neon bar signage along the back-right & east bar edge (Ref 02 & 04)
-    addNeonBoard("東京サウンド", "SHIBUYA ROOFTOP BAR", "#22d3ee", "#22d3ee", 36.8, 0.55, -0.55, 0, 5.2, 1.55);
-    addNeonBoard("屋上バー • LIVE", "TOKYO NIGHTS", "#f43f5e", "#f43f5e", 42.6, 0.4, 15.8, 0, 4.4, 1.35);
-    addNeonBoard("渋谷ラウンジ", "IZAKAYA DECK", "#fbbf24", "#f59e0b", 6.4, 0.4, 14.0, Math.PI / 2, 4.4, 1.35);
+    addNeonBoard(st.neonText, st.neonSub, st.neon, st.neonGlow, 12.6, 0.55, -0.55, 0, 5.1, 1.55);
+    addNeonBoard("東京サウンド", "SHIBUYA SKY LOUNGE", "#22d3ee", "#22d3ee", 36.8, 0.55, -0.55, 0, 5.2, 1.55);
+    addNeonBoard("屋上バー • VINYL", "TOKYO SKY DECK", "#f43f5e", "#f43f5e", 42.6, 0.4, 15.8, 0, 4.4, 1.35);
+    addNeonBoard("渋谷ラウンジ", "OBSERVATION DECK", "#fbbf24", "#f59e0b", 6.4, 0.4, 14.0, Math.PI / 2, 4.4, 1.35);
   } else if (city === "nyc") {
-    // Sleek Midtown rooftop bar signage + warm cove-lit bar canopies (Ref 01 & 07)
-    addNeonBoard("SKYLINE LOUNGE", "MIDTOWN • ROOFTOP", "#a855f7", "#c084fc", 36.8, 0.55, -0.55, 0, 5.2, 1.55);
-    // Warm recessed cove-lit architectural bar canopies over the west & east bars (Ref 01)
-    for (const [bx, bz] of [[7.0, 13.0], [41.0, 13.0]] as [number, number][]) {
+    // NYC NW terrace stage (x: 7..18, y: 1..5): keep parapet signage & bar canopies on the central/east terrace
+    addNeonBoard("HUDSON TERRACE", "MIDTOWN • ROOFTOP", st.neon, st.neonGlow, 25.5, 0.55, -0.55, 0, 5.2, 1.55);
+    addNeonBoard("SKYLINE LOUNGE", "COCKTAILS • VINYL", "#a855f7", "#c084fc", 36.8, 0.55, -0.55, 0, 5.2, 1.55);
+    // Warm recessed cove-lit architectural bar canopies over the east rooftop cocktail bar
+    for (const [bx, bz] of [[40.0, 11.0], [40.0, 19.0]] as [number, number][]) {
       const can = new THREE.Group();
       for (const [px, pz] of [[-1.6, -1.8], [1.6, -1.8], [-1.6, 1.8], [1.6, 1.8]]) {
         box(can, 0.14, 3.2, 0.14, inkMat, px, 1.6, pz, true);
@@ -1832,9 +1813,10 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
       g.add(can);
     }
   } else {
-    // CDMX: glowing festive rooftop bar sign + warm terracotta lantern pergola accents
-    addNeonBoard("AZOTEA ROMA", "MEZCAL & MÚSICA", "#f59e0b", "#fb7185", 36.8, 0.55, -0.55, 0, 5.2, 1.55);
-    // Glowing festive paper lanterns strung near the terrace bars
+    // CDMX NE pergola stage (x: 29..40, y: 1..5): terracotta mezcal/cafe signage on the west/north terrace
+    addNeonBoard("AZOTEA ROMA", "MEZCAL & MÚSICA", "#f59e0b", "#fb7185", 14.5, 0.55, -0.55, 0, 5.2, 1.55);
+    addNeonBoard("TERRAZA CAFÉ", "ROMA NORTE", "#14b8a6", "#2dd4bf", 23.0, 0.55, -0.55, 0, 4.8, 1.45);
+    // Warm festive paper lanterns strung cleanly over the west mezcal & cafe bar
     const lanternCols = ["#f59e0b", "#fb7185", "#14b8a6", "#fde047"];
     for (let i = 0; i < 6; i++) {
       const lan = new THREE.Mesh(
@@ -1844,20 +1826,17 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
       lan.scale.set(1, 1.2, 1);
       lan.position.set(8.2, 3.85, 8.5 + i * 2.2);
       g.add(lan);
-      const lanR = lan.clone();
-      lanR.position.set(40.8, 3.85, 8.5 + i * 2.2);
-      g.add(lanR);
     }
   }
 
-  // ── 6. Lush Potted Greenery Planters Around the Lounge Deck ──
+  // ── 6. Lush Potted Greenery Planters Around the Lounge Deck (clear of every rooftop's unique stage!) ──
   const treeVariant = city === "tokyo" ? "maple" : city === "cdmx" ? "palm" : "olive";
   const planterSpots: [number, number][] =
     city === "tokyo"
       ? [[16.2, 6.2], [33.2, 6.2], [9.2, 18.0], [39.5, 20.0], [15.5, 29.5], [33.5, 29.5]]
       : city === "nyc"
-        ? [[16.2, 6.2], [33.2, 6.2], [9.5, 16.8], [39.2, 16.8], [15.2, 24.5], [33.8, 24.5]]
-        : [[16.2, 6.2], [33.2, 6.2], [9.2, 18.5], [39.5, 18.5], [15.5, 31.0], [33.5, 31.0]];
+        ? [[22.5, 3.5], [36.5, 3.5], [22.0, 14.5], [36.5, 14.5], [14.5, 23.5], [34.5, 25.5]]
+        : [[15.0, 4.5], [24.5, 4.5], [14.0, 18.5], [25.5, 20.5], [15.5, 29.5], [37.5, 25.5]];
   for (const [tx, tz] of planterSpots) {
     buildPottedRooftopTree(g, tx, tz, treeVariant, inkMat);
   }
@@ -2017,7 +1996,7 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
     b.position.set(i * 0.78, 2.86 - Math.sin((i / 7) * Math.PI) * 0.24, 1.9);
     perg.add(b);
   }
-  perg.position.set(41.2, 0, 2.2);
+  perg.position.set(city === "cdmx" ? 10.5 : 41.2, 0, 2.2);
   g.add(perg);
 }
 

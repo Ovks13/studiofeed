@@ -4094,6 +4094,196 @@ function drawFurnitureCore(
     }
 
     case "plant": {
+      const isChibiPlant = item.id.startsWith("plant-") && !["plant-retro", "plant-mid", "plant-modern"].includes(item.id);
+      if (isChibiPlant) {
+        ctx.save();
+        ctx.translate(cx, cy + 6);
+        ctx.scale(0.76, 0.76);
+        ctx.translate(-cx, -cy);
+        contactShadow(ctx, cx, cy + 3, 19, 9.5, 0.36);
+        const INK_COL = "#3e2a1e";
+        const potCol = P;
+        const potShade = shade(P, -0.14);
+        const isBulb = item.id === "plant-monstera-pot" || item.id === "plant-trailing-ivy" || item.id === "plant-string-pearls" || item.id === "plant-daisy-planter";
+
+        // Chibi pot with bold dark-brown outline
+        ctx.save();
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        ctx.strokeStyle = INK_COL;
+        ctx.lineWidth = 2.1;
+
+        if (isBulb) {
+          // Footed rounded ceramic pot
+          ctx.fillStyle = potShade;
+          for (const fx of [-8, 8]) {
+            ctx.beginPath();
+            ctx.arc(cx + fx, cy + 0.5, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = potCol;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - 8, 14.5, 10.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Rim
+          ctx.fillStyle = shade(potCol, 0.08);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - 16, 12.6, 4.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // Tapered terracotta / glazed pot with lip
+          ctx.fillStyle = potCol;
+          ctx.beginPath();
+          ctx.moveTo(cx - 12.5, cy - 15);
+          ctx.lineTo(cx + 12.5, cy - 15);
+          ctx.lineTo(cx + 9.2, cy + 1);
+          ctx.lineTo(cx - 9.2, cy + 1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Pot lip
+          ctx.fillStyle = shade(potCol, 0.08);
+          ctx.beginPath();
+          ctx.roundRect(cx - 14.2, cy - 19.5, 28.4, 5.8, 2.5);
+          ctx.fill();
+          ctx.stroke();
+        }
+        // Soil oval
+        ctx.fillStyle = "#5a3b26";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy - 16.5, 10.2, 3.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const baseY = cy - 17;
+        const drawLeaf = (x: number, y: number, rx: number, ry: number, rot: number, col: string) => {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(rot);
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        if (item.id === "plant-monstera-pot") {
+          drawLeaf(cx - 12, baseY - 14, 10.5, 8.2, -0.45, "#569b48");
+          drawLeaf(cx + 12, baseY - 16, 10.5, 8.2, 0.42, "#82c263");
+          drawLeaf(cx, baseY - 22, 11.2, 8.8, 0.05, "#6cb35c");
+          drawLeaf(cx + 8, baseY - 7, 7.2, 5.5, 0.3, "#4c9450");
+        } else if (item.id === "plant-fiddle-fig") {
+          ctx.strokeStyle = "#5c3b22";
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(cx, baseY);
+          ctx.lineTo(cx, baseY - 22);
+          ctx.stroke();
+          ctx.strokeStyle = INK_COL;
+          ctx.lineWidth = 2.0;
+          drawLeaf(cx - 12, baseY - 13, 8.5, 6.2, -0.5, "#377341");
+          drawLeaf(cx + 12, baseY - 14, 8.5, 6.2, 0.5, "#4c9450");
+          drawLeaf(cx - 8, baseY - 24, 9.2, 7.0, -0.28, "#569b48");
+          drawLeaf(cx + 8, baseY - 24, 9.2, 7.0, 0.28, "#82c263");
+          drawLeaf(cx, baseY - 29, 7.8, 5.8, 0, "#72b858");
+        } else if (item.id === "plant-trailing-ivy") {
+          for (const [lx, ly, r, col] of [
+            [-11, -10, 6.5, "#569b48"], [11, -10, 6.5, "#6cb35c"], [0, -14, 7.5, "#82c263"],
+            [-6, -18, 6.2, "#4c9450"], [7, -18, 6.2, "#72b858"],
+            [-16, -2, 4.4, "#82c263"], [-19, 5, 3.6, "#569b48"],
+            [16, -2, 4.4, "#82c263"], [19, 5, 3.6, "#569b48"]
+          ] as [number, number, number, string][]) {
+            drawLeaf(cx + lx, baseY + ly, r, r * 0.8, 0, col);
+          }
+        } else if (item.id === "plant-aloe-succulent") {
+          for (const [dx, h, rot, col] of [
+            [-9, 22, -0.45, "#5ea85a"], [-4, 28, -0.18, "#74b86a"], [2, 30, 0.08, "#88c977"], [8, 24, 0.38, "#5ea85a"]
+          ] as [number, number, number, string][]) {
+            ctx.save();
+            ctx.translate(cx + dx, baseY);
+            ctx.rotate(rot);
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(-4, 0);
+            ctx.lineTo(0, -h);
+            ctx.lineTo(4, 0);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+          // Rosy succulent puff
+          drawLeaf(cx + 8, baseY - 3, 6.2, 4.5, 0.1, "#e89a9e");
+          drawLeaf(cx + 8, baseY - 5, 4.2, 3.2, -0.1, "#98d48c");
+        } else if (item.id === "plant-string-pearls") {
+          const beads: [number, number, number][] = [
+            [-8, -6, 4.2], [-2, -9, 4.4], [5, -8, 4.2], [10, -5, 4.0], [0, -13, 4.2], [-6, -12, 3.8], [6, -12, 3.8],
+            [-14, 0, 3.5], [-16, 6, 3.2], [-14, 12, 3.0],
+            [14, 0, 3.5], [16, 6, 3.2], [13, 12, 3.0],
+            [-4, 2, 3.3], [-5, 8, 3.0], [5, 3, 3.3], [6, 9, 3.0]
+          ];
+          for (const [bx, by, br] of beads) {
+            ctx.fillStyle = (bx + by) % 2 === 0 ? "#83c95b" : "#62a844";
+            ctx.beginPath();
+            ctx.arc(cx + bx, baseY + by, br, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else if (item.id === "plant-tulips-pot") {
+          for (const [dx, rot] of [[-7, -0.25], [7, 0.25], [0, 0]] as [number, number][]) {
+            drawLeaf(cx + dx, baseY - 9, 3.5, 10.5, rot, "#6cb35c");
+          }
+          for (const [bx, by, col] of [[-10, -21, "#fb7185"], [0, -27, "#fde68a"], [10, -22, "#fda4af"]] as [number, number, string][]) {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.ellipse(cx + bx, baseY + by, 5.6, 7.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else if (item.id === "plant-daisy-planter") {
+          drawLeaf(cx - 8, baseY - 7, 4.2, 8.5, -0.45, "#569b48");
+          drawLeaf(cx + 8, baseY - 7, 4.2, 8.5, 0.45, "#6cb35c");
+          for (const [dx, dy] of [[-9, -20], [0, -26], [9, -20]] as [number, number][]) {
+            for (let p = 0; p < 6; p++) {
+              const pa = (p / 6) * Math.PI * 2;
+              ctx.fillStyle = "#fffdf5";
+              ctx.beginPath();
+              ctx.arc(cx + dx + Math.cos(pa) * 4.5, baseY + dy + Math.sin(pa) * 4.5, 3.1, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.fillStyle = "#facc15";
+            ctx.beginPath();
+            ctx.arc(cx + dx, baseY + dy, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        } else if (item.id === "plant-coral-blossom") {
+          drawLeaf(cx - 10, baseY - 8, 7.5, 5.2, -0.3, "#569b48");
+          drawLeaf(cx + 10, baseY - 8, 7.5, 5.2, 0.3, "#6cb35c");
+          for (const [bx, by, col] of [[-9, -18, "#fb7185"], [0, -24, "#fb923c"], [9, -18, "#fb7185"], [0, -14, "#fda4af"]] as [number, number, string][]) {
+            for (let p = 0; p < 5; p++) {
+              const pa = (p / 5) * Math.PI * 2;
+              ctx.fillStyle = col;
+              ctx.beginPath();
+              ctx.arc(cx + bx + Math.cos(pa) * 4.0, baseY + by + Math.sin(pa) * 4.0, 3.1, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.fillStyle = "#fde047";
+            ctx.beginPath();
+            ctx.arc(cx + bx, baseY + by, 2.7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+        ctx.restore();
+        break;
+      }
       contactShadow(ctx, cx, cy + 3, 19, 9.5, 0.4);
       // Curved fluted ceramic / terracotta cylindrical planter
       isoCylinder(ctx, cx, cy, 11.5, 6.2, 15, shade(A, 0.1), A, "rgba(255,255,255,0.18)");

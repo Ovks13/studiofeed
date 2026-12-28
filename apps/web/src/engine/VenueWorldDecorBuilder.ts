@@ -692,28 +692,17 @@ function buildCozyShopfront(
 // CHIBI VEHICLES, BUSES, TRAMS & TRAINS (with smooth optional cruising!)
 // ============================================================================
 
-function addChibiWheel(g: THREE.Object3D, x: number, y: number, z: number, r = 0.28, w = 0.18) {
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 12), M("#231c1a", 0.85));
-  tire.rotation.x = Math.PI / 2;
-  tire.position.set(x, y, z);
-  g.add(tire);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.56, r * 0.56, w + 0.03, 10), M("#fff7e6", 0.5));
-  hub.rotation.x = Math.PI / 2;
-  hub.position.set(x, y, z);
-  g.add(hub);
-}
-
 interface CruiseSpec {
   axis: "x" | "z";
   min: number;
   max: number;
-  speed: number;
-  phase?: number;
+  speed: number; // world units / sec (sign = direction)
+  phase?: number; // 0..1 initial progress along [min, max]
 }
 
 function attachCruise(obj: THREE.Object3D, cruise?: CruiseSpec) {
   if (!cruise) return;
-  obj.userData.cruise = {
+  obj.userData.chibiCruise = {
     axis: cruise.axis,
     min: cruise.min,
     max: cruise.max,
@@ -722,153 +711,159 @@ function attachCruise(obj: THREE.Object3D, cruise?: CruiseSpec) {
   };
 }
 
-/** Chibi cars: hatchback, beetle, van/microbus, taxi (NYC yellow / London black), tuktuk, convertible. */
-function buildChibiCar(
+// ===========================================================================
+// 3B. CHIBI ILLUSTRATED TREES, FLOWERING BUSHES & POTTED PLANTS (Ref Sheet Style)
+// ===========================================================================
+function buildChibiFloweringBush(
   g: THREE.Object3D,
-  variant: "hatchback" | "beetle" | "van" | "nyc-taxi" | "london-cab" | "tuktuk" | "convertible",
-  bodyColor: string,
   x: number,
   y: number,
   z: number,
-  rotY = 0,
-  cruise?: CruiseSpec
+  r = 0.65,
+  leafCol = "#6ca85e",
+  bloomCol?: string
 ) {
-  const car = new THREE.Group();
-  const winMat = M("#bae6fd", 0.25, 0.2);
-
-  if (variant === "van") {
-    // Chunky two-tone chibi microbus / beach surf van
-    cBox(car, 2.55, 0.72, 1.24, bodyColor, 0, 0.58, 0, true);
-    cBox(car, 2.38, 0.66, 1.16, "#fff8eb", 0, 1.22, 0, true);
-    cBox(car, 2.42, 0.44, 1.2, winMat, 0, 1.22, 0, false);
-    // Roof luggage / surfboard
-    cBox(car, 1.5, 0.14, 0.52, "#fbbf24", 0, 1.66, 0, true);
-    for (const wx of [-0.76, 0.76]) {
-      addChibiWheel(car, wx, 0.28, 0.62, 0.28);
-      addChibiWheel(car, wx, 0.28, -0.62, 0.28);
-    }
-    for (const hz of [-0.36, 0.36]) {
-      cSphere(car, 0.13, GLOW("#fef08a", 1.5), 1.3, 0.64, hz, false);
-      cSphere(car, 0.1, GLOW("#ef4444", 1.2), -1.3, 0.64, hz, false);
-    }
-  } else if (variant === "tuktuk") {
-    // Cute Thai 3-wheeler chibi tuk-tuk
-    cBox(car, 1.65, 0.56, 1.05, bodyColor, 0, 0.48, 0, true);
-    cBox(car, 1.48, 0.16, 1.08, "#fef3c7", -0.05, 1.38, 0, true);
-    for (const [px, pz] of [[-0.65, -0.46], [-0.65, 0.46], [0.55, -0.46], [0.55, 0.46]]) {
-      cCyl(car, 0.04, 0.04, 0.72, INK_MAT(), px, 1.02, pz, 6, false);
-    }
-    cBox(car, 0.55, 0.55, 0.86, winMat, 0.56, 0.96, 0, false);
-    addChibiWheel(car, 0.68, 0.24, 0, 0.24, 0.16);
-    addChibiWheel(car, -0.55, 0.24, 0.52, 0.24, 0.16);
-    addChibiWheel(car, -0.55, 0.24, -0.52, 0.24, 0.16);
-    cSphere(car, 0.13, GLOW("#fef08a", 1.6), 0.86, 0.58, 0, false);
-  } else if (variant === "convertible") {
-    // Pastel coastal roadster
-    cBox(car, 2.25, 0.54, 1.18, bodyColor, 0, 0.46, 0, true);
-    cBox(car, 0.95, 0.28, 0.96, "#fde68a", -0.1, 0.76, 0, false);
-    const ws = cBox(car, 0.14, 0.44, 1.04, winMat, 0.42, 0.88, 0, true);
-    ws.rotation.z = 0.26;
-    for (const wx of [-0.68, 0.68]) {
-      addChibiWheel(car, wx, 0.26, 0.58, 0.26);
-      addChibiWheel(car, wx, 0.26, -0.58, 0.26);
-    }
-    for (const hz of [-0.34, 0.34]) {
-      cSphere(car, 0.12, GLOW("#fef08a", 1.5), 1.14, 0.5, hz, false);
-      cSphere(car, 0.09, GLOW("#fb7185", 1.2), -1.14, 0.5, hz, false);
-    }
-  } else {
-    // Hatchback / Beetle / NYC Taxi / London Black Cab
-    const col = variant === "nyc-taxi" ? "#facc15" : variant === "london-cab" ? "#1f2937" : bodyColor;
-    const len = variant === "hatchback" ? 1.95 : 2.2;
-    cBox(car, len, 0.58, 1.16, col, 0, 0.5, 0, true);
-    if (variant === "beetle") {
-      const dome = cSphere(car, 0.68, col, -0.05, 0.86, 0, true);
-      dome.scale.set(1.2, 0.82, 0.84);
-      const win = cSphere(car, 0.56, winMat, -0.05, 0.92, 0, false);
-      win.scale.set(1.1, 0.7, 0.9);
-    } else {
-      cBox(car, len * 0.58, 0.55, 1.04, col, -0.06, 1.02, 0, true);
-      cBox(car, len * 0.61, 0.36, 1.08, winMat, -0.06, 1.03, 0, false);
-    }
-    if (variant === "nyc-taxi") {
-      // Checkered taxi band + glowing TAXI roof light
-      cBox(car, len + 0.04, 0.14, 1.19, "#111827", 0, 0.54, 0, false);
-      cBox(car, 0.42, 0.2, 0.34, GLOW("#fef08a", 1.5), 0, 1.38, 0, true);
-    } else if (variant === "london-cab") {
-      cBox(car, 0.36, 0.18, 0.32, GLOW("#f59e0b", 1.5), 0.18, 1.38, 0, true);
-    }
-    for (const wx of [-len * 0.31, len * 0.31]) {
-      addChibiWheel(car, wx, 0.26, 0.58, 0.26);
-      addChibiWheel(car, wx, 0.26, -0.58, 0.26);
-    }
-    for (const hz of [-0.34, 0.34]) {
-      cSphere(car, 0.12, GLOW("#fef08a", 1.5), len / 2 + 0.03, 0.54, hz, false);
-      cSphere(car, 0.09, GLOW("#ef4444", 1.2), -len / 2 - 0.03, 0.54, hz, false);
+  const b = new THREE.Group();
+  const darkCol = "#4c8442";
+  cSphere(b, r, leafCol, 0, r * 0.68, 0, true);
+  cSphere(b, r * 0.78, darkCol, -r * 0.56, r * 0.52, r * 0.16, true);
+  cSphere(b, r * 0.72, "#7fc06a", r * 0.54, r * 0.52, -r * 0.12, true);
+  cSphere(b, r * 0.56, "#88c973", 0.06, r * 1.02, 0.06, true);
+  if (bloomCol) {
+    const offsets: [number, number, number][] = [
+      [-r * 0.45, r * 0.92, r * 0.48],
+      [r * 0.42, r * 0.86, r * 0.44],
+      [0.02, r * 1.32, r * 0.25],
+      [-r * 0.12, r * 0.74, r * 0.68],
+      [r * 0.62, r * 0.64, r * 0.22]
+    ];
+    for (const [bx, by, bz] of offsets) {
+      cSphere(b, r * 0.16, bloomCol, bx, by, bz, true);
     }
   }
-
-  car.position.set(x, y, z);
-  car.rotation.y = rotY;
-  attachCruise(car, cruise);
-  g.add(car);
+  b.position.set(x, y, z);
+  g.add(b);
+  return b;
 }
 
-/** Chibi city bus & iconic red London double-decker bus. */
-function buildChibiBus(
+function buildChibiTree(
   g: THREE.Object3D,
-  variant: "city" | "double-decker" | "shuttle",
-  bodyColor: string,
-  stripeColor: string,
   x: number,
   y: number,
   z: number,
-  rotY = 0,
-  cruise?: CruiseSpec
+  style: "deciduous" | "palm" | "maple" | "sakura" | "olive" = "deciduous",
+  scale = 1
 ) {
-  const bus = new THREE.Group();
-  const winMat = M("#bae6fd", 0.25, 0.2);
-  const len = variant === "double-decker" ? 4.2 : 3.8;
-  const h = variant === "double-decker" ? 2.45 : 1.55;
+  const t = new THREE.Group();
+  // Grounded ceramic/stone planter box so rooftop & plaza trees look intentional and anchored
+  cCyl(t, 0.54, 0.44, 0.52, style === "palm" ? "#d99b72" : "#e5d5c3", 0, 0.26, 0, 12, true);
+  cCyl(t, 0.58, 0.55, 0.10, style === "palm" ? "#c9855a" : "#d8c3ae", 0, 0.52, 0, 12, true);
+  cCyl(t, 0.48, 0.48, 0.05, "#5a3b26", 0, 0.55, 0, 10, false);
 
-  cBox(bus, len, h, 1.48, bodyColor, 0, 0.32 + h / 2, 0, true);
-  // Decorative horizontal stripe
-  cBox(bus, len + 0.04, 0.2, 1.52, stripeColor, 0, 0.32 + h * 0.45, 0, false);
-
-  // Lower deck windows
-  cBox(bus, len * 0.86, 0.52, 1.52, winMat, 0.08, 1.08, 0, false);
-  // Front windshield
-  cBox(bus, 0.12, 0.62, 1.22, winMat, len / 2 + 0.02, 1.12, 0, false);
-
-  if (variant === "double-decker") {
-    // Upper deck panoramic windows + classic red roof
-    cBox(bus, len * 0.88, 0.56, 1.52, winMat, 0, 2.08, 0, false);
-    cBox(bus, 0.12, 0.56, 1.22, winMat, len / 2 + 0.02, 2.08, 0, false);
-    cBox(bus, len - 0.16, 0.18, 1.38, bodyColor, 0, 0.32 + h + 0.08, 0, true);
-    // Destination marquee LED
-    cBox(bus, 0.1, 0.24, 0.9, GLOW("#fde047", 1.3), len / 2 + 0.04, 1.62, 0, false);
+  if (style === "palm") {
+    // Curved ringed tropical chibi palm
+    for (let i = 0; i < 6; i++) {
+      const seg = cCyl(t, 0.15 - i * 0.012, 0.18 - i * 0.012, 0.52, i % 2 === 0 ? "#a97146" : "#915d37", Math.sin(i * 0.22) * 0.16, 0.78 + i * 0.46, 0, 8, true);
+      seg.rotation.z = -0.08 * i * 0.35;
+    }
+    const topX = Math.sin(5 * 0.22) * 0.16;
+    const topY = 3.35;
+    for (let f = 0; f < 7; f++) {
+      const a = (f / 7) * Math.PI * 2;
+      const frond = cSphere(t, 0.42, f % 2 === 0 ? "#56a34a" : "#78c05f", topX + Math.cos(a) * 0.78, topY - 0.05, Math.sin(a) * 0.78, true);
+      frond.scale.set(1.85, 0.26, 0.72);
+      frond.rotation.set(Math.sin(a) * 0.42, -a, -Math.cos(a) * 0.42);
+    }
+    cSphere(t, 0.14, "#6b4423", topX + 0.12, topY - 0.18, 0.08, true);
+    cSphere(t, 0.14, "#6b4423", topX - 0.12, topY - 0.20, -0.06, true);
   } else {
-    // Roof AC pods
-    cBox(bus, 0.95, 0.22, 0.86, "#e2e8f0", -0.6, 0.32 + h + 0.11, 0, true);
-    cBox(bus, 0.1, 0.22, 0.88, GLOW("#fde047", 1.2), len / 2 + 0.04, 1.62, 0, false);
+    // Warm brown trunk + layered chibi rounded cloud-foliage canopy
+    cCyl(t, 0.16, 0.24, 1.55, "#784d30", 0, 1.25, 0, 10, true);
+    const pal =
+      style === "maple"
+        ? ["#e05246", "#f07454", "#c43e38", "#f79c65"]
+        : style === "sakura"
+          ? ["#f9a8d4", "#fbcfe8", "#f472b6", "#fce7f3"]
+          : style === "olive"
+            ? ["#7da36b", "#92b87e", "#638754", "#a8c996"]
+            : ["#5c9e4e", "#76b863", "#447e3c", "#8bc976"];
+    cSphere(t, 0.92, pal[0], 0, 2.35, 0, true);
+    cSphere(t, 0.72, pal[1], -0.64, 2.12, 0.24, true);
+    cSphere(t, 0.70, pal[2], 0.62, 2.14, -0.18, true);
+    cSphere(t, 0.62, pal[3], 0.08, 2.86, 0.12, true);
+    cSphere(t, 0.54, pal[1], 0.34, 2.52, 0.46, true);
   }
 
-  for (const wx of [-len * 0.3, len * 0.3]) {
-    addChibiWheel(bus, wx, 0.32, 0.74, 0.32, 0.2);
-    addChibiWheel(bus, wx, 0.32, -0.74, 0.32, 0.2);
-  }
-  for (const hz of [-0.46, 0.46]) {
-    cSphere(bus, 0.13, GLOW("#fef08a", 1.6), len / 2 + 0.04, 0.62, hz, false);
-    cSphere(bus, 0.11, GLOW("#ef4444", 1.2), -len / 2 - 0.04, 0.62, hz, false);
-  }
-
-  bus.position.set(x, y, z);
-  bus.rotation.y = rotY;
-  attachCruise(bus, cruise);
-  g.add(bus);
+  t.position.set(x, y, z);
+  t.scale.setScalar(scale);
+  g.add(t);
+  return t;
 }
 
-/** Chibi multi-car train / street tram / underground subway train. */
+function buildChibiPottedPlant(
+  g: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  variant: "monstera" | "fig" | "tulips" | "daisies" | "coral" | "aloe" = "monstera",
+  potCol = "#f5e6d3",
+  scale = 1
+) {
+  const p = new THREE.Group();
+  // Cute chibi ceramic/terracotta pot with bold dark-brown ink outline
+  cCyl(p, 0.32, 0.23, 0.46, potCol, 0, 0.23, 0, 12, true);
+  cCyl(p, 0.35, 0.33, 0.09, potCol, 0, 0.46, 0, 12, true);
+  cCyl(p, 0.28, 0.28, 0.04, "#5a3b26", 0, 0.49, 0, 10, false);
+
+  if (variant === "monstera" || variant === "fig") {
+    const cA = variant === "fig" ? "#377341" : "#569b48";
+    const cB = variant === "fig" ? "#569b48" : "#82c263";
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const lf = cSphere(p, 0.24, i % 2 === 0 ? cA : cB, Math.cos(a) * 0.26, 0.78 + (i % 2) * 0.14, Math.sin(a) * 0.26, true);
+      lf.scale.set(1.1, 0.25, 0.9);
+      lf.rotation.set(Math.sin(a) * 0.4, -a, -Math.cos(a) * 0.4);
+    }
+  } else if (variant === "aloe") {
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const blade = cCone(p, 0.08, 0.56, 6, i % 2 === 0 ? "#74b86a" : "#569b48", Math.cos(a) * 0.12, 0.76, Math.sin(a) * 0.12, true);
+      blade.rotation.z = -Math.cos(a) * 0.42;
+      blade.rotation.x = Math.sin(a) * 0.42;
+    }
+  } else {
+    // Blooming flowers: tulips, daisies, or coral blossoms
+    const bloomCols =
+      variant === "tulips"
+        ? ["#fb7185", "#fda4af", "#fde68a"]
+        : variant === "daisies"
+          ? ["#fffdf5", "#fef9c3", "#fffdf5"]
+          : ["#fb7185", "#fb923c", "#fda4af"];
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const lf = cSphere(p, 0.16, "#5c9c4a", Math.cos(a) * 0.20, 0.62, Math.sin(a) * 0.20, true);
+      lf.scale.set(1.0, 0.38, 0.8);
+    }
+    for (let b = 0; b < 4; b++) {
+      const a = (b / 4) * Math.PI * 2 + 0.3;
+      cCyl(p, 0.02, 0.024, 0.42, "#4e7c3e", Math.cos(a) * 0.12, 0.70, Math.sin(a) * 0.12, 6, false);
+      cSphere(p, 0.11, bloomCols[b % bloomCols.length], Math.cos(a) * 0.14, 0.94 + (b % 2) * 0.08, Math.sin(a) * 0.14, true);
+    }
+  }
+
+  p.position.set(x, y, z);
+  p.scale.setScalar(scale);
+  g.add(p);
+  return p;
+}
+
+function addChibiWheel(g: THREE.Object3D, x: number, y: number, z: number, r = 0.28, w = 0.18) {
+  const wheel = cCyl(g, r, r, w, "#27272a", x, y, z, 12, true);
+  wheel.rotation.x = Math.PI / 2;
+  const hub = cCyl(g, r * 0.45, r * 0.45, w + 0.03, "#e2e8f0", x, y, z, 10, false);
+  hub.rotation.x = Math.PI / 2;
+}
+
 function buildChibiTrain(
   g: THREE.Object3D,
   opts: {
@@ -979,27 +974,23 @@ function buildViaduct(
 }
 
 /** Cozy asphalt city street strip with dashed lane line & sidewalk curb. */
-function buildStreetStrip(g: THREE.Object3D, x0: number, x1: number, y: number, z: number, width = 3.2, withTramTracks = false) {
+/** Clean dedicated chibi rail / tram track bed (gravel ballast + wooden sleepers + steel rails — ZERO car street!). */
+function buildTramTrack(g: THREE.Object3D, x0: number, x1: number, y: number, z: number, width = 1.9) {
   const len = x1 - x0;
   const cx = (x0 + x1) / 2;
-  cBox(g, len, 0.18, width, "#64748b", cx, y - 0.09, z, false);
-  cBox(g, len, 0.22, 0.45, "#e2ddd5", cx, y - 0.05, z - width / 2 - 0.2, true);
-  cBox(g, len, 0.22, 0.45, "#e2ddd5", cx, y - 0.05, z + width / 2 + 0.2, true);
-  if (withTramTracks) {
-    cBox(g, len, 0.04, 0.08, "#334155", cx, y + 0.02, z - 0.55, false);
-    cBox(g, len, 0.04, 0.08, "#334155", cx, y + 0.02, z + 0.55, false);
-  } else {
-    for (let x = x0 + 1; x < x1 - 1; x += 2.6) {
-      cBox(g, 1.2, 0.03, 0.14, "#fef9c3", x, y + 0.015, z, false);
-    }
+  // Soft stone/gravel rail ballast bed with subtle stone border
+  cBox(g, len, 0.08, width, "#7c7a74", cx, y - 0.03, z, false);
+  cBox(g, len, 0.10, 0.14, "#a8a29e", cx, y - 0.01, z - width / 2, false);
+  cBox(g, len, 0.10, 0.14, "#a8a29e", cx, y - 0.01, z + width / 2, false);
+  // Wooden rail sleepers
+  for (let x = x0 + 0.6; x < x1 - 0.6; x += 0.95) {
+    cBox(g, 0.24, 0.05, 1.38, "#6b4c35", x, y + 0.02, z, false);
   }
+  // Twin steel rails
+  cBox(g, len, 0.055, 0.085, "#cbd5e1", cx, y + 0.05, z - 0.44, false);
+  cBox(g, len, 0.055, 0.085, "#cbd5e1", cx, y + 0.05, z + 0.44, false);
 }
 
-// ============================================================================
-// CHIBI ICONIC WORLD LANDMARKS (bold dark-brown outlines, warm cel shading!)
-// ============================================================================
-
-/** 1. Chibi Sydney Opera House (cream-white sculpted sails on sandstone podium + water). */
 function buildSydneyOperaHouse(g: THREE.Object3D, x: number, y: number, z: number) {
   const lg = new THREE.Group();
   // Shimmering harbour water pad
@@ -1495,43 +1486,41 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
 
   switch (venueId) {
     case "nyc-boroughs": {
-      // Real ground level far below the Manhattan rooftop skyscraper (y = -11.45)
+      // Iconic Statue of Liberty & Art-Deco Empire Spire rising from the skyline below (ZERO streets, cars, taxis, buses, or random street shops!)
       const GY = -11.45;
-      // Iconic Statue of Liberty & Art-Deco Empire Spire grounded at city level, rising majestically into the skyline!
       placeScaled(g, 6.5, GY, -21.8, 1.5, buildStatueOfLiberty);
       placeScaled(g, 33.5, GY, -22.2, 1.45, buildArtDecoSpire);
 
-      // Real ground-level Midtown avenue in the wide street canyon below the rooftop!
-      buildStreetStrip(g, -26, 58, GY, -16.8, 4.8, false);
-      buildChibiCar(g, "nyc-taxi", "#facc15", 8, GY + 0.08, -15.7, 0, { axis: "x", min: -16, max: 46, speed: 2.4, phase: 0.32 });
-      buildChibiCar(g, "nyc-taxi", "#facc15", 18, GY + 0.08, -15.7, 0, { axis: "x", min: -16, max: 46, speed: 2.4, phase: 0.56 });
-      buildChibiCar(g, "nyc-taxi", "#facc15", 28, GY + 0.08, -15.7, 0, { axis: "x", min: -16, max: 46, speed: 2.4, phase: 0.78 });
-      buildChibiBus(g, "city", "#3b82f6", "#f8fafc", 14, GY + 0.08, -17.9, Math.PI, { axis: "x", min: -16, max: 46, speed: -2.0, phase: 0.52 });
-      buildChibiCar(g, "hatchback", "#fb7185", 4, GY + 0.08, -17.9, Math.PI, { axis: "x", min: -16, max: 46, speed: -2.2, phase: 0.84 });
+      // Cohesive Midtown Rooftop neon tubes, skyline lounge signage & bounce pools (clear of NW stage x:7..18!)
+      addNeonTube(g, 28.0, 0.92, -0.78, 15.0, "#a855f7", "x", 0.085);
+      addNeonTube(g, 42.5, 0.92, -0.78, 9.5, "#22d3ee", "x", 0.085);
+      addNeonTube(g, -0.78, 0.92, 22.0, 18.0, "#fbbf24", "z", 0.085);
+      addNeonBouncePool(g, 28.0, 0.03, 0.45, 14.0, 2.0, "#a855f7", 0.2);
+      addNeonBouncePool(g, 41.0, 0.03, 0.45, 10.0, 2.0, "#22d3ee", 0.2);
 
-      // Ground-level Midtown storefronts lining the sidewalk below
-      buildCozyShopfront(g, 13.5, GY, -19.8, { title: "MIDTOWN BAKERY", wall: "#fde4cf", roof: "#b45309", awningA: "#f97316", icon: "bread" });
-      buildCozyShopfront(g, 24.5, GY, -19.8, { title: "BLEECKER VINYL", wall: "#dbeafe", roof: "#1e3a8a", awningA: "#3b82f6", signStyle: "neon", icon: "vinyl" });
+      addMountedSign(g, { title: "HUDSON JAZZ", sub: "MIDTOWN ROOFTOP", border: "#a855f7", glow: "#a855f7", icon: "vinyl", style: "neon" }, 25.5, 2.85, -0.68, 4.2, 1.15, "+z");
+      addMountedSign(g, { title: "SKYLINE BAR", sub: "COCKTAILS • LOUNGE", border: "#fbbf24", glow: "#fbbf24", icon: "coffee", style: "neon" }, 37.0, 2.85, -0.68, 4.2, 1.15, "+z");
+      addNeonIconSign(g, "music", "#22d3ee", 21.5, 2.45, -0.68, 1.5, "+z");
+      addNeonIconSign(g, "cocktail", "#f43f5e", 42.0, 2.45, -0.68, 1.5, "+z");
+      addBladeSign(g, "JAZZ", 31.5, 3.05, -0.9, "+z", "#140c24", "#fde047", "#a855f7", true);
+      addBladeSign(g, "LOUNGE", -0.8, 3.05, 19.5, "+x", "#140c24", "#fb7185", "#f43f5e", true);
 
-      // Vibrant NYC night neon tubes, marquees, blade signs & bounce pools along the rooftop perimeter!
-      addNeonTube(g, 10.5, 0.92, -0.78, 14.0, "#a855f7", "x", 0.085);
-      addNeonTube(g, 39.5, 0.92, -0.78, 14.0, "#22d3ee", "x", 0.085);
-      addNeonTube(g, -0.78, 0.92, 16.0, 22.0, "#fbbf24", "z", 0.085);
-      addNeonBouncePool(g, 10.5, 0.03, 0.45, 13.5, 2.1, "#a855f7", 0.22);
-      addNeonBouncePool(g, 39.5, 0.03, 0.45, 13.5, 2.1, "#22d3ee", 0.22);
-
-      addMountedSign(g, { title: "HUDSON JAZZ", sub: "MIDTOWN NIGHTS", border: "#a855f7", glow: "#a855f7", icon: "vinyl", style: "neon" }, 11.2, 2.85, -0.68, 4.2, 1.15, "+z");
-      addMountedSign(g, { title: "NIGHT DINER", sub: "24H ESPRESSO", border: "#fbbf24", glow: "#fbbf24", icon: "coffee", style: "neon" }, 34.4, 2.85, -0.68, 4.2, 1.15, "+z");
-      addNeonIconSign(g, "music", "#22d3ee", 7.8, 2.45, -0.68, 1.55, "+z");
-      addNeonIconSign(g, "cocktail", "#f43f5e", 41.2, 2.45, -0.68, 1.55, "+z");
-      addBladeSign(g, "JAZZ", 17.8, 3.05, -0.9, "+z", "#140c24", "#fde047", "#a855f7", true);
-      addBladeSign(g, "VINYL", 31.8, 3.05, -0.9, "+z", "#140c24", "#67e8f9", "#22d3ee", true);
-      addBladeSign(g, "LIVE", -0.8, 3.05, 13.5, "+x", "#140c24", "#fb7185", "#f43f5e", true);
+      // Cohesive rooftop greenery: chibi olive/deciduous trees, flowering bushes & potted plants along terrace borders
+      buildChibiTree(g, 22.0, 0, 2.2, "deciduous", 0.92);
+      buildChibiTree(g, 45.5, 0, 3.2, "olive", 0.95);
+      buildChibiTree(g, 45.5, 0, 23.5, "deciduous", 0.9);
+      buildChibiFloweringBush(g, 23.8, 0, 2.2, 0.58, "#6ca85e", "#fda4af");
+      buildChibiFloweringBush(g, 44.2, 0, 4.5, 0.55, "#6ca85e", "#fde047");
+      buildChibiFloweringBush(g, 4.5, 0, 17.5, 0.58, "#6ca85e", "#fb7185");
+      buildChibiPottedPlant(g, 38.2, 0, 8.2, "monstera", "#f5e6d3", 1.0);
+      buildChibiPottedPlant(g, 38.2, 0, 22.5, "tulips", "#e8a87c", 1.0);
+      buildChibiPottedPlant(g, 21.5, 0, 17.5, "fig", "#d9b99b", 0.95);
       break;
     }
 
     case "london-soho-arches": {
-      // 1. Sunken platform-level London Tube train gliding cleanly on tracks right behind the vaulted brick arches!
+      // Sunken platform-level London Tube train ONLY gliding cleanly on tracks behind the vaulted brick arches!
+      // ZERO upper car street, ZERO double-decker bus, ZERO taxis or cars!
       buildChibiTrain(g, {
         cars: [
           { body: "#f8fafc", stripe: "#dc2626" },
@@ -1544,28 +1533,30 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         cruise: { axis: "x", min: 8, max: 40, speed: 2.8, phase: 0.28 }
       });
 
-      // 2. Upper surface Soho street resting solidly on the brick-arch-supported deck slab (y = 4.14, ZERO arch clipping!)
+      // Iconic London skyline landmarks rising cleanly behind the vaulted brick station roof (no car street!)
       const SY = 4.14;
-      buildStreetStrip(g, 2, 48, SY, -2.55, 3.0, false);
-      buildChibiBus(g, "double-decker", "#dc2626", "#fef3c7", 23.5, SY + 0.05, -2.15, 0, { axis: "x", min: 8, max: 42, speed: 2.0, phase: 0.42 });
-      buildChibiCar(g, "london-cab", "#1f2937", 32.0, SY + 0.05, -3.15, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.34 });
-      buildChibiCar(g, "hatchback", "#38bdf8", 14.5, SY + 0.05, -3.15, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.78 });
-
-      // Surface-level iconic London landmarks & Soho storefronts firmly planted on the upper street deck!
       buildBigBen(g, 15.2, SY, -5.8);
       buildTowerBridge(g, 36.2, SY, -6.0);
-      buildCozyShopfront(g, 22.8, SY, -5.8, { title: "SOHO BAKERY", wall: "#fde4cf", roof: "#9a3412", awningA: "#dc2626", icon: "bread" });
-      buildCozyShopfront(g, 28.6, SY, -5.8, { title: "TEA & BOOKS", wall: "#d1fae5", roof: "#065f46", awningA: "#10b981", icon: "book" });
+      buildChibiTree(g, 24.0, SY, -4.8, "deciduous", 0.95);
+      buildChibiTree(g, 29.5, SY, -4.8, "deciduous", 0.9);
+      buildChibiFloweringBush(g, 26.8, SY, -4.5, 0.7, "#5c9e4e", "#fb7185");
 
-      // Vibrant London station neon lights & cozy/neon signage!
+      // Vibrant London station neon lights & cozy/neon signage
       addNeonTube(g, 10.5, 3.82, -0.4, 15.0, "#f43f5e", "x", 0.07);
       addNeonTube(g, 39.5, 3.82, -0.4, 15.0, "#fbbf24", "x", 0.07);
       addNeonTube(g, -0.4, 3.65, 16.0, 22.0, "#38bdf8", "z", 0.07);
       addMountedSign(g, { title: "SOHO VINYL", sub: "RECORDS & BEATS", border: "#f43f5e", glow: "#f43f5e", icon: "vinyl", style: "neon" }, 13.6, 3.22, -0.18, 3.6, 0.86, "+z");
       addMountedSign(g, { title: "COZY CAFÉ", sub: "FRESH ESPRESSO", icon: "coffee", style: "cozy" }, 36.2, 3.22, -0.18, 3.4, 0.84, "+z");
-      addMountedSign(g, { title: "ARCADE LIVE", sub: "SOHO ARCHES", border: "#38bdf8", glow: "#38bdf8", icon: "star", style: "neon" }, -0.32, 2.55, 11.5, 3.8, 1.08, "+x");
-      addNeonIconSign(g, "music", "#fbbf24", 8.8, 2.65, -0.18, 1.45, "+z");
-      addBladeSign(g, "SOHO", 18.0, 2.4, -0.12, "+z", "#140c24", "#fde047", "#ef4444", true);
+      addMountedSign(g, { title: "ARCADE LIVE", sub: "SOHO ARCHES", border: "#38bdf8", glow: "#38bdf8", icon: "star", style: "neon" }, -0.32, 2.55, 19.5, 3.8, 1.08, "+x");
+      addNeonIconSign(g, "music", "#fbbf24", 24.5, 2.65, -0.18, 1.45, "+z");
+      addBladeSign(g, "SOHO", 29.0, 2.4, -0.12, "+z", "#140c24", "#fde047", "#ef4444", true);
+
+      // Cozy potted plants & indoor planters framing the east pub-booth gallery (clear of west stage x:5..16, y:4..8!)
+      buildChibiPottedPlant(g, 22.5, 0, 4.5, "monstera", "#f5e6d3", 1.05);
+      buildChibiPottedPlant(g, 41.5, 0, 6.5, "fig", "#d9b99b", 1.05);
+      buildChibiPottedPlant(g, 41.5, 0, 21.5, "daisies", "#b7dfd1", 1.0);
+      buildChibiPottedPlant(g, 20.5, 0, 23.5, "coral", "#f4d9c6", 1.0);
+      buildChibiFloweringBush(g, 43.0, 0, 12.5, 0.58, "#5c9e4e", "#fda4af");
       break;
     }
 
@@ -1573,7 +1564,8 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildSydneyOperaHouse(g, 16.2, 0.0, -4.4);
       buildSydneyHarbourBridge(g, 35.6, 0.0, -4.8);
 
-      buildStreetStrip(g, 4, 46, 0.0, -1.9, 2.8, true);
+      // Clean Sydney light-rail tram on dedicated rail tracks (ZERO cars, ZERO asphalt road!)
+      buildTramTrack(g, 4, 46, 0.0, -1.9, 1.9);
       buildChibiTrain(g, {
         cars: [
           { body: "#60a5fa", stripe: "#facc15" },
@@ -1581,34 +1573,34 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         ],
         pantograph: true,
         x: 25,
-        y: 0.05,
+        y: 0.06,
         z: -1.9,
         cruise: { axis: "x", min: 10, max: 39, speed: 2.3, phase: 0.45 }
       });
-      buildChibiCar(g, "hatchback", "#fde047", 12.0, 0.05, -2.3, 0);
-      buildChibiCar(g, "van", "#38bdf8", 38.5, 0.05, -2.3, Math.PI);
 
       buildCozyShopfront(g, 23.0, 0.0, -5.2, { title: "HARBOUR CAFÉ", wall: "#fff1e6", roof: "#0284c7", awningA: "#38bdf8", icon: "coffee" });
       buildCozyShopfront(g, 28.4, 0.0, -5.2, { title: "GELATO", wall: "#fce7f3", roof: "#db2777", awningA: "#f472b6", icon: "star" });
-      addMountedSign(g, { title: "HARBOUR MARKET", sub: "BAKERY • FLOWERS • VINYL", icon: "flower", style: "cozy" }, 15.2, 1.55, -0.75, 4.0, 1.05, "+z");
+      addMountedSign(g, { title: "HARBOUR MARKET", sub: "FLOWERS • VINYL • CAFÉ", icon: "flower", style: "cozy" }, 15.2, 1.55, -0.75, 4.0, 1.05, "+z");
       addMountedSign(g, { title: "BOOKS & CAFÉ", sub: "WATERFRONT PLAZA", icon: "book", style: "cozy" }, 34.2, 1.55, -0.75, 3.8, 1.05, "+z");
+
+      // Coastal chibi olive/deciduous trees, flowering bushes & planters
+      buildChibiTree(g, 6.5, 0, 5.2, "olive", 0.95);
+      buildChibiTree(g, 19.5, 0, 4.5, "deciduous", 0.9);
+      buildChibiTree(g, 6.5, 0, 24.5, "olive", 0.95);
+      buildChibiFloweringBush(g, 10.5, 0, 4.2, 0.62, "#6ca85e", "#fde047");
+      buildChibiFloweringBush(g, 21.5, 0, 24.5, 0.6, "#6ca85e", "#fda4af");
+      buildChibiPottedPlant(g, 14.2, 0, 8.2, "daisies", "#b7dfd1", 1.0);
+      buildChibiPottedPlant(g, 37.2, 0, 16.5, "coral", "#f4d9c6", 1.0);
       break;
     }
 
     case "tokyo-shibuya-sky": {
       // Real ground level far below the Shibuya rooftop skyscraper (y = -11.45)
       const GY = -11.45;
-      // Iconic Chibi Pagoda + Torii & Tokyo Tower grounded at street level, rising into the neon skyline!
       placeScaled(g, 7.5, GY, -22.0, 1.48, buildTokyoPagoda);
       placeScaled(g, 33.0, GY, -22.4, 1.48, buildTokyoTower);
 
-      // Ground-level Shibuya city street below the skytrain viaduct
-      buildStreetStrip(g, -26, 58, GY, -18.0, 4.6, false);
-      buildChibiBus(g, "city", "#22c55e", "#f8fafc", 14, GY + 0.08, -17.0, 0, { axis: "x", min: -16, max: 46, speed: 2.0, phase: 0.48 });
-      buildChibiCar(g, "hatchback", "#f472b6", 24, GY + 0.08, -18.9, Math.PI, { axis: "x", min: -16, max: 46, speed: -2.3, phase: 0.62 });
-      buildChibiCar(g, "van", "#38bdf8", 8, GY + 0.08, -18.9, Math.PI, { axis: "x", min: -16, max: 46, speed: -2.1, phase: 0.30 });
-
-      // Realistic ground-supported elevated Shibuya Skytrain viaduct at mid-street height (y = -7.3) with full pillars down to GY!
+      // Realistic ground-supported elevated Shibuya Skytrain viaduct ONLY (ZERO streets, ZERO cars/buses, ZERO ground street stalls!)
       const VY = -7.3;
       buildViaduct(g, -26, 58, VY, -14.8, "#cbd5e1", false, GY, "#22d3ee");
       buildChibiTrain(g, {
@@ -1624,24 +1616,29 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         cruise: { axis: "x", min: -16, max: 46, speed: 3.1, phase: 0.56 }
       });
 
-      // Street-level Shibuya shops along the ground-level sidewalk
-      buildCozyShopfront(g, 15.5, GY, -20.5, { title: "RAMEN", sub: "SHIBUYA NOODLES", wall: "#fef3c7", roof: "#b91c1c", awningA: "#ef4444", signStyle: "neon", icon: "ramen" });
-      buildCozyShopfront(g, 23.5, GY, -20.5, { title: "MOCHI CAFÉ", wall: "#fce7f3", roof: "#be185d", awningA: "#f472b6", signStyle: "neon", icon: "coffee" });
-
-      // Vibrant electric Shibuya night neon tubes, Japanese/English neon signs & bounce pools on the rooftop!
+      // Cohesive Tokyo Sky Terrace neon tubes & rooftop-appropriate lounge/vinyl signage (NO ground-level ramen stalls!)
       addNeonTube(g, 10.5, 0.92, -0.78, 14.5, "#f43f5e", "x", 0.085);
       addNeonTube(g, 39.5, 0.92, -0.78, 14.5, "#22d3ee", "x", 0.085);
       addNeonTube(g, -0.78, 0.92, 16.0, 24.0, "#a855f7", "z", 0.085);
       addNeonBouncePool(g, 10.5, 0.03, 0.45, 14.0, 2.2, "#f43f5e", 0.22);
       addNeonBouncePool(g, 39.5, 0.03, 0.45, 14.0, 2.2, "#22d3ee", 0.22);
 
-      addMountedSign(g, { title: "渋谷ナイト", sub: "SHIBUYA RAMEN", border: "#f43f5e", glow: "#f43f5e", icon: "ramen", style: "neon" }, 11.4, 2.85, -0.68, 4.1, 1.15, "+z");
-      addMountedSign(g, { title: "東京レコード", sub: "TOKYO VINYL", border: "#22d3ee", glow: "#22d3ee", icon: "vinyl", style: "neon" }, 34.8, 2.85, -0.68, 4.1, 1.15, "+z");
-      addNeonIconSign(g, "ramen", "#fbbf24", 9.0, 2.35, -0.82, 1.55, "+z");
+      addMountedSign(g, { title: "渋谷スカイ", sub: "SHIBUYA SKY LOUNGE", border: "#f43f5e", glow: "#f43f5e", icon: "star", style: "neon" }, 11.4, 2.85, -0.68, 4.1, 1.15, "+z");
+      addMountedSign(g, { title: "東京レコード", sub: "TOKYO VINYL BAR", border: "#22d3ee", glow: "#22d3ee", icon: "vinyl", style: "neon" }, 34.8, 2.85, -0.68, 4.1, 1.15, "+z");
+      addNeonIconSign(g, "cocktail", "#fbbf24", 8.8, 2.35, -0.82, 1.55, "+z");
       addNeonIconSign(g, "music", "#f472b6", 40.6, 2.35, -0.82, 1.55, "+z");
-      addBladeSign(g, "渋谷音", 17.6, 3.25, -0.92, "+z", "#140c24", "#fde047", "#f43f5e", true);
+      addBladeSign(g, "渋谷空", 17.6, 3.25, -0.92, "+z", "#140c24", "#fde047", "#f43f5e", true);
       addBladeSign(g, "VINYL", 31.8, 3.25, -0.92, "+z", "#140c24", "#67e8f9", "#22d3ee", true);
-      addBladeSign(g, "ARCADE", -0.8, 3.25, 12.0, "+x", "#140c24", "#f472b6", "#e879f9", true);
+
+      // Japanese maple & sakura chibi trees, bonsai planters & potted greenery
+      buildChibiTree(g, 8.2, 0, 4.2, "sakura", 0.95);
+      buildChibiTree(g, 44.5, 0, 5.2, "maple", 0.95);
+      buildChibiTree(g, 8.5, 0, 24.5, "maple", 0.9);
+      buildChibiTree(g, 44.0, 0, 24.5, "sakura", 0.9);
+      buildChibiFloweringBush(g, 11.2, 0, 4.2, 0.56, "#6ca85e", "#f9a8d4");
+      buildChibiFloweringBush(g, 42.5, 0, 4.5, 0.56, "#6ca85e", "#fda4af");
+      buildChibiPottedPlant(g, 14.5, 0, 12.0, "monstera", "#f5e6d3", 1.0);
+      buildChibiPottedPlant(g, 33.5, 0, 12.0, "fig", "#d9b99b", 1.0);
       break;
     }
 
@@ -1651,47 +1648,50 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       sugar.scale.set(1.1, 1, 0.85);
       fluffyCloud(g, 32.5, 6.4, -5.0, 0.8);
 
-      buildStreetStrip(g, 4, 46, 0.0, -2.0, 2.8, true);
+      // Clean Santa Teresa yellow chibi tram on dedicated rail tracks (ZERO cars, ZERO buses, ZERO asphalt street!)
+      buildTramTrack(g, 4, 46, 0.0, -2.0, 1.9);
       buildChibiTrain(g, {
         cars: [{ body: "#facc15", stripe: "#ffffff" }, { body: "#facc15", stripe: "#10b981" }],
         pantograph: true,
         x: 25,
-        y: 0.05,
+        y: 0.06,
         z: -2.0,
         cruise: { axis: "x", min: 10, max: 39, speed: 2.3, phase: 0.48 }
       });
-      buildChibiCar(g, "beetle", "#34d399", 12.0, 0.05, -2.4, 0);
-      buildChibiBus(g, "shuttle", "#f97316", "#fef08a", 38.5, 0.05, -2.4, Math.PI);
 
       buildCozyShopfront(g, 22.8, 0.0, -5.2, { title: "CAFÉ RIO", wall: "#fef08a", roof: "#047857", awningA: "#10b981", icon: "coffee" });
-      buildCozyShopfront(g, 28.4, 0.0, -5.2, { title: "PADARIA", wall: "#fed7aa", roof: "#c2410c", awningA: "#f97316", icon: "bread" });
       addMountedSign(g, { title: "SAMBA VINYL", sub: "CARNAVAL PLAZA", icon: "vinyl", style: "cozy" }, 15.0, 1.55, -0.75, 3.6, 1.0, "+z");
       addMountedSign(g, { title: "AÇAÍ & MARKET", sub: "BOTAFOGO", icon: "flower", style: "cozy" }, 34.4, 1.55, -0.75, 3.8, 1.0, "+z");
+
+      // Tropical Rio chibi palms, vibrant flowering bushes & blooming planters
+      buildChibiTree(g, 6.5, 0, 5.2, "palm", 1.0);
+      buildChibiTree(g, 22.5, 0, 4.5, "palm", 0.95);
+      buildChibiTree(g, 44.0, 0, 14.5, "palm", 1.0);
+      buildChibiFloweringBush(g, 9.2, 0, 5.0, 0.65, "#5c9e4e", "#fde047");
+      buildChibiFloweringBush(g, 20.5, 0, 26.5, 0.65, "#5c9e4e", "#fb7185");
+      buildChibiPottedPlant(g, 15.0, 0, 14.5, "coral", "#e8a87c", 1.0);
+      buildChibiPottedPlant(g, 24.5, 0, 19.5, "tulips", "#f5e6d3", 1.0);
       break;
     }
 
     case "seoul-hongdae-night": {
-      // Ground-level open-air Seoul Hongdae night-market boulevard (y = 0.0!)
       buildGyeongbokgungGate(g, 15.8, 0.0, -5.4);
       buildNSeoulTower(g, 36.2, 0.0, -5.8);
 
-      buildStreetStrip(g, 3, 47, 0.0, -2.1, 3.0, true);
+      // Clean Seoul Hongdae light-rail tram on dedicated rail tracks (ZERO cars, ZERO buses, ZERO asphalt street!)
+      buildTramTrack(g, 3, 47, 0.0, -2.1, 1.9);
       buildChibiTrain(g, {
         cars: [{ body: "#c084fc", stripe: "#22d3ee" }, { body: "#e879f9", stripe: "#ffffff" }],
         pantograph: true,
         x: 25,
-        y: 0.05,
+        y: 0.06,
         z: -2.1,
         cruise: { axis: "x", min: 9, max: 40, speed: 2.7, phase: 0.44 }
       });
-      buildChibiCar(g, "hatchback", "#67e8f9", 13.0, 0.05, -2.7, 0, { axis: "x", min: 7, max: 43, speed: 2.2, phase: 0.25 });
-      buildChibiBus(g, "city", "#2563eb", "#f8fafc", 35.0, 0.05, -2.7, Math.PI, { axis: "x", min: 7, max: 43, speed: -1.9, phase: 0.68 });
 
-      // Ground-level Hongdae neon storefronts
-      buildCozyShopfront(g, 22.8, 0.0, -5.4, { title: "홍대 라면", sub: "NIGHT NOODLES", wall: "#2e1065", roof: "#e879f9", awningA: "#22d3ee", signStyle: "neon", icon: "ramen" });
-      buildCozyShopfront(g, 28.6, 0.0, -5.4, { title: "SEOUL VINYL", sub: "K-BEATS & CAFÉ", wall: "#1e1b4b", roof: "#38bdf8", awningA: "#f43f5e", signStyle: "neon", icon: "vinyl" });
+      buildCozyShopfront(g, 22.8, 0.0, -5.4, { title: "홍대 사운드", sub: "NIGHT LOUNGE", wall: "#2e1065", roof: "#e879f9", awningA: "#22d3ee", signStyle: "neon", icon: "vinyl" });
+      buildCozyShopfront(g, 28.6, 0.0, -5.4, { title: "SEOUL VINYL", sub: "K-BEATS & CAFÉ", wall: "#1e1b4b", roof: "#38bdf8", awningA: "#f43f5e", signStyle: "neon", icon: "coffee" });
 
-      // Vibrant Hongdae night neon tubes, Korean/English signage & bounce pools!
       addNeonTube(g, 10.5, 0.85, -0.7, 14.0, "#e879f9", "x", 0.08);
       addNeonTube(g, 39.5, 0.85, -0.7, 14.0, "#22d3ee", "x", 0.08);
       addNeonTube(g, -0.7, 0.85, 16.0, 22.0, "#f43f5e", "z", 0.08);
@@ -1699,12 +1699,20 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       addNeonBouncePool(g, 39.5, 0.03, 0.35, 13.5, 1.9, "#22d3ee", 0.2);
 
       addMountedSign(g, { title: "홍대 사운드", sub: "HONGDAE K-CAFÉ", border: "#e879f9", glow: "#e879f9", icon: "coffee", style: "neon" }, 13.8, 2.25, -0.75, 4.0, 1.15, "+z");
-      addMountedSign(g, { title: "NOODLES", sub: "SEOUL NIGHT MARKET", border: "#22d3ee", glow: "#22d3ee", icon: "ramen", style: "neon" }, 35.6, 2.25, -0.75, 4.0, 1.15, "+z");
-      addMountedSign(g, { title: "VINYL & ARCADE", sub: "SEOUL SOUND", border: "#f472b6", glow: "#f472b6", icon: "vinyl", style: "neon" }, -0.75, 2.25, 12.0, 4.0, 1.15, "+x");
+      addMountedSign(g, { title: "SEOUL BEATS", sub: "HONGDAE NIGHTS", border: "#22d3ee", glow: "#22d3ee", icon: "vinyl", style: "neon" }, 35.6, 2.25, -0.75, 4.0, 1.15, "+z");
+      addMountedSign(g, { title: "VINYL & LOUNGE", sub: "SEOUL SOUND", border: "#f472b6", glow: "#f472b6", icon: "vinyl", style: "neon" }, -0.75, 2.25, 22.0, 4.0, 1.15, "+x");
       addNeonIconSign(g, "music", "#22d3ee", 9.0, 2.25, -0.75, 1.55, "+z");
-      addNeonIconSign(g, "ramen", "#fbbf24", 40.4, 2.25, -0.75, 1.55, "+z");
-      addBladeSign(g, "홍대음", 17.8, 3.1, -0.82, "+z", "#140c24", "#fde047", "#e879f9", true);
-      addBladeSign(g, "야시장", 31.8, 3.1, -0.82, "+z", "#140c24", "#67e8f9", "#22d3ee", true);
+      addBladeSign(g, "홍대음", 22.8, 3.1, -0.82, "+z", "#140c24", "#fde047", "#e879f9", true);
+      addBladeSign(g, "VINYL", 31.8, 3.1, -0.82, "+z", "#140c24", "#67e8f9", "#22d3ee", true);
+
+      // Chibi sakura & deciduous trees, flowering bushes & potted plants (clear of west stage x:7..18, y:7..11!)
+      buildChibiTree(g, 24.5, 0, 3.5, "sakura", 0.95);
+      buildChibiTree(g, 43.5, 0, 6.5, "deciduous", 0.92);
+      buildChibiTree(g, 43.5, 0, 23.5, "sakura", 0.92);
+      buildChibiFloweringBush(g, 26.8, 0, 3.5, 0.58, "#6ca85e", "#f9a8d4");
+      buildChibiFloweringBush(g, 42.5, 0, 14.5, 0.56, "#6ca85e", "#fda4af");
+      buildChibiPottedPlant(g, 23.5, 0, 15.0, "monstera", "#f5e6d3", 1.0);
+      buildChibiPottedPlant(g, 33.5, 0, 22.5, "tulips", "#e8a87c", 1.0);
       break;
     }
 
@@ -1714,7 +1722,8 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       placeScaled(g, 8.5, GY, -22.0, 1.42, buildAztecPyramid);
       placeScaled(g, 33.5, GY, -22.0, 1.42, buildAngelOfIndependence);
 
-      buildStreetStrip(g, -26, 58, GY, -16.8, 4.8, true);
+      // Clean CDMX light-rail tram on dedicated rail tracks far below (ZERO cars, ZERO asphalt street, ZERO street taquería!)
+      buildTramTrack(g, -26, 58, GY, -16.4, 2.2);
       buildChibiTrain(g, {
         cars: [{ body: "#38bdf8", stripe: "#f59e0b" }, { body: "#fb923c", stripe: "#fff7e6" }],
         pantograph: true,
@@ -1723,16 +1732,22 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         z: -16.4,
         cruise: { axis: "x", min: -18, max: 48, speed: 2.4, phase: 0.45 }
       });
-      buildChibiCar(g, "beetle", "#f43f5e", 6, GY + 0.08, -18.0, 0, { axis: "x", min: -20, max: 52, speed: 2.2, phase: 0.25 });
-      buildChibiCar(g, "beetle", "#22c55e", 28, GY + 0.08, -18.0, Math.PI, { axis: "x", min: -20, max: 52, speed: -2.1, phase: 0.72 });
 
-      buildCozyShopfront(g, 16.5, GY, -19.8, { title: "TAQUERÍA", wall: "#fed7aa", roof: "#9a3412", awningA: "#f59e0b", icon: "taco" });
-      buildCozyShopfront(g, 24.5, GY, -19.8, { title: "PANADERÍA", wall: "#fecdd3", roof: "#be123c", awningA: "#14b8a6", icon: "bread" });
-
-      addNeonTube(g, 10.5, 0.9, -0.78, 14.0, "#f59e0b", "x", 0.07);
-      addNeonTube(g, 39.5, 0.9, -0.78, 14.0, "#14b8a6", "x", 0.07);
+      // Cohesive Roma Norte Rooftop neon & blade signage (clear of NE stage x:29..40!)
+      addNeonTube(g, 13.5, 0.9, -0.78, 16.0, "#f59e0b", "x", 0.07);
+      addNeonTube(g, -0.78, 0.9, 16.0, 18.0, "#14b8a6", "z", 0.07);
       addBladeSign(g, "CAFÉ", 17.8, 3.05, -0.9, "+z", "#fff7e6", "#3a2318", INK, false);
-      addBladeSign(g, "TACOS", 31.8, 3.05, -0.9, "+z", "#140c24", "#fde047", "#f59e0b", true);
+      addBladeSign(g, "MEZCAL", 25.2, 3.05, -0.9, "+z", "#140c24", "#fde047", "#f59e0b", true);
+
+      // Lush terracotta rooftop planters: palms, aloe/succulents, monstera, flowering bushes & coral blossoms
+      buildChibiTree(g, 7.5, 0, 5.2, "palm", 0.95);
+      buildChibiTree(g, 24.5, 0, 3.2, "olive", 0.9);
+      buildChibiTree(g, 44.5, 0, 22.5, "palm", 0.95);
+      buildChibiFloweringBush(g, 12.5, 0, 5.2, 0.62, "#6ca85e", "#fb923c");
+      buildChibiFloweringBush(g, 21.5, 0, 21.5, 0.6, "#6ca85e", "#fb7185");
+      buildChibiPottedPlant(g, 11.2, 0, 14.5, "aloe", "#d69f7e", 1.05);
+      buildChibiPottedPlant(g, 22.5, 0, 14.5, "coral", "#e8a87c", 1.05);
+      buildChibiPottedPlant(g, 16.5, 0, 25.5, "monstera", "#f5e6d3", 1.0);
       break;
     }
 
@@ -1740,6 +1755,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildGoldenTempleSpire(g, 16.5, 0.0, -5.4);
       buildGoldenTempleSpire(g, 35.5, 0.0, -5.4);
 
+      // Elevated BTS Skytrain on concrete viaduct ONLY (ZERO street, ZERO tuk-tuks!)
       buildViaduct(g, 3, 47, 2.55, -3.4, "#e2e8f0", false, 0, "#ec4899");
       buildChibiTrain(g, {
         cars: [
@@ -1753,26 +1769,31 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         cruise: { axis: "x", min: 10, max: 39, speed: 3.1, phase: 0.42 }
       });
 
-      buildStreetStrip(g, 5, 45, 0.0, -1.7, 2.4, false);
-      buildChibiCar(g, "tuktuk", "#0ea5e9", 18, 0.04, -1.7, 0, { axis: "x", min: 8, max: 42, speed: 2.5, phase: 0.35 });
-      buildChibiCar(g, "tuktuk", "#ec4899", 33, 0.04, -1.7, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.55 });
-
-      buildCozyShopfront(g, 22.8, 0.0, -5.6, { title: "NOODLES", sub: "NIGHT MARKET", wall: "#311b47", roof: "#f59e0b", awningA: "#ec4899", signStyle: "neon", icon: "ramen" });
+      buildCozyShopfront(g, 22.8, 0.0, -5.6, { title: "NIGHT MARKET", sub: "BANGKOK SKY", wall: "#311b47", roof: "#f59e0b", awningA: "#ec4899", signStyle: "neon", icon: "star" });
       buildCozyShopfront(g, 28.4, 0.0, -5.6, { title: "MANGO BAR", wall: "#fef3c7", roof: "#d97706", awningA: "#f59e0b", signStyle: "neon", icon: "coffee" });
 
       addNeonTube(g, 10.5, 0.85, -0.7, 13.5, "#fbbf24", "x", 0.075);
       addNeonTube(g, 39.5, 0.85, -0.7, 13.5, "#ec4899", "x", 0.075);
       addNeonBouncePool(g, 10.5, 0.03, 0.35, 13.0, 1.8, "#fbbf24", 0.18);
       addNeonBouncePool(g, 39.5, 0.03, 0.35, 13.0, 1.8, "#ec4899", 0.18);
-      addNeonIconSign(g, "ramen", "#fbbf24", 13.0, 2.25, -0.82, 1.5, "+z");
+      addNeonIconSign(g, "music", "#fbbf24", 13.0, 2.25, -0.82, 1.5, "+z");
       addNeonIconSign(g, "cocktail", "#22d3ee", 36.6, 2.25, -0.82, 1.5, "+z");
-      addBladeSign(g, "MARKET", 17.8, 3.0, -0.9, "+z", "#140c24", "#fde047", "#f59e0b", true);
-      addBladeSign(g, "NOODLES", 31.8, 3.0, -0.9, "+z", "#140c24", "#f472b6", "#ec4899", true);
+      addBladeSign(g, "MARKET", 15.8, 3.0, -0.9, "+z", "#140c24", "#fde047", "#f59e0b", true);
+      addBladeSign(g, "SKYBAR", 33.8, 3.0, -0.9, "+z", "#140c24", "#f472b6", "#ec4899", true);
+
+      // Tropical Bangkok palms, flowering bushes & potted plants
+      buildChibiTree(g, 6.5, 0, 5.5, "palm", 0.98);
+      buildChibiTree(g, 43.5, 0, 5.5, "palm", 0.98);
+      buildChibiFloweringBush(g, 12.5, 0, 4.5, 0.62, "#5c9e4e", "#fb7185");
+      buildChibiFloweringBush(g, 38.5, 0, 4.5, 0.62, "#5c9e4e", "#fde047");
+      buildChibiPottedPlant(g, 14.5, 0, 14.5, "monstera", "#e8a87c", 1.0);
+      buildChibiPottedPlant(g, 34.5, 0, 21.5, "coral", "#f5e6d3", 1.0);
       break;
     }
 
     case "berlin-underground": {
-      // 1. Sunken platform-level yellow Berlin U-Bahn train gliding behind the concrete bunker columns!
+      // Sunken platform-level yellow Berlin U-Bahn train ONLY gliding behind the concrete bunker columns!
+      // ZERO upper car street, ZERO city bus, ZERO cars!
       buildChibiTrain(g, {
         cars: [
           { body: "#facc15", stripe: "#1f2937" },
@@ -1785,23 +1806,28 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         cruise: { axis: "x", min: 8, max: 40, speed: 3.1, phase: 0.42 }
       });
 
-      // 2. Upper surface Berlin avenue resting cleanly on the concrete-supported upper deck (y = 4.14)!
+      // Upper Berlin skyline landmarks cleanly behind the station roof (no car street!)
       const SY = 4.14;
-      buildStreetStrip(g, 2, 48, SY, -2.55, 3.0, false);
-      buildChibiBus(g, "city", "#eab308", "#1f2937", 24.0, SY + 0.05, -2.15, 0, { axis: "x", min: 8, max: 42, speed: 2.1, phase: 0.35 });
-      buildChibiCar(g, "hatchback", "#38bdf8", 34.0, SY + 0.05, -3.15, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.3, phase: 0.65 });
       buildBrandenburgGate(g, 15.5, SY, -5.8);
       buildFernsehturm(g, 35.8, SY, -6.0);
+      buildChibiTree(g, 25.0, SY, -4.8, "deciduous", 0.92);
+      buildChibiFloweringBush(g, 27.8, SY, -4.6, 0.64, "#5c9e4e", "#fde047");
 
       // Vibrant Berlin techno neon lights & station signage
       addNeonTube(g, 10.5, 3.82, -0.4, 15.0, "#22d3ee", "x", 0.075);
       addNeonTube(g, 39.5, 3.82, -0.4, 15.0, "#a855f7", "x", 0.075);
       addNeonTube(g, -0.4, 3.65, 16.0, 22.0, "#f43f5e", "z", 0.075);
-      addMountedSign(g, { title: "BÄCKEREI", sub: "FRESH BREZEL & KAFFEE", icon: "bread", style: "cozy" }, 14.2, 2.7, -0.18, 3.6, 1.05, "+z");
+      addMountedSign(g, { title: "BERLIN KAFFEE", sub: "UNDERGROUND BAR", icon: "coffee", style: "cozy" }, 14.2, 2.7, -0.18, 3.6, 1.05, "+z");
       addMountedSign(g, { title: "VINYL CLUB", sub: "BERLIN SOUNDS", border: "#22d3ee", glow: "#22d3ee", icon: "vinyl", style: "neon" }, 35.2, 2.7, -0.18, 3.8, 1.08, "+z");
       addMountedSign(g, { title: "SYNTH LAB", sub: "U-BAHN PASSAGE", border: "#a855f7", glow: "#a855f7", icon: "star", style: "neon" }, -0.32, 2.55, 11.5, 3.8, 1.08, "+x");
       addNeonIconSign(g, "vinyl", "#22d3ee", 9.0, 2.65, -0.18, 1.45, "+z");
-      addBladeSign(g, "CLUB", 18.0, 2.4, -0.12, "+z", "#140c24", "#38bdf8", "#f43f5e", true);
+      addBladeSign(g, "CLUB", 23.0, 2.4, -0.12, "+z", "#140c24", "#38bdf8", "#f43f5e", true);
+
+      // Potted indoor greenery softening the concrete techno lounge (clear of east stage x:31..42, y:5..9!)
+      buildChibiPottedPlant(g, 7.5, 0, 5.5, "monstera", "#d9b99b", 1.05);
+      buildChibiPottedPlant(g, 27.5, 0, 5.5, "fig", "#f5e6d3", 1.05);
+      buildChibiPottedPlant(g, 7.5, 0, 22.5, "aloe", "#b7dfd1", 1.0);
+      buildChibiPottedPlant(g, 26.5, 0, 23.5, "daisies", "#f4d9c6", 1.0);
       break;
     }
 
@@ -1809,6 +1835,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildVegasWelcomeMarquee(g, 16.5, 0.0, -4.0);
       buildArtDecoSpire(g, 35.8, 0.0, -5.2);
 
+      // Elevated Las Vegas Strip Monorail ONLY (ZERO street, ZERO convertible, ZERO city bus!)
       buildViaduct(g, 3, 47, 2.9, -3.2, "#e2e8f0", false, 0, "#facc15");
       buildChibiTrain(g, {
         cars: [
@@ -1822,10 +1849,6 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         cruise: { axis: "x", min: 10, max: 39, speed: 3.4, phase: 0.45 }
       });
 
-      buildStreetStrip(g, 5, 45, 0.0, -1.6, 2.5, false);
-      buildChibiCar(g, "convertible", "#f43f5e", 19, 0.04, -1.6, 0, { axis: "x", min: 8, max: 42, speed: 2.7, phase: 0.35 });
-      buildChibiBus(g, "city", "#a855f7", "#fde047", 33, 0.04, -1.6, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.0, phase: 0.55 });
-
       buildCozyShopfront(g, 25.5, 0.0, -5.6, { title: "ARCADE", sub: "STRIP LOUNGE", wall: "#2e1065", roof: "#ec4899", awningA: "#22d3ee", signStyle: "neon", icon: "star" });
       addNeonTube(g, 10.5, 0.85, -0.7, 14.0, "#facc15", "x", 0.08);
       addNeonTube(g, 39.5, 0.85, -0.7, 14.0, "#ec4899", "x", 0.08);
@@ -1833,8 +1856,16 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       addNeonBouncePool(g, 39.5, 0.03, 0.35, 13.5, 1.8, "#ec4899", 0.2);
       addNeonIconSign(g, "star", "#facc15", 13.2, 2.25, -0.82, 1.55, "+z");
       addNeonIconSign(g, "cocktail", "#ec4899", 36.4, 2.25, -0.82, 1.55, "+z");
-      addBladeSign(g, "DINER", 17.8, 3.1, -0.9, "+z", "#140c24", "#fde047", "#ec4899", true);
+      addBladeSign(g, "LOUNGE", 17.8, 3.1, -0.9, "+z", "#140c24", "#fde047", "#ec4899", true);
       addBladeSign(g, "SHOWS", 31.8, 3.1, -0.9, "+z", "#140c24", "#67e8f9", "#facc15", true);
+
+      // Desert-oasis palms, flowering bushes & potted plants framing the VIP horseshoe
+      buildChibiTree(g, 8.5, 0, 4.5, "palm", 1.0);
+      buildChibiTree(g, 41.5, 0, 4.5, "palm", 1.0);
+      buildChibiFloweringBush(g, 13.5, 0, 4.2, 0.62, "#6ca85e", "#f472b6");
+      buildChibiFloweringBush(g, 36.5, 0, 4.2, 0.62, "#6ca85e", "#fde047");
+      buildChibiPottedPlant(g, 18.5, 0, 26.5, "aloe", "#e8a87c", 1.05);
+      buildChibiPottedPlant(g, 30.5, 0, 26.5, "coral", "#f5e6d3", 1.05);
       break;
     }
 
@@ -1842,11 +1873,16 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildIbizaDaltVila(g, 15.8, 0.0, -5.8);
       buildCozyShopfront(g, 22.8, 0.0, -4.6, { title: "PLAYA CAFÉ", wall: "#fffaf0", roof: "#0ea5e9", awningA: "#38bdf8", icon: "coffee" });
       buildCozyShopfront(g, 28.4, 0.0, -4.6, { title: "GELATO", wall: "#fff7ed", roof: "#f59e0b", awningA: "#fb923c", icon: "star" });
-      // Ground-level coastal boardwalk road supporting the beach shuttle & van
-      buildStreetStrip(g, 5, 45, 0.0, -1.8, 2.5, false);
-      buildChibiCar(g, "van", "#38bdf8", 19.0, 0.04, -1.8, 0, { axis: "x", min: 8, max: 42, speed: 1.9, phase: 0.35 });
-      buildChibiBus(g, "shuttle", "#ffffff", "#0ea5e9", 34.0, 0.04, -1.8, Math.PI, { axis: "x", min: 8, max: 42, speed: -1.7, phase: 0.55 });
-      addMountedSign(g, { title: "SURF & VINYL", sub: "IBIZA BOARDWALK", icon: "vinyl", style: "cozy" }, 15.2, 1.5, -0.75, 3.6, 1.0, "+z");
+      // ZERO street, ZERO van, ZERO shuttle!
+      addMountedSign(g, { title: "SURF & VINYL", sub: "IBIZA BOARDWALK", icon: "vinyl", style: "cozy" }, 34.5, 1.5, -0.75, 3.6, 1.0, "+z");
+
+      // Mediterranean chibi palms, flowering bushes & terracotta planters
+      buildChibiTree(g, 36.5, 0, 4.5, "palm", 1.0);
+      buildChibiTree(g, 43.5, 0, 18.5, "olive", 0.95);
+      buildChibiFloweringBush(g, 32.5, 0, 3.5, 0.64, "#6ca85e", "#fb7185");
+      buildChibiFloweringBush(g, 42.5, 0, 9.5, 0.6, "#6ca85e", "#fde047");
+      buildChibiPottedPlant(g, 30.5, 0, 11.5, "coral", "#e8a87c", 1.05);
+      buildChibiPottedPlant(g, 36.5, 0, 23.5, "aloe", "#f5e6d3", 1.0);
       break;
     }
 
@@ -1854,29 +1890,39 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       buildMiamiArtDecoHotel(g, 16.0, 0.0, -4.8, "#fbcfe8", "#22d3ee", "CORAL HOTEL");
       buildMiamiArtDecoHotel(g, 35.4, 0.0, -4.8, "#a5f3fc", "#f472b6", "PALM DECO");
       buildCozyShopfront(g, 25.5, 0.0, -4.8, { title: "OCEAN CAFÉ", wall: "#fef3c7", roof: "#f472b6", awningA: "#22d3ee", signStyle: "neon", icon: "coffee" });
-      // Ground-level Ocean Drive coastal boulevard supporting the convertible & pastel van
-      buildStreetStrip(g, 5, 45, 0.0, -1.8, 2.5, false);
-      buildChibiCar(g, "convertible", "#f472b6", 19.5, 0.04, -1.8, 0, { axis: "x", min: 8, max: 42, speed: 2.3, phase: 0.35 });
-      buildChibiCar(g, "van", "#67e8f9", 32.5, 0.04, -1.8, Math.PI, { axis: "x", min: 8, max: 42, speed: -1.9, phase: 0.55 });
+      // ZERO street, ZERO convertible, ZERO van!
       addNeonTube(g, 10.5, 0.85, -0.72, 12.0, "#f472b6", "x", 0.07);
       addNeonTube(g, 39.5, 0.85, -0.72, 12.0, "#22d3ee", "x", 0.07);
-      addMountedSign(g, { title: "GELATO & VINYL", sub: "OCEAN DRIVE", border: "#f472b6", glow: "#f472b6", icon: "vinyl", style: "neon" }, 15.2, 1.55, -0.75, 3.8, 1.0, "+z");
+      addMountedSign(g, { title: "GELATO & VINYL", sub: "OCEAN COURTYARD", border: "#f472b6", glow: "#f472b6", icon: "vinyl", style: "neon" }, 15.2, 1.55, -0.75, 3.8, 1.0, "+z");
+
+      // Pastel Miami courtyard chibi palms, blooming bushes & potted flowers
+      buildChibiTree(g, 23.5, 0, 4.5, "palm", 1.0);
+      buildChibiTree(g, 42.5, 0, 6.5, "palm", 1.0);
+      buildChibiFloweringBush(g, 19.5, 0, 4.5, 0.64, "#6ca85e", "#f472b6");
+      buildChibiFloweringBush(g, 42.0, 0, 17.5, 0.62, "#6ca85e", "#fde047");
+      buildChibiPottedPlant(g, 25.5, 0, 12.5, "tulips", "#b7dfd1", 1.05);
+      buildChibiPottedPlant(g, 36.5, 0, 23.5, "coral", "#f4d9c6", 1.05);
       break;
     }
 
     case "iceland-aurora-lagoon": {
       buildHallgrimskirkja(g, 16.5, 0.0, -4.8);
       buildNordicHouseRow(g, 34.5, 0.0, -4.8);
-
-      buildStreetStrip(g, 5, 45, 0.0, -1.8, 2.6, false);
-      buildChibiBus(g, "city", "#eab308", "#1e3a8a", 22.0, 0.04, -1.8, 0, { axis: "x", min: 8, max: 42, speed: 1.9, phase: 0.4 });
-      buildChibiCar(g, "hatchback", "#f43f5e", 33.5, 0.04, -2.1, Math.PI, { axis: "x", min: 8, max: 42, speed: -2.2, phase: 0.65 });
+      // ZERO street, ZERO bus, ZERO cars!
 
       addNeonTube(g, 10.5, 0.85, -0.72, 13.0, "#34d399", "x", 0.07);
       addNeonTube(g, 39.5, 0.85, -0.72, 13.0, "#a855f7", "x", 0.07);
       addNeonBouncePool(g, 10.5, 0.03, 0.35, 12.5, 1.6, "#34d399", 0.18);
-      addMountedSign(g, { title: "AURORA LOUNGE", sub: "REYKJAVÍK HARBOR", border: "#34d399", glow: "#34d399", icon: "coffee", style: "neon" }, 14.8, 1.65, -0.75, 4.0, 1.05, "+z");
-      addMountedSign(g, { title: "NORDIC VINYL", sub: "BOOKS • BAKERY", border: "#a855f7", glow: "#a855f7", icon: "vinyl", style: "neon" }, 34.4, 1.65, -0.75, 4.0, 1.05, "+z");
+      addMountedSign(g, { title: "AURORA LOUNGE", sub: "REYKJAVÍK HARBOR", border: "#34d399", glow: "#34d399", icon: "coffee", style: "neon" }, 26.5, 1.65, -0.75, 4.0, 1.05, "+z");
+      addMountedSign(g, { title: "NORDIC VINYL", sub: "BOOKS • LOUNGE", border: "#a855f7", glow: "#a855f7", icon: "vinyl", style: "neon" }, 37.5, 1.65, -0.75, 4.0, 1.05, "+z");
+
+      // Nordic olive/evergreen chibi trees, mossy bushes & cozy potted plants around the basalt lagoon
+      buildChibiTree(g, 7.5, 0, 5.5, "olive", 0.92);
+      buildChibiTree(g, 42.5, 0, 6.5, "olive", 0.95);
+      buildChibiFloweringBush(g, 25.5, 0, 5.2, 0.62, "#638754", "#fffdf5");
+      buildChibiFloweringBush(g, 41.5, 0, 13.5, 0.58, "#638754", "#c084fc");
+      buildChibiPottedPlant(g, 22.5, 0, 16.5, "daisies", "#f5e6d3", 1.0);
+      buildChibiPottedPlant(g, 37.5, 0, 22.5, "monstera", "#b7dfd1", 1.0);
       break;
     }
   }

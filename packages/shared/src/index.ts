@@ -572,7 +572,17 @@ export const FURNITURE_CATALOG: FurnitureItem[] = [
   // Potted Studio Plants
   { id: 'plant-retro', name: 'Terracotta Studio Palm', style: 'retro', category: 'plant', priceLikes: 7, primaryColor: '#16a34a', accentColor: '#c2410c', description: 'Lush indoor palm in a warm hand-thrown terracotta pot.' },
   { id: 'plant-mid', name: 'Potted Monstera Plant', style: 'mid-century', category: 'plant', priceLikes: 10, primaryColor: '#15803d', accentColor: '#92400e', description: 'Broad-leaf monstera on a walnut mid-century planter stand.' },
-  { id: 'plant-modern', name: 'Sculpted Ficus Planter', style: 'modern', category: 'plant', priceLikes: 12, primaryColor: '#10b981', accentColor: '#334155', description: 'Tall studio ficus in a matte slate ceramic vessel.' }
+  { id: 'plant-modern', name: 'Sculpted Ficus Planter', style: 'modern', category: 'plant', priceLikes: 12, primaryColor: '#10b981', accentColor: '#334155', description: 'Tall studio ficus in a matte slate ceramic vessel.' },
+
+  // Chibi Illustrated Potted Plants & Blooming Flowers
+  { id: 'plant-monstera-pot', name: 'Monstera Pot', style: 'mid-century', category: 'plant', priceLikes: 9, primaryColor: '#f5e6d3', accentColor: '#4c9450', description: 'Chibi split-leaf monstera in a cozy rounded ceramic pot.' },
+  { id: 'plant-fiddle-fig', name: 'Fiddle-Leaf Fig', style: 'modern', category: 'plant', priceLikes: 11, primaryColor: '#d9b99b', accentColor: '#377341', description: 'Broad-leaved fiddle-leaf fig in a warm tapered terracotta planter.' },
+  { id: 'plant-trailing-ivy', name: 'Trailing Ivy Pot', style: 'retro', category: 'plant', priceLikes: 9, primaryColor: '#d5e0be', accentColor: '#5c9c4a', description: 'Cascading heart-leaf ivy spilling over a footed sage ceramic pot.' },
+  { id: 'plant-aloe-succulent', name: 'Aloe & Succulent Duo', style: 'mid-century', category: 'plant', priceLikes: 8, primaryColor: '#d69f7e', accentColor: '#6cb36f', description: 'Spiky aloe vera paired with a rosy echeveria succulent in terracotta.' },
+  { id: 'plant-string-pearls', name: 'String of Pearls', style: 'retro', category: 'plant', priceLikes: 10, primaryColor: '#f6e4d0', accentColor: '#72b858', description: 'Trailing beaded string-of-pearls draping over a cream bulb pot.' },
+  { id: 'plant-tulips-pot', name: 'Blooming Tulips Pot', style: 'retro', category: 'plant', priceLikes: 9, primaryColor: '#e8a87c', accentColor: '#fb7185', description: 'Cheerful coral and blush tulips blooming in a glazed peach pot.' },
+  { id: 'plant-daisy-planter', name: 'Sunny Daisy Planter', style: 'mid-century', category: 'plant', priceLikes: 8, primaryColor: '#b7dfd1', accentColor: '#fffbeb', description: 'Crisp white daisies with golden centers in a pastel sage ceramic pot.' },
+  { id: 'plant-coral-blossom', name: 'Coral Blossom Pot', style: 'modern', category: 'plant', priceLikes: 10, primaryColor: '#f4d9c6', accentColor: '#fb923c', description: 'Clusters of five-petal coral blossoms in a blush terracotta pot.' }
 ];
 
 export type BodySize = 'slim' | 'athletic' | 'curvy' | 'broad';

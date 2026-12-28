@@ -1278,6 +1278,41 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
     }
   }
 
+  // Keep every venue's unique stage, right-side queue, back-left exit stairs, and main dancefloor 100% clear of legacy culture props
+  const STAGE_CLEAR_ZONES: Record<VenueId, { x0: number; x1: number; z0: number; z1: number }> = {
+    "nyc-boroughs":           { x0: 4,  x1: 22, z0: 0, z1: 16 },
+    "tokyo-shibuya-sky":      { x0: 16, x1: 34, z0: 0, z1: 15 },
+    "mexico-city-roma-plaza": { x0: 26, x1: 44, z0: 0, z1: 16 },
+    "london-soho-arches":     { x0: 2,  x1: 20, z0: 2, z1: 19 },
+    "berlin-underground":     { x0: 28, x1: 46, z0: 3, z1: 21 },
+    "ibiza-superclub":        { x0: 12, x1: 30, z0: 0, z1: 16 },
+    "miami-wynwood":          { x0: 7,  x1: 25, z0: 8, z1: 25 },
+    "bangkok-nightlife":      { x0: 15, x1: 33, z0: 1, z1: 18 },
+    "sydney-harbour-deck":    { x0: 22, x1: 40, z0: 0, z1: 17 },
+    "rio-carnival":           { x0: 24, x1: 42, z0: 1, z1: 19 },
+    "las-vegas-strip":        { x0: 16, x1: 34, z0: 4, z1: 20 },
+    "seoul-hongdae-night":    { x0: 4,  x1: 22, z0: 5, z1: 22 },
+    "iceland-aurora-lagoon":  { x0: 8,  x1: 26, z0: 0, z1: 16 }
+  };
+  const cz = STAGE_CLEAR_ZONES[venueId];
+  if (cz) {
+    const tmpBox = new THREE.Box3();
+    const tmpCenter = new THREE.Vector3();
+    const toRemove: THREE.Object3D[] = [];
+    for (const child of g.children) {
+      tmpBox.setFromObject(child);
+      if (tmpBox.isEmpty()) continue;
+      tmpBox.getCenter(tmpCenter);
+      const sizeX = tmpBox.max.x - tmpBox.min.x;
+      const sizeZ = tmpBox.max.z - tmpBox.min.z;
+      // Only remove localized floor props/signs/arches (skip huge perimeter/backdrop bands > 20 units wide)
+      if (sizeX < 18 && sizeZ < 18 && tmpCenter.x >= cz.x0 && tmpCenter.x <= cz.x1 && tmpCenter.z >= cz.z0 && tmpCenter.z <= cz.z1) {
+        toRemove.push(child);
+      }
+    }
+    for (const r of toRemove) g.remove(r);
+  }
+
   return g;
 }
 

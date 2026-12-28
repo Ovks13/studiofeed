@@ -638,6 +638,7 @@ export class ThreeSceneRenderer {
   private buildDjStageRig(
     stageMinX: number,
     stageMaxX: number,
+    stageMinY: number,
     stageMaxY: number,
     venueName: string,
     accent: string
@@ -815,12 +816,13 @@ export class ThreeSceneRenderer {
     stageGroup.add(overheadBar);
 
     // Rear support truss columns
+    const tieLen = Math.max(1.2, boothZ - stageMinY + 0.2);
     for (const s of [-1, 1]) {
       const col = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.6, 0.22), metalMat);
-      col.position.set(scx + s * (sw / 2 - 0.8), STAGE_Y + 1.8, -0.15);
+      col.position.set(scx + s * (sw / 2 - 0.8), STAGE_Y + 1.8, stageMinY - 0.15);
       stageGroup.add(col);
-      const topTie = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, boothZ + 0.2), metalMat);
-      topTie.position.set(scx + s * (sw / 2 - 0.8), trussY, boothZ / 2 - 0.1);
+      const topTie = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, tieLen), metalMat);
+      topTie.position.set(scx + s * (sw / 2 - 0.8), trussY, (stageMinY + boothZ) / 2 - 0.1);
       stageGroup.add(topTie);
     }
 
@@ -854,7 +856,7 @@ export class ThreeSceneRenderer {
     for (let i = -2; i <= 2; i++) {
       const bx = scx + i * 1.45;
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 0.18), i % 2 === 0 ? accentGlow : cyanGlow);
-      bar.position.set(bx, STAGE_Y + 0.12, 0.18);
+      bar.position.set(bx, STAGE_Y + 0.12, stageMinY + 0.18);
       stageGroup.add(bar);
     }
 
@@ -879,21 +881,21 @@ export class ThreeSceneRenderer {
 
     // Center wide LED video wall
     const mainFrame = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.75, 0.18), screenFrameMat);
-    mainFrame.position.set(scx, STAGE_Y + 1.82, -0.35);
+    mainFrame.position.set(scx, STAGE_Y + 1.82, stageMinY - 0.35);
     stageGroup.add(mainFrame);
     const mainScreen = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 2.45), screenMat);
-    mainScreen.position.set(scx, STAGE_Y + 1.82, -0.25);
+    mainScreen.position.set(scx, STAGE_Y + 1.82, stageMinY - 0.25);
     stageGroup.add(mainScreen);
 
     // Flanking left & right angled LED side video screens
     for (const s of [-1, 1]) {
       const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.25, 0.16), screenFrameMat);
-      sideFrame.position.set(scx + s * 4.45, STAGE_Y + 1.68, -0.05);
+      sideFrame.position.set(scx + s * 4.45, STAGE_Y + 1.68, stageMinY - 0.05);
       sideFrame.rotation.y = s * -0.24;
       stageGroup.add(sideFrame);
 
       const sideScreen = new THREE.Mesh(new THREE.PlaneGeometry(2.12, 1.98), screenMat);
-      sideScreen.position.set(scx + s * 4.42, STAGE_Y + 1.68, 0.04);
+      sideScreen.position.set(scx + s * 4.42, STAGE_Y + 1.68, stageMinY + 0.04);
       sideScreen.rotation.y = s * -0.24;
       stageGroup.add(sideScreen);
     }
@@ -956,14 +958,15 @@ export class ThreeSceneRenderer {
       water: [],
       accent: []
     };
-    let stageMinX = Infinity, stageMaxX = -Infinity, stageMaxY = -Infinity;
+    let stageMinX = Infinity, stageMaxX = -Infinity, stageMinY = Infinity, stageMaxY = -Infinity;
 
     for (const t of layout.tiles) {
       const k = t.kind ?? "normal";
       if (k === "stage") {
         if (t.x < stageMinX) stageMinX = t.x;
         if (t.x > stageMaxX) stageMaxX = t.x;
-        if (t.y > stageMaxY) stageMaxY = t.y;
+        if (t.y < stageMinY) stageMinY = t.y;
+          if (t.y > stageMaxY) stageMaxY = t.y;
         buckets.stage.push(t);
       } else if (k === "ocean" || k === "water") {
         buckets.water.push(t);
@@ -1071,13 +1074,13 @@ export class ThreeSceneRenderer {
         const sh = STAGE_Y * ((3 - i) / 3);
         const sx = stageMaxX + 0.65 + i * 0.30;
         const step = new THREE.Mesh(new THREE.BoxGeometry(0.30, sh, 1.45), stageStepMat);
-        step.position.set(sx, sh / 2, 1.0);
+        step.position.set(sx, sh / 2, stageMinY + 1.0);
         step.receiveShadow = true;
         step.castShadow = true;
         this.roomGroup.add(step);
 
         const stepGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 1.45), stageEdgeMat);
-        stepGlow.position.set(sx + 0.14, sh - 0.02, 1.0);
+        stepGlow.position.set(sx + 0.14, sh - 0.02, stageMinY + 1.0);
         this.roomGroup.add(stepGlow);
       }
 
@@ -1093,19 +1096,19 @@ export class ThreeSceneRenderer {
           const sh = STAGE_Y * ((3 - i) / 3);
           const sx = stageMinX - 0.65 - i * 0.30;
           const step = new THREE.Mesh(new THREE.BoxGeometry(0.30, sh, 1.45), stageStepMat);
-          step.position.set(sx, sh / 2, 1.0);
+          step.position.set(sx, sh / 2, stageMinY + 1.0);
           step.receiveShadow = true;
           step.castShadow = true;
           this.roomGroup.add(step);
 
           const stepGlow = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 1.45), exitGlowMat);
-          stepGlow.position.set(sx - 0.14, sh - 0.02, 1.0);
+          stepGlow.position.set(sx - 0.14, sh - 0.02, stageMinY + 1.0);
           this.roomGroup.add(stepGlow);
         }
         // Glowing exit trim running along the backstage corridor from the performer spot to the exit stairs
         const spotX = layout.stageSpot?.x ?? 24;
         const corridorTrim = new THREE.Mesh(new THREE.BoxGeometry(spotX - (stageMinX - 0.5) + 0.2, 0.012, 0.06), exitGlowMat);
-        corridorTrim.position.set((spotX + stageMinX - 0.5) / 2, STAGE_Y + 0.006, 0.42);
+        corridorTrim.position.set((spotX + stageMinX - 0.5) / 2, STAGE_Y + 0.006, stageMinY + 0.42);
         this.roomGroup.add(corridorTrim);
 
         // Small "EXIT" floor marker on the tile just below the exit stairs
@@ -1163,14 +1166,14 @@ export class ThreeSceneRenderer {
 
       // Build DJ Booth + 4-Position Lights + Animated Rear Video Screens + Bespoke Local Culture Landmarks & Billboards!
       const screenLabel = culture ? culture.screenSubtitle : (venue?.name ?? "StudioFeed");
-      this.buildDjStageRig(stageMinX, stageMaxX, stageMaxY, screenLabel, culture ? culture.stageAccent : accent);
+      this.buildDjStageRig(stageMinX, stageMaxX, stageMinY, stageMaxY, screenLabel, culture ? culture.stageAccent : accent);
       if (venue) {
         this.roomGroup.add(buildVenueCultureLandmarks(venue.id));
         this.roomGroup.add(buildVenueArchetype(venue.id));
         this.roomGroup.add(buildVenueWorldDecor(venue.id));
       }
-      this.accentLight1.position.set(scx, STAGE_Y + 3.4, 2.5);
-      this.accentLight2.position.set(scx + 5, STAGE_Y + 3.0, 5.5);
+      this.accentLight1.position.set(scx, STAGE_Y + 3.4, stageMinY + 2.5);
+      this.accentLight2.position.set(scx + 5, STAGE_Y + 3.0, stageMinY + 5.5);
     } else {
       this.accentLight1.position.set(cx, 3.6, minY + 1.5);
       this.accentLight2.position.set(maxX - 2, 3.2, cz);

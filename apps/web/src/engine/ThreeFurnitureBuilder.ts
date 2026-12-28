@@ -642,21 +642,262 @@ export function buildFurnitureMesh(
     }
 
     case "plant": {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.14, 0.34, 16), m.primary);
-      pot.position.y = 0.17;
-      g.add(pot);
-      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 14), stdMat("#3f2e21", 0.9));
-      soil.position.y = 0.33;
+      // Chibi illustrated potted plants & blooming flowers (custom pot color via m.primary)
+      const soilMat = stdMat("#5a3b26", 0.92);
+      const stemMat = stdMat("#4e7c3e", 0.72);
+      const leafLight = stdMat("#82c263", 0.58);
+      const leafMid = stdMat("#569b48", 0.62);
+      const leafDark = stdMat("#356d38", 0.66);
+      const potRimMat = m.primary;
+      const isBulbPot =
+        item.id === "plant-monstera-pot" ||
+        item.id === "plant-trailing-ivy" ||
+        item.id === "plant-string-pearls" ||
+        item.id === "plant-daisy-planter";
+
+      const potH = isBulbPot ? 0.30 : 0.34;
+      if (isBulbPot) {
+        // Cozy rounded footed ceramic pot
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), m.primary);
+        bulb.scale.set(1.0, 0.76, 1.0);
+        bulb.position.y = 0.17;
+        g.add(bulb);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.20, 0.06, 16), potRimMat);
+        rim.position.y = 0.30;
+        g.add(rim);
+        // Cute little ceramic feet
+        for (let fi = 0; fi < 4; fi++) {
+          const fa = (fi / 4) * Math.PI * 2 + Math.PI / 4;
+          const foot = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), m.primary);
+          foot.position.set(Math.cos(fa) * 0.12, 0.032, Math.sin(fa) * 0.12);
+          g.add(foot);
+        }
+      } else {
+        // Classic tapered terracotta / glazed pot with lip
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.145, potH, 16), m.primary);
+        pot.position.y = potH / 2;
+        g.add(pot);
+        const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.215, 0.065, 16), potRimMat);
+        lip.position.y = potH - 0.01;
+        g.add(lip);
+      }
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.035, 14), soilMat);
+      soil.position.y = potH + 0.01;
       g.add(soil);
-      const leafMat = stdMat("#22c55e", 0.62, 0.02);
-      const leafDark = stdMat("#15803d", 0.68, 0.02);
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2;
-        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.44, 7), i % 2 === 0 ? leafMat : leafDark);
-        leaf.position.set(Math.cos(ang) * 0.11, 0.52 + (i % 2) * 0.08, Math.sin(ang) * 0.11);
-        leaf.rotation.z = -Math.cos(ang) * 0.45;
-        leaf.rotation.x = Math.sin(ang) * 0.45;
-        g.add(leaf);
+
+      const baseY = potH + 0.02;
+      if (item.id === "plant-monstera-pot") {
+        // Split-leaf Monstera: arched stems + broad heart/oval leaves with central rib
+        const specs: [number, number, number, number][] = [
+          [-0.17, 0.26, -0.05, 0.22],
+          [0.16, 0.30, 0.04, 0.24],
+          [0.02, 0.36, -0.14, 0.23],
+          [-0.08, 0.20, 0.15, 0.18],
+          [0.12, 0.19, 0.14, 0.17]
+        ];
+        specs.forEach(([lx, ly, lz, r], idx) => {
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, ly + 0.04, 8), stemMat);
+          stem.position.set(lx * 0.45, baseY + ly * 0.45, lz * 0.45);
+          stem.rotation.z = -lx * 1.4;
+          stem.rotation.x = lz * 1.4;
+          g.add(stem);
+          const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), idx % 2 === 0 ? leafMid : leafLight);
+          leaf.scale.set(1.05, 0.16, 0.88);
+          leaf.position.set(lx, baseY + ly, lz);
+          leaf.rotation.set(lz * 1.5, idx * 1.2, -lx * 1.6);
+          g.add(leaf);
+        });
+      } else if (item.id === "plant-fiddle-fig") {
+        // Fiddle-Leaf Fig: woody trunk + broad upright violin-shaped leaves
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.044, 0.42, 10), stdMat("#6b4428", 0.82));
+        trunk.position.y = baseY + 0.19;
+        g.add(trunk);
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2 + 0.3;
+          const tier = i < 4 ? 0.24 : 0.40;
+          const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), i % 2 === 0 ? leafDark : leafMid);
+          leaf.scale.set(0.88, 0.14, 1.28);
+          leaf.position.set(Math.cos(a) * 0.16, baseY + tier, Math.sin(a) * 0.16);
+          leaf.rotation.set(Math.sin(a) * 0.55, -a, -Math.cos(a) * 0.55);
+          g.add(leaf);
+        }
+        const topLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), leafLight);
+        topLeaf.scale.set(0.85, 0.16, 1.15);
+        topLeaf.position.set(0, baseY + 0.46, 0);
+        g.add(topLeaf);
+      } else if (item.id === "plant-trailing-ivy") {
+        // Trailing Ivy: bushy crown + 4 cascading ivy vines spilling over the pot rim
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          const r = i % 2 === 0 ? 0.13 : 0.08;
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), i % 2 === 0 ? leafMid : leafLight);
+          puff.scale.set(1.1, 0.65, 1.1);
+          puff.position.set(Math.cos(a) * r, baseY + 0.09 + (i % 3) * 0.04, Math.sin(a) * r);
+          g.add(puff);
+        }
+        for (let v = 0; v < 4; v++) {
+          const va = (v / 4) * Math.PI * 2 + 0.45;
+          for (let s = 0; s < 4; s++) {
+            const dist = 0.21 + s * 0.045;
+            const drop = baseY + 0.04 - s * 0.068;
+            const lf = new THREE.Mesh(new THREE.SphereGeometry(0.055 - s * 0.006, 8, 8), s % 2 === 0 ? leafLight : leafDark);
+            lf.scale.set(1.15, 0.35, 1.0);
+            lf.position.set(Math.cos(va) * dist, Math.max(0.06, drop), Math.sin(va) * dist);
+            g.add(lf);
+          }
+        }
+      } else if (item.id === "plant-aloe-succulent") {
+        // Aloe Vera spiky blades + rosy pastel echeveria succulent rosette
+        const aloeMat = stdMat("#74b86a", 0.56);
+        const roseTip = stdMat("#e89a9e", 0.6);
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2;
+          const blade = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.36 + (i % 2) * 0.08, 6), i % 2 === 0 ? aloeMat : leafMid);
+          blade.position.set(-0.04 + Math.cos(a) * 0.07, baseY + 0.16, -0.02 + Math.sin(a) * 0.07);
+          blade.rotation.z = -Math.cos(a) * 0.42;
+          blade.rotation.x = Math.sin(a) * 0.42;
+          g.add(blade);
+        }
+        // Small rosy echeveria tucked in front-right
+        for (let r = 0; r < 6; r++) {
+          const a = (r / 6) * Math.PI * 2;
+          const pet = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), r % 2 === 0 ? leafLight : roseTip);
+          pet.scale.set(1.2, 0.55, 0.85);
+          pet.position.set(0.09 + Math.cos(a) * 0.045, baseY + 0.045, 0.07 + Math.sin(a) * 0.045);
+          g.add(pet);
+        }
+      } else if (item.id === "plant-string-pearls") {
+        // String of Pearls: mound of glossy green beads + 6 cascading pearl strands
+        const pearlMat = stdMat("#83c95b", 0.42);
+        const pearlDark = stdMat("#5a9c3e", 0.48);
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          const rad = (i % 3) * 0.052 + 0.03;
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), i % 2 === 0 ? pearlMat : pearlDark);
+          b.position.set(Math.cos(a) * rad, baseY + 0.05 + (2 - (i % 3)) * 0.022, Math.sin(a) * rad);
+          g.add(b);
+        }
+        for (let s = 0; s < 6; s++) {
+          const sa = (s / 6) * Math.PI * 2 + 0.25;
+          for (let k = 0; k < 5; k++) {
+            const dist = 0.205 + k * 0.022;
+            const py = Math.max(0.05, baseY + 0.02 - k * 0.056);
+            const bead = new THREE.Mesh(new THREE.SphereGeometry(0.034 - k * 0.002, 8, 8), k % 2 === 0 ? pearlMat : pearlDark);
+            bead.position.set(Math.cos(sa) * dist, py, Math.sin(sa) * dist);
+            g.add(bead);
+          }
+        }
+      } else if (item.id === "plant-tulips-pot") {
+        // Blooming Tulips: upright lance leaves + 4 cup-shaped coral/blush/cream tulips
+        const tulipCols = ["#fb7185", "#fda4af", "#fde68a", "#fb923c"];
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          const blade = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.30, 6), i % 2 === 0 ? leafMid : leafLight);
+          blade.position.set(Math.cos(a) * 0.09, baseY + 0.13, Math.sin(a) * 0.09);
+          blade.rotation.z = -Math.cos(a) * 0.28;
+          blade.rotation.x = Math.sin(a) * 0.28;
+          g.add(blade);
+        }
+        const blooms: [number, number, number][] = [
+          [-0.08, 0.34, 0.03],
+          [0.08, 0.32, -0.04],
+          [0.0, 0.40, -0.02],
+          [0.02, 0.29, 0.09]
+        ];
+        blooms.forEach(([bx, by, bz], idx) => {
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, by, 8), stemMat);
+          st.position.set(bx * 0.6, baseY + by * 0.5, bz * 0.6);
+          g.add(st);
+          const cup = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), stdMat(tulipCols[idx % tulipCols.length], 0.48));
+          cup.scale.set(0.88, 1.25, 0.88);
+          cup.position.set(bx, baseY + by + 0.03, bz);
+          g.add(cup);
+        });
+      } else if (item.id === "plant-daisy-planter") {
+        // Sunny Daisies: crisp white 6-petal daisies with golden centers
+        const whitePet = stdMat("#fffdf5", 0.5);
+        const goldCtr = stdMat("#facc15", 0.45);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const lf = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.22, 6), leafMid);
+          lf.position.set(Math.cos(a) * 0.1, baseY + 0.09, Math.sin(a) * 0.1);
+          lf.rotation.z = -Math.cos(a) * 0.5;
+          lf.rotation.x = Math.sin(a) * 0.5;
+          g.add(lf);
+        }
+        const daisySpots: [number, number, number][] = [
+          [-0.09, 0.30, 0.05],
+          [0.09, 0.32, -0.05],
+          [0.0, 0.39, 0.0],
+          [0.06, 0.25, 0.09]
+        ];
+        daisySpots.forEach(([dx, dy, dz]) => {
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, dy, 8), stemMat);
+          st.position.set(dx * 0.65, baseY + dy * 0.5, dz * 0.65);
+          g.add(st);
+          const head = new THREE.Group();
+          head.position.set(dx, baseY + dy + 0.02, dz);
+          const ctr = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), goldCtr);
+          ctr.scale.set(1, 0.6, 1);
+          head.add(ctr);
+          for (let p = 0; p < 6; p++) {
+            const pa = (p / 6) * Math.PI * 2;
+            const pet = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), whitePet);
+            pet.scale.set(1.25, 0.35, 0.72);
+            pet.position.set(Math.cos(pa) * 0.055, 0, Math.sin(pa) * 0.055);
+            pet.rotation.y = -pa;
+            head.add(pet);
+          }
+          g.add(head);
+        });
+      } else if (item.id === "plant-coral-blossom") {
+        // Coral Blossoms: lush rounded leaf cushion + 5 clusters of coral/peach blossoms
+        const coralA = stdMat("#fb7185", 0.5);
+        const coralB = stdMat("#fb923c", 0.5);
+        const goldCtr = stdMat("#fde047", 0.45);
+        for (let i = 0; i < 7; i++) {
+          const a = (i / 7) * Math.PI * 2;
+          const lf = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), i % 2 === 0 ? leafMid : leafDark);
+          lf.scale.set(1.15, 0.42, 1.0);
+          lf.position.set(Math.cos(a) * 0.12, baseY + 0.10, Math.sin(a) * 0.12);
+          g.add(lf);
+        }
+        const blossoms: [number, number, number][] = [
+          [-0.10, 0.25, 0.06],
+          [0.10, 0.27, -0.05],
+          [0.0, 0.35, -0.02],
+          [-0.04, 0.28, -0.10],
+          [0.07, 0.22, 0.10]
+        ];
+        blossoms.forEach(([bx, by, bz], idx) => {
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, by, 8), stemMat);
+          st.position.set(bx * 0.65, baseY + by * 0.5, bz * 0.65);
+          g.add(st);
+          const head = new THREE.Group();
+          head.position.set(bx, baseY + by + 0.02, bz);
+          const mat = idx % 2 === 0 ? coralA : coralB;
+          for (let p = 0; p < 5; p++) {
+            const pa = (p / 5) * Math.PI * 2;
+            const pet = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), mat);
+            pet.scale.set(1.1, 0.45, 0.9);
+            pet.position.set(Math.cos(pa) * 0.044, 0, Math.sin(pa) * 0.044);
+            head.add(pet);
+          }
+          const ctr = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), goldCtr);
+          ctr.position.y = 0.012;
+          head.add(ctr);
+          g.add(head);
+        });
+      } else {
+        // Existing studio plants (plant-retro, plant-mid, plant-modern)
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.44, 7), i % 2 === 0 ? leafMid : leafDark);
+          leaf.position.set(Math.cos(ang) * 0.11, baseY + 0.19 + (i % 2) * 0.08, Math.sin(ang) * 0.11);
+          leaf.rotation.z = -Math.cos(ang) * 0.45;
+          leaf.rotation.x = Math.sin(ang) * 0.45;
+          g.add(leaf);
+        }
       }
       break;
     }
@@ -1027,17 +1268,38 @@ export function buildVenuePropMesh(
     }
 
     case "plant": {
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.38, 16), darkMat);
-      pot.position.y = 0.19;
+      // Varied chibi potted plants & blooming flowers for public venues
+      const hash = prop.id.split("").reduce((a, c) => a + c.charCodeAt(0), 0);
+      const potCols = ["#e8a87c", "#f5e6d3", "#b7dfd1", "#d9b99b", "#f4d9c6"];
+      const potMat = stdMat(potCols[hash % potCols.length], 0.72);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.36, 16), potMat);
+      pot.position.y = 0.18;
       g.add(pot);
-      const leafMat = stdMat("#16a34a", 0.62);
+      const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.245, 0.065, 16), potMat);
+      lip.position.y = 0.35;
+      g.add(lip);
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.03, 14), stdMat("#5a3b26", 0.92));
+      soil.position.y = 0.37;
+      g.add(soil);
+      const leafA = stdMat("#569b48", 0.6);
+      const leafB = stdMat("#82c263", 0.56);
       for (let i = 0; i < 6; i++) {
         const ang = (i / 6) * Math.PI * 2;
-        const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.56, 7), leafMat);
-        leaf.position.set(Math.cos(ang) * 0.12, 0.58, Math.sin(ang) * 0.12);
-        leaf.rotation.z = -Math.cos(ang) * 0.42;
-        leaf.rotation.x = Math.sin(ang) * 0.42;
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), i % 2 === 0 ? leafA : leafB);
+        leaf.scale.set(1.05, 0.32, 0.85);
+        leaf.position.set(Math.cos(ang) * 0.16, 0.52 + (i % 2) * 0.08, Math.sin(ang) * 0.16);
+        leaf.rotation.set(Math.sin(ang) * 0.45, -ang, -Math.cos(ang) * 0.45);
         g.add(leaf);
+      }
+      if (hash % 2 === 0) {
+        const bloomCols = ["#fb7185", "#fde047", "#fb923c", "#fffbeb"];
+        const bloomMat = stdMat(bloomCols[hash % bloomCols.length], 0.48);
+        for (let b = 0; b < 4; b++) {
+          const ba = (b / 4) * Math.PI * 2 + 0.4;
+          const fl = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), bloomMat);
+          fl.position.set(Math.cos(ba) * 0.11, 0.68 + (b % 2) * 0.06, Math.sin(ba) * 0.11);
+          g.add(fl);
+        }
       }
       break;
     }

@@ -119,6 +119,24 @@ export const FURNITURE_COLLECTIONS: FurnitureCollection[] = [
       "poster-mid",
       "poster-modern"
     ]
+  },
+  {
+    id: "plants-flowers",
+    title: "PLANTS & FLOWERS",
+    tabLabel: "Plants & Flowers",
+    blurb:
+      "Cozy chibi potted indoor plants and blooming flowers in ceramic and terracotta pots — Monstera, Fiddle-Leaf Fig, Trailing Ivy, Aloe & Succulent Duo, String of Pearls, Tulips, Daisies, and Coral Blossoms.",
+    accent: "#22c55e",
+    itemIds: [
+      "plant-monstera-pot",
+      "plant-fiddle-fig",
+      "plant-trailing-ivy",
+      "plant-aloe-succulent",
+      "plant-string-pearls",
+      "plant-tulips-pot",
+      "plant-daisy-planter",
+      "plant-coral-blossom"
+    ]
   }
 ];
 
