@@ -725,7 +725,7 @@
       ]
     },
     "hats": {
-      "pngCount": 63,
+      "pngCount": 50,
       "files": [
         "backwards-snapback-back-ink.png",
         "backwards-snapback-back-shade.png",
@@ -735,13 +735,6 @@
         "backwards-snapback-sit-front-accent.png",
         "backwards-snapback-sit-front-ink.png",
         "backwards-snapback-sit-front-shade.png",
-        "baseball-cap-back-accent.png",
-        "baseball-cap-back-ink.png",
-        "baseball-cap-back-shade.png",
-        "baseball-cap-front-ink.png",
-        "baseball-cap-front-shade.png",
-        "baseball-cap-sit-front-ink.png",
-        "baseball-cap-sit-front-shade.png",
         "beanie-back-ink.png",
         "beanie-back-shade.png",
         "beanie-front-accent.png",
@@ -756,12 +749,6 @@
         "bucket-hat-front-shade.png",
         "bucket-hat-sit-front-ink.png",
         "bucket-hat-sit-front-shade.png",
-        "cadet-cap-back-ink.png",
-        "cadet-cap-back-shade.png",
-        "cadet-cap-front-ink.png",
-        "cadet-cap-front-shade.png",
-        "cadet-cap-sit-front-ink.png",
-        "cadet-cap-sit-front-shade.png",
         "cap-back-ink.png",
         "cap-back-shade.png",
         "cap-front-ink.png",
@@ -935,7 +922,7 @@
       ]
     }
   },
-  "totalPngs": 883,
+  "totalPngs": 870,
   "accessoryLayers": {
     "gold-chain": "torso-over",
     "silver-chain": "torso-over",

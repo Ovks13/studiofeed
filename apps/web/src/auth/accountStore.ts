@@ -460,7 +460,7 @@ export function loadAllAccounts(): Record<string, AccountRecord> {
     // Studio headphones are no longer wearable: strip legacy saved values from stored accounts.
     for (const rec of Object.values(parsed)) {
       const av = rec?.save?.avatar as (AvatarConfig & { hat?: string }) | undefined;
-      if (av && av.hat && sanitizeWearableHat(av.hat) !== av.hat) { av.hat = "none"; migrated = true; }
+      if (av && av.hat && sanitizeWearableHat(av.hat) !== av.hat) { av.hat = sanitizeWearableHat(av.hat) ?? "none"; migrated = true; }
     }
     if (enforceFounderLock(parsed)) migrated = true;
     if (migrated) {

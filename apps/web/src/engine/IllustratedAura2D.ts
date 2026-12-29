@@ -2687,39 +2687,7 @@ function drawHat(
     return;
   }
 
-  if (hat === "cadet") {
-    const hatColor = "#2c3340";
-    const buildCrown = () => {
-      ctx.beginPath();
-      ctx.moveTo(hx - rx * 0.98, bandY + 1);
-      ctx.lineTo(hx - rx * 1.08, topY - 4);
-      ctx.quadraticCurveTo(hx, topY - 12, hx + rx * 1.08, topY - 4);
-      ctx.lineTo(hx + rx * 0.98, bandY + 1);
-      ctx.closePath();
-    };
-    celFillAndStroke(ctx, buildCrown, hatColor, topY - 10, bandY + 2, SW);
-    ctx.fillStyle = "#1a1d24";
-    ctx.fillRect(hx - rx * 1.0, bandY - 6, rx * 2.0, 7);
-    if (!isBack) {
-      const buildBrim = () => {
-        ctx.beginPath();
-        if (isSide) ctx.roundRect(hx + rx * 0.55, bandY - 2, rx * 0.8, 8, [2, 6, 6, 2]);
-        else ctx.ellipse(hx + (is3Q ? rx * 0.15 : 0), bandY + 3, rx * 0.95, 7, 0, 0, Math.PI);
-      };
-      celFillAndStroke(ctx, buildBrim, "#15171d", bandY - 2, bandY + 10, SW * 0.8);
-      ctx.beginPath();
-      ctx.arc(hx + (isSide ? rx * 0.2 : 0), bandY - 2.5, 2.4, 0, Math.PI * 2);
-      ctx.fillStyle = "#d8b25a";
-      ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    }
-    ctx.restore();
-    return;
-  }
-
-  // Baseball cap / snapback / backwards snapback
+  // Snapback / backwards snapback
   const hatColor = shade(o.topColor, -0.15);
   const brimColor = shade(hatColor, -0.2);
   const isBackwards = hat === "backwards-snapback";

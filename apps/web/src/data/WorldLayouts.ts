@@ -858,7 +858,7 @@ function buildVenueNpcs(
       hair: ["ponytail", "fade", "bob", "wavy"],
       hairCol: ["#291810", "#452414", "#18181b", "#3b2314"],
       tops: ["#0ea5e9", "#f59e0b", "#14b8a6", "#6366f1"],
-      hats: ["none", "cap", "beanie", "none"]
+      hats: ["none", "snapback", "beanie", "none"]
     },
     "bangkok-nightlife": {
       names: ["Ploy", "Natt", "Mali", "Khao"],
@@ -886,7 +886,7 @@ function buildVenueNpcs(
       hair: ["slick", "bob", "afro", "wavy"],
       hairCol: ["#18181b", "#d4b483", "#18181b", "#5c341f"],
       tops: ["#1e293b", "#334155", "#0f172a", "#475569"],
-      hats: ["cap", "beanie", "none", "none"]
+      hats: ["snapback", "beanie", "none", "none"]
     },
     "ibiza-superclub": {
       names: ["Mateo", "Sofia", "Luca", "Elena"],
@@ -914,7 +914,7 @@ function buildVenueNpcs(
       hair: ["afro", "buns", "fade", "long"],
       hairCol: ["#18181b", "#18181b", "#18181b", "#3b2314"],
       tops: ["#10b981", "#facc15", "#06b6d4", "#f97316"],
-      hats: ["snapback", "none", "cap", "none"]
+      hats: ["snapback", "none", "snapback", "none"]
     },
     "nyc-boroughs": {
       names: ["Devon", "Maya", "Tariq", "Zoe"],
@@ -956,7 +956,7 @@ function buildVenueNpcs(
       hair: ["wavy", "bob", "slick", "ponytail"],
       hairCol: ["#b5843f", "#c99748", "#452414", "#6b3e26"],
       tops: ["#f97316", "#0ea5e9", "#1e293b", "#f59e0b"],
-      hats: ["cap", "beanie", "none", "bucket-hat"]
+      hats: ["snapback", "beanie", "none", "bucket-hat"]
     },
     "miami-wynwood": {
       names: ["Carlos", "Valeria", "Dante", "Isabella"],
@@ -984,7 +984,7 @@ function buildVenueNpcs(
       hair: ["slick", "long", "fade", "wavy"],
       hairCol: ["#18181b", "#291810", "#1c1917", "#3b2314"],
       tops: ["#c2410c", "#14b8a6", "#facc15", "#db2777"],
-      hats: ["none", "none", "fedora", "cap"]
+      hats: ["none", "none", "fedora", "snapback"]
     },
     "seoul-hongdae-night": {
       names: ["Minjun", "Sora", "Jiho", "Hana"],
@@ -998,7 +998,7 @@ function buildVenueNpcs(
       hair: ["fade", "long", "slick", "ponytail"],
       hairCol: ["#18181b", "#27272a", "#1c1917", "#3b1d14"],
       tops: ["#d946ef", "#38bdf8", "#1e1b4b", "#f43f5e"],
-      hats: ["cap", "none", "beanie", "none"]
+      hats: ["snapback", "none", "beanie", "none"]
     },
     "sydney-harbour-deck": {
       names: ["Liam", "Chloe", "Taj", "Isla"],
@@ -1012,7 +1012,7 @@ function buildVenueNpcs(
       hair: ["fade", "ponytail", "fade", "long"],
       hairCol: ["#d97706", "#b45309", "#18181b", "#78350f"],
       tops: ["#38bdf8", "#fbbf24", "#0d9488", "#f472b6"],
-      hats: ["bucket-hat", "none", "cap", "none"]
+      hats: ["bucket-hat", "none", "snapback", "none"]
     },
     "london-soho-arches": {
       names: ["Callum", "Maya", "Devon", "Sienna"],
@@ -1026,7 +1026,7 @@ function buildVenueNpcs(
       hair: ["fade", "afro", "slick", "ponytail"],
       hairCol: ["#18181b", "#1c1917", "#27272a", "#5c3317"],
       tops: ["#ef4444", "#f59e0b", "#1e293b", "#a855f7"],
-      hats: ["beanie", "none", "cap", "fedora"]
+      hats: ["beanie", "none", "snapback", "fedora"]
     },
     "iceland-aurora-lagoon": {
       names: ["Soren", "Freja", "Bjorn", "Katla"],

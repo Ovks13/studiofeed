@@ -760,18 +760,14 @@ export type HatId =
   | 'none'
   | 'snapback'
   | 'beanie'
-  | 'baseball-cap'
   | 'backwards-snapback'
   | 'bucket-hat'
-  | 'cadet-cap'
   | 'ivy-cap'
   | 'fedora'
   // Legacy aliases kept for saved accounts & NPC backward compatibility
   | 'headphones'
-  | 'cap'
   | 'beret'
   | 'cowboy'
-  | 'cadet'
   | 'top-hat'
   | 'headband';
 
@@ -847,6 +843,7 @@ export const HAIR_COLORS = [
   { id: 'auburn', label: 'Auburn', hex: '#9a3412' },
   { id: 'honey', label: 'Honey Blonde', hex: '#eab308' },
   { id: 'platinum', label: 'Platinum', hex: '#e2e8f0' },
+  { id: 'gray', label: 'Gray', hex: '#9ca3af' },
   { id: 'crimson', label: 'Neon Rose', hex: '#f43f5e' },
   { id: 'cyan', label: 'Electric Cyan', hex: '#06b6d4' },
   { id: 'violet', label: 'Ultraviolet', hex: '#8b5cf6' }
@@ -1067,10 +1064,8 @@ export const HAT_CATALOG: AccessoryCatalogOption<HatId>[] = [
   { id: 'none', label: 'None', priceLikes: 0, styleTag: 'Minimal', previewColor: '#94a3b8' },
   { id: 'snapback', label: 'Snapback Cap', priceLikes: 0, styleTag: 'Starter', previewColor: '#2f4a6b' },
   { id: 'beanie', label: 'Cuffed Beanie', priceLikes: 0, styleTag: 'Starter', previewColor: '#9c4352' },
-  { id: 'baseball-cap', label: 'Baseball Cap', priceLikes: 0, styleTag: 'Starter', previewColor: '#3b526b' },
   { id: 'backwards-snapback', label: 'Backwards Snapback', priceLikes: 30, styleTag: 'Studio Vibe', previewColor: '#485280' },
   { id: 'bucket-hat', label: 'Bucket Hat', priceLikes: 40, styleTag: 'Festival', previewColor: '#5a7243' },
-  { id: 'cadet-cap', label: 'Cadet Cap', priceLikes: 50, styleTag: 'Captain', previewColor: '#384152' },
   { id: 'ivy-cap', label: 'Flat Ivy Cap', priceLikes: 55, styleTag: 'Classic', previewColor: '#6e5a47' },
   { id: 'fedora', label: 'Fedora', priceLikes: 70, styleTag: 'Stage Icon', previewColor: '#8a5a34' }
 ];
@@ -1079,6 +1074,8 @@ export const HAT_CATALOG: AccessoryCatalogOption<HatId>[] = [
 export function sanitizeWearableHat(hat: string | undefined): HatId | undefined {
   if (!hat) return undefined;
   if (hat === 'headphones' || hat === 'studio_headphones' || hat === 'studio-headphones') return 'none';
+  // Retired caps: keep saved Auras wearing a forward cap.
+  if (hat === 'cadet-cap' || hat === 'baseball-cap' || hat === 'cadet' || hat === 'cap') return 'snapback';
   return hat as HatId;
 }
 
@@ -1151,7 +1148,7 @@ export const STARTER_SHOES: Record<ClothingGender, ShoeStyle[]> = {
   male: ['sneakers', 'hightops', 'skate', 'chelsea', 'runners'],
   female: ['runners', 'slides', 'sneakers', 'loafers', 'platform']
 };
-export const STARTER_HATS: HatId[] = ['snapback', 'beanie', 'baseball-cap'];
+export const STARTER_HATS: HatId[] = ['snapback', 'beanie'];
 export const STARTER_GLASSES: GlassesId[] = ['wayfarer', 'round', 'aviator', 'oversized', 'slim-rect'];
 export const STARTER_JEWELRY: JewelryId[] = ['gold-studs', 'watch'];
 
@@ -1261,7 +1258,10 @@ export function ensureOwnedClothingItems(
   const set = new Set<string>(starterItemKeysForGender(avatar?.gender));
   if (Array.isArray(owned)) {
     for (const k of owned) {
-      if (typeof k === 'string' && k.includes(':')) set.add(k);
+      if (typeof k === 'string' && k.includes(':')) {
+        if (['hat:cadet-cap', 'hat:baseball-cap', 'hat:cadet', 'hat:cap'].includes(k)) set.add('hat:snapback');
+        else set.add(k);
+      }
     }
   }
   // Saved players keep whatever they are already wearing.

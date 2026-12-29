@@ -77,7 +77,6 @@ const ACCENT_FILES = new Set<string>([
   "shoes/sneakers-sit-front-accent.png",
   "hats/backwards-snapback-front-accent.png",
   "hats/backwards-snapback-sit-front-accent.png",
-  "hats/baseball-cap-back-accent.png",
   "hats/beanie-front-accent.png",
   "hats/beanie-sit-front-accent.png",
   "hats/fedora-back-accent.png",
@@ -171,15 +170,15 @@ const VALID_SHOES = new Set([
 ]);
 
 const VALID_HATS = new Set([
-  "snapback", "beanie", "baseball-cap", "backwards-snapback",
-  "bucket-hat", "cadet-cap", "ivy-cap", "fedora"
+  "snapback", "beanie", "backwards-snapback",
+  "bucket-hat", "ivy-cap", "fedora"
 ]);
 
 const HAT_ALIAS: Record<string, string | null> = {
   none: null,
   headphones: null,
-  cap: "baseball-cap",
-  cadet: "cadet-cap",
+  cap: "snapback",
+  cadet: "snapback",
   beret: "ivy-cap",
   cowboy: "fedora",
   "top-hat": "fedora",
@@ -189,12 +188,8 @@ const HAT_ALIAS: Record<string, string | null> = {
 const HAT_DEFAULT_COLORS: Record<string, string> = {
   snapback: "#2f4a6b",
   beanie: "#9c4352",
-  "baseball-cap": "#3b526b",
-  cap: "#3b526b",
   "backwards-snapback": "#485280",
   "bucket-hat": "#5a7243",
-  "cadet-cap": "#384152",
-  cadet: "#384152",
   "ivy-cap": "#6e5a47",
   beret: "#8c3737",
   fedora: "#8a5a34",
@@ -808,14 +803,17 @@ export function drawPaperdollAura(
     if (hairId) {
       const hatHairClipY = hatId ? 62 : undefined;
       const hattedShared = Boolean(hatId && (hairId === "dreads" || hairId === "afro"));
-      pushTintablePiece(steps, "hair", hattedShared ? `${backHairId}-${view}-hatted-back` : `${backHairId}-${view}-back`, hairColor, "head", hatHairClipY);
+      // The hatted twin-braid layer contains the complete back hair and braids.
+      if (!(hatId && hairId === "twin-braids")) {
+        pushTintablePiece(steps, "hair", hattedShared ? `${backHairId}-${view}-hatted-back` : `${backHairId}-${view}-back`, hairColor, "head", hatHairClipY);
+      }
       pushTintablePiece(steps, "hair", hattedShared ? `${hairId}-${view}-hatted-front` : `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
       if (!hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId)) {
         // Opaque buns, ponytail and braids sit above the head and fringe; hats tuck them away.
         pushTintablePiece(steps, "hair", `${hairId}-${view}-over`, hairColor, "head");
       } else if (hatId && hairId === "twin-braids") {
         // Braids keep hanging down beneath hats, over the head and back hair.
-        pushTintablePiece(steps, "hair", `twin-braids-${view}-hatted`, hairColor, "head", 112);
+        pushTintablePiece(steps, "hair", `twin-braids-${view}-hatted`, hairColor, "head", 62);
       }
     }
     if (hatId) {
