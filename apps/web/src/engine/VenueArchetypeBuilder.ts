@@ -1543,7 +1543,6 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
 
 function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | "cdmx") {
   buildRooftopCityscape(g, city);
-  g.add(buildRooftopWindowLights(city));
   const curbMat = M(st.curb, { roughness: 0.82 });
   const capMat = M(st.coping, { roughness: 0.72 });
   const inkMat = M(st.inkFrame, { roughness: 0.45, metalness: 0.35 });
@@ -1994,6 +1993,7 @@ function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | 
     perg.add(b);
   }
   perg.position.set(city === "cdmx" ? 10.5 : 41.2, 0, 2.2);
+  g.add(buildRooftopWindowLights(g, city));
   g.add(perg);
 }
 

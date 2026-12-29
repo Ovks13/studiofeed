@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { VenueId } from "@studiofeed/shared";
+import type { FacadeWindowInfo } from "./ProceduralTextures";
 
 // ============================================================================
 // LUM-74 animated venue background effects
@@ -18,180 +19,305 @@ import { VenueId } from "@studiofeed/shared";
 const INK = "#2a1b14";
 
 // ───────────────────────────── 1. Rooftop windows ─────────────────────────────
+// The existing painted facade windows change colour in the building material itself.
+// No extra geometry is placed in front of the buildings.
 
 interface WinRec {
+  x: number;
+  y: number;
+  z: number;
   on: boolean;
+  originalOn: boolean;
+  index: number;
   changedAt: number;
   nextAt: number;
 }
 
 interface WindowLightsState {
-  mesh: THREE.InstancedMesh;
+  atlas: THREE.DataTexture;
+  data: Uint8Array;
   wins: WinRec[];
-  nextCheck: number;
-  onCol: THREE.Color;
-  offCol: THREE.Color;
+  nextCheck: number | null;
+  lastTime: number;
+  root: THREE.Object3D;
 }
-
-const WIN_ON = new THREE.Color("#ffe39a");
-const WIN_OFF = new THREE.Color("#171a2e");
-
-let winPlane: THREE.PlaneGeometry | null = null;
-let winFrameGeo: THREE.PlaneGeometry | null = null;
-let winFrameMat: THREE.MeshBasicMaterial | null = null;
 
 function hash01(a: number, b: number, c: number) {
   const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
   return s - Math.floor(s);
 }
 
-/**
- * Window grid of one textured facade face, matching getSkyscraperFacadeTexture
- * (4 bays x 8 stories per tile, repeated repH x repY).
- */
-function faceWindows(
-  out: { x: number; y: number; z: number; face: "+z" | "+x" }[],
-  t: { x: number; z: number; w: number; d: number; top: number; bottom: number },
-  face: "+z" | "+x",
-  minY: number,
-  maxY: number
-) {
-  const h = t.top - t.bottom;
-  const span = face === "+z" ? t.w : t.d;
-  const repH = Math.max(1, Math.round(span / 4.2));
-  const repY = Math.max(1, Math.round(h / 10.0));
-  const cols = 4 * repH;
-  const rows = 8 * repY;
-  for (let c = 0; c < cols; c++) {
-    const fu = (c + 0.5) / cols; // fraction across the face
-    for (let r = 0; r < rows; r++) {
-      // +z faces sample the texture upside down (BoxGeometry vdir), +x faces upright.
-      const fv = face === "+z" ? (r + 31 / 64) / rows : (r + 33 / 64) / rows;
-      const y = t.top - fv * h;
-      if (y < minY || y > maxY) continue;
-      if (face === "+z") {
-        out.push({ x: t.x - t.w / 2 + fu * t.w, y, z: t.z + t.d / 2 + 0.05, face });
-      } else {
-        // +x face: u = 0 at the +z end of the face
-        out.push({ x: t.x + t.w / 2 + 0.05, y, z: t.z + t.d / 2 - fu * t.d, face });
-      }
-    }
-  }
-  return { winW: (40 / 256) * (span / repH), winH: (40 / 512) * (h / repY) };
+function tintWindow(hex: string, delta: number): THREE.Color {
+  const c = new THREE.Color(hex);
+  return delta >= 0 ? c.lerp(new THREE.Color("#fff8ee"), Math.min(1, delta)) : c.multiplyScalar(Math.max(0.2, 1 + delta));
 }
 
-export function buildRooftopWindowLights(city: "tokyo" | "nyc" | "cdmx"): THREE.Group {
+const WIN_ATLAS_W = 256;
+
+const windowShaderTransfer = new WeakMap<THREE.Material, (target: THREE.Material) => void>();
+
+/** Preserve the window lights when the venue material is converted to cel shading. */
+export function transferRooftopWindowLights(source: THREE.Material, target: THREE.Material) {
+  const transfer = windowShaderTransfer.get(source);
+  if (transfer) transfer(target);
+}
+
+/** Switch the lights of the windows already painted onto the rooftop buildings. */
+export function buildRooftopWindowLights(root: THREE.Group, city: "tokyo" | "nyc" | "cdmx"): THREE.Group {
   const g = new THREE.Group();
   g.name = "fx-rooftop-window-lights";
-  const list: { x: number; y: number; z: number; face: "+z" | "+x" }[] = [];
-  let size = { winW: 0.6, winH: 0.6 };
-  const MIN_Y = -15.5;
-  const MAX_Y = 30;
 
-  // Back (-z) row across the street chasm
-  const backTops = city === "nyc" ? [9, 4, 14, 6, 11, 3, 16, 7, 12, 5, 13, 8]
-    : city === "tokyo" ? [8, 3, 12, 5, 10, 2, 14, 6, 11, 4, 9, 7]
-      : [5, 2, 8, 3, 6, 1.5, 9, 4, 7, 2.5, 6, 3.5];
-  backTops.forEach((top, i) => {
-    const x = -16 + i * 6.4;
-    const z = -22.2 - (i % 2) * 1.4;
-    const w = 4.6 + (i % 3) * 0.5;
-    size = faceWindows(list, { x, z, w, d: 4.6, top, bottom: -58 }, "+z", MIN_Y, top - 0.6);
-    if (city === "nyc" && top >= 11) {
-      faceWindows(list, { x, z, w: w * 0.72, d: 3.4, top: top + 2.5, bottom: top }, "+z", MIN_Y, top + 2.0);
-    }
+  interface Facade {
+    mesh: THREE.Mesh;
+    mat: THREE.MeshStandardMaterial;
+    meta: FacadeWindowInfo;
+    cols: number;
+    rows: number;
+    faces: number[]; // material face ids: 0 +x, 1 -x, 2 +z, 3 -z
+    multi: boolean;
+    offset: number;
+  }
+  const facades: Facade[] = [];
+  const seen = new Set<THREE.Material>();
+  let total = 0;
+
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    mats.forEach((m, slot) => {
+      const mat = m as THREE.MeshStandardMaterial;
+      const tex = mat.map;
+      const meta = tex?.userData?.facadeWindows as FacadeWindowInfo | undefined;
+      if (!tex || !meta || seen.has(mat)) return;
+      seen.add(mat);
+      const multi = !Array.isArray(mesh.material);
+      const slotFace = slot === 0 ? 0 : slot === 1 ? 1 : slot === 4 ? 2 : slot === 5 ? 3 : -1;
+      if (!multi && slotFace < 0) return;
+      const cols = 4 * Math.round(tex.repeat.x);
+      const rows = 8 * Math.round(tex.repeat.y);
+      const faces = multi ? [0, 1, 2, 3] : [slotFace];
+      facades.push({ mesh, mat, meta, cols, rows, faces, multi, offset: total });
+      total += cols * rows * faces.length;
+    });
   });
-  // Far back row
-  for (let i = 0; i < 11; i++) {
-    const x = -18 + i * 7.6;
-    const top = (city === "nyc" ? 15 : city === "tokyo" ? 13 : 9) + ((i * 5) % 7);
-    faceWindows(list, { x, z: -31.5 - (i % 2) * 2.5, w: 5.6, d: 5, top, bottom: -58 }, "+z", MIN_Y, top - 0.6);
-  }
-  // Left (-x) flank
-  for (let i = 0; i < 9; i++) {
-    const z = -12 + i * 7.4;
-    const top = (city === "cdmx" ? 3 : 5) + ((i * 7) % 9);
-    faceWindows(list, { x: -20.5 - (i % 2) * 1.5, z, w: 4.6, d: 5.2, top, bottom: -58 }, "+x", MIN_Y, top - 0.6);
-  }
-  // Right (+x) side: lower neighbouring rooftops beyond the host facade
-  for (let i = 0; i < 6; i++) {
-    const z = -4 + i * 10;
-    const top = -3.2 - (i % 3) * 1.1;
-    const x = 68 + (i % 2) * 2;
-    faceWindows(list, { x, z, w: 7, d: 7.5, top, bottom: -58 }, "+x", MIN_Y, top - 0.6);
-    faceWindows(list, { x, z, w: 7, d: 7.5, top, bottom: -58 }, "+z", MIN_Y, top - 0.6);
-  }
-  // Host skyscraper facade dropping below the deck (+x right face, +z front face)
-  {
-    const host = { x: 24.5, z: 24.5, w: 51.4, d: 51.4, top: -0.35, bottom: -58 };
-    faceWindows(list, host, "+x", MIN_Y, -1.0);
-    faceWindows(list, host, "+z", MIN_Y, -1.0);
-  }
-  // Front (+z) neighbouring lower rooftops
-  const front: [number, number, number, number, number][] = [
-    [5, 54.5, 9, 8, -2.2], [16.5, 55.5, 10, 9, -3.3], [28.5, 54.2, 9, 8, -1.9],
-    [40, 55.8, 10, 9, -3.0], [49.5, 54.0, 7, 8, -2.4], [55.0, 54.5, 9, 9, -2.8]
-  ];
-  for (const [x, z, w, d, top] of front) faceWindows(list, { x, z, w, d, top, bottom: -58 }, "+z", MIN_Y, top - 0.6);
+  if (!total) return g;
 
-  if (!list.length) return g;
-  if (!winPlane) winPlane = new THREE.PlaneGeometry(1, 1);
-  if (!winFrameGeo) winFrameGeo = new THREE.PlaneGeometry(1, 1);
-  if (!winFrameMat) winFrameMat = new THREE.MeshBasicMaterial({ color: INK });
+  const atlasH = Math.ceil(total / WIN_ATLAS_W);
+  const data = new Uint8Array(WIN_ATLAS_W * atlasH * 4);
+  const atlas = new THREE.DataTexture(data, WIN_ATLAS_W, atlasH, THREE.RGBAFormat, THREE.UnsignedByteType);
+  atlas.magFilter = THREE.NearestFilter;
+  atlas.minFilter = THREE.NearestFilter;
+  atlas.generateMipmaps = false;
+  atlas.needsUpdate = true;
 
-  const mat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
-  const mesh = new THREE.InstancedMesh(winPlane, mat, list.length);
-  const frames = new THREE.InstancedMesh(winFrameGeo, winFrameMat, list.length);
-  const dummy = new THREE.Object3D();
   const wins: WinRec[] = [];
-  list.forEach((p, i) => {
-    dummy.position.set(p.x + (p.face === "+z" ? 0.07 : 0), p.y - 0.30, p.z - (p.face === "+x" ? 0.07 : 0));
-    dummy.rotation.set(0, p.face === "+x" ? Math.PI / 2 : 0, 0);
-    dummy.scale.set(size.winW * 1.12, size.winH * 1.12, 1);
-    dummy.updateMatrix();
-    frames.setMatrixAt(i, dummy.matrix);
-    const n = p.face === "+x" ? 0.012 : 0.012;
-    dummy.position.set(p.x + (p.face === "+x" ? n : 0.07), p.y - 0.30, p.z + (p.face === "+z" ? n : -0.07));
-    dummy.scale.set(size.winW * 0.98, size.winH * 0.98, 1);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(i, dummy.matrix);
-    const on = hash01(i, 3, 7) > 0.38;
-    // Staggered first switch: 4..40 s after load
-    const nextAt = 4 + hash01(i, 11, 5) * 36;
-    wins.push({ on, changedAt: -100, nextAt });
-    mesh.setColorAt(i, on ? WIN_ON : WIN_OFF);
-  });
-  mesh.instanceMatrix.needsUpdate = true;
-  frames.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  mesh.frustumCulled = false;
-  frames.frustumCulled = false;
-  const state: WindowLightsState = { mesh, wins, nextCheck: 0, onCol: WIN_ON, offCol: WIN_OFF };
-  mesh.userData.windowLights = state;
-  g.add(frames);
-  g.add(mesh);
+  const darkTop = new THREE.Color("#24223d");
+  const darkBottom = new THREE.Color(city === "cdmx" ? "#261b30" : "#151226");
+  const mullion = new THREE.Color("#2d1f1a");
+  const reflection = new THREE.Color("#bae6fd");
+
+  for (const f of facades) {
+    const geo = f.mesh.geometry as THREE.BoxGeometry;
+    const h = geo.parameters?.height ?? 0;
+    const bw = geo.parameters?.width ?? 0;
+    const bd = geo.parameters?.depth ?? 0;
+    const top = f.mesh.position.y + h / 2;
+    f.faces.forEach((face, fi) => {
+      // Only schedule the sides seen by the camera, within the visible height of the city.
+      if (face !== 0 && face !== 2) return;
+      for (let r = 0; r < f.rows; r++) {
+        const y = top - ((r + 0.5) / f.rows) * h;
+        if (h > 20 && y < -20) continue;
+        for (let c = 0; c < f.cols; c++) {
+          const seed = f.meta.seed;
+          const k = Math.floor(hash01((c % 4) + seed * 3, (r % 8) + seed * 7, seed + 11) * 8);
+          const on = !(k === 0 || k === 3);
+          const index = f.offset + fi * f.cols * f.rows + r * f.cols + c;
+          const u = (c + 0.5) / f.cols;
+          const x = face === 0 ? f.mesh.position.x + bw / 2 : f.mesh.position.x - bw / 2 + u * bw;
+          const z = face === 0 ? f.mesh.position.z + bd / 2 - u * bd : f.mesh.position.z + bd / 2;
+          wins.push({
+            x, y, z,
+            on, originalOn: on, index, changedAt: -100,
+            nextAt: 2 + hash01(index, 11, 5) * 36
+          });
+        }
+      }
+    });
+
+    const warm = f.meta.warmLight;
+    const litColors = [tintWindow(warm, 0.25), new THREE.Color(warm), tintWindow(warm, -0.18)];
+    f.mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWinState = { value: atlas };
+      shader.uniforms.uWinFacade = { value: new THREE.Vector4(f.offset, f.cols, f.rows, f.multi ? 1 : 0) };
+      shader.uniforms.uWinLitTop = { value: litColors[0] };
+      shader.uniforms.uWinLitMid = { value: litColors[1] };
+      shader.uniforms.uWinLitBottom = { value: litColors[2] };
+      shader.uniforms.uWinDarkTop = { value: darkTop };
+      shader.uniforms.uWinDarkBottom = { value: darkBottom };
+      shader.uniforms.uWinMullion = { value: mullion };
+      shader.uniforms.uWinReflection = { value: reflection };
+
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying float vWinFace;")
+        .replace("#include <begin_vertex>", `
+#include <begin_vertex>
+vWinFace = normal.y > 0.5 || normal.y < -0.5 ? 4.0
+  : normal.x > 0.5 ? 0.0 : normal.x < -0.5 ? 1.0 : normal.z > 0.5 ? 2.0 : 3.0;`);
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>
+uniform sampler2D uWinState;
+uniform vec4 uWinFacade;
+uniform vec3 uWinLitTop;
+uniform vec3 uWinLitMid;
+uniform vec3 uWinLitBottom;
+uniform vec3 uWinDarkTop;
+uniform vec3 uWinDarkBottom;
+uniform vec3 uWinMullion;
+uniform vec3 uWinReflection;
+varying float vWinFace;`)
+        .replace("#include <map_fragment>", `#include <map_fragment>
+vec3 winLight = vec3(0.0);
+float winMask = 0.0;
+{
+  vec2 wg = vec2(vMapUv.x * 4.0, uWinFacade.z - vMapUv.y * 8.0);
+  vec2 wc = clamp(floor(wg), vec2(0.0), uWinFacade.yz - 1.0);
+  vec2 wp = (wg - wc) * 64.0;
+  vec2 wd = max(fwidth(wg * 64.0), vec2(0.001));
+  int wf = int(vWinFace + 0.5);
+  if (uWinFacade.w < 0.5 || wf < 4) {
+    int wi = int(uWinFacade.x + 0.5) + int(wc.y) * int(uWinFacade.y) + int(wc.x);
+    if (uWinFacade.w > 0.5) wi += wf * int(uWinFacade.y) * int(uWinFacade.z);
+    vec4 ws = texelFetch(uWinState, ivec2(wi - (wi / 256) * 256, wi / 256), 0);
+    if (ws.r > 0.5) {
+      // Exactly the glass area inside the existing painted frame (64 x 64 px cell).
+      vec2 lo = clamp((wp - vec2(12.0, 11.0)) / wd + 0.5, 0.0, 1.0);
+      vec2 hi = clamp((vec2(52.0, 51.0) - wp) / wd + 0.5, 0.0, 1.0);
+      vec2 cov = lo * hi;
+      winMask = cov.x * cov.y;
+      vec2 q = (wp - vec2(12.0, 11.0)) / 40.0;
+      if (ws.g > 0.5) {
+        winLight = q.y < 0.65
+          ? mix(uWinLitTop, uWinLitMid, clamp(q.y / 0.65, 0.0, 1.0))
+          : mix(uWinLitMid, uWinLitBottom, clamp((q.y - 0.65) / 0.35, 0.0, 1.0));
+        if (wp.x >= 31.0 && wp.x < 33.0) winLight = mix(winLight, uWinMullion, 0.42);
+        if (wp.y >= 31.8 && wp.y < 33.8) winLight = mix(winLight, uWinMullion, 0.42);
+      } else {
+        winLight = mix(uWinDarkTop, uWinDarkBottom, clamp(q.y, 0.0, 1.0));
+        if (wp.x >= 15.0 && wp.x < 20.0 && wp.y >= 14.0 && wp.y < 48.0)
+          winLight = mix(winLight, uWinReflection, 0.16);
+      }
+      diffuseColor.rgb = mix(diffuseColor.rgb, winLight, winMask);
+    }
+  }
+}`)
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+totalEmissiveRadiance = mix(totalEmissiveRadiance, emissive * winLight, winMask);`);
+    };
+    f.mat.customProgramCacheKey = () => "rooftop-existing-window-lights-v1";
+    f.mat.needsUpdate = true;
+    const windowCompile = f.mat.onBeforeCompile;
+    windowShaderTransfer.set(f.mat, (target) => {
+      const previousCompile = target.onBeforeCompile;
+      const previousKey = target.customProgramCacheKey();
+      target.onBeforeCompile = (shader, renderer) => {
+        previousCompile.call(target, shader, renderer);
+        windowCompile.call(target, shader, renderer);
+      };
+      target.customProgramCacheKey = () => previousKey + "-rooftop-existing-window-lights-v1";
+      target.addEventListener("dispose", () => atlas.dispose());
+      target.needsUpdate = true;
+    });
+  }
+
+  const cameraMeshes = new Set<THREE.Mesh>();
+  for (const f of facades) {
+    if (cameraMeshes.has(f.mesh)) continue;
+    cameraMeshes.add(f.mesh);
+    if (f.mesh.onBeforeRender === THREE.Object3D.prototype.onBeforeRender) {
+      f.mesh.onBeforeRender = captureWindowCamera;
+    }
+  }
+
+  facades[0].mat.addEventListener("dispose", () => atlas.dispose());
+  const state: WindowLightsState = { atlas, data, wins, nextCheck: null, lastTime: 0, root };
+  g.userData.windowLights = state;
   return g;
 }
 
+let activeWindowCamera: THREE.Camera | null = null;
+const windowProjected = new THREE.Vector3();
+
+function captureWindowCamera(
+  _renderer: THREE.WebGLRenderer, _scene: THREE.Scene, camera: THREE.Camera
+) {
+  activeWindowCamera = camera;
+}
+
 function updateWindowLights(s: WindowLightsState, time: number) {
+  if (s.nextCheck === null || time < s.lastTime) {
+    // Schedule relative to entering the venue.
+    for (const w of s.wins) w.nextAt = time + 2 + hash01(w.index, 11, 5) * 36;
+    s.nextCheck = time;
+  }
+  s.lastTime = time;
   if (time < s.nextCheck) return;
   s.nextCheck = time + 0.25;
-  let changed = 0;
-  let toggles = 0;
+
+  // Choose at most two due windows at random. Prefer windows inside the camera view
+  // so the switches remain noticeable without changing many windows at once.
+  const firstDue: number[] = [];
+  const visibleDue: number[] = [];
+  let dueCount = 0;
+  let visibleCount = 0;
+  const camera = activeWindowCamera;
+  s.root.updateWorldMatrix(true, false);
   for (let i = 0; i < s.wins.length; i++) {
     const w = s.wins[i];
     if (time < w.nextAt) continue;
-    // At most 2 windows switch per check so only a few change at any moment.
-    if (toggles >= 2) { w.nextAt = time + 0.3 + hash01(i, time | 0, 1) * 2.5; continue; }
+    dueCount++;
+    if (firstDue.length < 2) firstDue.push(i);
+    else {
+      const j = Math.floor(hash01(i, Math.floor(time * 4), 17) * dueCount);
+      if (j < 2) firstDue[j] = i;
+    }
+    if (camera) {
+      windowProjected.set(w.x, w.y, w.z).applyMatrix4(s.root.matrixWorld).project(camera);
+      if (Math.abs(windowProjected.x) < 0.95 && Math.abs(windowProjected.y) < 0.88) {
+        visibleCount++;
+        if (visibleDue.length < 2) visibleDue.push(i);
+        else {
+          const j = Math.floor(hash01(i, Math.floor(time * 4), 23) * visibleCount);
+          if (j < 2) visibleDue[j] = i;
+        }
+      }
+    }
+  }
+  for (let n = 0; n < visibleDue.length; n++) {
+    const existing = firstDue.indexOf(visibleDue[n]);
+    if (existing >= 0) {
+      const tmp = firstDue[n];
+      firstDue[n] = firstDue[existing];
+      firstDue[existing] = tmp;
+    } else {
+      firstDue[n] = visibleDue[n];
+    }
+  }
+
+  for (const i of firstDue) {
+    const w = s.wins[i];
     w.on = !w.on;
     w.changedAt = time;
     // Hold the new state for 14..48 s (never a flicker)
-    w.nextAt = time + 14 + hash01(i, Math.floor(time * 10), 9) * 34;
-    s.mesh.setColorAt(i, w.on ? s.onCol : s.offCol);
-    changed++;
-    toggles++;
+    w.nextAt = time + 14 + hash01(w.index, Math.floor(time * 10), 9) * 34;
+    const p = w.index * 4;
+    s.data[p] = w.on === w.originalOn ? 0 : 255;
+    s.data[p + 1] = w.on ? 255 : 0;
+    s.data[p + 3] = 255;
   }
-  if (changed && s.mesh.instanceColor) s.mesh.instanceColor.needsUpdate = true;
+  if (firstDue.length) s.atlas.needsUpdate = true;
 }
 
 // ───────────────────────────── 2. Beach shoreline waves ─────────────────────────────

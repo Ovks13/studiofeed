@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { enhanceCelMaterialWithShader } from "./StylizedShaders";
+import { transferRooftopWindowLights } from "./VenueBackgroundFx";
 
 /** Warm dark-brown hand-drawn ink outline matching the Route 2 illustrated Auras. */
 export const CEL_INK_HEX = "#2A1B12";
@@ -116,7 +117,9 @@ export function convertToCelMaterial(mat: THREE.Material, brighten = 0.06): THRE
   });
   toon.name = src.name;
   toon.userData = { ...src.userData };
-  return enhanceCelMaterialWithShader(toon);
+  const enhanced = enhanceCelMaterialWithShader(toon);
+  transferRooftopWindowLights(src, enhanced);
+  return enhanced;
 }
 
 function isBoxyGeometry(geo: THREE.BufferGeometry): boolean {

@@ -354,6 +354,11 @@ export function getGlassReflectionTexture(tint = "#bae6fd"): THREE.CanvasTexture
   return tex;
 }
 
+export interface FacadeWindowInfo {
+  seed: number;
+  warmLight: string;
+}
+
 /**
  * Illustrated repeating skyscraper facade texture (brick/glass/stucco courses + 3-tone lit/dark windows).
  * Lets rooftop background buildings and host skyscraper skirts plunge down to y = -58
@@ -455,6 +460,7 @@ export function getSkyscraperFacadeTexture(
   const tex = finishTexture(c, true, true);
   tex.repeat.set(Math.max(1, repeatX), Math.max(1, repeatY));
   albedoCache.set(key, tex);
+  tex.userData.facadeWindows = { seed, warmLight: winA === "#67e8f9" ? "#fde68a" : winA } satisfies FacadeWindowInfo;
   return tex;
 }
 
