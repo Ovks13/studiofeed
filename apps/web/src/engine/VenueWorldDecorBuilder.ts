@@ -1290,27 +1290,7 @@ function buildNSeoulTower(g: THREE.Object3D, x: number, y: number, z: number) {
   g.add(lg);
 }
 
-/** 8. Chibi Step Pyramid & Angel of Independence (Mexico City). */
-function buildAztecPyramid(g: THREE.Object3D, x: number, y: number, z: number) {
-  const lg = new THREE.Group();
-  const steps = 5;
-  for (let i = 0; i < steps; i++) {
-    const w = 6.8 - i * 1.1;
-    cBox(lg, w, 0.9, w * 0.85, i % 2 === 0 ? "#e6c79c" : "#d9b482", 0, 0.45 + i * 0.88, 0, true);
-  }
-  // Top temple shrine
-  cBox(lg, 2.0, 1.15, 1.8, "#d4a973", 0, 0.45 + steps * 0.88 + 0.1, 0, true);
-  cBox(lg, 0.72, 0.75, 0.12, "#4a3222", 0, 0.45 + steps * 0.88, 0.92, false);
-  // Front stepped staircase
-  for (let i = 0; i < steps * 2; i++) {
-    cBox(lg, 1.45, 0.44, 0.55, "#f0d9b5", 0, 0.22 + i * 0.44, 3.05 - i * 0.22, false);
-  }
-  chibiBush(lg, -3.5, 0, 1.2, 0.75, "#74a857");
-  chibiBush(lg, 3.5, 0, 1.2, 0.75, "#74a857");
-  lg.position.set(x, y, z);
-  g.add(lg);
-}
-
+/** 8. Angel of Independence (Mexico City). */
 function buildAngelOfIndependence(g: THREE.Object3D, x: number, y: number, z: number) {
   const lg = new THREE.Group();
   cBox(lg, 3.2, 1.2, 3.2, "#e5dcc8", 0, 0.6, 0, true);
@@ -2279,7 +2259,6 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
     case "mexico-city-roma-plaza": {
       // Real ground level far below the CDMX Roma rooftop (y = -11.45)
       const GY = -11.45;
-      placeScaled(g, 8.5, GY, -22.0, 1.42, buildAztecPyramid);
       placeScaled(g, 33.5, GY, -22.0, 1.42, buildAngelOfIndependence);
 
       // Clean CDMX light-rail tram on dedicated rail tracks far below (ZERO cars, ZERO asphalt street, ZERO street taquería!)
