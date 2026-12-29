@@ -4,6 +4,7 @@ import { getFoliageTexture, getSharedBumpMap } from "./ProceduralTextures";
 import { VenueId } from "@studiofeed/shared";
 import { collectPlant, markPlant, markPlantBase } from "./PlantDetail";
 import { buildHubApronTrucks, buildBeachShoreline, makeStationTrainLoop } from "./VenueBackgroundFx";
+import { buildVenueWildlife, addVenueStationSigns } from "./VenueWildlifeFx";
 
 // ============================================================================
 // Chibi World Landmarks, Cozy Storefront & Neon Signage, and Chibi Transit /
@@ -2466,6 +2467,10 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       break;
     }
   }
+
+  const wildlife = buildVenueWildlife(venueId);
+  if (wildlife) g.add(wildlife);
+  addVenueStationSigns(g, venueId);
 
   return g;
 }

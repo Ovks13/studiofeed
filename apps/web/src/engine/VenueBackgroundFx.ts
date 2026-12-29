@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { VenueId } from "@studiofeed/shared";
 import type { FacadeWindowInfo } from "./ProceduralTextures";
+import { updateVenueWildlife } from "./VenueWildlifeFx";
 
 // ============================================================================
 // LUM-74 animated venue background effects
@@ -732,5 +733,6 @@ export function updateVenueBackgroundFx(root: THREE.Object3D, time: number) {
       }
     } else if (ud.apronLoop) updateLoop(obj, time);
     else if (ud.stationTrain) updateStationTrain(obj, time);
+    else if (ud.venueBird || ud.venueRat) updateVenueWildlife(obj, time);
   });
 }
