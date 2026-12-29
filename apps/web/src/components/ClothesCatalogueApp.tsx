@@ -28,7 +28,7 @@ const TABS: { id: CatalogueTab; label: string; subtitle: string }[] = [
   { id: "hat", label: "Hats", subtitle: "Caps, Beanies, Snapbacks & Brims" },
   { id: "glasses", label: "Glasses", subtitle: "Shades & Street Frames" },
   { id: "jewelry", label: "Bags & Jewelry", subtitle: "Crossbody Bags, Scarves, Chains, Studs & Hoops" },
-  { id: "hair", label: "Hair", subtitle: "Extra chibi cuts beyond your 5 starters" },
+  { id: "hair", label: "Hair", subtitle: "Chibi cuts, including 7 free starters" },
   { id: "face", label: "Faces", subtitle: "Extra expressions beyond your 5 starters" }
 ];
 

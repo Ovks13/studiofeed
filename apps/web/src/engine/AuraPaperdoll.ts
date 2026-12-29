@@ -92,7 +92,9 @@ const VALID_HAIR = new Set([
   "side-swept", "slicked-wave", "messy-fringe", "layered-mop",
   // Women's 9
   "top-bun", "space-buns", "twin-braids", "high-ponytail", "blunt-bob",
-  "shoulder-waves", "flipped-lob", "wavy-layers", "rounded-bob"
+  "shoulder-waves", "flipped-lob", "wavy-layers", "rounded-bob",
+  // Shared by men and women
+  "dreads", "afro"
 ]);
 
 const HAIR_ALIAS: Record<string, string | null> = {
@@ -105,9 +107,7 @@ const HAIR_ALIAS: Record<string, string | null> = {
   wavy: "messy-fringe",
   long: "wavy-layers",
   braids: "twin-braids",
-  dreads: "wavy-layers",
-  afro: "textured-crop",
-  "big-curls": "shoulder-waves",
+  "big-curls": "afro",
   "choppy-pixie": "flipped-lob",
   buns: "space-buns",
   "twin-pigtails": "twin-braids",
@@ -408,21 +408,63 @@ interface DrawStep {
   brimClip?: BrimHat;
 }
 
-type BrimHat = "fedora" | "bucket-hat";
+type BrimHat = string;
 
 // Left half of a line running through the middle of each brim, ending at the center.
 // Hair above this line is tucked under the hat.
-const BRIM_CLIP_HALF: Record<BrimHat, [number, number][]> = {
+const BRIM_CLIP_HALF: Record<string, [number, number][]> = {
   "fedora": [[0, 134], [110, 132], [120, 130], [132, 129], [148, 127], [168, 126], [256, 125]],
   "bucket-hat": [[0, 146], [120, 141], [128, 138], [136, 136], [148, 133], [164, 130], [184, 127], [256, 123]]
 };
 
 const brimPaths = new Map<BrimHat, Path2D>();
 
+/** Build a clip that keeps wide hairstyles below the brim or cuff of any hat. */
+function ensureSharedHatClip(key: string, hatImages: HTMLImageElement[]): boolean {
+  if (brimPaths.has(key)) return true;
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const cx = c.getContext("2d", { willReadFrequently: true });
+  if (!cx) return false;
+  for (const img of hatImages) cx.drawImage(img, 0, 0, 512, 512);
+  const data = cx.getImageData(0, 0, 512, 512).data;
+  const cut: (number | null)[] = [];
+  for (let x = 0; x < 512; x++) {
+    let top = -1;
+    let bottom = -1;
+    for (let y = 0; y < 220; y++) {
+      if (data[(y * 512 + x) * 4 + 3] > 200) {
+        if (top < 0) top = y;
+        bottom = y;
+      }
+    }
+    cut.push(top < 0 ? null : Math.max((top + bottom) / 2, bottom - 9));
+  }
+  let left = cut.findIndex((v) => v !== null);
+  let right = 511;
+  while (right >= 0 && cut[right] === null) right--;
+  if (left < 0 || right < 0) return false;
+  const leftCut = (cut[left] as number) + 5;
+  const rightCut = (cut[right] as number) + 5;
+  const path = new Path2D();
+  path.moveTo(0, leftCut);
+  for (let x = left; x <= right; x += 2) {
+    path.lineTo(x, cut[x] ?? Math.max(leftCut, rightCut));
+  }
+  path.lineTo(right, rightCut);
+  path.lineTo(512, rightCut);
+  path.lineTo(512, 512);
+  path.lineTo(0, 512);
+  path.closePath();
+  brimPaths.set(key, path);
+  return true;
+}
+
 function getBrimPath(hat: BrimHat): Path2D {
   const cached = brimPaths.get(hat);
   if (cached) return cached;
-  const left = BRIM_CLIP_HALF[hat];
+  const left = BRIM_CLIP_HALF[hat as keyof typeof BRIM_CLIP_HALF];
   const right = left.slice(0, -1).reverse().map(([x, y]) => [512 - x, y]);
   const path = new Path2D();
   path.moveTo(0, left[0][1]);
@@ -705,7 +747,8 @@ export function drawPaperdollAura(
     // FRONT / SIT-FRONT / SIT-3Q:
     // Standing: shoes -> bottoms -> tops (so baggy & cargo pants genuinely drape OVER the tops of the shoes!).
     // Sitting: bottoms -> shoes (forward-facing plush shoe soles sit IN FRONT of the splayed legs!) -> tops.
-    if (backHairId) pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor, "back");
+    const hattedShared = Boolean(hatId && (hairId === "dreads" || hairId === "afro"));
+    if (backHairId) pushTintablePiece(steps, "hair", hattedShared ? `${backHairId}-${view}-hatted-back` : `${backHairId}-${view}-back`, hairColor, "back");
     if (!hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId)) {
       // Front-facing and side views: opaque buns, ponytail and braids sit behind the head and ears.
       pushTintablePiece(steps, "hair", `${hairId}-${view}-over`, hairColor, "back");
@@ -738,7 +781,7 @@ export function drawPaperdollAura(
     pushTintablePiece(steps, "body", `head-${view}`, skin, "head");
     steps.push({ relPath: `faces/${faceId}-${view}.png` , group: "head" });
     const hatHairClipY = hatId ? 62 : undefined;
-    if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
+    if (hairId) pushTintablePiece(steps, "hair", hattedShared ? `${hairId}-${view}-hatted-front` : `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
     if (glassesId) steps.push({ relPath: `glasses/${glassesId}-${view}-ink.png` , group: "head" });
     if (hatId) {
       pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor, "head");
@@ -764,8 +807,9 @@ export function drawPaperdollAura(
     pushTintablePiece(steps, "body", `head-${view}`, skin, "head");
     if (hairId) {
       const hatHairClipY = hatId ? 62 : undefined;
-      pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor, "head", hatHairClipY);
-      pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
+      const hattedShared = Boolean(hatId && (hairId === "dreads" || hairId === "afro"));
+      pushTintablePiece(steps, "hair", hattedShared ? `${backHairId}-${view}-hatted-back` : `${backHairId}-${view}-back`, hairColor, "head", hatHairClipY);
+      pushTintablePiece(steps, "hair", hattedShared ? `${hairId}-${view}-hatted-front` : `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
       if (!hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId)) {
         // Opaque buns, ponytail and braids sit above the head and fringe; hats tuck them away.
         pushTintablePiece(steps, "hair", `${hairId}-${view}-over`, hairColor, "head");
@@ -779,6 +823,9 @@ export function drawPaperdollAura(
     }
   }
 
+  const sharedClipKey = hatId && (hairId === "dreads" || hairId === "afro")
+    ? "shared-" + hatId + "-" + (isBack ? "back" : "front")
+    : null;
   if (hatId === "fedora" || hatId === "bucket-hat") {
     for (const step of steps) {
       if (step.relPath.startsWith("hair/")) step.brimClip = hatId;
@@ -796,6 +843,17 @@ export function drawPaperdollAura(
 
   // Wait until all layers for this view are loaded (or failed) so we never flash a headless or shirtless frame
   if (!allReady) return false;
+
+  if (sharedClipKey) {
+    const hatImages = entries
+      .filter(({ step, entry }) => step.relPath.startsWith("hats/") && entry.status === "loaded")
+      .map(({ entry }) => entry.img);
+    if (ensureSharedHatClip(sharedClipKey, hatImages)) {
+      for (const step of steps) {
+        if (step.relPath.startsWith("hair/")) step.brimClip = sharedClipKey;
+      }
+    }
+  }
 
   // Body size subtle width scale
   const bodyScaleX =

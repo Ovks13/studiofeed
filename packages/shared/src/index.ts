@@ -894,7 +894,7 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
   { id: 'fade', label: 'Crisp Fade' },
   { id: 'wavy', label: 'Wavy Crop' },
   { id: 'long', label: 'Long Sleek' },
-  { id: 'afro', label: 'Curly Halo' },
+  { id: 'afro', label: 'Medium Afro' },
   { id: 'buns', label: 'Twin Buns' },
   { id: 'bob', label: 'Studio Bob' },
   { id: 'ponytail', label: 'High Ponytail' },
@@ -934,7 +934,7 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
 const HAIR_LABELS = new Map<HairStyle, string>(HAIR_STYLES.map((h) => [h.id, h.label]));
 const hairOpt = (id: HairStyle, label?: string) => ({ id, label: label ?? HAIR_LABELS.get(id) ?? id });
 
-/** Men's hair roster: exact 9 chibi cuts from Chris's reference sheet. */
+/** Men's hair roster. */
 export const MENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
   hairOpt('french-crop', 'Short Crop'),
   hairOpt('slick-undercut', 'Side-Swept Volume'),
@@ -944,10 +944,12 @@ export const MENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
   hairOpt('side-swept', 'Swoop Fringe'),
   hairOpt('slicked-wave', 'Side-Part Quiff'),
   hairOpt('messy-fringe', 'Messy Layered'),
-  hairOpt('layered-mop', 'Bowl Cut')
+  hairOpt('layered-mop', 'Bowl Cut'),
+  hairOpt('dreads', 'Dreads'),
+  hairOpt('afro', 'Medium Afro')
 ];
 
-/** Women's hair roster: exact 9 chibi cuts from Chris's reference sheet. */
+/** Women's hair roster. */
 export const WOMENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
   hairOpt('top-bun', 'Top Bun'),
   hairOpt('space-buns', 'Double Space Buns'),
@@ -957,7 +959,9 @@ export const WOMENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
   hairOpt('shoulder-waves', 'Wavy Side Part'),
   hairOpt('flipped-lob', 'Flipped Bob'),
   hairOpt('wavy-layers', 'Long Wavy Hair'),
-  hairOpt('rounded-bob', 'Rounded Long Bob')
+  hairOpt('rounded-bob', 'Rounded Long Bob'),
+  hairOpt('dreads', 'Dreads'),
+  hairOpt('afro', 'Medium Afro')
 ];
 
 /**
@@ -1152,9 +1156,9 @@ export const STARTER_GLASSES: GlassesId[] = ['wayfarer', 'round', 'aviator', 'ov
 export const STARTER_JEWELRY: JewelryId[] = ['gold-studs', 'watch'];
 
 /** Men's starter cuts: first 5 of the 9-cut sheet. The other 4 are purchasable. */
-export const MENS_STARTER_HAIR: HairStyle[] = ['french-crop', 'slick-undercut', 'wavy-curtains', 'medium-flow', 'textured-crop'];
+export const MENS_STARTER_HAIR: HairStyle[] = ['french-crop', 'slick-undercut', 'wavy-curtains', 'medium-flow', 'textured-crop', 'dreads', 'afro'];
 /** Women's starter cuts: first 5 of the 9-cut sheet. The other 4 are purchasable. */
-export const WOMENS_STARTER_HAIR: HairStyle[] = ['top-bun', 'space-buns', 'twin-braids', 'high-ponytail', 'blunt-bob'];
+export const WOMENS_STARTER_HAIR: HairStyle[] = ['top-bun', 'space-buns', 'twin-braids', 'high-ponytail', 'blunt-bob', 'dreads', 'afro'];
 
 export const MENS_STARTER_FACES: FaceStyle[] = ['friendly', 'happy', 'smirk', 'surprised', 'sleepy'];
 export const WOMENS_STARTER_FACES: FaceStyle[] = ['cheerful', 'wink', 'cat-smile', 'heart-eyes', 'tongue-out'];
@@ -1206,7 +1210,7 @@ export function starterFacesForGender(gender: ClothingGender | undefined): FaceS
 
 /** Likes price for a hair cut when it is not a starter for this gender (0 = starter). */
 export function hairUnlockPrice(id: HairStyle, gender: ClothingGender | undefined): number {
-  if (starterHairForGender(gender).includes(id)) return 0;
+  if (id === 'big-curls' || starterHairForGender(gender).includes(id)) return 0;
   return HAIR_UNLOCK_PRICES[id] ?? 45;
 }
 

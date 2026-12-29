@@ -87,7 +87,7 @@ export function AvatarPreview3D({ avatar, facing = "S", studioPc = false, classN
         // Keep the full top bun and tall hats inside the preview canvas.
         const hat = avatarRef.current.hat;
         const wearingHat = Boolean(hat && hat !== "none" && hat !== "headphones");
-        const scale = avatarRef.current.hairStyle === "top-bun" || wearingHat
+        const scale = avatarRef.current.hairStyle === "top-bun" || avatarRef.current.hairStyle === "afro" || avatarRef.current.hairStyle === "big-curls" || wearingHat
           ? Math.min(baseScale, Math.max(0.1, (pedY - 10) / 218))
           : baseScale;
 
