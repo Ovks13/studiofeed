@@ -435,6 +435,8 @@ const WRIST_ACCESSORY = /(bracelet|watch)/;
 interface WalkStride {
   armL: number;
   armR: number;
+  armLdx: number;
+  armRdx: number;
   legL: number;
   legR: number;
   legLdx: number;
@@ -443,8 +445,9 @@ interface WalkStride {
 
 /** Source-pixel offsets (512 canvas). Frame 1: image-left leg steps up, image-right arm swings up. */
 const WALK_STRIDES: Record<number, WalkStride> = {
-  1: { armL: 6, armR: -22, legL: -20, legR: 4, legLdx: -5, legRdx: 0 },
-  3: { armL: -22, armR: 6, legL: 4, legR: -20, legLdx: 0, legRdx: 5 }
+  // Larger counter-phase vertical arm swing so the swinging hands read clearly (no sideways shift, which exposed cut seams).
+  1: { armL: 10, armR: -38, armLdx: 0, armRdx: 0, legL: -20, legR: 4, legLdx: -5, legRdx: 0 },
+  3: { armL: -38, armR: 10, armLdx: 0, armRdx: 0, legL: 4, legR: -20, legLdx: 0, legRdx: 5 }
 };
 
 type Rect = [number, number, number, number];
@@ -597,8 +600,8 @@ function drawWalkCycle(
     fx.drawImage(T(maskCanvas(G("top"), armRemove, false)), 0, 0);
     const hands1 = T(maskCanvas(G("hands"), lArm, false));
     fx.drawImage(T(maskCanvas(hands1, rArm, false)), 0, 0);
-    fx.drawImage(armL, 0, stride.armL);
-    fx.drawImage(armR, 0, stride.armR);
+    fx.drawImage(armL, stride.armLdx, stride.armL);
+    fx.drawImage(armR, stride.armRdx, stride.armR);
     fx.drawImage(G("acc"), 0, 0);
     const wristStatic = T(maskCanvas(T(maskCanvas(wrist, lArm, false)), rArm, false));
     fx.drawImage(wristStatic, 0, 0);
