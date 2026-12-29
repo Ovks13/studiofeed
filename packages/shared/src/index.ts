@@ -934,30 +934,30 @@ export const HAIR_STYLES: { id: HairStyle; label: string }[] = [
 const HAIR_LABELS = new Map<HairStyle, string>(HAIR_STYLES.map((h) => [h.id, h.label]));
 const hairOpt = (id: HairStyle, label?: string) => ({ id, label: label ?? HAIR_LABELS.get(id) ?? id });
 
-/** Men's hair roster: exact 9 compact chibi cuts from Chris's reference sheet. */
+/** Men's hair roster: exact 9 chibi cuts from Chris's reference sheet. */
 export const MENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
-  hairOpt('french-crop', 'Cropped Fringe'),
-  hairOpt('slick-undercut', 'Swept Quiff'),
-  hairOpt('wavy-curtains', 'Center Comma'),
-  hairOpt('medium-flow', 'Soft Parted'),
-  hairOpt('textured-crop', 'Spiky Brush'),
-  hairOpt('side-swept', 'Side Fringe'),
-  hairOpt('slicked-wave', 'Slicked Wave'),
+  hairOpt('french-crop', 'Short Crop'),
+  hairOpt('slick-undercut', 'Side-Swept Volume'),
+  hairOpt('wavy-curtains', 'Curtain Part'),
+  hairOpt('medium-flow', 'Tousled Cowlick'),
+  hairOpt('textured-crop', 'Spiky Up-Do'),
+  hairOpt('side-swept', 'Swoop Fringe'),
+  hairOpt('slicked-wave', 'Side-Part Quiff'),
   hairOpt('messy-fringe', 'Messy Layered'),
   hairOpt('layered-mop', 'Bowl Cut')
 ];
 
-/** Women's hair roster: exact 9 compact chibi cuts from Chris's reference sheet. */
+/** Women's hair roster: exact 9 chibi cuts from Chris's reference sheet. */
 export const WOMENS_HAIR_STYLES: { id: HairStyle; label: string }[] = [
   hairOpt('top-bun', 'Top Bun'),
-  hairOpt('space-buns', 'Twin Buns'),
+  hairOpt('space-buns', 'Double Space Buns'),
   hairOpt('twin-braids', 'Twin Braids'),
-  hairOpt('high-ponytail', 'High Ponytail'),
-  hairOpt('blunt-bob', 'Chin Bob'),
-  hairOpt('shoulder-waves', 'Shoulder Waves'),
-  hairOpt('flipped-lob', 'Flipped Lob'),
-  hairOpt('wavy-layers', 'Long Waves'),
-  hairOpt('rounded-bob', 'Rounded Bob')
+  hairOpt('high-ponytail', 'High Side Ponytail'),
+  hairOpt('blunt-bob', 'Rounded Bob'),
+  hairOpt('shoulder-waves', 'Wavy Side Part'),
+  hairOpt('flipped-lob', 'Flipped Bob'),
+  hairOpt('wavy-layers', 'Long Wavy Hair'),
+  hairOpt('rounded-bob', 'Rounded Long Bob')
 ];
 
 /**

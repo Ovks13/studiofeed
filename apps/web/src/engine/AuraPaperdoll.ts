@@ -87,42 +87,38 @@ const ACCENT_FILES = new Set<string>([
 ]);
 
 const VALID_HAIR = new Set([
-  "blunt-bob", "french-crop", "high-ponytail", "medium-flow", "slick-undercut",
-  "space-buns", "textured-crop", "top-bun", "twin-braids", "wavy-curtains"
+  // Men's 9
+  "french-crop", "slick-undercut", "wavy-curtains", "medium-flow", "textured-crop",
+  "side-swept", "slicked-wave", "messy-fringe", "layered-mop",
+  // Women's 9
+  "top-bun", "space-buns", "twin-braids", "high-ponytail", "blunt-bob",
+  "shoulder-waves", "flipped-lob", "wavy-layers", "rounded-bob"
 ]);
 
 const HAIR_ALIAS: Record<string, string | null> = {
   bald: null,
   fade: "french-crop",
   buzz: "french-crop",
-  mohawk: "french-crop",
-  "half-shaven": "french-crop",
-  slick: "slick-undercut",
-  "slicked-wave": "slick-undercut",
-  "side-swept": "slick-undercut",
-  wavy: "wavy-curtains",
-  "messy-fringe": "wavy-curtains",
-  "layered-mop": "wavy-curtains",
-  long: "medium-flow",
-  "wavy-layers": "medium-flow",
-  "shoulder-waves": "medium-flow",
-  braids: "medium-flow",
-  dreads: "medium-flow",
+  mohawk: "textured-crop",
+  "half-shaven": "side-swept",
+  slick: "slicked-wave",
+  wavy: "messy-fringe",
+  long: "wavy-layers",
+  braids: "twin-braids",
+  dreads: "wavy-layers",
   afro: "textured-crop",
-  "big-curls": "textured-crop",
-  "choppy-pixie": "textured-crop",
+  "big-curls": "shoulder-waves",
+  "choppy-pixie": "flipped-lob",
   buns: "space-buns",
-  "twin-pigtails": "space-buns",
+  "twin-pigtails": "twin-braids",
   bob: "blunt-bob",
-  "flipped-lob": "blunt-bob",
-  "rounded-bob": "blunt-bob",
   ponytail: "high-ponytail"
 };
 
-/** Hair styles whose back layer contains a ponytail tail or bun domes that stick out from under hats. */
-const HAT_TUCKED_BACK_HAIR_STYLES = new Set(["high-ponytail", "space-buns", "top-bun"]);
-/** Clean short hair cap drawn as the back layer for those styles while a hat is worn. */
-const HAT_TUCKED_BACK_HAIR = "medium-flow";
+/** Hair styles whose back layer contains a ponytail, buns, or braids that must hide under hats. */
+const HAT_TUCKED_BACK_HAIR_STYLES = new Set(["high-ponytail", "space-buns", "top-bun", "twin-braids"]);
+/** Clean compact hair cap drawn as the back layer for those styles while a hat is worn. */
+const HAT_TUCKED_BACK_HAIR = "hat-tuck";
 
 const VALID_FACES = new Set([
   "cat-smile", "cheerful", "friendly", "happy", "heart-eyes",
@@ -408,15 +404,23 @@ interface DrawStep {
   relPath: string;
   tintHex?: string;
   group?: LimbGroup;
+  clipTopY?: number;
 }
 
-function pushTintablePiece(steps: DrawStep[], folder: string, base: string, colorHex: string, group?: LimbGroup) {
-  steps.push({ relPath: `${folder}/${base}-shade.png`, tintHex: colorHex, group });
+function pushTintablePiece(
+  steps: DrawStep[],
+  folder: string,
+  base: string,
+  colorHex: string,
+  group?: LimbGroup,
+  clipTopY?: number
+) {
+  steps.push({ relPath: `${folder}/${base}-shade.png`, tintHex: colorHex, group, clipTopY });
   const accentRel = `${folder}/${base}-accent.png`;
   if (ACCENT_FILES.has(accentRel)) {
-    steps.push({ relPath: accentRel, group });
+    steps.push({ relPath: accentRel, group, clipTopY });
   }
-  steps.push({ relPath: `${folder}/${base}-ink.png`, group });
+  steps.push({ relPath: `${folder}/${base}-ink.png`, group, clipTopY });
 }
 
 const PAPERDOLL_DRAW_SIZE = 232;
@@ -529,7 +533,13 @@ function drawWalkCycle(
       wristCtx?.drawImage(src, 0, 0, WALK_SRC, WALK_SRC);
       continue;
     }
-    groupOf(g).getContext("2d")?.drawImage(src, 0, 0, WALK_SRC, WALK_SRC);
+    const gCtx = groupOf(g).getContext("2d");
+    if (step.clipTopY) {
+      const cy = step.clipTopY;
+      gCtx?.drawImage(src, 0, cy, WALK_SRC, WALK_SRC - cy, 0, cy, WALK_SRC, WALK_SRC - cy);
+    } else {
+      gCtx?.drawImage(src, 0, 0, WALK_SRC, WALK_SRC);
+    }
   }
   const empty = acquireWalkCanvas();
   const G = (g: LimbGroup) => groups[g] ?? empty;
@@ -688,7 +698,8 @@ export function drawPaperdollAura(
     }
     pushTintablePiece(steps, "body", `head-${view}`, skin, "head");
     steps.push({ relPath: `faces/${faceId}-${view}.png` , group: "head" });
-    if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head");
+    const hatHairClipY = hatId ? 62 : undefined;
+    if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
     if (glassesId) steps.push({ relPath: `glasses/${glassesId}-${view}-ink.png` , group: "head" });
     if (hatId) {
       pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor, "head");
@@ -713,8 +724,9 @@ export function drawPaperdollAura(
     }
     pushTintablePiece(steps, "body", `head-${view}`, skin, "head");
     if (hairId) {
-      pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor, "head");
-      pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head");
+      const hatHairClipY = hatId ? 62 : undefined;
+      pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor, "head", hatHairClipY);
+      pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
     }
     if (hatId) {
       pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor, "head");
@@ -780,7 +792,13 @@ export function drawPaperdollAura(
       const src: CanvasImageSource = step.tintHex
         ? getTintedCanvas(step.relPath, entry.img, step.tintHex)
         : entry.img;
-      ctx.drawImage(src, dx, dy, drawSize, drawSize);
+      if (step.clipTopY) {
+        const cy = step.clipTopY;
+        const frac = cy / 512;
+        ctx.drawImage(src, 0, cy, 512, 512 - cy, dx, dy + frac * drawSize, drawSize, (1 - frac) * drawSize);
+      } else {
+        ctx.drawImage(src, dx, dy, drawSize, drawSize);
+      }
     }
   }
 
