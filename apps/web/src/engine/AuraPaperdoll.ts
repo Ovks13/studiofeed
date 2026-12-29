@@ -709,6 +709,9 @@ export function drawPaperdollAura(
     if (!hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId)) {
       // Front-facing and side views: opaque buns, ponytail and braids sit behind the head and ears.
       pushTintablePiece(steps, "hair", `${hairId}-${view}-over`, hairColor, "back");
+    } else if (hatId && hairId === "twin-braids") {
+      // Braids keep hanging down beneath hats, behind the head and ears.
+      pushTintablePiece(steps, "hair", `twin-braids-${view}-hatted`, hairColor, "back", 112);
     }
     // Background clothing depth layer (rear hood cowl, jacket collar & inner back hem behind torso/head)
     if (LAYERED_BG_TOPS.has(topId)) {
@@ -766,6 +769,9 @@ export function drawPaperdollAura(
       if (!hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId)) {
         // Opaque buns, ponytail and braids sit above the head and fringe; hats tuck them away.
         pushTintablePiece(steps, "hair", `${hairId}-${view}-over`, hairColor, "head");
+      } else if (hatId && hairId === "twin-braids") {
+        // Braids keep hanging down beneath hats, over the head and back hair.
+        pushTintablePiece(steps, "hair", `twin-braids-${view}-hatted`, hairColor, "head", 112);
       }
     }
     if (hatId) {

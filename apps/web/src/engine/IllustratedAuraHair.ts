@@ -345,7 +345,7 @@ function traceCloudPath(
 export function drawIllustratedHairBack(ctx: CanvasRenderingContext2D, spec: HairDrawSpec) {
   const { color, hx, hy, rx, ry, view, strokeWidth } = spec;
   const st = canonicalStyle(spec.style);
-  if (spec.coveringHat && (st === "top-bun" || st === "space-buns" || st === "twin-braids" || st === "braids" || st === "high-ponytail" || st === "twin-pigtails")) {
+  if (spec.coveringHat && (st === "top-bun" || st === "space-buns" || st === "high-ponytail" || st === "twin-pigtails")) {
     return;
   }
   if (st === "bald" || st === "buzz") return;

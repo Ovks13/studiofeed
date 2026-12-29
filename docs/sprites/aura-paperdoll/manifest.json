@@ -61,7 +61,7 @@
       ]
     },
     "hair": {
-      "pngCount": 255,
+      "pngCount": 261,
       "files": [
         "blunt-bob-back-back-ink.png",
         "blunt-bob-back-back-shade.png",
@@ -280,18 +280,24 @@
         "twin-braids-back-back-shade.png",
         "twin-braids-back-front-ink.png",
         "twin-braids-back-front-shade.png",
+        "twin-braids-back-hatted-ink.png",
+        "twin-braids-back-hatted-shade.png",
         "twin-braids-back-over-ink.png",
         "twin-braids-back-over-shade.png",
         "twin-braids-front-back-ink.png",
         "twin-braids-front-back-shade.png",
         "twin-braids-front-front-ink.png",
         "twin-braids-front-front-shade.png",
+        "twin-braids-front-hatted-ink.png",
+        "twin-braids-front-hatted-shade.png",
         "twin-braids-front-over-ink.png",
         "twin-braids-front-over-shade.png",
         "twin-braids-sit-front-back-ink.png",
         "twin-braids-sit-front-back-shade.png",
         "twin-braids-sit-front-front-ink.png",
         "twin-braids-sit-front-front-shade.png",
+        "twin-braids-sit-front-hatted-ink.png",
+        "twin-braids-sit-front-hatted-shade.png",
         "twin-braids-sit-front-over-ink.png",
         "twin-braids-sit-front-over-shade.png",
         "wavy-curtains-back-back-ink.png",
@@ -881,7 +887,7 @@
       ]
     }
   },
-  "totalPngs": 829,
+  "totalPngs": 835,
   "accessoryLayers": {
     "gold-chain": "torso-over",
     "silver-chain": "torso-over",
