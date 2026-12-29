@@ -16,9 +16,9 @@ function assetUrl(relPath: string): string {
 
 /** Exact set of existing -accent.png files from manifest.json (prevents 404 console errors). */
 const ACCENT_FILES = new Set<string>([
-  "hair/high-ponytail-back-back-accent.png",
-  "hair/high-ponytail-front-back-accent.png",
-  "hair/high-ponytail-sit-front-back-accent.png",
+  "hair/high-ponytail-back-over-accent.png",
+  "hair/high-ponytail-front-over-accent.png",
+  "hair/high-ponytail-sit-front-over-accent.png",
   "tops/bomber-back-accent.png",
   "tops/bomber-front-accent.png",
   "tops/bomber-sit-front-accent.png",
@@ -700,6 +700,10 @@ export function drawPaperdollAura(
     steps.push({ relPath: `faces/${faceId}-${view}.png` , group: "head" });
     const hatHairClipY = hatId ? 62 : undefined;
     if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
+    if (!hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId)) {
+      // Opaque buns, ponytail and braids sit above the head and fringe; hats tuck them away.
+      pushTintablePiece(steps, "hair", `${hairId}-${view}-over`, hairColor, "head");
+    }
     if (glassesId) steps.push({ relPath: `glasses/${glassesId}-${view}-ink.png` , group: "head" });
     if (hatId) {
       pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor, "head");
@@ -727,6 +731,10 @@ export function drawPaperdollAura(
       const hatHairClipY = hatId ? 62 : undefined;
       pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor, "head", hatHairClipY);
       pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
+      if (!hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId)) {
+        // Opaque buns, ponytail and braids sit above the head and fringe; hats tuck them away.
+        pushTintablePiece(steps, "hair", `${hairId}-${view}-over`, hairColor, "head");
+      }
     }
     if (hatId) {
       pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor, "head");
