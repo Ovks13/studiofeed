@@ -345,6 +345,9 @@ function traceCloudPath(
 export function drawIllustratedHairBack(ctx: CanvasRenderingContext2D, spec: HairDrawSpec) {
   const { color, hx, hy, rx, ry, view, strokeWidth } = spec;
   const st = canonicalStyle(spec.style);
+  if (spec.coveringHat && (st === "top-bun" || st === "space-buns" || st === "twin-braids" || st === "braids" || st === "high-ponytail" || st === "twin-pigtails")) {
+    return;
+  }
   if (st === "bald" || st === "buzz") return;
 
   const isSide = view === "side";
@@ -613,6 +616,9 @@ export function drawIllustratedHairBack(ctx: CanvasRenderingContext2D, spec: Hai
     };
     fillAndOutlineHair(ctx, build, shade(color, -0.12), hy, hy + ry * 1.1, strokeWidth * 0.9, false, hx, hy, rx, ry);
   }
+  if (!isBack && (st === "top-bun" || st === "space-buns")) {
+    drawBunsOverlay(ctx, st, color, hx, hy, rx, ry, view, strokeWidth);
+  }
 }
 
 /**
@@ -803,8 +809,8 @@ export function drawIllustratedHairFront(ctx: CanvasRenderingContext2D, spec: Ha
     }
 
     // Add back-visible buns & high ponytail cascading over the back of the head
-    drawBunsOverlay(ctx, st, color, hx, hy, rx, ry, view, strokeWidth);
-    if (st === "high-ponytail") {
+    if (!coveringHat) drawBunsOverlay(ctx, st, color, hx, hy, rx, ry, view, strokeWidth);
+    if (st === "high-ponytail" && !coveringHat) {
       const px = view === "backThreeQuarter" ? hx - rx * 0.16 : hx;
       const py = hy - ry * 0.92;
       const buildTail = () => {
@@ -882,7 +888,6 @@ export function drawIllustratedHairFront(ctx: CanvasRenderingContext2D, spec: Ha
       ctx.closePath();
     };
     fillAndOutlineHair(ctx, build, color, hy - ry * 1.35, hy + ry * 1.0, strokeWidth, true, hx, hy, rx, ry);
-    drawBunsOverlay(ctx, st, color, hx, hy, rx, ry, view, strokeWidth);
     ctx.restore();
     return;
   }
@@ -1015,7 +1020,6 @@ export function drawIllustratedHairFront(ctx: CanvasRenderingContext2D, spec: Ha
     ], strokeWidth * 0.58);
   }
 
-  drawBunsOverlay(ctx, st, color, hx, hy, rx, ry, view, strokeWidth);
   ctx.restore();
 }
 

@@ -405,6 +405,33 @@ interface DrawStep {
   tintHex?: string;
   group?: LimbGroup;
   clipTopY?: number;
+  brimClip?: BrimHat;
+}
+
+type BrimHat = "fedora" | "bucket-hat";
+
+// Left half of a line running through the middle of each brim, ending at the center.
+// Hair above this line is tucked under the hat.
+const BRIM_CLIP_HALF: Record<BrimHat, [number, number][]> = {
+  "fedora": [[0, 134], [110, 132], [120, 130], [132, 129], [148, 127], [168, 126], [256, 125]],
+  "bucket-hat": [[0, 146], [120, 141], [128, 138], [136, 136], [148, 133], [164, 130], [184, 127], [256, 123]]
+};
+
+const brimPaths = new Map<BrimHat, Path2D>();
+
+function getBrimPath(hat: BrimHat): Path2D {
+  const cached = brimPaths.get(hat);
+  if (cached) return cached;
+  const left = BRIM_CLIP_HALF[hat];
+  const right = left.slice(0, -1).reverse().map(([x, y]) => [512 - x, y]);
+  const path = new Path2D();
+  path.moveTo(0, left[0][1]);
+  for (const [x, y] of [...left.slice(1), ...right]) path.lineTo(x, y);
+  path.lineTo(512, 512);
+  path.lineTo(0, 512);
+  path.closePath();
+  brimPaths.set(hat, path);
+  return path;
 }
 
 function pushTintablePiece(
@@ -534,7 +561,12 @@ function drawWalkCycle(
       continue;
     }
     const gCtx = groupOf(g).getContext("2d");
-    if (step.clipTopY) {
+    if (step.brimClip && gCtx) {
+      gCtx.save();
+      gCtx.clip(getBrimPath(step.brimClip));
+      gCtx.drawImage(src, 0, 0, WALK_SRC, WALK_SRC);
+      gCtx.restore();
+    } else if (step.clipTopY) {
       const cy = step.clipTopY;
       gCtx?.drawImage(src, 0, cy, WALK_SRC, WALK_SRC - cy, 0, cy, WALK_SRC, WALK_SRC - cy);
     } else {
@@ -674,6 +706,10 @@ export function drawPaperdollAura(
     // Standing: shoes -> bottoms -> tops (so baggy & cargo pants genuinely drape OVER the tops of the shoes!).
     // Sitting: bottoms -> shoes (forward-facing plush shoe soles sit IN FRONT of the splayed legs!) -> tops.
     if (backHairId) pushTintablePiece(steps, "hair", `${backHairId}-${view}-back`, hairColor, "back");
+    if (!hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId)) {
+      // Front-facing and side views: opaque buns, ponytail and braids sit behind the head and ears.
+      pushTintablePiece(steps, "hair", `${hairId}-${view}-over`, hairColor, "back");
+    }
     // Background clothing depth layer (rear hood cowl, jacket collar & inner back hem behind torso/head)
     if (LAYERED_BG_TOPS.has(topId)) {
       pushTintablePiece(steps, "tops", `${topId}-bg-${view}`, topColor, "back");
@@ -700,10 +736,6 @@ export function drawPaperdollAura(
     steps.push({ relPath: `faces/${faceId}-${view}.png` , group: "head" });
     const hatHairClipY = hatId ? 62 : undefined;
     if (hairId) pushTintablePiece(steps, "hair", `${hairId}-${view}-front`, hairColor, "head", hatHairClipY);
-    if (!hatId && hairId && HAT_TUCKED_BACK_HAIR_STYLES.has(hairId)) {
-      // Opaque buns, ponytail and braids sit above the head and fringe; hats tuck them away.
-      pushTintablePiece(steps, "hair", `${hairId}-${view}-over`, hairColor, "head");
-    }
     if (glassesId) steps.push({ relPath: `glasses/${glassesId}-${view}-ink.png` , group: "head" });
     if (hatId) {
       pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor, "head");
@@ -738,6 +770,12 @@ export function drawPaperdollAura(
     }
     if (hatId) {
       pushTintablePiece(steps, "hats", `${hatId}-${view}`, hatColor, "head");
+    }
+  }
+
+  if (hatId === "fedora" || hatId === "bucket-hat") {
+    for (const step of steps) {
+      if (step.relPath.startsWith("hair/")) step.brimClip = hatId;
     }
   }
 
@@ -800,7 +838,14 @@ export function drawPaperdollAura(
       const src: CanvasImageSource = step.tintHex
         ? getTintedCanvas(step.relPath, entry.img, step.tintHex)
         : entry.img;
-      if (step.clipTopY) {
+      if (step.brimClip) {
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.scale(drawSize / 512, drawSize / 512);
+        ctx.clip(getBrimPath(step.brimClip));
+        ctx.drawImage(src, 0, 0, 512, 512);
+        ctx.restore();
+      } else if (step.clipTopY) {
         const cy = step.clipTopY;
         const frac = cy / 512;
         ctx.drawImage(src, 0, cy, 512, 512 - cy, dx, dy + frac * drawSize, drawSize, (1 - frac) * drawSize);
