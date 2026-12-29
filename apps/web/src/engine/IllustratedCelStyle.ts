@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { enhanceCelMaterialWithShader } from "./StylizedShaders";
 import { transferRooftopWindowLights } from "./VenueBackgroundFx";
+import { preparePlantDetails } from "./PlantDetail";
 
 /** Warm dark-brown hand-drawn ink outline matching the Route 2 illustrated Auras. */
 export const CEL_INK_HEX = "#2A1B12";
@@ -162,6 +163,7 @@ export function stylizeGroupToIllustratedCel(
   root: THREE.Object3D,
   opts: CelStylizeOptions = {}
 ): Map<THREE.Material, THREE.Material> {
+  preparePlantDetails(root, getCelGradientMap());
   const mode = opts.mode ?? "furniture";
   const edgeThreshold = opts.edgeThreshold ?? (mode === "venue" ? 30 : 25);
   const edgeOpacity = opts.edgeOpacity ?? (mode === "venue" ? 0.78 : 0.92);

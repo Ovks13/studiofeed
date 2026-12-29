@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createStylizedWaterMaterial } from "./StylizedShaders";
 import { VenueId } from "@studiofeed/shared";
+import { markPlant, markPlantBase } from "./PlantDetail";
 
 export interface VenueCultureSpec {
   id: VenueId;
@@ -856,7 +857,7 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
         tree.add(puff);
       }
       tree.position.set(tx, 0, tz);
-      g.add(tree);
+      g.add(markPlant(tree, "sakura"));
     }
 
     // Minimalist torii-inspired vermilion & black gateway arches flanking the stage approach
@@ -1063,6 +1064,7 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
       rim.rotation.x = Math.PI / 2;
       rim.position.y = 0.7;
       grp.add(rim);
+      markPlantBase(grp);
       if (kind === "agave") {
         for (let ring = 0; ring < 2; ring++) {
           const leaves = ring === 0 ? 9 : 6;
@@ -1101,7 +1103,7 @@ export function buildVenueCultureLandmarks(venueId: VenueId): THREE.Group {
         }
       }
       grp.position.set(x, 0, z);
-      g.add(grp);
+      g.add(markPlant(grp, kind === "bougain" ? "sakura" : "pot"));
     };
     planter(17.6, 6.2, "agave");
     planter(31.6, 6.2, "agave");

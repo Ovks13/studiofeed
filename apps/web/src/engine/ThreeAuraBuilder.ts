@@ -285,7 +285,7 @@ export function disposeObject3D(obj: THREE.Object3D) {
       if (bm.map && !bm.map.userData?.shared) {
         bm.map.dispose();
       }
-      mat.dispose();
+      if (!mat.userData?.sharedPlantMaterial) mat.dispose();
     }
   });
 }

@@ -312,6 +312,7 @@ export function getFoliageTexture(hex: string): THREE.CanvasTexture {
 
   const tex = finishTexture(c, true, true);
   albedoCache.set(key, tex);
+  tex.userData.plantColor = hex;
   return tex;
 }
 

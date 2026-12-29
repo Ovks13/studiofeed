@@ -4,6 +4,7 @@ import { makeLocalFabricTexture } from "./VenueCultureBuilder";
 import { VenueProp } from "../data/WorldLayouts";
 import { direction8ToWorldYaw } from "./ThreeAuraBuilder";
 import { addFurnitureContactShadow, stylizeGroupToIllustratedCel } from "./IllustratedCelStyle";
+import { markPlant, markPlantBase } from "./PlantDetail";
 import {
   getBrushedMetalTexture,
   getFabricWeaveTexture,
@@ -791,6 +792,8 @@ export function buildFurnitureMesh(
       const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.035, 14), soilMat);
       soil.position.y = potH + 0.01;
       g.add(soil);
+      markPlantBase(g);
+      markPlant(g, "pot");
 
       const baseY = potH + 0.02;
       if (item.id === "plant-monstera-pot") {
@@ -1628,6 +1631,8 @@ export function buildVenuePropMesh(
       const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.20, 0.36, 14), stdMat("#78350f", 0.75));
       pot.position.y = 0.18;
       g.add(pot);
+      markPlantBase(g);
+      markPlant(g, "palm");
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 1.85, 10), stdMat("#854d0e", 0.85));
       trunk.position.set(0.04, 1.15, 0);
       trunk.rotation.z = -0.08;
@@ -1671,6 +1676,8 @@ export function buildVenuePropMesh(
       const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.03, 14), stdMat("#5a3b26", 0.92));
       soil.position.y = 0.37;
       g.add(soil);
+      markPlantBase(g);
+      markPlant(g, "pot");
       const leafA = stdMat("#569b48", 0.6);
       const leafB = stdMat("#82c263", 0.56);
       for (let i = 0; i < 6; i++) {

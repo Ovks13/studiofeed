@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { getGlassReflectionTexture, getSharedBumpMap, getSkyscraperFacadeTexture } from "./ProceduralTextures";
 import { createStylizedWaterMaterial, getVenueWaterOptions } from "./StylizedShaders";
 import { VenueId } from "@studiofeed/shared";
+import { collectPlant, markPlant, markPlantBase } from "./PlantDetail";
 import { buildRooftopWindowLights, buildBeachShoreline } from "./VenueBackgroundFx";
 
 // ============================================================================
@@ -260,7 +261,7 @@ function palmTree(scale = 1, leaf = "#2f9e57"): THREE.Group {
     grp.add(co);
   }
   grp.scale.setScalar(scale);
-  return grp;
+  return markPlant(grp, "palm");
 }
 
 function leafyTree(leaf = "#3f8f3a", scale = 1): THREE.Group {
@@ -274,7 +275,7 @@ function leafyTree(leaf = "#3f8f3a", scale = 1): THREE.Group {
     grp.add(s);
   }
   grp.scale.setScalar(scale);
-  return grp;
+  return markPlant(grp, "tree");
 }
 
 function refreshmentKiosk(body: string, roof: string, title: string, sub: string, titleFg: string): THREE.Group {
@@ -419,6 +420,7 @@ function buildPottedRooftopTree(
   box(tree, 1.0, 0.09, 1.0, inkMat, 0, 0.64, 0);
   // warm uplight ring inside planter
   box(tree, 0.78, 0.05, 0.78, GLOW("#fde68a", 0.85), 0, 0.63, 0);
+  markPlantBase(tree);
 
   const bark = M("#4a2e1d", { roughness: 0.85 });
   if (variant === "palm") {
@@ -453,6 +455,7 @@ function buildPottedRooftopTree(
     }
   }
   tree.position.set(x, 0, z);
+  markPlant(tree, variant === "palm" ? "palm" : "tree");
   g.add(tree);
 }
 
@@ -1006,6 +1009,7 @@ function balcony(
   if (accent === 1 || style === "cdmx") {
     const [px, pz] = put(width * 0.28, front + 0.08);
     const [pw, pd] = dims(style === "cdmx" ? width * 0.42 : 0.5, 0.26);
+    const balconyPlantStart = g.children.length;
     box(g, pw, 0.22, pd, basic(style === "cdmx" ? "#b45309" : "#7c5234"), px, y + railH * 0.62, pz);
     const flowers = style === "cdmx" ? ["#f472b6", "#fb7185", "#fde047", "#f472b6"] : ["#4ade80"];
     const cnt = style === "cdmx" ? 4 : 1;
@@ -1018,10 +1022,11 @@ function balcony(
     }
     if (style !== "cdmx") {
       const [lx, lz] = put(-width * 0.3, depth * 0.55);
-      cyl(g, 0.16, 0.12, 0.22, basic("#b45309"), lx, y + 0.16, lz, 8);
+      cyl(g, 0.16, 0.12, 0.22, basic("#b45309"), lx, y + 0.16, lz, 8).userData.plantBase = true;
       const bush = new THREE.Mesh(new THREE.SphereGeometry(0.24, 7, 6), basic("#4d9a4a"));
       bush.position.set(lx, y + 0.5, lz); g.add(bush);
     }
+    collectPlant(g, balconyPlantStart, "pot", 1);
   } else if (accent === 2) {
     // tiny warm string lights draped along the railing
     const n = 6;
@@ -1236,11 +1241,13 @@ function enrichRooftopCityscape(root: THREE.Group, city: CityId) {
       if (city === "cdmx") {
         // rooftop terracotta planters + small pergola overhang
         for (let k = 0; k < 3; k++) {
+          const roofPlantStart = root.children.length;
           const px = t.x - 1.4 + k * 1.4;
           cyl(root, 0.26, 0.2, 0.4, basic("#b45309"), px, t.top + 0.42, t.z + t.d * 0.3, 8);
           const bush = new THREE.Mesh(new THREE.SphereGeometry(0.34, 7, 6), basic(k % 2 ? "#4d9a4a" : "#65a30d"));
           bush.position.set(px, t.top + 0.86, t.z + t.d * 0.3);
           root.add(bush);
+          collectPlant(root, roofPlantStart, "pot", 1);
         }
         if (i % 2 === 1) {
           for (const [px, pz] of [[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.0], [1.6, 1.0]]) box(root, 0.12, 1.6, 0.12, basic("#6b3e1e"), t.x + px, t.top + 1.0, t.z + pz);
@@ -3027,6 +3034,7 @@ function buildOutdoor(g: THREE.Group, city: "bangkok" | "sydney") {
 
     // sandstone planters with coastal plants (banksia / coastal rosemary)
     for (const [px, pz] of [[4, 12], [45.5, 12], [4, 26], [45.5, 26], [4, 42], [45.5, 42], [17, 47.5], [32, 47.5]] as [number, number][]) {
+      const coastalPlantStart = g.children.length;
       box(g, 1.6, 0.8, 1.6, sand, px, 0.4, pz, true);
       box(g, 1.75, 0.12, 1.75, sandDark, px, 0.82, pz);
       const bush = new THREE.Mesh(new THREE.SphereGeometry(0.75, 10, 8), M("#5f8f6b", { roughness: 0.8 }));
@@ -3038,6 +3046,7 @@ function buildOutdoor(g: THREE.Group, city: "bangkok" | "sydney") {
         const spike = cyl(g, 0.06, 0.08, 0.4, M("#d4a72c"), px + Math.cos(k * 2.1) * 0.35, 1.85, pz + Math.sin(k * 2.1) * 0.35, 6);
         void spike;
       }
+      collectPlant(g, coastalPlantStart, "bush", 2);
     }
 
     // coastal timber boardwalk strip along the front edge

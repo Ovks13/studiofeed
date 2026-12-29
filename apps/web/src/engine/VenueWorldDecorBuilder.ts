@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { createNeonPulseMaterial, createStylizedWaterMaterial, getVenueWaterOptions } from "./StylizedShaders";
 import { getFoliageTexture, getSharedBumpMap } from "./ProceduralTextures";
 import { VenueId } from "@studiofeed/shared";
+import { collectPlant, markPlant, markPlantBase } from "./PlantDetail";
 import { buildHubApronTrucks, buildBeachShoreline, makeStationTrainLoop } from "./VenueBackgroundFx";
 
 // ============================================================================
@@ -172,6 +173,7 @@ function fluffyCloud(g: THREE.Object3D, x: number, y: number, z: number, scale =
 function chibiBush(g: THREE.Object3D, x: number, y: number, z: number, r = 0.65, color = "#6ca85e") {
   const b = cSphere(g, r, color, x, y + r * 0.65, z, true);
   b.scale.set(1.25, 0.85, 1.1);
+  markPlant(b, "bush");
 }
 
 // ============================================================================
@@ -660,10 +662,12 @@ function buildCozyShopfront(
   cBox(sg, w * 0.92, 0.05, 0.06, INK_MAT(), 0, 1.71, d / 2 + 0.79, false);
 
   // Flower planter box under window
+  const shopPlantStart = sg.children.length;
   cBox(sg, w * 0.48, 0.34, 0.38, "#a1623b", -w * 0.14, 0.2, d / 2 + 0.24, true);
   for (let f = -1; f <= 1; f++) {
     cSphere(sg, 0.14, f === 0 ? "#fb7185" : "#4ade80", -w * 0.14 + f * 0.38, 0.46, d / 2 + 0.24, false);
   }
+  collectPlant(sg, shopPlantStart, "pot", 1);
 
   // Rounded cream-and-espresso (or neon) header signboard above awning!
   addMountedSign(
@@ -769,6 +773,7 @@ function buildChibiFloweringBush(
     }
   }
   b.position.set(x, y, z);
+  markPlant(b, "bush");
   g.add(b);
   return b;
 }
@@ -786,6 +791,7 @@ function buildChibiTree(
   cCyl(t, 0.54, 0.44, 0.52, style === "palm" ? "#d99b72" : "#e5d5c3", 0, 0.26, 0, 12, true);
   cCyl(t, 0.58, 0.55, 0.10, style === "palm" ? "#c9855a" : "#d8c3ae", 0, 0.52, 0, 12, true);
   cCyl(t, 0.48, 0.48, 0.05, "#5a3b26", 0, 0.55, 0, 10, false);
+  markPlantBase(t);
 
   if (style === "palm") {
     // Curved ringed tropical chibi palm
@@ -822,6 +828,7 @@ function buildChibiTree(
   }
 
   t.position.set(x, y, z);
+  markPlant(t, style === "palm" ? "palm" : style === "sakura" ? "sakura" : "tree");
   t.scale.setScalar(scale);
   g.add(t);
   return t;
@@ -841,6 +848,7 @@ function buildChibiPottedPlant(
   cCyl(p, 0.32, 0.23, 0.46, potCol, 0, 0.23, 0, 12, true);
   cCyl(p, 0.35, 0.33, 0.09, potCol, 0, 0.46, 0, 12, true);
   cCyl(p, 0.28, 0.28, 0.04, "#5a3b26", 0, 0.49, 0, 10, false);
+  markPlantBase(p);
 
   if (variant === "monstera" || variant === "fig") {
     const cA = variant === "fig" ? "#377341" : "#569b48";
@@ -880,6 +888,7 @@ function buildChibiPottedPlant(
 
   p.position.set(x, y, z);
   p.scale.setScalar(scale);
+  markPlant(p, "pot");
   g.add(p);
   return p;
 }
@@ -1204,9 +1213,11 @@ function buildTokyoPagoda(g: THREE.Object3D, x: number, y: number, z: number) {
   cCyl(lg, 0.06, 0.14, 1.8, "#facc15", 0, 7.45, 0, 8, true);
   // Sakura blossom puff trees flanking pagoda
   for (const sx of [-2.6, 2.6]) {
+    const sakuraStart = lg.children.length;
     cCyl(lg, 0.18, 0.24, 1.5, "#6b442a", sx, 0.75, 0.5, 8, true);
     cSphere(lg, 1.05, "#f9a8d4", sx, 1.9, 0.5, true);
     cSphere(lg, 0.72, "#fbcfe8", sx + 0.45, 2.3, 0.6, true);
+    collectPlant(lg, sakuraStart, "sakura");
   }
   // Vermilion Torii gate beside pagoda
   const tg = new THREE.Group();
@@ -1412,7 +1423,7 @@ function buildIbizaDaltVila(g: THREE.Object3D, x: number, y: number, z: number) 
   cCone(lg, 1.1, 1.2, 4, "#d97757", 1.4, 7.25, -0.2, true).rotation.y = Math.PI / 4;
   // Mediterranean cypresses
   for (const cx of [-3.4, -2.5, 3.2]) {
-    cCone(lg, 0.42, 2.2, 8, "#3f7d44", cx, 2.8, 1.1, true);
+    markPlant(cCone(lg, 0.42, 2.2, 8, "#3f7d44", cx, 2.8, 1.1, true), "tree");
   }
   lg.position.set(x, y, z);
   g.add(lg);
