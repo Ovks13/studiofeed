@@ -35,6 +35,7 @@ import {
 import { VENUE_CULTURE, buildVenueCultureLandmarks, makeVenueFloorTexture } from "./VenueCultureBuilder";
 import { buildVenueArchetype } from "./VenueArchetypeBuilder";
 import { buildVenueWorldDecor } from "./VenueWorldDecorBuilder";
+import { updateVenueBackgroundFx } from "./VenueBackgroundFx";
 import {
   getBrushedMetalTexture,
   getGlassReflectionTexture,
@@ -1875,6 +1876,9 @@ export class ThreeSceneRenderer {
     if (this.danceFloorMat && "emissiveIntensity" in this.danceFloorMat) {
       this.danceFloorMat.emissiveIntensity = 0.16 + opts.audioPulse * 0.45;
     }
+
+    // LUM-74 animated venue backgrounds (window lights, shore waves, apron trucks, station trains)
+    updateVenueBackgroundFx(this.roomGroup, opts.time);
 
     // Gently bob offshore yachts & coastal sailboats on the ocean!
     this.roomGroup.traverse((obj) => {

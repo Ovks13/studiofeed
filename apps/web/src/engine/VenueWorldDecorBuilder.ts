@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { createNeonPulseMaterial, createStylizedWaterMaterial, getVenueWaterOptions } from "./StylizedShaders";
 import { getFoliageTexture, getSharedBumpMap } from "./ProceduralTextures";
 import { VenueId } from "@studiofeed/shared";
+import { buildHubApronTrucks, buildBeachShoreline, makeStationTrainLoop } from "./VenueBackgroundFx";
 
 // ============================================================================
 // Chibi World Landmarks, Cozy Storefront & Neon Signage, and Chibi Transit /
@@ -959,6 +960,7 @@ function buildChibiTrain(
   train.rotation.y = opts.rotY ?? 0;
   attachCruise(train, opts.cruise);
   g.add(train);
+  return train;
 }
 
 /** Elevated concrete or brick viaduct with steel rails & sleepers. */
@@ -2034,6 +2036,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
   switch (venueId) {
     case "the-hub": {
       buildAirportTarmacAndAirplanes(g);
+      g.add(buildHubApronTrucks());
       break;
     }
     case "nyc-boroughs": {
@@ -2072,7 +2075,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
     case "london-soho-arches": {
       // Sunken platform-level London Tube train ONLY gliding cleanly on tracks behind the vaulted brick arches!
       // ZERO upper car street, ZERO double-decker bus, ZERO taxis or cars!
-      buildChibiTrain(g, {
+      makeStationTrainLoop(buildChibiTrain(g, {
         cars: [
           { body: "#f8fafc", stripe: "#dc2626" },
           { body: "#f8fafc", stripe: "#1d4ed8" },
@@ -2082,7 +2085,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         y: -0.34,
         z: -2.1,
         cruise: { axis: "x", min: 8, max: 40, speed: 2.8, phase: 0.28 }
-      });
+      }), 15.5);
 
       // Iconic London skyline landmarks rising cleanly behind the vaulted brick station roof (no car street!)
       const SY = 4.14;
@@ -2217,6 +2220,8 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
       rioRightSea.rotation.x = -Math.PI / 2;
       rioRightSea.position.set(100, -0.18, 22);
       g.add(rioRightSea);
+      const rioShore = buildBeachShoreline("rio-carnival");
+      if (rioShore) g.add(rioShore);
 
       // Tropical Rio chibi palms, vibrant flowering bushes & blooming planters
       buildChibiTree(g, 6.5, 0, 5.2, "palm", 1.0);
@@ -2349,7 +2354,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
     case "berlin-underground": {
       // Sunken platform-level yellow Berlin U-Bahn train ONLY gliding behind the concrete bunker columns!
       // ZERO upper car street, ZERO city bus, ZERO cars!
-      buildChibiTrain(g, {
+      makeStationTrainLoop(buildChibiTrain(g, {
         cars: [
           { body: "#facc15", stripe: "#1f2937" },
           { body: "#facc15", stripe: "#1f2937" },
@@ -2359,7 +2364,7 @@ export function buildVenueWorldDecor(venueId: VenueId): THREE.Group {
         y: -0.34,
         z: -2.1,
         cruise: { axis: "x", min: 8, max: 40, speed: 3.1, phase: 0.42 }
-      });
+      }), 16.0);
 
       // Upper Berlin skyline landmarks cleanly behind the station roof (no car street!)
       const SY = 4.14;

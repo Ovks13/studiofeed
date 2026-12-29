@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { getGlassReflectionTexture, getSharedBumpMap, getSkyscraperFacadeTexture } from "./ProceduralTextures";
 import { createStylizedWaterMaterial, getVenueWaterOptions } from "./StylizedShaders";
 import { VenueId } from "@studiofeed/shared";
+import { buildRooftopWindowLights, buildBeachShoreline } from "./VenueBackgroundFx";
 
 // ============================================================================
 // LUM-28 venue archetypes: ROOFTOP (Mexico City, Tokyo, New York),
@@ -1542,6 +1543,7 @@ function buildRooftopCityscape(g: THREE.Group, city: "tokyo" | "nyc" | "cdmx") {
 
 function buildRooftop(g: THREE.Group, st: RooftopStyle, city: "tokyo" | "nyc" | "cdmx") {
   buildRooftopCityscape(g, city);
+  g.add(buildRooftopWindowLights(city));
   const curbMat = M(st.curb, { roughness: 0.82 });
   const capMat = M(st.coping, { roughness: 0.72 });
   const inkMat = M(st.inkFrame, { roughness: 0.45, metalness: 0.35 });
@@ -2495,6 +2497,8 @@ function buildBeach(g: THREE.Group, st: BeachStyle, city: "ibiza" | "miami") {
 
   // ── 1. Illustrated Sandy Shoreline, Open Ocean Horizon & Offshore Yachts/Boats ──
   buildBeachOceanAndHorizon(g, city, inkMat);
+  const beachShore = buildBeachShoreline(city === "ibiza" ? "ibiza-superclub" : "miami-wynwood");
+  if (beachShore) g.add(beachShore);
 
   // ── 2. Venue Perimeter: Sleek Glass Ocean-Rail (Ibiza) or Coastal Timber Boardwalk Rail (Miami) ──
   if (isIbiza) {
@@ -3662,6 +3666,10 @@ export function buildVenueArchetype(venueId: VenueId): THREE.Group {
       break;
     case "sydney-harbour-deck":
       buildOutdoor(g, "sydney");
+      {
+        const sydShore = buildBeachShoreline("sydney-harbour-deck");
+        if (sydShore) g.add(sydShore);
+      }
       break;
     case "berlin-underground":
       buildUnderground(g, "berlin");
